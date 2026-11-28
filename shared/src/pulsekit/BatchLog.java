@@ -27,6 +27,21 @@ public final class BatchLog {
     String folders;
     String state = RUNNING;
     final long started = System.currentTimeMillis();
+    /** Its number (Batch 12), counted on from the batches before. */
+    int number;
+    /** The files it names, by name: where each is (a path, Download/..., or a content:// address); written as hidden @file lines. */
+    final java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+
+    /** "Batch 12: SogniPadd: input folder glamourize (3 runs)". */
+    String heading() {
+      return "Batch " + this.number + ": " + this.title;
+    }
+
+    /** A file the entry names and where it is (a tap on its name in File > Logs opens its preview). */
+    public synchronized void file(String name, String where) {
+      if (name == null || where == null || name.isEmpty()) return;
+      this.files.put(name, where);
+    }
     final List<String> about = new ArrayList<String>();
     final List<String> labels = new ArrayList<String>(), states = new ArrayList<String>(), notes = new ArrayList<String>();
     final List<Long> times = new ArrayList<Long>();
@@ -40,6 +55,7 @@ public final class BatchLog {
         else waiting++;
       }
       StringBuilder sb = new StringBuilder();
+      sb.append("Batch ").append(this.number).append(' ').append(new java.text.SimpleDateFormat("ddMMyyyy HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(this.started))).append('\n');
       if (this.folders != null) sb.append(this.folders).append('\n');
       sb.append("State: ").append(this.state).append('\n');
       sb.append("Started: ").append(Logs.time(this.started)).append('\n');
@@ -60,6 +76,8 @@ public final class BatchLog {
         if (note != null && !note.isEmpty()) sb.append("  → ").append(note);
         sb.append('\n');
       }
+      // Where its files are (not shown: File > Logs makes their names open previews).
+      for (java.util.Map.Entry<String, String> f : this.files.entrySet()) sb.append(FILE_MARK).append(f.getKey()).append('\t').append(f.getValue()).append('\n');
       return sb.toString();
     }
 
@@ -67,18 +85,18 @@ public final class BatchLog {
     synchronized void write() {
       String body = this.text();
       if (this.file == null) {
-        this.file = Logs.put(TYPE, this.title, body);
+        this.file = Logs.put(TYPE, this.heading(), body);
         return;
       }
       try {
         String old = new String(java.nio.file.Files.readAllBytes(this.file.toPath()), StandardCharsets.UTF_8);
         int head = old.indexOf("\n\n");
         // (Its title as it is now: Auto render's is known once its answers are.)
-        String top = head < 0 ? "Type: " + TYPE + "\nTitle: " + this.title : old.substring(0, head).replaceFirst("(?m)^Title: .*$", java.util.regex.Matcher.quoteReplacement("Title: " + Logs.oneLine(this.title)));
+        String top = head < 0 ? "Type: " + TYPE + "\nTitle: " + this.heading() : old.substring(0, head).replaceFirst("(?m)^Title: .*$", java.util.regex.Matcher.quoteReplacement("Title: " + Logs.oneLine(this.heading())));
         java.nio.file.Files.write(this.file.toPath(), (top + "\n\n" + body + "\n").getBytes(StandardCharsets.UTF_8));
       } catch (Exception ex) {
         // a new entry instead
-        this.file = Logs.put(TYPE, this.title, body);
+        this.file = Logs.put(TYPE, this.heading(), body);
       }
     }
 
@@ -126,6 +144,7 @@ public final class BatchLog {
   public static Entry begin(String title, List<String> labels, List<String> about) {
     Entry e = new Entry();
     e.title = title;
+    e.number = nextNumber();
     if (about != null) e.about.addAll(about);
     if (labels != null) for (String l : labels) {
       e.labels.add(l == null || l.isEmpty() ? "(run " + (e.labels.size() + 1) + ")" : l);
@@ -135,6 +154,62 @@ public final class BatchLog {
     }
     e.write();
     return e;
+  }
+
+  /** A hidden line naming a file and where it is ("@file Testi_5.png<TAB>Download/Batches/Testi_5.png"). */
+  public static final String FILE_MARK = "@file ";
+  static final String NUMBER_FILE = "batch-number.txt";
+
+  /** The next batch's number (kept in the logs folder: Batch 1, 2, 3... across starts). */
+  static synchronized int nextNumber() {
+    File f = new File(Logs.dir(), NUMBER_FILE);
+    int n = 0;
+    try {
+      if (f.isFile()) n = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim());
+    } catch (Exception ignored) {
+      // from 1
+    }
+    n++;
+    try {
+      f.getParentFile().mkdirs();
+      java.nio.file.Files.write(f.toPath(), String.valueOf(n).getBytes(StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // counted again next time
+    }
+    return n;
+  }
+
+  /** An entry's text as File > Logs shows it (without its hidden @file lines). */
+  public static String shown(String text) {
+    if (text == null || text.indexOf(FILE_MARK) < 0) return text;
+    StringBuilder sb = new StringBuilder();
+    for (String line : text.split("\n", -1)) if (!line.startsWith(FILE_MARK)) sb.append(line).append('\n');
+    return sb.toString().replaceAll("\n+$", "\n");
+  }
+
+  /** The files an entry's text names and where each is (its @file lines). */
+  public static java.util.Map<String, String> files(String text) {
+    java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+    if (text == null) return out;
+    for (String line : text.split("\n")) {
+      if (!line.startsWith(FILE_MARK)) continue;
+      int tab = line.indexOf('\t');
+      if (tab > FILE_MARK.length()) out.put(line.substring(FILE_MARK.length(), tab), line.substring(tab + 1));
+    }
+    return out;
+  }
+
+  /** Where `name` first appears in `shown` from `from` on, as a whole name (not inside a longer one); -1 when not there. */
+  public static int nameAt(String shown, String name, int from) {
+    int at = shown.indexOf(name, from);
+    while (at >= 0) {
+      boolean before = at == 0 || !Character.isLetterOrDigit(shown.charAt(at - 1)) && shown.charAt(at - 1) != '_' && shown.charAt(at - 1) != '-';
+      int end = at + name.length();
+      boolean after = end >= shown.length() || !Character.isLetterOrDigit(shown.charAt(end)) && shown.charAt(end) != '_';
+      if (before && after) return at;
+      at = shown.indexOf(name, at + 1);
+    }
+    return -1;
   }
 
   /** The trace arrow: source picture --> answer --> picture made. */

@@ -154,7 +154,8 @@ public final class Logs {
   /** The entries' texts one after another, a line between them. */
   public static String joined(List<Entry> entries) {
     StringBuilder sb = new StringBuilder();
-    for (Entry e : entries) sb.append(text(e)).append("\n----------------------------------------\n\n");
+    // (A batch log's hidden lines, where its files are, left out.)
+    for (Entry e : entries) sb.append(BatchLog.shown(text(e))).append("\n----------------------------------------\n\n");
     return sb.toString();
   }
 

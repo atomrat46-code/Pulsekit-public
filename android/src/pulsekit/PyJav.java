@@ -2203,6 +2203,11 @@ final class PyJav {
             // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
             if (ok && !batch.joining && !batch.chained && pulsekit.Chain.target(program, PyJavParams.load(app, program)) != null) batch.chainItems.addAll(this.pkChainItems(made, argv));
             java.util.List<String> copies = this.pkBatchCopies(made);
+            // Where each file was saved (Download/..., a picked folder): the batch log's previews open them there.
+            if (made != null && made.files != null) for (pulsekit.JavaRun.FileOut f : made.files) {
+                if (f == null || f.name == null) continue;
+                for (String k : ArtJava.SAVED.keySet()) if (k.endsWith("/" + f.name)) batch.savedAs.put(f.name, k);
+            }
             // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
             if (ok && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) TextOffer.renameWithPictures(app, batch.labels.get(batch.next - 1), copies, this::pkAddLogLine);
             batch.done(status, copies);

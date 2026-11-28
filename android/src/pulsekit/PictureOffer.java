@@ -23,6 +23,15 @@ final class PictureOffer {
     }
 
     /** Shows the run's pictures; false when it made none that decode. */
+    /** The next dialog's title instead of "Picture ready" (the batch log's "Image preview"), once. */
+    static String titleNext;
+
+    static String takeTitle(String usual) {
+        String t = titleNext;
+        titleNext = null;
+        return t != null ? t : usual;
+    }
+
     static boolean offer(MainActivity app, JavaRun.Result result) {
         if (result == null || result.files == null) return false;
         List<JavaRun.FileOut> pictures = new ArrayList<JavaRun.FileOut>();
@@ -103,7 +112,7 @@ final class PictureOffer {
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         AlertDialog.Builder b = new AlertDialog.Builder(app)
-            .setTitle(pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready")
+            .setTitle(takeTitle(pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready"))
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.

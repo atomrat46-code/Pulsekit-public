@@ -485,7 +485,7 @@ final class VideoOffer {
         android.widget.ScrollView scroll = new android.widget.ScrollView(app);
         scroll.addView(col);
         AlertDialog.Builder vb = new AlertDialog.Builder(app)
-            .setTitle("Video ready")
+            .setTitle(PictureOffer.takeTitle("Video ready"))
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.

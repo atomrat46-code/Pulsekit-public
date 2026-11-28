@@ -238,6 +238,8 @@ public final class ChatFolder {
   /** Each answer a folder run wrote (its file's name) -> the file it was asked about; and that folder (the batch log's trace). */
   public static final java.util.Map<String, String> SOURCE_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
   public static volatile String lastSource;
+  /** Each folder file asked about (its name) -> its path (the batch log's previews). */
+  public static final java.util.Map<String, String> SOURCE_PATH = new java.util.concurrent.ConcurrentHashMap<String, String>();
   static volatile String runKey;
   static int runSeen = -1;
 
@@ -247,7 +249,12 @@ public final class ChatFolder {
     runSeen = -1;
     if (expanded == null || !expanded.contains("--dir_file")) return;
     List<String> names = new ArrayList<String>();
-    for (int i = 0; i + 1 < expanded.size(); i++) if ("--dir_file".equals(expanded.get(i))) names.add(new File(expanded.get(i + 1)).getName());
+    for (int i = 0; i + 1 < expanded.size(); i++) {
+      if (!"--dir_file".equals(expanded.get(i))) continue;
+      String path = expanded.get(i + 1);
+      names.add(new File(path).getName());
+      SOURCE_PATH.put(new File(path).getName(), path);
+    }
     List<String> about = new ArrayList<String>();
     about.add("Program: SogniChat.java (each file asked about in turn)");
     String dir = arg(argv, "--input_dir");
@@ -258,6 +265,7 @@ public final class ChatFolder {
     String k = key(argv);
     lastSource = k != null && k.startsWith("content:") ? MediaDir.label(k) : k != null ? k : dir;
     runLog = BatchLog.begin("SogniChat: input folder " + (dir == null ? "" : new File(dir).getName()) + " (" + names.size() + " files)", names, about);
+    for (String n : names) runLog.file(n, SOURCE_PATH.get(n));
   }
 
   /** The run's log so far (each second while it runs): the files answered marked done (and kept for Skip already processed at once), the one asked about running. */

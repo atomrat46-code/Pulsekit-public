@@ -206,6 +206,9 @@ public final class BatchQueue {
     return !this.stopping && this.next < this.runs.size();
   }
 
+  /** Where the phone saved each file a run made, by its name ("Download/Batches/Testi_5.png"): the batch log's previews. */
+  public final java.util.Map<String, String> savedAs = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
   /** Its entry in File > Logs' Batches (begun with its first run). */
   public BatchLog.Entry log;
 
@@ -255,11 +258,30 @@ public final class BatchQueue {
       StringBuilder names = new StringBuilder();
       if (files != null) for (int i = 0; i < files.size(); i++) names.append(i == 0 ? "" : ", ").append(new File(files.get(i)).getName());
       // Auto render: the run's line "source picture --> answer --> pictures made" (the answer as it is renamed), the pictures' folder on the first line.
-      String trace = good && this.next <= this.labels.size() ? BatchLog.trace(this.labels.get(this.next - 1), files) : null;
+      // The files it made, where they are (a tap on a name in the log previews it).
+      String firstAt = null;
+      if (files != null) for (String f : files) {
+        String n = new File(f).getName();
+        String at = this.savedAs.containsKey(n) ? this.savedAs.get(n) : f;
+        if (firstAt == null) firstAt = at;
+        this.log.file(n, at);
+      }
+      String label = this.next <= this.labels.size() ? this.labels.get(this.next - 1) : null;
+      String trace = good && label != null ? BatchLog.trace(label, files) : null;
       if (trace != null) {
+        // The answer (as it is renamed with the pictures) and its source picture, where they are.
+        String where = AnswerNames.WHERE.get(label);
+        if (where != null) {
+          String saved = AnswerNames.nameIn(where);
+          String renamed = AnswerNames.nameWith(saved, AnswerNames.made(files));
+          String name = renamed != null ? renamed : saved;
+          this.log.file(name, where.substring(0, where.length() - saved.length()) + name);
+        }
+        String source = ChatFolder.SOURCE_OF.get(label);
+        if (source != null && ChatFolder.SOURCE_PATH.get(source) != null) this.log.file(source, ChatFolder.SOURCE_PATH.get(source));
         this.log.label(this.next - 1, trace);
-        if (this.log.folders != null && this.log.folders.endsWith("(not made yet)") && files != null && !files.isEmpty())
-          this.log.folders(this.log.folders.replace("(not made yet)", BatchLog.folderOf(files.get(0))));
+        if (this.log.folders != null && this.log.folders.endsWith("(not made yet)") && firstAt != null)
+          this.log.folders(this.log.folders.replace("(not made yet)", BatchLog.folderOf(firstAt)));
       }
       this.log.run(this.next - 1, good ? BatchLog.DONE : BatchLog.FAILED, good ? (trace != null ? "" : names.toString()) : status == null ? "no verdict" : status);
     }

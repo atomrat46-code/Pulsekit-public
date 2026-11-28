@@ -105,13 +105,98 @@ final class LogsScreen {
             }).setNegativeButton("Cancel", null).show();
     }
 
+    /** The preview last opened from a batch log (the tests): its name. */
+    static String previewed;
+
+    /**
+     * A file a batch log names: its preview (Image preview, Video preview, Text preview), read where it is
+     * (a picked folder's document, Download, a path) off the screen's thread.
+     */
+    static void preview(final MainActivity app, final String name, final String where) {
+        previewed = name;
+        app.setNow("Opening " + name + "\u2026");
+        new Thread(() -> {
+            byte[] data = null;
+            String why = null;
+            try {
+                String saved = ArtJava.SAVED.get(where);
+                String at = saved != null ? saved : where;
+                android.net.Uri uri = at.startsWith("content:") ? android.net.Uri.parse(at) : at.startsWith("Download/") ? DownloadsScreen.uriFor(app, at) : null;
+                java.io.InputStream in = uri != null ? app.getContentResolver().openInputStream(uri)
+                    : new java.io.FileInputStream(at.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), at.substring(9)) : new java.io.File(at));
+                try {
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                    data = bos.toByteArray();
+                } finally {
+                    in.close();
+                }
+            } catch (Exception ex) {
+                why = ex.getMessage();
+            }
+            final byte[] got = data;
+            final String failed = why;
+            app.runOnUiThread(() -> {
+                if (got == null) {
+                    app.setNow("Could not open " + name + " (" + (failed == null ? "it is gone from " + where : failed) + ")");
+                    return;
+                }
+                show(app, name, got);
+            });
+        }, "pulsekit-log-preview").start();
+    }
+
+    static void show(MainActivity app, String name, byte[] data) {
+        java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+        one.add(new JavaRun.FileOut(name, data));
+        JavaRun.Result r = new JavaRun.Result("", one, 0);
+        int kind = MediaDir.kind(name);
+        if (kind == MediaDir.PICTURE) {
+            PictureOffer.titleNext = "Image preview";
+            if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
+            PictureOffer.titleNext = null;
+        } else if (kind == MediaDir.VIDEO) {
+            PictureOffer.titleNext = "Video preview";
+            if (!VideoOffer.offer(app, r)) app.setNow("No preview for " + name);
+            PictureOffer.titleNext = null;
+        } else {
+            TextView t = app.text(new String(data, java.nio.charset.StandardCharsets.UTF_8), 13, false);
+            t.setTag("logs-text-preview");
+            t.setTextIsSelectable(true);
+            t.setPadding(app.dp(16), app.dp(8), app.dp(16), app.dp(8));
+            ScrollView s = new ScrollView(app);
+            s.addView(t);
+            new AlertDialog.Builder(app).setTitle("Text preview: " + name).setView(s).setPositiveButton("Close", null).show();
+        }
+    }
+
     /** One entry: its text (selectable), Copy, Export, Close; Delete above the text. */
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
         final String text = Logs.text(e);
-        TextView body = app.text(text, 11, false);
+        // Batches: the hidden lines (where its files are) left out, and the files' names open their previews.
+        final boolean batch = BatchLog.TYPE.equals(e.type);
+        final String shown = batch ? BatchLog.shown(text) : text;
+        TextView body = app.text(shown, 11, false);
         body.setTag("logs-text");
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
-        body.setTextIsSelectable(true);
+        java.util.Map<String, String> files = batch ? BatchLog.files(text) : java.util.Collections.<String, String>emptyMap();
+        if (!files.isEmpty()) {
+            android.text.SpannableString s = new android.text.SpannableString(shown);
+            for (final java.util.Map.Entry<String, String> f : files.entrySet()) {
+                for (int at = BatchLog.nameAt(shown, f.getKey(), 0); at >= 0; at = BatchLog.nameAt(shown, f.getKey(), at + f.getKey().length())) {
+                    s.setSpan(new android.text.style.ClickableSpan() {
+                        @Override
+                        public void onClick(android.view.View v) {
+                            preview(app, f.getKey(), f.getValue());
+                        }
+                    }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            body.setText(s);
+            body.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        } else body.setTextIsSelectable(true);
         body.setPadding(app.dp(14), app.dp(8), app.dp(14), app.dp(8));
         LinearLayout col = app.col();
         // A dialog has three buttons: Copy, Export and Close; Delete sits above the text.
@@ -132,10 +217,10 @@ final class LogsScreen {
         entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(scroll)
             .setPositiveButton("Copy", (d, w) -> {
                 android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", text));
-                app.setNow("Copied the log entry (" + text.length() + " characters)");
+                clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", shown));
+                app.setNow("Copied the log entry (" + shown.length() + " characters)");
             })
-            .setNeutralButton("Export", (d, w) -> SaveText.save(app, Logs.exportName(e.type), text))
+            .setNeutralButton("Export", (d, w) -> SaveText.save(app, Logs.exportName(e.type), shown))
             .setNegativeButton("Close", null)
             .create();
         entry.show();

@@ -1403,7 +1403,7 @@ final class PyJav {
         if (back != null) opts.add(READY_BACK);
         opts.add("Close");
         Object[] options = opts.toArray();
-        int ans = pictureAnswer != null ? pictureAnswer.intValue() : JOptionPane.showOptionDialog(app, scroll, pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready",
+        int ans = pictureAnswer != null ? pictureAnswer.intValue() : JOptionPane.showOptionDialog(app, scroll, takeTitle(pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready"),
             JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
         lastPictureOptions = opts;
         Object picked = ans >= 0 && ans < options.length ? options[ans] : "Close";
@@ -4224,6 +4224,15 @@ final class PyJav {
      * decoder) with the same controls as on the phone: Play/Pause, Stop, Mute and a volume slider.
      * Open uses the system player; Close leaves it saved.
      */
+    /** The next ready dialog's title instead of "Picture ready" / "Video ready" (the batch log's previews), once. */
+    static String titleNext;
+
+    static String takeTitle(String usual) {
+        String t = titleNext;
+        titleNext = null;
+        return t != null ? t : usual;
+    }
+
     /** Video ready's Upscale: SogniVideoUpscale with the clip as its input. */
     static final String VIDEO_UPSCALE = "Upscale";
 
@@ -4247,7 +4256,7 @@ final class PyJav {
             Object[] options = videoItems.toArray();
             ans = JOptionPane.showOptionDialog(app, video.getName() + " (" + (video.length() / 1024) + " KB) is saved in " + video.getParent() + "." + more
                 + (vlc ? "\n\nPlay plays it here; a right click on the picture pauses it and has Extract frame."
-                    : "\n\nPlay opens it in the browser with Play/Pause, Stop, Mute and volume."), "Video ready",
+                    : "\n\nPlay opens it in the browser with Play/Pause, Stop, Mute and volume."), takeTitle("Video ready"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
             String it = ans < 0 ? "Close" : videoItems.get(ans);
             if (it.equals(BatchQueue.STOP_RUN)) {

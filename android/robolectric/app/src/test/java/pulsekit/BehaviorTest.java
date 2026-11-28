@@ -16872,6 +16872,59 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** The Batches log: "Batch nn ddmmyyyy hh:mm:ss" first; a tap on a picture's name opens Image preview, on a text's Text preview. */
+  @Test
+  public void s280_batch_log_previews() throws Exception {
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "batch-files");
+    dir.mkdirs();
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(40, 30, android.graphics.Bitmap.Config.ARGB_8888);
+    File pic = new File(dir, "Testi_5.png");
+    java.io.FileOutputStream fos = new java.io.FileOutputStream(pic);
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fos);
+    fos.close();
+    File txt = new File(dir, "photo12.txt");
+    java.nio.file.Files.write(txt.toPath(), "A woman in a red coat.".getBytes("UTF-8"));
+    BatchLog.Entry e = BatchLog.begin("SogniPadd: test", java.util.Arrays.asList("photo12.txt --> Testi_5.png"), null);
+    e.file("photo12.txt", txt.getAbsolutePath());
+    e.file("Testi_5.png", pic.getAbsolutePath());
+    e.run(0, BatchLog.DONE, null);
+    Logs.Entry le = Logs.entries(BatchLog.TYPE).get(0);
+    String raw = Logs.text(le);
+    out.append("first line: ").append(BatchLog.shown(raw).split("\n\n", 2)[1].split("\n")[0].replaceAll("\\d{8} \\d\\d:\\d\\d:\\d\\d", "<when>")).append(" | title ").append(le.title.replaceAll("\\d+", "N")).append('\n');
+    LogsScreen.open(app, le, () -> {});
+    idle();
+    TextView body = (TextView) ((AlertDialog) ShadowDialog.getLatestDialog()).getWindow().getDecorView().findViewWithTag("logs-text");
+    android.text.Spanned sp = (android.text.Spanned) body.getText();
+    android.text.style.ClickableSpan[] links = sp.getSpans(0, sp.length(), android.text.style.ClickableSpan.class);
+    out.append("links: ").append(links.length).append(" | hidden lines shown ").append(body.getText().toString().contains(BatchLog.FILE_MARK)).append('\n');
+    String titles = "";
+    for (android.text.style.ClickableSpan l : links) {
+      String word = sp.subSequence(sp.getSpanStart(l), sp.getSpanEnd(l)).toString();
+      l.onClick(body);
+      for (int i = 0; i < 100 && !word.equals(LogsScreen.previewed); i++) idle();
+      android.app.Dialog d = null;
+      for (int i = 0; i < 100; i++) {
+        Thread.sleep(20);
+        ShadowLooper.idleMainLooper();
+        d = ShadowDialog.getLatestDialog();
+        CharSequence t = d == null ? null : org.robolectric.Shadows.shadowOf((AlertDialog) d).getTitle();
+        if (t != null && (t.toString().startsWith("Image preview") || t.toString().startsWith("Text preview"))) break;
+      }
+      titles += word + ": " + org.robolectric.Shadows.shadowOf((AlertDialog) d).getTitle() + "; ";
+      d.dismiss();
+      idle();
+    }
+    out.append("previews: ").append(titles.trim()).append('\n');
+    for (AlertDialog dl : new AlertDialog[] {LogsScreen.entry}) if (dl != null && dl.isShowing()) dl.dismiss();
+    idle();
+    String t = out.toString();
+    write("s280_batch_log_previews", t);
+    boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
+    ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
+    if (!ok) throw new AssertionError(t);
+  }
+
   @Test
   public void s277_stop_run_batch_folder() throws Exception {
     StringBuilder out = new StringBuilder();
