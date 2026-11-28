@@ -235,6 +235,9 @@ public final class ChatFolder {
 
   /** The folder run going on: its batch log entry, the folder's key (Skip already processed) and its log's length seen. */
   static volatile BatchLog.Entry runLog;
+  /** Each answer a folder run wrote (its file's name) -> the file it was asked about; and that folder (the batch log's trace). */
+  public static final java.util.Map<String, String> SOURCE_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
+  public static volatile String lastSource;
   static volatile String runKey;
   static int runSeen = -1;
 
@@ -251,6 +254,9 @@ public final class ChatFolder {
     about.add("Input folder: " + (key(argv) != null ? MediaDir.label(key(argv)) : dir));
     if (argv.contains("--skip_done")) about.add("Skip already processed: on (each file answered is kept as it is answered)");
     runKey = key(argv);
+    // (A picked folder's address as people read it; a path as it is.)
+    String k = key(argv);
+    lastSource = k != null && k.startsWith("content:") ? MediaDir.label(k) : k != null ? k : dir;
     runLog = BatchLog.begin("SogniChat: input folder " + (dir == null ? "" : new File(dir).getName()) + " (" + names.size() + " files)", names, about);
   }
 
@@ -259,6 +265,7 @@ public final class ChatFolder {
     BatchLog.Entry e = runLog;
     if (e == null || log == null || log.length() == runSeen) return;
     runSeen = log.length();
+    sources(log);
     List<String> done = answered(log);
     for (String n : done) {
       int i = e.indexOf(n);
@@ -269,6 +276,20 @@ public final class ChatFolder {
     if (i >= 0 && BatchLog.WAITING.equals(e.states.get(i))) e.run(i, BatchLog.RUNNING, null);
     // Kept as they come: a run Android closes goes on from here with Skip already processed.
     if (runKey != null) markDone(runKey, done);
+  }
+
+  /** The answers the log says each file got ("=== File k of n: photo12.jpg ===" then "Wrote photo12.txt") into SOURCE_OF. */
+  static void sources(String log) {
+    String cur = null;
+    for (String line : log.split("\n")) {
+      String t = line.trim();
+      java.util.regex.Matcher m = FILE_HEAD.matcher(t);
+      if (m.matches()) cur = m.group(1);
+      else if (cur != null && t.startsWith("Wrote ")) {
+        String w = t.substring(6).replaceAll("\\s*\\(.*\\)$", "").trim();
+        if (w.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) SOURCE_OF.put(w, cur);
+      }
+    }
   }
 
   /** The run is over: its files left marked failed (asked, no answer) or not run, and the state. */

@@ -23,6 +23,8 @@ public final class BatchLog {
   public static final class Entry {
     File file;
     String title;
+    /** The first line: where the files come from and go ("Folders: source ... | answers ... | pictures ..."), or null. */
+    String folders;
     String state = RUNNING;
     final long started = System.currentTimeMillis();
     final List<String> about = new ArrayList<String>();
@@ -38,6 +40,7 @@ public final class BatchLog {
         else waiting++;
       }
       StringBuilder sb = new StringBuilder();
+      if (this.folders != null) sb.append(this.folders).append('\n');
       sb.append("State: ").append(this.state).append('\n');
       sb.append("Started: ").append(Logs.time(this.started)).append('\n');
       sb.append("Runs: ").append(this.labels.size()).append(" (").append(done).append(" done, ").append(failed).append(" failed, ")
@@ -70,7 +73,9 @@ public final class BatchLog {
       try {
         String old = new String(java.nio.file.Files.readAllBytes(this.file.toPath()), StandardCharsets.UTF_8);
         int head = old.indexOf("\n\n");
-        java.nio.file.Files.write(this.file.toPath(), ((head < 0 ? "Type: " + TYPE + "\nTitle: " + this.title : old.substring(0, head)) + "\n\n" + body + "\n").getBytes(StandardCharsets.UTF_8));
+        // (Its title as it is now: Auto render's is known once its answers are.)
+        String top = head < 0 ? "Type: " + TYPE + "\nTitle: " + this.title : old.substring(0, head).replaceFirst("(?m)^Title: .*$", java.util.regex.Matcher.quoteReplacement("Title: " + Logs.oneLine(this.title)));
+        java.nio.file.Files.write(this.file.toPath(), (top + "\n\n" + body + "\n").getBytes(StandardCharsets.UTF_8));
       } catch (Exception ex) {
         // a new entry instead
         this.file = Logs.put(TYPE, this.title, body);
@@ -98,6 +103,19 @@ public final class BatchLog {
       this.write();
     }
 
+    /** Run `i`'s label changed (the trace once its pictures are known), written at once. */
+    public synchronized void label(int i, String label) {
+      if (i < 0 || i >= this.labels.size() || label == null) return;
+      this.labels.set(i, label);
+      this.write();
+    }
+
+    /** The first line (the folders), written at once. */
+    public synchronized void folders(String line) {
+      this.folders = line;
+      this.write();
+    }
+
     /** Index of the run labelled `label`, or -1. */
     public synchronized int indexOf(String label) {
       return this.labels.indexOf(label);
@@ -119,8 +137,54 @@ public final class BatchLog {
     return e;
   }
 
-  /** A BatchQueue's entry (its program, where its runs come from, the runs' labels). */
+  /** The trace arrow: source picture --> answer --> picture made. */
+  public static final String ARROW = " --> ";
+
+  /** A BatchQueue's entry (its program, where its runs come from, the runs' labels; Auto render: each answer's source picture first). */
   public static Entry begin(BatchQueue q) {
+    Entry e = beginPlain(q);
+    // Auto render of SogniChat's answers: each run "source picture --> answer", the folders first.
+    boolean traced = false;
+    for (int i = 0; i < e.labels.size(); i++) {
+      String answer = i < q.labels.size() ? q.labels.get(i) : null;
+      String t = trace(answer, null);
+      if (t != null) {
+        e.labels.set(i, t);
+        traced = true;
+      }
+    }
+    if (traced) {
+      e.title = SogniSections.app(q.program) + ": Auto render of SogniChat's answers (" + q.runs.size() + (q.runs.size() == 1 ? " run)" : " runs)");
+      String answers = null;
+      for (String l : q.labels) if (answers == null && AnswerNames.WHERE.get(l) != null) answers = folderOf(AnswerNames.WHERE.get(l));
+      e.folders = "Folders: source " + (ChatFolder.lastSource == null ? "?" : ChatFolder.lastSource) + " | answers " + (answers == null ? "?" : answers) + " | pictures " + (q.outFolder != null ? q.outFolder : "(not made yet)");
+      e.write();
+    }
+    return e;
+  }
+
+  /** "photo12.jpg --> photo12 - Testi_5.txt" (and " --> Testi_5.png" with `made`) for an answer Auto render renders, or null when it is not one. */
+  public static String trace(String answer, List<String> made) {
+    if (answer == null) return null;
+    String where = AnswerNames.WHERE.get(answer);
+    String source = ChatFolder.SOURCE_OF.get(answer);
+    if (where == null && source == null) return null;
+    String saved = where == null ? answer : AnswerNames.nameIn(where);
+    List<String> pics = AnswerNames.made(made);
+    String renamed = AnswerNames.nameWith(saved, pics);
+    StringBuilder sb = new StringBuilder(source == null ? "?" : source).append(ARROW).append(renamed != null ? renamed : saved);
+    if (!pics.isEmpty()) sb.append(ARROW).append(String.join(", ", pics));
+    return sb.toString();
+  }
+
+  /** The folder part of a saved file's place ("Download/Batches" of "Download/Batches/a.png"), or "Download". */
+  public static String folderOf(String where) {
+    if (where == null) return null;
+    int slash = Math.max(where.lastIndexOf('/'), where.lastIndexOf('\\'));
+    return slash > 0 ? where.substring(0, slash) : "Download";
+  }
+
+  static Entry beginPlain(BatchQueue q) {
     String app = SogniSections.app(q.program);
     String kind = q.chained ? "chain" : q.byFiles() ? "input folder" + (q.folder != null ? " " + q.folder : "") : q.bySections() ? "sections" : "batch";
     List<String> labels = new ArrayList<String>();
@@ -138,8 +202,8 @@ public final class BatchLog {
     int n = 0;
     for (Logs.Entry e : Logs.entries(TYPE)) {
       String t = Logs.text(e);
-      if (!t.contains("\n\nState: " + RUNNING + "\n")) continue;
-      String now = t.replace("\n\nState: " + RUNNING + "\n", "\n\nState: interrupted (Pulsekit was closed while it ran; a kept batch is offered to go on, a folder's answered files are left out with Skip already processed)\n")
+      if (!t.contains("State: " + RUNNING + "\n")) continue;
+      String now = t.replace("State: " + RUNNING + "\n", "State: interrupted (Pulsekit was closed while it ran; a kept batch is offered to go on, a folder's answered files are left out with Skip already processed)\n")
           .replaceAll("(?m)^(\\s*\\d+  )running ", "$1stopped ").replaceAll("(?m)^(Runs: .*), (\\d+) running, ", "$1, $2 stopped, ");
       try {
         java.nio.file.Files.write(e.file.toPath(), now.getBytes(StandardCharsets.UTF_8));

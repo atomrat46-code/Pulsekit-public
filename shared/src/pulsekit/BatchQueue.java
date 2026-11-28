@@ -254,7 +254,14 @@ public final class BatchQueue {
       boolean good = status != null && status.startsWith("Succeeded");
       StringBuilder names = new StringBuilder();
       if (files != null) for (int i = 0; i < files.size(); i++) names.append(i == 0 ? "" : ", ").append(new File(files.get(i)).getName());
-      this.log.run(this.next - 1, good ? BatchLog.DONE : BatchLog.FAILED, good ? names.toString() : status == null ? "no verdict" : status);
+      // Auto render: the run's line "source picture --> answer --> pictures made" (the answer as it is renamed), the pictures' folder on the first line.
+      String trace = good && this.next <= this.labels.size() ? BatchLog.trace(this.labels.get(this.next - 1), files) : null;
+      if (trace != null) {
+        this.log.label(this.next - 1, trace);
+        if (this.log.folders != null && this.log.folders.endsWith("(not made yet)") && files != null && !files.isEmpty())
+          this.log.folders(this.log.folders.replace("(not made yet)", BatchLog.folderOf(files.get(0))));
+      }
+      this.log.run(this.next - 1, good ? BatchLog.DONE : BatchLog.FAILED, good ? (trace != null ? "" : names.toString()) : status == null ? "no verdict" : status);
     }
     if (this.bySections() && this.said.size() < this.next) {
       StringBuilder sb = new StringBuilder(this.labels.get(this.next - 1)).append(": ");
