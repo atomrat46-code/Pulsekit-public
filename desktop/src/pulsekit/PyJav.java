@@ -1313,6 +1313,8 @@ final class PyJav {
                     }
                     // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
                     if (result.code == 0 && !batch.joining && !batch.chained && Chain.target(name, this.loadParams(name)) != null) batch.chainItems.addAll(chainItems(savedPictures, argv));
+                    // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
+                    if (result.code == 0 && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) this.renameAnswer(batch.labels.get(batch.next - 1), paths);
                     batch.done(verdict, paths);
                     this.batchNext(batch);
                 } else if (BatchQueue.start(name, argv, verdict, result.log) != null) {
@@ -3278,6 +3280,20 @@ final class PyJav {
      * last for it, saved into --output_dir (% codes filled in, made when missing) with the chat's name, else
      * beside the chats as <name>-trimmed.txt; the run's log says where.
      */
+    /** The saved answer `answer` renamed with the pictures an Auto render run made from it ("photo12 - Testi_5.txt"). */
+    void renameAnswer(String answer, java.util.List<String> files) {
+        String where = answer == null ? null : AnswerNames.WHERE.get(answer);
+        if (where == null) return;
+        File f = new File(where);
+        String next = AnswerNames.nameWith(f.getName(), AnswerNames.made(files));
+        if (next == null || !f.isFile()) return;
+        File to = new File(f.getParentFile(), next);
+        if (!to.exists() && f.renameTo(to)) {
+            AnswerNames.WHERE.put(answer, to.getAbsolutePath());
+            if (app.pyLog != null) app.pyLog.append("\nAnswer renamed: " + next);
+        } else if (app.pyLog != null) app.pyLog.append("\nCould not rename the answer " + f.getName() + " with its pictures");
+    }
+
     void saveAnswers(String program, java.util.List<String> argv, java.util.List<PythonRun.FileOut> files) {
         java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
         for (PythonRun.FileOut f : files) all.add(new JavaRun.FileOut(f.name, f.bytes));
@@ -3326,6 +3342,8 @@ final class PyJav {
             try {
                 Files.write(to.toPath(), TextReady.result(TextReady.text(f.bytes), set).getBytes(StandardCharsets.UTF_8));
                 n++;
+                // Kept for Auto render: the answer renamed with the pictures made from it.
+                AnswerNames.saved(f.name, to.getAbsolutePath());
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());
             }

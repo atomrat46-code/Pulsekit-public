@@ -2202,7 +2202,10 @@ final class PyJav {
             }
             // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
             if (ok && !batch.joining && !batch.chained && pulsekit.Chain.target(program, PyJavParams.load(app, program)) != null) batch.chainItems.addAll(this.pkChainItems(made, argv));
-            batch.done(status, this.pkBatchCopies(made));
+            java.util.List<String> copies = this.pkBatchCopies(made);
+            // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
+            if (ok && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) TextOffer.renameWithPictures(app, batch.labels.get(batch.next - 1), copies, this::pkAddLogLine);
+            batch.done(status, copies);
             // No connection to Sogni (the phone offline, its name not found): the batch pauses, kept from this run on.
             if (!ok && !batch.joining && pulsekit.BatchSave.offline(status + "\n" + (madeLog == null ? "" : madeLog))) {
                 pulsekit.BatchSave.save(app.getFilesDir(), batch, Math.max(0, batch.next - 1));

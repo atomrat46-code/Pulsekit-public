@@ -104,6 +104,8 @@ final class TextOffer {
             }
             String got = ArtJava.publish(app, ChatFolder.cutName(f.name, given != null || named, group), text.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
             if (got == null) continue;
+            // Kept for Auto render: the answer renamed with the pictures made from it.
+            AnswerNames.saved(f.name, got);
             n++;
             where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
         }
@@ -120,6 +122,41 @@ final class TextOffer {
         said = line;
         if (log != null) log.accept(line);
         return n;
+    }
+
+    /**
+     * An Auto render run made `files` from the answer `answer`: the saved answer renamed with their names
+     * ("photo12 - Testi_5.txt"), off the screen's thread; `log` gets a line saying so.
+     */
+    static void renameWithPictures(final MainActivity app, final String answer, java.util.List<String> files, final java.util.function.Consumer<String> log) {
+        final String where = answer == null ? null : AnswerNames.WHERE.get(answer);
+        final java.util.List<String> pics = AnswerNames.made(files);
+        if (where == null || pics.isEmpty()) return;
+        new Thread(() -> {
+            String current = AnswerNames.nameIn(where);
+            String next = AnswerNames.nameWith(current, pics);
+            if (next == null) return;
+            try {
+                String saved = ArtJava.SAVED.get(where);
+                android.net.Uri uri = saved != null && saved.startsWith("content:") ? android.net.Uri.parse(saved) : DownloadsScreen.uriFor(app, where);
+                if (uri != null && android.provider.DocumentsContract.isDocumentUri(app, uri)) {
+                    android.net.Uri done = android.provider.DocumentsContract.renameDocument(app.getContentResolver(), uri, next);
+                    if (done != null) ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, done.toString());
+                } else if (uri != null) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, next);
+                    if (app.getContentResolver().update(uri, v, null, null) < 1) throw new java.io.IOException("Download did not rename it");
+                    ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, uri.toString());
+                } else {
+                    java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
+                    if (!f.renameTo(new java.io.File(f.getParentFile(), next))) throw new java.io.IOException("could not rename it");
+                }
+                AnswerNames.WHERE.put(answer, where.substring(0, where.length() - current.length()) + next);
+                if (log != null) app.runOnUiThread(() -> log.accept("Answer renamed: " + next));
+            } catch (Exception ex) {
+                if (log != null) app.runOnUiThread(() -> log.accept("Could not rename the answer " + current + " with its pictures: " + ex.getMessage()));
+            }
+        }, "pulsekit-answer-name").start();
     }
 
     static void show(final MainActivity app, final String program, String name, final String whole) {
