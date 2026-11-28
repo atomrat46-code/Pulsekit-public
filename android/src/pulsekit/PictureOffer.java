@@ -172,7 +172,19 @@ final class PictureOffer {
         next.setEnabled(nav[1] != null);
         if (nav[0] == null) prev.setAlpha(0.4f);
         if (nav[1] == null) next.setAlpha(0.4f);
-        for (TextView b : new TextView[] {prev, next}) {
+        // Text: the answer it was made from (its run line in the batch log).
+        TextView text = app.pill("Text", false, v -> {
+            if (self[0] != null) self[0].dismiss();
+            nav[2].run();
+        });
+        text.setTag("preview:text");
+        java.util.List<TextView> shown = new java.util.ArrayList<TextView>();
+        if (nav[0] != null || nav[1] != null) {
+            shown.add(prev);
+            shown.add(next);
+        }
+        if (nav.length > 2 && nav[2] != null) shown.add(text);
+        for (TextView b : shown) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(app.dp(3), 0, app.dp(3), 0);
             row.addView(b, lp);

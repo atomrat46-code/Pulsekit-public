@@ -16924,15 +16924,20 @@ public class BehaviorTest {
     two.put("photo12.txt", txt.getAbsolutePath());
     two.put("Testi_6.png", pic2.getAbsolutePath());
     LogsScreen.media = LogsScreen.mediaOf(two);
+    LogsScreen.entryFiles = two;
+    LogsScreen.mates = LogsScreen.matesOf("1  done  photo12.txt --> Testi_5.png\n2  done  x --> Testi_6.png\n", two);
     LogsScreen.preview(app, "Testi_5.png", pic.getAbsolutePath());
-    android.view.View nextBtn = null;
+    android.view.View nextBtn = null, textBtn = null;
     for (int i = 0; i < 100 && nextBtn == null; i++) {
       Thread.sleep(20);
       ShadowLooper.idleMainLooper();
       android.app.Dialog d = ShadowDialog.getLatestDialog();
-      if (d != null && d.isShowing()) nextBtn = d.getWindow().getDecorView().findViewWithTag("preview:next");
+      if (d != null && d.isShowing()) {
+        nextBtn = d.getWindow().getDecorView().findViewWithTag("preview:next");
+        textBtn = d.getWindow().getDecorView().findViewWithTag("preview:text");
+      }
     }
-    out.append("next button: ").append(nextBtn != null).append('\n');
+    out.append("next button: ").append(nextBtn != null).append(" | text button ").append(textBtn != null).append('\n');
     if (nextBtn != null) nextBtn.performClick();
     for (int i = 0; i < 100 && !"Testi_6.png".equals(LogsScreen.previewed); i++) idle();
     out.append("after next: ").append(LogsScreen.previewed).append('\n');
@@ -16944,6 +16949,7 @@ public class BehaviorTest {
     LogsScreen.show(app, "photo12.txt", "A woman.".getBytes("UTF-8"));
     idle();
     android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("picture button: ").append(tv.findViewWithTag("text-preview:picture") != null).append('\n');
     out.append("text buttons: ").append(tv.findViewWithTag("text-preview:copy") != null).append(' ').append(tv.findViewWithTag("text-preview:send") != null).append(' ').append(tv.findViewWithTag("text-preview:group") != null).append('\n');
     LogsScreen.textPreview.dismiss();
     BatchLog.begin("SogniPadd: second", java.util.Arrays.asList("x"), null);
@@ -16958,7 +16964,7 @@ public class BehaviorTest {
     String t = out.toString();
     write("s280_batch_log_previews", t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
-    ok &= t.contains("next button: true") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
+    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
     ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }

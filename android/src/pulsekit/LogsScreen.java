@@ -119,13 +119,49 @@ final class LogsScreen {
         return out;
     }
 
-    /** Previous and Next for the preview of `name` among the entry's pictures and videos (null at the ends). */
+    /** The entry's files (name, where), and each file's mates: the files named on the same run line (its answer, its pictures). */
+    static java.util.Map<String, String> entryFiles = new java.util.HashMap<String, String>();
+    static java.util.Map<String, java.util.List<String>> mates = new java.util.HashMap<String, java.util.List<String>>();
+
+    static java.util.Map<String, java.util.List<String>> matesOf(String shown, java.util.Map<String, String> files) {
+        java.util.Map<String, java.util.List<String>> out = new java.util.HashMap<String, java.util.List<String>>();
+        for (String line : shown.split("\n")) {
+            java.util.List<String> on = new java.util.ArrayList<String>();
+            for (String n : files.keySet()) if (BatchLog.nameAt(line, n, 0) >= 0) on.add(n);
+            // In the line's order (source --> answer --> pictures).
+            final String l = line;
+            java.util.Collections.sort(on, (x, y) -> Integer.compare(BatchLog.nameAt(l, x, 0), BatchLog.nameAt(l, y, 0)));
+            for (String n : on) {
+                java.util.List<String> m = out.get(n);
+                if (m == null) out.put(n, m = new java.util.ArrayList<String>());
+                for (String o : on) if (!o.equals(n) && !m.contains(o)) m.add(o);
+            }
+        }
+        return out;
+    }
+
+    /** The first mate of `name` of this kind (a text: MediaDir.TEXT or not a picture/video; else pictures and videos), after it on its line when there is one. */
+    static String mate(String name, boolean text) {
+        java.util.List<String> m = mates.get(name);
+        if (m == null) return null;
+        for (String o : m) {
+            int k = MediaDir.kind(o);
+            boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
+            if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) return o;
+        }
+        return null;
+    }
+
+    /** Previous and Next for the preview of `name` among the entry's pictures and videos (null at the ends), and Text: its answer. */
     static Runnable[] nav(final MainActivity app, String name) {
         int at = -1;
         for (int i = 0; i < media.size(); i++) if (media.get(i)[0].equals(name)) at = i;
-        if (at < 0 || media.size() < 2) return null;
-        final String[] prev = at > 0 ? media.get(at - 1) : null, next = at + 1 < media.size() ? media.get(at + 1) : null;
-        return new Runnable[] {prev == null ? null : () -> preview(app, prev[0], prev[1]), next == null ? null : () -> preview(app, next[0], next[1])};
+        final String[] prev = at > 0 ? media.get(at - 1) : null, next = at >= 0 && at + 1 < media.size() ? media.get(at + 1) : null;
+        final String text = mate(name, true);
+        final String textAt = text == null ? null : entryFiles.get(text);
+        if (prev == null && next == null && textAt == null) return null;
+        return new Runnable[] {prev == null ? null : () -> preview(app, prev[0], prev[1]), next == null ? null : () -> preview(app, next[0], next[1]),
+            textAt == null ? null : () -> preview(app, text, textAt)};
     }
 
     /**
@@ -211,7 +247,17 @@ final class LogsScreen {
             send.setTag("text-preview:send");
             TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, content));
             group.setTag("text-preview:group");
-            for (TextView b : new TextView[] {copy, send, group}) {
+            // Picture (or Video): the preview of what was made from this text (on its run line in the batch log).
+            final String pic = mate(name, false);
+            final String picAt = pic == null ? null : entryFiles.get(pic);
+            TextView picture = app.outline(pic != null && MediaDir.kind(pic) == MediaDir.VIDEO ? "Video" : "Picture", false, v -> {
+                if (textPreview != null) textPreview.dismiss();
+                preview(app, pic, picAt);
+            });
+            picture.setTag("text-preview:picture");
+            java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
+            if (picAt != null) buttons.add(0, picture);
+            for (TextView b : buttons) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
                 row.addView(b, lp);
@@ -244,6 +290,8 @@ final class LogsScreen {
                         @Override
                         public void onClick(android.view.View v) {
                             media = mediaOf(files);
+                            entryFiles = files;
+                            mates = matesOf(shown, files);
                             preview(app, f.getKey(), f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
