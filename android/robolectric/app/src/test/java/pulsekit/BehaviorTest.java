@@ -16916,11 +16916,49 @@ public class BehaviorTest {
       idle();
     }
     out.append("previews: ").append(titles.trim()).append('\n');
+    // Two pictures: Next on the first one's Image preview opens the second; Text preview's buttons; the entry's Previous and Next.
+    File pic2 = new File(dir, "Testi_6.png");
+    java.nio.file.Files.copy(pic.toPath(), pic2.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    java.util.Map<String, String> two = new java.util.LinkedHashMap<String, String>();
+    two.put("Testi_5.png", pic.getAbsolutePath());
+    two.put("photo12.txt", txt.getAbsolutePath());
+    two.put("Testi_6.png", pic2.getAbsolutePath());
+    LogsScreen.media = LogsScreen.mediaOf(two);
+    LogsScreen.preview(app, "Testi_5.png", pic.getAbsolutePath());
+    android.view.View nextBtn = null;
+    for (int i = 0; i < 100 && nextBtn == null; i++) {
+      Thread.sleep(20);
+      ShadowLooper.idleMainLooper();
+      android.app.Dialog d = ShadowDialog.getLatestDialog();
+      if (d != null && d.isShowing()) nextBtn = d.getWindow().getDecorView().findViewWithTag("preview:next");
+    }
+    out.append("next button: ").append(nextBtn != null).append('\n');
+    if (nextBtn != null) nextBtn.performClick();
+    for (int i = 0; i < 100 && !"Testi_6.png".equals(LogsScreen.previewed); i++) idle();
+    out.append("after next: ").append(LogsScreen.previewed).append('\n');
+    for (int i = 0; i < 50; i++) {
+      Thread.sleep(20);
+      ShadowLooper.idleMainLooper();
+    }
+    if (ShadowDialog.getLatestDialog() != null) ShadowDialog.getLatestDialog().dismiss();
+    LogsScreen.show(app, "photo12.txt", "A woman.".getBytes("UTF-8"));
+    idle();
+    android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("text buttons: ").append(tv.findViewWithTag("text-preview:copy") != null).append(' ').append(tv.findViewWithTag("text-preview:send") != null).append(' ').append(tv.findViewWithTag("text-preview:group") != null).append('\n');
+    LogsScreen.textPreview.dismiss();
+    BatchLog.begin("SogniPadd: second", java.util.Arrays.asList("x"), null);
+    java.util.List<Logs.Entry> all = Logs.entries(BatchLog.TYPE);
+    LogsScreen.open(app, all.get(1), () -> {});
+    idle();
+    LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-next").performClick();
+    idle();
+    out.append("entry next: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.entry).getTitle().toString().replaceAll("\\d+", "N")).append('\n');
     for (AlertDialog dl : new AlertDialog[] {LogsScreen.entry}) if (dl != null && dl.isShowing()) dl.dismiss();
     idle();
     String t = out.toString();
     write("s280_batch_log_previews", t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
+    ok &= t.contains("next button: true") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
     ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }

@@ -107,6 +107,26 @@ final class LogsScreen {
 
     /** The preview last opened from a batch log (the tests): its name. */
     static String previewed;
+    /** The entry's pictures and videos, in its order (name, where): Previous and Next of their previews. */
+    static java.util.List<String[]> media = new java.util.ArrayList<String[]>();
+
+    static java.util.List<String[]> mediaOf(java.util.Map<String, String> files) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        for (java.util.Map.Entry<String, String> f : files.entrySet()) {
+            int k = MediaDir.kind(f.getKey());
+            if (k == MediaDir.PICTURE || k == MediaDir.VIDEO) out.add(new String[] {f.getKey(), f.getValue()});
+        }
+        return out;
+    }
+
+    /** Previous and Next for the preview of `name` among the entry's pictures and videos (null at the ends). */
+    static Runnable[] nav(final MainActivity app, String name) {
+        int at = -1;
+        for (int i = 0; i < media.size(); i++) if (media.get(i)[0].equals(name)) at = i;
+        if (at < 0 || media.size() < 2) return null;
+        final String[] prev = at > 0 ? media.get(at - 1) : null, next = at + 1 < media.size() ? media.get(at + 1) : null;
+        return new Runnable[] {prev == null ? null : () -> preview(app, prev[0], prev[1]), next == null ? null : () -> preview(app, next[0], next[1])};
+    }
 
     /**
      * A file a batch log names: its preview (Image preview, Video preview, Text preview), read where it is
@@ -148,27 +168,61 @@ final class LogsScreen {
         }, "pulsekit-log-preview").start();
     }
 
-    static void show(MainActivity app, String name, byte[] data) {
+    /** The Text preview shown last. */
+    static AlertDialog textPreview;
+
+    static void show(final MainActivity app, final String name, byte[] data) {
         java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
         one.add(new JavaRun.FileOut(name, data));
         JavaRun.Result r = new JavaRun.Result("", one, 0);
         int kind = MediaDir.kind(name);
         if (kind == MediaDir.PICTURE) {
             PictureOffer.titleNext = "Image preview";
+            PictureOffer.navNext = nav(app, name);
             if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
+            PictureOffer.navNext = null;
         } else if (kind == MediaDir.VIDEO) {
             PictureOffer.titleNext = "Video preview";
+            PictureOffer.navNext = nav(app, name);
             if (!VideoOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
+            PictureOffer.navNext = null;
         } else {
-            TextView t = app.text(new String(data, java.nio.charset.StandardCharsets.UTF_8), 13, false);
+            final String content = new String(data, java.nio.charset.StandardCharsets.UTF_8);
+            TextView t = app.text(content, 13, false);
             t.setTag("logs-text-preview");
             t.setTextIsSelectable(true);
             t.setPadding(app.dp(16), app.dp(8), app.dp(16), app.dp(8));
+            // Copy, Send to a program (as its prompt), Send to a program's group (as a section): above the text.
+            LinearLayout col = app.col();
+            LinearLayout row = app.row();
+            row.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
+            TextView copy = app.outline("Copy", false, v -> {
+                android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                clips.setPrimaryClip(android.content.ClipData.newPlainText(name, content));
+                app.setNow("Copied " + name + " (" + content.length() + " characters)");
+            });
+            copy.setTag("text-preview:copy");
+            TextView send = app.outline("Send to program", false, v -> {
+                if (textPreview != null) textPreview.dismiss();
+                TextOffer.send(app, content);
+            });
+            send.setTag("text-preview:send");
+            TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, content));
+            group.setTag("text-preview:group");
+            for (TextView b : new TextView[] {copy, send, group}) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.rightMargin = app.dp(6);
+                row.addView(b, lp);
+            }
+            android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(app);
+            rowScroll.addView(row);
+            col.addView(rowScroll);
+            col.addView(t);
             ScrollView s = new ScrollView(app);
-            s.addView(t);
-            new AlertDialog.Builder(app).setTitle("Text preview: " + name).setView(s).setPositiveButton("Close", null).show();
+            s.addView(col);
+            textPreview = new AlertDialog.Builder(app).setTitle("Text preview: " + name).setView(s).setPositiveButton("Close", null).show();
         }
     }
 
@@ -189,6 +243,7 @@ final class LogsScreen {
                     s.setSpan(new android.text.style.ClickableSpan() {
                         @Override
                         public void onClick(android.view.View v) {
+                            media = mediaOf(files);
                             preview(app, f.getKey(), f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -209,6 +264,27 @@ final class LogsScreen {
         });
         delete.setTag("logs-delete");
         top.addView(delete);
+        // Previous and Next: the entry before and after this one in its type's list (Batches: the batch logs).
+        final java.util.List<Logs.Entry> same = Logs.entries(e.type);
+        int at = -1;
+        for (int i = 0; i < same.size(); i++) if (same.get(i).file.equals(e.file)) at = i;
+        // The list is newest first: Previous is the older one (below), Next the newer one (above).
+        final Logs.Entry older = at >= 0 && at + 1 < same.size() ? same.get(at + 1) : null, newer = at > 0 ? same.get(at - 1) : null;
+        TextView prevE = app.outline("\u25c0 Previous", false, v -> {
+            if (older != null) open(app, older, deleted);
+        });
+        prevE.setTag("logs-previous");
+        TextView nextE = app.outline("Next \u25b6", false, v -> {
+            if (newer != null) open(app, newer, deleted);
+        });
+        nextE.setTag("logs-next");
+        if (older == null) prevE.setAlpha(0.4f);
+        if (newer == null) nextE.setAlpha(0.4f);
+        for (TextView b : new TextView[] {prevE, nextE}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = app.dp(8);
+            top.addView(b, lp);
+        }
         col.addView(top);
         col.addView(body);
         ScrollView scroll = new ScrollView(app);

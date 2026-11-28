@@ -114,7 +114,7 @@ public final class TextReady {
 
   /** Skip sentences with: the field's words and hint; Auto-exclude words: SogniChat's option. */
   public static final String SKIP_LABEL = "Skip sentences with", SKIP_HINT = "words; separated; by semicolons", AUTO_EXCLUDE = "--pk-auto-exclude",
-      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam, dewy, smeared, blur, noise, Note:, screenshot, drips, pooling, cast with forehead, smudge, sections, crinkled, flares, overexposure, sweat, bags, waxy, digitally painted, patches, sheen, down the bridge...) and the \"AI artifacts\" section left out";
+      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam, dewy, smeared, blur, noise, Note:, screenshot, drips, pooling, cast with forehead, smudge, sections, crinkled, flares, overexposure, sweat, bags, waxy, digitally painted, patches, sheen, down the bridge, wet or ribbed with texture, reflection with face...) and the \"AI artifacts\" section left out";
 
   /** SogniChat's run: its Auto-exclude words switch taken off the arguments and kept with its Document ready setting. */
   public static void takeAutoExclude(File dir, String program, List<String> argv) {
@@ -143,8 +143,13 @@ public final class TextReady {
           + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)" + "|\\bnote\\s*:", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern CAST = java.util.regex.Pattern.compile("\\b(cast|casts|casting)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FOREHEAD = java.util.regex.Pattern.compile("\\bforeheads?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern TEXTURE = java.util.regex.Pattern.compile("\\btextur(e|es|ed)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern WET_RIBBED = java.util.regex.Pattern.compile("\\b(wet|wetness|ribbed|ribbing)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern REFLECTION = java.util.regex.Pattern.compile("\\breflections?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern LINES = java.util.regex.Pattern.compile("\\blines?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FACE = java.util.regex.Pattern.compile("\\b(face|faces|facial)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  /** Two words that spoil a render only together in one sentence. */
+  static final java.util.regex.Pattern[][] PAIRS = {{CAST, FOREHEAD}, {WET_RIBBED, TEXTURE}, {REFLECTION, FACE}, {LINES, FACE}};
   /** A bold heading line ("**Skin:**", "* **Specific Visual Anomalies (AI Artifacts):**"); the artifacts one starts a section left out. */
   static final java.util.regex.Pattern HEADING = java.util.regex.Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+:\\s*\\*\\*.*$|^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+\\*\\*:.*$");
   static final java.util.regex.Pattern ARTIFACT_HEADING = java.util.regex.Pattern.compile("anomal|artifact|artefact", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -152,9 +157,9 @@ public final class TextReady {
   /** A sentence Auto-exclude leaves out. */
   static boolean spoils(String sentence) {
     if (SPOILERS.matcher(sentence).find()) return true;
-    // Cast only with forehead in the sentence ("a shadow cast across her forehead").
-    if (CAST.matcher(sentence).find() && FOREHEAD.matcher(sentence).find()) return true;
-    return LINES.matcher(sentence).find() && FACE.matcher(sentence).find();
+    // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
+    for (java.util.regex.Pattern[] pair : PAIRS) if (pair[0].matcher(sentence).find() && pair[1].matcher(sentence).find()) return true;
+    return false;
   }
 
   /** Auto-exclude words: the "AI artifacts" section (its heading to the next bold heading) and each sentence with a spoiling word left out. */
