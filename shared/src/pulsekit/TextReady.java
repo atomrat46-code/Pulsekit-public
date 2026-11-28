@@ -114,7 +114,7 @@ public final class TextReady {
 
   /** Skip sentences with: the field's words and hint; Auto-exclude words: SogniChat's option. */
   public static final String SKIP_LABEL = "Skip sentences with", SKIP_HINT = "words; separated; by semicolons", AUTO_EXCLUDE = "--pk-auto-exclude",
-      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam...) and the \"AI artifacts\" section left out";
+      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam, dewy, smeared, blur, noise, Note:, screenshot, drips, pooling, cast, smudge, sections, crinkled, flares, overexposure, sweat...) and the \"AI artifacts\" section left out";
 
   /** SogniChat's run: its Auto-exclude words switch taken off the arguments and kept with its Document ready setting. */
   public static void takeAutoExclude(File dir, String program, List<String> argv) {
@@ -139,8 +139,8 @@ public final class TextReady {
   /** The words Auto-exclude leaves out (with their plurals), case aside. */
   static final java.util.regex.Pattern SPOILERS = java.util.regex.Pattern.compile(
       "\\b(marks?|specks?|spots?|scars?|liquids?|freckles?|moles?|wrinkles?|anomaly|anomalies|artifacts?|artefacts?|deformed|deformations?|deformity|deformities|tear\\s+ducts?"
-          + "|fringes?|watermarks?|water\\s+marks?|fly-?aways?|nasolabial|crow['’]?s|stray\\s+(?:hairs?|strands?)|strands?|creases?|creased|creasing|foams?|foamy|pores?|cross-?hatch(?:ing|ed|es)?|brush-?strokes?|brush\\s+strokes?)\\b"
-          + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)", java.util.regex.Pattern.CASE_INSENSITIVE);
+          + "|fringes?|watermarks?|water\\s+marks?|fly-?aways?|nasolabial|crow['’]?s|stray\\s+(?:hairs?|strands?)|strands?|creases?|creased|creasing|foams?|foamy|dewy|smears?|smeared|smearing|blurs?|blurred|blurry|blurring|noise|noisy|screenshots?|screen\\s+shots?|drips?|dripping|dripped|pooling|pooled|casts?|casting|smudges?|smudged|smudging|sections?|crinkles?|crinkled|crinkly|flares?|flaring|over-?exposure|over-?exposed|sweat|sweaty|sweating|pores?|cross-?hatch(?:ing|ed|es)?|brush-?strokes?|brush\\s+strokes?)\\b"
+          + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)" + "|\\bnote\\s*:", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern LINES = java.util.regex.Pattern.compile("\\blines?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FACE = java.util.regex.Pattern.compile("\\b(face|faces|facial)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   /** A bold heading line ("**Skin:**", "* **Specific Visual Anomalies (AI Artifacts):**"); the artifacts one starts a section left out. */
