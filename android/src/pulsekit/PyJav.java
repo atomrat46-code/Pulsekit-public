@@ -2136,6 +2136,9 @@ final class PyJav {
             app.setNow("Saving the answers\u2026");
             // Said in the log too: the run is over but the answers are still being saved (and sent) before Auto render.
             this.pkAddLogLine("Saving the answers" + (autoTarget != null ? " (into the database and folders); Auto render starts after" : "") + "\u2026");
+            // The run's notification says so too (Pulsekit kept going while they are saved).
+            RunKeeper.start(app, pulsekit.SogniSections.app(program) + ": saving the answers");
+            TextOffer.stage = "preparing the answers";
             Thread saving = new Thread(() -> {
                 // The answers Auto render renders, processed here (not on the screen's thread: a big folder's took seconds).
                 if (autoTarget != null) {
@@ -2151,6 +2154,8 @@ final class PyJav {
                 } catch (Throwable ex) {
                     app.runOnUiThread(() -> this.pkAddLogLine("Could not save the answers: " + ex.getMessage()));
                 }
+                TextOffer.stage = null;
+                RunKeeper.stop(app);
                 // Auto render, an input folder (or Silent auto mode): each answer rendered by the Send to program (no Document ready).
                 if (autoTarget != null) app.runOnUiThread(() -> {
                     this.pkAddLogLine("Answers saved: Auto render of " + rendered.size() + " goes on");
@@ -2159,6 +2164,18 @@ final class PyJav {
             }, "pulsekit-answers");
             saving.start();
             pkAnswersThread = saving;
+            // While they are saved: a status that changes each second (the screen and the run's notification stay busy, not left looking stuck).
+            final long savingFrom = System.currentTimeMillis();
+            app.handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (pkAnswersThread != saving || !saving.isAlive()) return;
+                    long s = (System.currentTimeMillis() - savingFrom) / 1000;
+                    String stage = TextOffer.stage;
+                    app.setNow("Please wait: " + (stage == null ? "preparing the database" : stage) + "\u2026 " + s + " s");
+                    app.handler.postDelayed(this, 1000);
+                }
+            }, 1000);
         }
         // SogniChat's reply (the text it wrote) in Document ready, cut at its delimiter, with Copy and Send as prompt.
         // (With Output name the raw chat was not written: the processed one is saved on closing, in Download when no Output folder.)

@@ -61,6 +61,9 @@ final class TextOffer {
      * used last for it, saved into --output_dir (under Download, or a picked folder; % codes filled in)
      * with the chat's name, else beside the chats as <name>-trimmed.txt; `log` gets a line saying so.
      */
+    /** What saveAnswers is doing now ("sending answer 3 of 20 to the group"), for the screen's Please wait line; null when idle. */
+    static volatile String stage;
+
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
         if (answers.isEmpty()) return 0;
@@ -88,7 +91,10 @@ final class TextOffer {
         }
         if (vault != null) vault.holdSaves();
         try {
+        int k = 0;
         for (JavaRun.FileOut f : answers) {
+            k++;
+            stage = "answer " + k + " of " + answers.size() + ": cleaning its text";
             String text = TextReady.result(TextReady.text(f.bytes), set);
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
             if (text.trim().isEmpty()) {
@@ -96,12 +102,14 @@ final class TextOffer {
                 continue;
             }
             if (vault != null) {
+                stage = "answer " + k + " of " + answers.size() + ": into the database (group " + preset[1] + ")";
                 try {
                     if (TextReady.sendToGroup(vault, preset[0], f.name, text, preset[1]).startsWith("Sent")) sent++;
                 } catch (Exception ignored) {
                     // not sent; the answer is saved all the same
                 }
             }
+            stage = "answer " + k + " of " + answers.size() + ": writing its file";
             String got = ArtJava.publish(app, ChatFolder.cutName(f.name, given != null || named, group), text.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
             if (got == null) continue;
             // Kept for Auto render: the answer renamed with the pictures made from it.
@@ -111,6 +119,7 @@ final class TextOffer {
         }
         } finally {
             if (vault != null) {
+                stage = "saving the encrypted database";
                 try {
                     vault.releaseSaves();
                 } catch (Exception ex) {
