@@ -9363,7 +9363,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -16869,6 +16869,71 @@ public class BehaviorTest {
         "program: SogniVideoUpscale.java | input true | ready closed true | Return to Video ready", "returned: true"};
     boolean ok = true;
     for (String x : want) ok &= ("\n" + t).contains("\n" + x + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** A picture's long press: Add to Avatars Collection, into the root or a subcollection (a new one, or one picked). */
+  @Test
+  public void s283_add_to_avatars() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    // From Picture ready's long press.
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("face1.png", plainPng(40, 30)));
+    PictureOffer.offer(app, new JavaRun.Result("", one, 0));
+    idle();
+    PictureOffer.last.getWindow().getDecorView().findViewWithTag("picture-offer:face1.png").performLongClick();
+    idle();
+    java.util.List<String> menu = java.util.Arrays.asList(listItems(PictureOffer.menu).split(" \\| "));
+    out.append("menu has it: ").append(menu.contains(CollectionsScreen.ADD_AVATARS_ITEM)).append('\n');
+    org.robolectric.Shadows.shadowOf(PictureOffer.menu).clickOnItem(menu.indexOf(CollectionsScreen.ADD_AVATARS_ITEM));
+    idle();
+    out.append("asked: ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    // Root.
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    out.append("root: ").append(CollectionsScreen.lastSaid).append('\n');
+    PictureOffer.last.dismiss();
+    // A subcollection, none yet: its name asked.
+    CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, "/pics/face2.png", "face2.png", 10);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    ((android.widget.EditText) CollectionsScreen.lastAsk.getWindow().getDecorView().findViewWithTag("collections-name")).setText("Redheads");
+    CollectionsScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("first sub: ").append(CollectionsScreen.lastSaid).append('\n');
+    // Subcollections there: new or existing; new.
+    CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, "/pics/face3.png", "face3.png", 10);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    out.append("new or existing: ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    ((android.widget.EditText) CollectionsScreen.lastAsk.getWindow().getDecorView().findViewWithTag("collections-name")).setText("Glasses");
+    CollectionsScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("new sub: ").append(CollectionsScreen.lastSaid).append('\n');
+    // Existing: the list, one picked.
+    CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, "/pics/face4.png", "face4.png", 10);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    out.append("list: ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    out.append("existing: ").append(CollectionsScreen.lastSaid).append('\n');
+    MediaCollections.Collection av = MediaCollections.named("Avatars");
+    out.append("counts: root ").append(av.top.entries.size()).append(" | total ").append(av.top.total()).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("menu has it: true\n") && t.contains("asked: Avatars (root) | A subcollection\n") && t.contains("root: face1.png added to Avatars\n")
+        && t.contains("first sub: face2.png added to Avatars \u203a Redheads\n") && t.contains("new or existing: New subcollection\u2026 | Existing subcollection\n")
+        && t.contains("new sub: face3.png added to Avatars \u203a Glasses\n") && t.contains("list: Avatars \u203a Redheads | Avatars \u203a Glasses\n")
+        && t.contains("existing: face4.png added to Avatars \u203a Redheads\n") && t.contains("counts: root 1 | total 4\n");
     if (!ok) throw new AssertionError(t);
   }
 

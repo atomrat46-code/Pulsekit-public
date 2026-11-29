@@ -86,6 +86,7 @@ final class PictureOffer {
                     MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD));
                 if (crop[0] != null) base.add(CropBox.CROP);
                 base.add(UPSCALE);
+                base.add(CollectionsScreen.ADD_AVATARS_ITEM);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
                 menu = new AlertDialog.Builder(app)
                     .setTitle(pic.name)
@@ -93,6 +94,7 @@ final class PictureOffer {
                         String it = picItems[w];
                         if (it.equals(CropBox.CROP) && crop[0] != null) crop[0].start();
                         else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
+                        else if (it.equals(CollectionsScreen.ADD_AVATARS_ITEM)) CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, addressOf(pic.name), pic.name, pic.bytes.length);
                         else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, pic.name, pic.bytes, null);
                         else if (w == 0) toggleFavourite(app, pic.name, pic.bytes.length);
                         else if (it.equals(FileGroups.ADD)) GroupDialogs.addTo(app, groupKeys(app, pic.name, pic.bytes.length), pic.name, null, ReadyRecent.IMAGE);
@@ -127,6 +129,13 @@ final class PictureOffer {
         last = b.show();
         self[0] = last;
         return true;
+    }
+
+    /** Where the picture is (the batch log's preview: its address; else where this run saved it; else its name). */
+    static String addressOf(String name) {
+        if (name.equals(LogsScreen.previewed) && LogsScreen.previewedAt != null) return LogsScreen.previewedAt;
+        for (java.util.Map.Entry<String, String> e : ArtJava.SAVED.entrySet()) if (e.getKey().endsWith("/" + name)) return e.getValue() != null ? e.getValue() : e.getKey();
+        return name;
     }
 
     /** The long press's Upscale: ImageUpscaler with the picture (its Params open). */

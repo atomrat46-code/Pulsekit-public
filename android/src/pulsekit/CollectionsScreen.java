@@ -383,6 +383,44 @@ final class CollectionsScreen {
         }).setNegativeButton("Cancel", null).show();
     }
 
+    /** Add to Avatars Collection (a picture's long press): the collection's name, made when missing. */
+    static final String AVATARS = "Avatars", ADD_AVATARS_ITEM = "Add to Avatars Collection";
+    static final String TO_ROOT = "Avatars (root)", TO_SUB = "A subcollection", NEW_SUB = "New subcollection\u2026", EXISTING_SUB = "Existing subcollection";
+
+    /**
+     * The picture into the Avatars collection: its root, or a subcollection (none yet: a new one, its name asked;
+     * else a new one or an existing one, picked from the list).
+     */
+    static void addToAvatars(final MainActivity app, final String kind, final String ref, final String name, final long size) {
+        if (!load(app)) return;
+        MediaCollections.Collection have = MediaCollections.named(AVATARS);
+        final MediaCollections.Collection c = have != null ? have : MediaCollections.add(AVATARS);
+        final String[] rows = {TO_ROOT, TO_SUB};
+        lastAsk = new AlertDialog.Builder(app).setTitle("Add " + name + " to Avatars").setItems(rows, (d, w) -> {
+            if (w == 0) {
+                put(app, c, c.top, kind, ref, name, size);
+                return;
+            }
+            final List<MediaCollections.Container> subs = MediaCollections.containers(c);
+            subs.remove(c.top);
+            final Runnable fresh = () -> ask(app, "New subcollection in " + AVATARS, "", n -> put(app, c, MediaCollections.addContainer(c.top, n), kind, ref, name, size));
+            if (subs.isEmpty()) {
+                fresh.run();
+                return;
+            }
+            lastAsk = new AlertDialog.Builder(app).setTitle("Into a new or an existing subcollection?").setItems(new String[] {NEW_SUB, EXISTING_SUB}, (d2, w2) -> {
+                if (w2 == 0) {
+                    fresh.run();
+                    return;
+                }
+                final List<String> names = new ArrayList<String>();
+                for (MediaCollections.Container k : subs) names.add(MediaCollections.path(c, k));
+                lastAsk = new AlertDialog.Builder(app).setTitle("Which subcollection?").setItems(names.toArray(new String[0]), (d3, w3) -> put(app, c, subs.get(w3), kind, ref, name, size))
+                    .setNegativeButton("Cancel", null).show();
+            }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
     /** What Add to Collection said last (for the tests). */
     static String lastSaid;
 
