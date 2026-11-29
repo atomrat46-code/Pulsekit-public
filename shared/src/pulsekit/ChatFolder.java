@@ -52,7 +52,7 @@ public final class ChatFolder {
     return files(dir, false);
   }
 
-  /** As above; `deep`: its subfolders' files too (by name). */
+  /** As above; `deep`: its subfolders' files too (by name). Copies ("Image1 (1).png" beside "Image1.png") left out. */
   public static List<File> files(File dir, boolean deep) {
     List<File> out = new ArrayList<File>();
     collect(dir, deep, out, 0);
@@ -60,6 +60,48 @@ public final class ChatFolder {
       int c = a.getName().compareToIgnoreCase(b.getName());
       return c != 0 ? c : a.getName().compareTo(b.getName());
     });
+    List<String> keys = new ArrayList<String>();
+    for (File f : out) keys.add(f.getParent() + File.separator + f.getName());
+    java.util.Set<String> copies = new java.util.HashSet<String>(copies(keys));
+    List<File> kept = new ArrayList<File>();
+    for (File f : out) if (!copies.contains(f.getParent() + File.separator + f.getName())) kept.add(f);
+    lastCopies = out.size() - kept.size();
+    return kept;
+  }
+
+  /** How many copies the last listing left out (the run's note). */
+  public static volatile int lastCopies;
+
+  /** A copy's name: its stem ending in "(n)" groups ("Image1 (1)", "Image1(1)(1)"), the name before them in group 1. */
+  static final java.util.regex.Pattern COPY = java.util.regex.Pattern.compile("^(.*?)\\s*((?:\\s*\\(\\d+\\))+)$");
+
+  /**
+   * The names among `names` that are copies of another: "Image1 (1).png", "Image1(2).png" and "Image1(1)(1).png" when
+   * "Image1.png" is there (same folder, same extension); with no original, the copies after the first one (by name).
+   */
+  public static List<String> copies(List<String> names) {
+    java.util.Map<String, List<String>> groups = new java.util.LinkedHashMap<String, List<String>>();
+    java.util.Set<String> plain = new java.util.HashSet<String>();
+    for (String n : names) {
+      int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
+      String dir = slash < 0 ? "" : n.substring(0, slash + 1);
+      String file = n.substring(slash + 1);
+      int dot = file.lastIndexOf('.');
+      String stem = dot > 0 ? file.substring(0, dot) : file, ext = dot > 0 ? file.substring(dot).toLowerCase(Locale.ROOT) : "";
+      java.util.regex.Matcher m = COPY.matcher(stem);
+      if (m.matches() && !m.group(1).trim().isEmpty()) {
+        String key = (dir + m.group(1).trim() + ext).toLowerCase(Locale.ROOT);
+        List<String> g = groups.get(key);
+        if (g == null) groups.put(key, g = new ArrayList<String>());
+        g.add(n);
+      } else plain.add((dir + stem.trim() + ext).toLowerCase(Locale.ROOT));
+    }
+    List<String> out = new ArrayList<String>();
+    for (java.util.Map.Entry<String, List<String>> g : groups.entrySet()) {
+      List<String> list = g.getValue();
+      // (No original there: the first copy by name stands for it.)
+      out.addAll(plain.contains(g.getKey()) ? list : list.subList(1, list.size()));
+    }
     return out;
   }
 
@@ -147,6 +189,7 @@ public final class ChatFolder {
       all = fresh;
     }
     int max = max(argv);
+    if (lastCopies > 0 && notes != null) notes.add("Note: " + lastCopies + " cop" + (lastCopies == 1 ? "y" : "ies") + " left out (\"name (1)\", \"name (2)\"... of a file there)");
     List<String> out = new ArrayList<String>(argv);
     // (Listed here: SogniChat does not list the folder again, also when nothing is left.)
     out.add("--listed");

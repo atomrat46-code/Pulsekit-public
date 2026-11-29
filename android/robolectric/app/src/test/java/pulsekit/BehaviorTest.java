@@ -16970,6 +16970,17 @@ public class BehaviorTest {
     } finally {
       FirstFrames.grab = was;
     }
+    // Copies in an input folder: "Image1 (1)", "Image1(2)", "Image1(1)(1)" beside "Image1" left out; with no original, the first copy kept.
+    out.append("copies: ").append(ChatFolder.copies(java.util.Arrays.asList("Image1.png", "Image1 (1).png", "Image1(2).png", "Image1(1)(1).png", "Photo (2023).png",
+        "Solo (1).jpg", "Solo (2).jpg", "Image1.jpg (1).txt", "sub/Image1 (1).png"))).append('\n');
+    File cdir = new File(app.getCacheDir(), "copies-in");
+    cdir.mkdirs();
+    for (String n : new String[] {"Image1.png", "Image1 (1).png", "Image1(1)(1).png", "Other.png"}) java.nio.file.Files.write(new File(cdir, n).toPath(), new byte[] {1});
+    java.util.List<String> cnotes = new java.util.ArrayList<String>();
+    java.util.List<String> cexp = ChatFolder.expand(java.util.Arrays.asList("--prompt", "x", "--input_dir", cdir.getAbsolutePath()), cnotes);
+    java.util.List<String> cgiven = new java.util.ArrayList<String>();
+    for (int i = 0; i + 1 < cexp.size(); i++) if (cexp.get(i).equals("--dir_file")) cgiven.add(new File(cexp.get(i + 1)).getName());
+    out.append("folder: ").append(cgiven).append(" | ").append(cnotes).append('\n');
     // Auto-exclude: a guess cut out of its sentence, highlights at a sentence's end cut, the Text / Technical Note / Distinctive Feature sections out.
     out.append("exclude: ").append(TextReady.autoExclude("**The Object:**\nShe sits on a bright pink object that is highly phallic in shape. A large, unusual toy.\n\n**Eyes**\nShe has blue eyes with dark pupils and white specular highlights.\n\n**Text**\nThe word Avatarro.\n\n**Technical Note**\nThese include:\n\n**Distinctive Feature:**\nA visual effect.").replace('\n', '|')).append('\n');
     // Avatar text: a Subject sentence to the section with most of its words; picture, frame and sexual-act sentences out.
@@ -16988,6 +16999,8 @@ public class BehaviorTest {
     boolean ok = t.contains("chat: [a.png, clip-first-frame.jpg] | notes [Note: 1 video taken as its first frame, Note: could not read the first frame of broken.mp4: left out]\n")
         && t.contains("done: true\n") && t.contains("pedit: listed 3 | runs 2 | labels [a.png, clip.mp4 (first frame)] | frame given true | notes [Could not read the first frame of broken.mp4: left out]")
         && t.contains("unread after: 0\n")
+        && t.contains("copies: [Image1 (1).png, Image1(2).png, Image1(1)(1).png, Solo (2).jpg]\n")
+        && t.contains("folder: [Image1.png, Other.png] | [Note: 2 copies left out (\"name (1)\", \"name (2)\"... of a file there)]\n")
         && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
         && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")
         && t.contains("sorted: **Appearance**|She is wearing a warm smile showing white teeth.||**Clothing**|Draped around her shoulders and upper arms is a fur stole.||**Accessories**|She is wearing simple silver hoop earrings.\n")
