@@ -52,14 +52,34 @@ public final class ChatFolder {
     return files(dir, false);
   }
 
-  /** As above; `deep`: its subfolders' files too (by name). Copies ("Image1 (1).png" beside "Image1.png") left out. */
+  /** Strict duplicate rule (Params, the programs with an Input folder): copies of a file in the folder left out. Pulsekit's, taken off the run. */
+  public static final String STRICT = "--strict_duplicates";
+  public static final String STRICT_LABEL = "Strict duplicate rule: copies of a file in the input folder (\"Image1 (1)\", \"Image1(2)\", \"Image1(1)(1)\" beside \"Image1\") left out";
+  /** The run's Strict duplicate rule (SogniChat's folder listing reads it). */
+  public static volatile boolean strict;
+
+  /** The run's Strict duplicate rule taken off its arguments. */
+  public static void takeStrict(List<String> argv) {
+    if (argv == null) return;
+    boolean on = false;
+    while (argv.remove(STRICT)) on = true;
+    strict = on;
+  }
+
+  /** As above; `deep`: its subfolders' files too (by name). Copies ("Image1 (1).png" beside "Image1.png") left out with the Strict duplicate rule. */
   public static List<File> files(File dir, boolean deep) {
+    return files(dir, deep, strict);
+  }
+
+  public static List<File> files(File dir, boolean deep, boolean strictRule) {
     List<File> out = new ArrayList<File>();
     collect(dir, deep, out, 0);
     java.util.Collections.sort(out, (a, b) -> {
       int c = a.getName().compareToIgnoreCase(b.getName());
       return c != 0 ? c : a.getName().compareTo(b.getName());
     });
+    lastCopies = 0;
+    if (!strictRule) return out;
     List<String> keys = new ArrayList<String>();
     for (File f : out) keys.add(f.getParent() + File.separator + f.getName());
     java.util.Set<String> copies = new java.util.HashSet<String>(copies(keys));

@@ -16729,8 +16729,8 @@ public class BehaviorTest {
     TextReady.toGroup(gv, "SogniPadd", "Blue", "A blue kite", "Kites");
     TextReady.toGroup(gv, "SogniPadd", "Loose", "A loose kite", SectionCollection.NO_GROUP_PICK);
     java.util.List<PromptVault.SogniSection> kites = InputGroup.sections(PromptVault.open(app.getFilesDir()), "SogniPadd.java", "Kites");
-    out.append("input rows: pedit ").append(order.toString().trim().startsWith("--prompt --image --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done --input_as --section"))
-        .append(", padd ").append(paddOrder.toString().contains("--prompt --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done --section"))
+    out.append("input rows: pedit ").append(order.toString().trim().startsWith("--prompt --image --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done " + ChatFolder.STRICT + " --input_as --section"))
+        .append(", padd ").append(paddOrder.toString().contains("--prompt --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done " + ChatFolder.STRICT + " --section"))
         .append(" | group sections ").append(kites.size()).append(", none ").append(InputGroup.sections(PromptVault.open(app.getFilesDir()), "SogniPadd.java", SectionCollection.NO_GROUP_PICK).size()).append('\n');
     PyJavParams.store(app, "SogniPadd.java", "--prompt \"x\" --input_dir \"" + deepDir.getAbsolutePath() + "\" " + InputGroup.TOKEN + " Kites");
     app.programMenus.selectProgram("Java", "SogniPadd.java");
@@ -16976,11 +16976,23 @@ public class BehaviorTest {
     File cdir = new File(app.getCacheDir(), "copies-in");
     cdir.mkdirs();
     for (String n : new String[] {"Image1.png", "Image1 (1).png", "Image1(1)(1).png", "Other.png"}) java.nio.file.Files.write(new File(cdir, n).toPath(), new byte[] {1});
+    // Strict duplicate rule off: every file; on (taken off the run's arguments): the copies left out.
+    ChatFolder.strict = false;
+    java.util.List<String> offExp = ChatFolder.expand(java.util.Arrays.asList("--prompt", "x", "--input_dir", cdir.getAbsolutePath()), new java.util.ArrayList<String>());
+    int offFiles = java.util.Collections.frequency(offExp, "--dir_file");
+    java.util.List<String> strictArgs = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", ChatFolder.STRICT));
+    ChatFolder.takeStrict(strictArgs);
+    out.append("strict: off ").append(offFiles).append(" files | taken ").append(strictArgs).append(' ').append(ChatFolder.strict).append('\n');
     java.util.List<String> cnotes = new java.util.ArrayList<String>();
     java.util.List<String> cexp = ChatFolder.expand(java.util.Arrays.asList("--prompt", "x", "--input_dir", cdir.getAbsolutePath()), cnotes);
     java.util.List<String> cgiven = new java.util.ArrayList<String>();
     for (int i = 0; i + 1 < cexp.size(); i++) if (cexp.get(i).equals("--dir_file")) cgiven.add(new File(cexp.get(i + 1)).getName());
     out.append("folder: ").append(cgiven).append(" | ").append(cnotes).append('\n');
+    ChatFolder.strict = false;
+    java.util.List<ProgramParams.Param> peditPs = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    boolean row = false;
+    for (ProgramParams.Param p : peditPs) row |= ChatFolder.STRICT.equals(p.token) && p.defaultOn && ProgramParams.INPUT.equals(p.tab);
+    out.append("row: ").append(row).append('\n');
     // Auto-exclude: a guess cut out of its sentence, highlights at a sentence's end cut, the Text / Technical Note / Distinctive Feature sections out.
     out.append("exclude: ").append(TextReady.autoExclude("**The Object:**\nShe sits on a bright pink object that is highly phallic in shape. A large, unusual toy.\n\n**Eyes**\nShe has blue eyes with dark pupils and white specular highlights.\n\n**Text**\nThe word Avatarro.\n\n**Technical Note**\nThese include:\n\n**Distinctive Feature:**\nA visual effect.").replace('\n', '|')).append('\n');
     // Avatar text: a Subject sentence to the section with most of its words; picture, frame and sexual-act sentences out.
@@ -17000,6 +17012,7 @@ public class BehaviorTest {
         && t.contains("done: true\n") && t.contains("pedit: listed 3 | runs 2 | labels [a.png, clip.mp4 (first frame)] | frame given true | notes [Could not read the first frame of broken.mp4: left out]")
         && t.contains("unread after: 0\n")
         && t.contains("copies: [Image1 (1).png, Image1(2).png, Image1(1)(1).png, Solo (2).jpg]\n")
+        && t.contains("strict: off 4 files | taken [--prompt, x] true\n") && t.contains("row: true\n")
         && t.contains("folder: [Image1.png, Other.png] | [Note: 2 copies left out (\"name (1)\", \"name (2)\"... of a file there)]\n")
         && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
         && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")

@@ -102,7 +102,7 @@ final class MidiFolder {
         // Copies ("Image1 (1).png" beside "Image1.png", "Image1(1)(1).png"...): not copied, not asked about.
         java.util.List<String> kidNames = new java.util.ArrayList<String>();
         for (String[] k : kids) kidNames.add(k[1]);
-        java.util.Set<String> copyNames = new java.util.HashSet<String>(ChatFolder.copies(kidNames));
+        java.util.Set<String> copyNames = new java.util.HashSet<String>(argv.contains(ChatFolder.STRICT) ? ChatFolder.copies(kidNames) : new java.util.ArrayList<String>());
         if (!copyNames.isEmpty()) {
             java.util.List<String[]> fewer = new java.util.ArrayList<String[]>();
             for (String[] k : kids) if (!copyNames.contains(k[1])) fewer.add(k);

@@ -842,6 +842,8 @@ final class PyJav {
         InputGroup.strip(runArgs);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         TextReady.takeAutoExclude(PromptDb.dir(), name, runArgs);
+        // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).
+        ChatFolder.takeStrict(runArgs);
         // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
         AnswerParts.take(name, runArgs);
         if (inBatchQ != null && groupPattern.length() > 0) {
