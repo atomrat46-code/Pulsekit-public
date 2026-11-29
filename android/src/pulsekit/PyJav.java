@@ -486,7 +486,7 @@ final class PyJav {
         // Arguments: a tap shows or hides the args box. Hidden at first, as Params sets the args.
         final android.widget.TextView argsHead = app.text("Arguments \u25b8", 13, true);
         argsHead.setTag("pyjav-args-head");
-        argsHead.setPadding(0, app.dp(10), 0, app.dp(10));
+        argsHead.setPadding(0, app.dp(10), 0, app.dp(2));
         argsHead.setClickable(true);
         argsHead.setOnClickListener(v -> {
             boolean open = this.pkPyArgs.getVisibility() != 0;
@@ -498,7 +498,11 @@ final class PyJav {
         this.pkPyArgs = new android.widget.EditText(app);
         this.pkPyArgs.setHint("Extra args");
         this.pkPyArgs.setSingleLine(false);
-        this.pkPyArgs.setMinLines(2);
+        // One line at least, its text at the top (two lines centred left a gap under Arguments), a size smaller.
+        this.pkPyArgs.setMinLines(1);
+        this.pkPyArgs.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        this.pkPyArgs.setTextSize(14);
+        this.pkPyArgs.setPadding(this.pkPyArgs.getPaddingLeft(), app.dp(2), this.pkPyArgs.getPaddingRight(), this.pkPyArgs.getPaddingBottom());
         this.pkPyArgs.setTextColor(FG);
         this.pkPyArgs.setHintTextColor(MUTED);
         this.pkPyArgs.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));

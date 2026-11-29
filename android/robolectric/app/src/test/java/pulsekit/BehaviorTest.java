@@ -16965,6 +16965,17 @@ public class BehaviorTest {
     three.put("out1.png", "x");
     three.put("in2.png", "x");
     out.append("inputs: ").append(new java.util.TreeSet<String>(LogsScreen.inputsOf("1  done  in1.png --> a.txt --> out1.png\n2  done  in2.png\n", three))).append('\n');
+    out.append("editor buttons: ").append(tv.findViewWithTag("text-preview:avatar") != null).append(' ').append(tv.findViewWithTag("text-preview:background") != null)
+        .append(' ').append(tv.findViewWithTag("text-preview:save") != null).append(' ').append(tv.findViewWithTag("text-preview:save-as") != null).append('\n');
+    LogsScreen.partEditor(app, "photo12.txt", "**Physical Features:**\n*   **Hair:** Blonde hair.\n\n**Background and Lighting:**\n*   **Background:** A beige wall.\n", true);
+    idle();
+    out.append("avatar editor: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | ")
+        .append(((android.widget.EditText) LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("logs-text-preview")).getText().toString().replace("\n", " / ")).append('\n');
+    LogsScreen.textPreview.dismiss();
+    idle();
+    LogsScreen.show(app, "photo12.txt", "A woman.".getBytes("UTF-8"));
+    idle();
+    tv = LogsScreen.textPreview.getWindow().getDecorView();
     out.append("text buttons: ").append(tv.findViewWithTag("text-preview:copy") != null).append(' ').append(tv.findViewWithTag("text-preview:send") != null).append(' ').append(tv.findViewWithTag("text-preview:group") != null).append('\n');
     LogsScreen.textPreview.dismiss();
     BatchLog.begin("SogniPadd: second", java.util.Arrays.asList("x"), null);
@@ -16979,7 +16990,7 @@ public class BehaviorTest {
     String t = out.toString();
     write("s280_batch_log_previews", t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
-    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
+    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
     ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }

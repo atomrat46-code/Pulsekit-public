@@ -28,7 +28,38 @@ final class LogsScreen {
         if (last != null && last.isShowing()) last.dismiss();
         last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null).create();
         fill(app, col);
+        // Kept while it shows: Pulsekit closed on it opens it again (its type, and the entry open there).
+        remember(app, SCREEN, "logs");
+        final AlertDialog shown = last;
+        last.setOnDismissListener(d -> {
+            if (last == shown && !app.isFinishing()) remember(app, SCREEN, null);
+        });
         last.show();
+    }
+
+    /** Where Pulsekit was over its tab (in the UI preferences): the Logs screen, and the entry open there. */
+    static final String SCREEN = "screen", ENTRY = "logs-entry", TYPE = "logs-type";
+
+    static void remember(MainActivity app, String key, String value) {
+        android.content.SharedPreferences.Editor e = app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit();
+        if (value == null) e.remove(key);
+        else e.putString(key, value);
+        e.apply();
+    }
+
+    /** At start: the Logs screen again when Pulsekit closed on it, on its type, with the entry that was open. */
+    static void reopen(MainActivity app) {
+        android.content.SharedPreferences p = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        if (!"logs".equals(p.getString(SCREEN, null))) return;
+        String t = p.getString(TYPE, null);
+        if (t != null) type = t;
+        show(app);
+        String file = p.getString(ENTRY, null);
+        if (file == null) return;
+        for (Logs.Entry e : Logs.entries(type)) if (e.file.getAbsolutePath().equals(file)) {
+            open(app, e, () -> {});
+            return;
+        }
     }
 
     static void fill(final MainActivity app, final LinearLayout col) {
@@ -41,6 +72,7 @@ final class LogsScreen {
             // Each type with how many entries it has: "Program runs (12)".
             TextView chip = app.pill(t + " (" + Logs.entries(t).size() + ")", t.equals(type), v -> {
                 type = t;
+                remember(app, TYPE, t);
                 fill(app, col);
             });
             chip.setTag("logs-type:" + t);
@@ -144,12 +176,17 @@ final class LogsScreen {
     static String mate(String name, boolean text) {
         java.util.List<String> m = mates.get(name);
         if (m == null) return null;
+        String any = null;
         for (String o : m) {
             int k = MediaDir.kind(o);
             boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
-            if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) return o;
+            if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) {
+                // A text's picture: the output made from it (not the input it was asked about).
+                if (text || !inputs.contains(o)) return o;
+                if (any == null) any = o;
+            }
         }
-        return null;
+        return any;
     }
 
     /** The entry's input pictures and videos (a run line's sources: before its first " --> ", or alone on the line); the rest are outputs. */
@@ -313,64 +350,115 @@ final class LogsScreen {
             // A sound (SogniMusic's MP3): its player.
             if (!AudioOffer.offer(app, name, data)) app.setNow("No player for " + name);
         } else {
-            final String content = new String(data, java.nio.charset.StandardCharsets.UTF_8);
-            final String where = previewedAt;
-            // Editable: Save writes it back where it is, Save as asks where; Copy and the Send buttons take it as edited.
-            final android.widget.EditText t = new android.widget.EditText(app);
-            t.setText(content);
-            t.setTextSize(13);
-            t.setTextColor(0xFFEDEDE8);
-            t.setTag("logs-text-preview");
-            t.setPadding(app.dp(16), app.dp(8), app.dp(16), app.dp(8));
-            t.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-            // Copy, Send to a program (as its prompt), Send to a program's group (as a section): above the text.
-            LinearLayout col = app.col();
-            LinearLayout row = app.row();
-            row.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
-            TextView copy = app.outline("Copy", false, v -> {
-                android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                String now = t.getText().toString();
-                clips.setPrimaryClip(android.content.ClipData.newPlainText(name, now));
-                app.setNow("Copied " + name + " (" + now.length() + " characters)");
-            });
-            copy.setTag("text-preview:copy");
-            TextView send = app.outline("Send to program", false, v -> {
-                String now = t.getText().toString();
-                if (textPreview != null) textPreview.dismiss();
-                TextOffer.send(app, now);
-            });
-            send.setTag("text-preview:send");
-            TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, t.getText().toString()));
-            group.setTag("text-preview:group");
-            // Picture (or Video): the preview of what was made from this text (on its run line in the batch log).
-            final String pic = mate(name, false);
-            final String picAt = pic == null ? null : entryFiles.get(pic);
-            TextView picture = app.outline(pic != null && MediaDir.kind(pic) == MediaDir.VIDEO ? "Video" : "Picture", false, v -> {
-                if (textPreview != null) textPreview.dismiss();
-                preview(app, pic, picAt);
-            });
-            picture.setTag("text-preview:picture");
-            java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
-            if (picAt != null) buttons.add(0, picture);
-            for (TextView b : buttons) {
+            textEditor(app, "Text preview: " + name, name, new String(data, java.nio.charset.StandardCharsets.UTF_8), previewedAt, true);
+        }
+    }
+
+    /**
+     * A text to edit, as tall as the screen allows: Picture (what was made from it), Copy, Send to program and Send to program's
+     * group above it (they take it as edited), Avatar editor and Background editor under them (its person's or its
+     * background's fields, in an editor of their own), Save (back where it was read) and Save as (a place picked) under it.
+     */
+    static AlertDialog textEditor(final MainActivity app, String title, final String name, String content, final String where, boolean parts) {
+        final android.widget.EditText t = new android.widget.EditText(app);
+        t.setText(content);
+        t.setTextSize(13);
+        t.setTextColor(0xFFEDEDE8);
+        t.setTag("logs-text-preview");
+        t.setPadding(app.dp(14), app.dp(6), app.dp(14), app.dp(6));
+        t.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        t.setVerticalScrollBarEnabled(true);
+        final AlertDialog[] self = {null};
+        LinearLayout col = app.col();
+        LinearLayout row = app.row();
+        row.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
+        TextView copy = app.outline("Copy", false, v -> {
+            android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            String now = t.getText().toString();
+            clips.setPrimaryClip(android.content.ClipData.newPlainText(name, now));
+            app.setNow("Copied " + name + " (" + now.length() + " characters)");
+        });
+        copy.setTag("text-preview:copy");
+        TextView send = app.outline("Send to program", false, v -> {
+            String now = t.getText().toString();
+            if (self[0] != null) self[0].dismiss();
+            TextOffer.send(app, now);
+        });
+        send.setTag("text-preview:send");
+        TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, t.getText().toString()));
+        group.setTag("text-preview:group");
+        // Picture (or Video): the output made from this text (on its run line in the batch log).
+        final String pic = parts ? mate(name, false) : null;
+        final String picAt = pic == null ? null : entryFiles.get(pic);
+        TextView picture = app.outline(pic != null && MediaDir.kind(pic) == MediaDir.VIDEO ? "Video" : "Picture", false, v -> {
+            if (self[0] != null) self[0].dismiss();
+            preview(app, pic, picAt);
+        });
+        picture.setTag("text-preview:picture");
+        java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
+        if (picAt != null) buttons.add(0, picture);
+        for (TextView b : buttons) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(6);
+            row.addView(b, lp);
+        }
+        android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(app);
+        rowScroll.addView(row);
+        col.addView(rowScroll);
+        if (parts) {
+            // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
+            LinearLayout row2 = app.row();
+            row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
+            TextView avatar = app.outline(AnswerParts.AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
+            avatar.setTag("text-preview:avatar");
+            TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
+            background.setTag("text-preview:background");
+            for (TextView b : new TextView[] {avatar, background}) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
-                row.addView(b, lp);
+                row2.addView(b, lp);
             }
-            android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(app);
-            rowScroll.addView(row);
-            col.addView(rowScroll);
-            col.addView(t);
-            ScrollView s = new ScrollView(app);
-            s.addView(col);
-            // Save (where it is) and Save as (a place picked): the dialog's left buttons.
-            textPreview = new AlertDialog.Builder(app).setTitle("Text preview: " + name).setView(s).setPositiveButton("Close", null)
-                .setNeutralButton("Save", null).setNegativeButton("Save as", (d, w) -> SaveText.save(app, name, t.getText().toString())).create();
-            textPreview.show();
-            // Save keeps the preview open (its own click: not closing it).
-            android.widget.Button save = textPreview.getButton(AlertDialog.BUTTON_NEUTRAL);
-            if (save != null) save.setOnClickListener(v -> saveBack(app, name, where, t.getText().toString()));
+            col.addView(row2);
         }
+        // The text takes the room left (it scrolls inside).
+        col.addView(t, new LinearLayout.LayoutParams(-1, 0, 1f));
+        // Save and Save as side by side, under the text on the left.
+        LinearLayout bottom = app.row();
+        bottom.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
+        TextView save = app.outline("Save", false, v -> {
+            if (where == null) SaveText.save(app, name, t.getText().toString());
+            else saveBack(app, name, where, t.getText().toString());
+        });
+        save.setTag("text-preview:save");
+        TextView saveAs = app.outline("Save as", false, v -> SaveText.save(app, name, t.getText().toString()));
+        saveAs.setTag("text-preview:save-as");
+        for (TextView b : new TextView[] {save, saveAs}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(8);
+            bottom.addView(b, lp);
+        }
+        col.addView(bottom);
+        AlertDialog d = new AlertDialog.Builder(app).setTitle(title).setView(col).setPositiveButton("Close", null).create();
+        self[0] = d;
+        textPreview = d;
+        d.show();
+        // As tall as the screen allows.
+        if (d.getWindow() != null) {
+            int h = app.getResources().getDisplayMetrics().heightPixels;
+            d.getWindow().setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, h * 92 / 100);
+        }
+        return d;
+    }
+
+    /** Avatar editor (`avatar`) or Background editor: that part of the text, in an editor of its own (Save asks where). */
+    static void partEditor(MainActivity app, String name, String text, boolean avatar) {
+        String part = AnswerParts.part(text, avatar);
+        if (part.isEmpty()) {
+            app.setNow("No " + (avatar ? "person (face, hair, clothing...)" : "background (background, lighting, scenery...)") + " fields in " + name);
+            return;
+        }
+        String stem = name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+        textEditor(app, (avatar ? AnswerParts.AVATAR : AnswerParts.BACKGROUND) + ": " + name, stem + (avatar ? "-avatar.txt" : "-background.txt"), part, null, false);
     }
 
     /** One entry: its text (selectable), Copy, Export, Close; Delete above the text. */
@@ -449,6 +537,12 @@ final class LogsScreen {
             .setNeutralButton("Export", (d, w) -> SaveText.save(app, Logs.exportName(e.type), shown))
             .setNegativeButton("Close", null)
             .create();
+        // Kept while it is open (Pulsekit closed on it opens it again); Close forgets it.
+        remember(app, ENTRY, e.file.getAbsolutePath());
+        final AlertDialog opened = entry;
+        entry.setOnDismissListener(d -> {
+            if (entry == opened && !app.isFinishing()) remember(app, ENTRY, null);
+        });
         entry.show();
     }
 }
