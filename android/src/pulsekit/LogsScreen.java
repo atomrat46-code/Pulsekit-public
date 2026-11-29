@@ -359,6 +359,17 @@ final class LogsScreen {
      * group above it (they take it as edited), Avatar editor and Background editor under them (its person's or its
      * background's fields, in an editor of their own), Save (back where it was read) and Save as (a place picked) under it.
      */
+    /** Where a file name's last number is ({start, end}; "Testi_79.png": 79), before its extension; null when it has none. */
+    static int[] numberIn(String name) {
+        if (name == null) return null;
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(stem);
+        int[] last = null;
+        while (m.find()) last = new int[] {m.start(), m.end()};
+        return last;
+    }
+
     static AlertDialog textEditor(final MainActivity app, String title, final String name, String content, final String where, boolean parts) {
         final android.widget.EditText t = new android.widget.EditText(app);
         t.setText(content);
@@ -494,6 +505,12 @@ final class LogsScreen {
                             preview(app, f.getKey(), f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    // The name's number (Testi_79's 79) in white and bold: a file found at a glance.
+                    int[] num = numberIn(f.getKey());
+                    if (num != null) {
+                        s.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFFFFF), at + num[0], at + num[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at + num[0], at + num[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                 }
             }
             body.setText(s);

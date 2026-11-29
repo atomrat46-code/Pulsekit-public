@@ -17059,12 +17059,16 @@ public class BehaviorTest {
     AnswerParts.keepNudity = true;
     out.append(" | on: ").append(AnswerParts.part(nude, true).replace('\n', '|')).append('\n');
     AnswerParts.keepNudity = false;
+    int[] n79 = LogsScreen.numberIn("Testi_79.png"), nAv = LogsScreen.numberIn("answer-1772557785276_Avatar77.txt");
+    out.append("numbers: ").append("Testi_79.png".substring(n79[0], n79[1])).append(' ').append("answer-1772557785276_Avatar77.txt".substring(nAv[0], nAv[1])).append(' ').append(LogsScreen.numberIn("notes.txt") == null).append('\n');
+    out.append("new words: ").append(TextReady.autoExclude("Her cheeks show pinkish-red flushing. The specific anatomical rendering is odd. The hands are physically inconsistent. She smiles.")).append('\n');
     out.append("action: ").append(AnswerParts.part("**The Subject**\nShe is biting a churro.\n\n**The Object:**\nA pink pig.", true).replace('\n', '|')).append('\n');
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("chat: [a.png, clip-first-frame.jpg] | notes [Note: 1 video taken as its first frame, Note: could not read the first frame of broken.mp4: left out]\n")
         && t.contains("done: true\n") && t.contains("pedit: listed 3 | runs 2 | labels [a.png, clip.mp4 (first frame)] | frame given true | notes [Could not read the first frame of broken.mp4: left out]")
         && t.contains("unread after: 0\n")
+        && t.contains("numbers: 79 77 true\n") && t.contains("new words: She smiles.\n")
         && t.contains("copies: [Image1 (1).png, Image1(2).png, Image1(1)(1).png, Solo (2).jpg]\n")
         && t.contains("strict: off 4 files | taken [--prompt, x] true\n") && t.contains("row: true\n")
         && t.contains("folder: [Image1.png, Other.png] | [Note: 2 copies left out (\"name (1)\", \"name (2)\"... of a file there)]\n")
