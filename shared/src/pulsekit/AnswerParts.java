@@ -32,10 +32,14 @@ public final class AnswerParts {
   /** "*   **Hair:** text" (a field), its name. */
   static final Pattern FIELD = Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?.*$");
 
+  /** A section about the picture itself (its overview, composition, framing): in neither part. */
+  static final String[] PICTURE_WORDS = {"overview", "composition", "framing", "camera", "style", "quality", "summary"};
+
   /** 1: avatar, 2: background, 0: neither (by the words in `name`). */
   static int kind(String name) {
     if (name == null) return 0;
     String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
+    for (String w : PICTURE_WORDS) if (low.contains(" " + w + " ")) return 0;
     int a = 0, b = 0;
     for (String w : AVATAR_WORDS) if (low.contains(" " + w + " ")) a++;
     for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) b++;
