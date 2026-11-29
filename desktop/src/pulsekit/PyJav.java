@@ -3335,6 +3335,11 @@ final class PyJav {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
             if (TextReady.result(TextReady.text(f.bytes), set).trim().isEmpty()) {
                 empty++;
+                if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (not saved, sent or rendered)");
+                BatchLog.Entry e = ChatFolder.lastLog;
+                String source = ChatFolder.SOURCE_OF.get(f.name);
+                int at = e == null || source == null ? -1 : e.indexOf(source);
+                if (at >= 0) e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
                 continue;
             }
             if (preset != null) {
