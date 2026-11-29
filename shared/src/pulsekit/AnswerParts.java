@@ -251,7 +251,30 @@ public final class AnswerParts {
       "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
-      "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows"};
+      "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
+
+  /** Cut into model: the Model collection, a subcollection a section, its texts there. */
+  public static final String CUT_INTO_MODEL = "Cut into model", MODEL = "Model";
+
+  /** An avatar text's main sections ({name, its text}): each heading ("**Hair**", "**Facial Features:**") and the lines under it. */
+  public static List<String[]> sections(String text) {
+    List<String[]> out = new ArrayList<String[]>();
+    if (text == null) return out;
+    String name = null;
+    StringBuilder body = new StringBuilder();
+    for (String line : text.replace("\r", "").split("\n")) {
+      Matcher h = HEADING.matcher(line);
+      if (h.matches()) {
+        if (name != null && body.toString().trim().length() > 0) out.add(new String[] {name, body.toString().trim()});
+        name = h.group(1).replaceAll("[:\\s]+$", "").trim();
+        body.setLength(0);
+        continue;
+      }
+      if (name != null) body.append(line).append('\n');
+    }
+    if (name != null && body.toString().trim().length() > 0) out.add(new String[] {name, body.toString().trim()});
+    return out;
+  }
 
   /** "**Physical Features and Facial Details:**" (a heading line by itself). */
   static final Pattern HEADING = Pattern.compile("^\\s*\\*\\*([^*]+?):?\\*\\*:?\\s*$");

@@ -131,6 +131,13 @@ public final class MediaCollections {
     c.top.name = free(name, others);
   }
 
+  /** The container named `name` right in `parent` (case aside), else a new one. */
+  public static synchronized Container kid(Container parent, String name) {
+    String n = clean(name);
+    for (Container k : parent.kids) if (k.name.equalsIgnoreCase(n)) return k;
+    return addContainer(parent, n);
+  }
+
   /** A new container in `parent` (a name taken there gets " 2"). */
   public static synchronized Container addContainer(Container parent, String name) {
     Container k = new Container();

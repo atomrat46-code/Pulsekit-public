@@ -99,7 +99,9 @@ public class BehaviorTest {
     boolean hiddenIdle = stop != null && stop.getVisibility() == View.GONE;
     JavaRun.Live live = new JavaRun.Live();
     app.pyJav.pkLive = live;
-    stop.setVisibility(View.VISIBLE);
+    // A run starting: Stop shown at once (not on the first tick, which a page built again could lose).
+    app.pyJav.pkTickLive(live, "");
+    org.junit.Assert.assertEquals("Stop shown as the run starts", View.VISIBLE, stop.getVisibility());
     stop.performClick();
     idle();
     org.junit.Assert.assertTrue("Stop hidden when idle: " + hiddenIdle, hiddenIdle);
@@ -16869,6 +16871,45 @@ public class BehaviorTest {
         "program: SogniVideoUpscale.java | input true | ready closed true | Return to Video ready", "returned: true"};
     boolean ok = true;
     for (String x : want) ok &= ("\n" + t).contains("\n" + x + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** Avatar editor's Cut into model: a section picked from the list goes into Model › <section> as a text file. */
+  @Test
+  public void s285_cut_into_model() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    String avatar = "**Hair**\nShe has long red hair.\n\n**Clothing**\n* **Top:** A green dress.\n";
+    out.append("sections: ");
+    for (String[] sec : AnswerParts.sections(avatar)) out.append(sec[0]).append('=').append(sec[1].replace('\n', '|')).append(" ; ");
+    out.append('\n');
+    // The button in the Avatar editor; the dialog's list; OK on Clothing.
+    LogsScreen.partEditor(app, "photo5.txt", avatar, true);
+    idle();
+    View cut = LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("text-preview:cut-model");
+    out.append("button: ").append(cut != null).append('\n');
+    cut.performClick();
+    idle();
+    android.widget.Spinner pick = (android.widget.Spinner) LogsScreen.cutDialog.getWindow().getDecorView().findViewWithTag("cut-model-section");
+    out.append("list: ").append(pick.getAdapter().getCount()).append(' ').append(pick.getAdapter().getItem(0)).append(' ').append(pick.getAdapter().getItem(1)).append('\n');
+    pick.setSelection(1);
+    LogsScreen.cutDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("said: ").append(LogsScreen.cutSaid).append('\n');
+    // Again with Hair: the same Model collection, another subcollection; Clothing again: the same one.
+    out.append("hair: ").append(LogsScreen.cutSection(app, "photo5-avatar.txt", "Hair", "She has long red hair.")).append('\n');
+    out.append("again: ").append(LogsScreen.cutSection(app, "photo6-avatar.txt", "Clothing", "A blue coat.")).append('\n');
+    MediaCollections.Collection model = MediaCollections.named(AnswerParts.MODEL);
+    StringBuilder kids = new StringBuilder();
+    for (MediaCollections.Container k : model.top.kids) kids.append(k.name).append(':').append(k.entries.size()).append(' ');
+    File kept = new File(new File(new File(app.getFilesDir(), "model"), "Clothing"), "photo5 - Clothing.txt");
+    out.append("model: ").append(kids.toString().trim()).append(" | file ").append(kept.isFile() ? new String(java.nio.file.Files.readAllBytes(kept.toPath()), "UTF-8") : "none").append('\n');
+    LogsScreen.textPreview.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("sections: Hair=She has long red hair. ; Clothing=* **Top:** A green dress. ; \n") && t.contains("button: true\n") && t.contains("list: 2 Hair Clothing\n")
+        && t.contains("said: photo5 - Clothing.txt added to Model \u203a Clothing\n") && t.contains("hair: photo5 - Hair.txt added to Model \u203a Hair\n")
+        && t.contains("again: photo6 - Clothing.txt added to Model \u203a Clothing\n") && t.contains("model: Clothing:2 Hair:1 | file * **Top:** A green dress.\n");
     if (!ok) throw new AssertionError(t);
   }
 

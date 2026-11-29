@@ -408,6 +408,12 @@ final class LogsScreen {
         picture.setTag("text-preview:picture");
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
+        // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
+        if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
+            TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));
+            cut.setTag("text-preview:cut-model");
+            buttons.add(cut);
+        }
         // Add to Avatars: the text (an avatar file's, say) into the Avatars collection: a Persona's text.
         if (where != null && name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
             TextView avatars = app.outline("Add to Avatars", false, v -> CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, where, name, t.getText().length()));
@@ -471,6 +477,63 @@ final class LogsScreen {
     }
 
     /** Avatar editor (`avatar`) or Background editor: that part of the text, in an editor of its own (Save asks where). */
+    /** Cut into model's dialog, shown last (the tests). */
+    static AlertDialog cutDialog;
+    static String cutSaid;
+
+    /**
+     * Cut into model: the avatar text's main sections in a list; the one picked (Hair, say) goes into the Model
+     * collection (made when missing), into its subcollection of that name (made when missing), as a text file.
+     */
+    static void cutIntoModel(final MainActivity app, final String name, final String text) {
+        final java.util.List<String[]> secs = AnswerParts.sections(text);
+        if (secs.isEmpty()) {
+            app.setNow("No sections (bold headings) in this text to cut");
+            return;
+        }
+        final android.widget.Spinner pick = new android.widget.Spinner(app);
+        pick.setTag("cut-model-section");
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (String[] s : secs) names.add(s[0]);
+        android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, names);
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        pick.setAdapter(ad);
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(20), app.dp(8), app.dp(20), 0);
+        box.addView(app.text("The section goes into the " + AnswerParts.MODEL + " collection, into a subcollection of its name.", 13, false));
+        box.addView(pick);
+        cutDialog = new AlertDialog.Builder(app).setTitle(AnswerParts.CUT_INTO_MODEL).setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                int at = pick.getSelectedItemPosition();
+                if (at < 0 || at >= secs.size()) return;
+                cutSaid = cutSection(app, name, secs.get(at)[0], secs.get(at)[1]);
+                app.setNow(cutSaid);
+                android.widget.Toast.makeText(app, cutSaid, android.widget.Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** The section's text kept as a file (the app's model folder) and linked into Model › <section>; what was done. */
+    static String cutSection(MainActivity app, String name, String section, String body) {
+        if (!CollectionsScreen.load(app)) return "Could not open the DB";
+        MediaCollections.Collection model = MediaCollections.named(AnswerParts.MODEL);
+        if (model == null) model = MediaCollections.add(AnswerParts.MODEL);
+        MediaCollections.Container k = MediaCollections.kid(model.top, section);
+        String stem = (name == null ? "avatar" : name).replaceAll("\\.[A-Za-z0-9]{1,5}$", "").replaceAll("-avatar$", "");
+        String fileName = (stem + " - " + k.name + ".txt").replaceAll("[\\\\/:*?\"<>|]", "_");
+        java.io.File dir = new java.io.File(new java.io.File(app.getFilesDir(), "model"), k.name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+        dir.mkdirs();
+        java.io.File f = new java.io.File(dir, fileName);
+        try {
+            java.nio.file.Files.write(f.toPath(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ex) {
+            return "Could not write " + fileName + ": " + ex.getMessage();
+        }
+        boolean added = MediaCollections.addEntry(k, MediaCollections.KIND_FILE, f.getAbsolutePath(), fileName, f.length());
+        CollectionsScreen.save(app);
+        return fileName + (added ? " added to " : " updated in ") + MediaCollections.path(model, k);
+    }
+
     static void partEditor(MainActivity app, String name, String text, boolean avatar) {
         String part = AnswerParts.part(text, avatar);
         if (part.isEmpty()) {

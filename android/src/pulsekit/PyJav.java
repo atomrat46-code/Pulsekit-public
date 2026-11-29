@@ -1257,12 +1257,15 @@ final class PyJav {
     /** Every second while the run goes: "Running… 2:05 · Status: processing", while the text below Run is still that line. */
     void pkTickLive(final pulsekit.JavaRun.Live live, final String head) {
         // One tick a run (shown again after another program: the one going on carries on).
-        if (this.pkPyLog == null || this.pkTicking == live) return;
+        if (this.pkTicking == live) return;
         this.pkTicking = live;
-        this.pkPyLog.postDelayed(new Runnable() {
+        // Stop at once (not after the first tick), on the app's handler (not the log view's: a page built again
+        // while the run starts, SogniPadd's with its Chain and Input rows, took the tick with it, and Stop never showed).
+        if (this.pkStopBtn != null && !live.done && !live.aborted()) this.pkStopBtn.setVisibility(0);
+        app.handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (pkLive != live || pkPyLog == null || live.done || live.aborted()) {
+                if (pkLive != live || live.done || live.aborted()) {
                     if (pkTicking == live) pkTicking = null;
                     if (pkStopBtn != null && (pkLive == live || pkLive == null)) pkStopBtn.setVisibility(8);
                     return;
@@ -1284,7 +1287,7 @@ final class PyJav {
                         })
                         .setNegativeButton("Keep waiting", (d, w) -> live.askedAt = System.currentTimeMillis()).show();
                 }
-                if (pkLiveShown != null && pkLiveShown.equals(pkPyLog.getText().toString())) {
+                if (pkPyLog != null && pkLiveShown != null && pkLiveShown.equals(pkPyLog.getText().toString())) {
                     String line = head + pulsekit.JavaRun.runningLog(live, System.currentTimeMillis());
                     pkPyLog.setText(line);
                     pkLiveShown = line;
@@ -1299,7 +1302,7 @@ final class PyJav {
                     pkPyHint.setText(top);
                     pkHintShown = top;
                 }
-                pkPyLog.postDelayed(this, 1000);
+                app.handler.postDelayed(this, 1000);
             }
         }, 1000);
     }
