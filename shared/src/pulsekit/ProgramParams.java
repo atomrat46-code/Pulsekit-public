@@ -373,8 +373,8 @@ public final class ProgramParams {
           : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
     }
-    // Persona (Sogni_RTV): an Avatars subcollection's pictures as references, its avatar text before the prompt (Pulsekit's).
-    if (rtv && !has(out, Persona.TOKEN)) {
+    // Persona (Sogni_RTV, SogniPedit): an Avatars subcollection's pictures as references, its avatar text before the prompt (Pulsekit's).
+    if ((rtv || pic) && !has(out, Persona.TOKEN)) {
       Param pe = new Param();
       pe.token = Persona.TOKEN;
       pe.flag = true;

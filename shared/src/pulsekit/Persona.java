@@ -50,12 +50,8 @@ public final class Persona {
   public static void apply(List<String> argv, int slots, int maxPictures, Fetch fetch) {
     said = null;
     if (argv == null) return;
-    int at = argv.indexOf(TOKEN);
-    if (at < 0) return;
-    String name = at + 1 < argv.size() && !argv.get(at + 1).startsWith("--") ? argv.get(at + 1).trim() : "";
-    argv.remove(at);
-    if (at < argv.size() && !argv.get(at).startsWith("--")) argv.remove(at);
-    if (name.isEmpty()) return;
+    String name = take(argv);
+    if (name == null) return;
     MediaCollections.Container k = find(name);
     if (k == null) {
       said = "Persona " + name + ": no such subcollection in " + COLLECTION + " (add pictures to it with a picture's long press: Add to Avatars Collection)";
@@ -111,6 +107,64 @@ public final class Persona {
     }
     said = "Persona " + k.name + ": " + labels.size() + " picture" + (labels.size() == 1 ? "" : "s") + (labels.isEmpty() ? "" : " as " + labels.get(0) + (labels.size() > 1 ? " to " + labels.get(labels.size() - 1) : ""))
         + (text != null && !text.isEmpty() ? ", its avatar text before the prompt" : ", no avatar text in it") + (skipped > 0 ? "; " + skipped + " left out (no free reference row, or not found)" : "");
+  }
+
+  /** The run's persona name taken off `argv` (null: none given). */
+  static String take(List<String> argv) {
+    int at = argv == null ? -1 : argv.indexOf(TOKEN);
+    if (at < 0) return null;
+    String name = at + 1 < argv.size() && !argv.get(at + 1).startsWith("--") ? argv.get(at + 1).trim() : "";
+    argv.remove(at);
+    if (at < argv.size() && !argv.get(at).startsWith("--")) argv.remove(at);
+    return name.isEmpty() ? null : name;
+  }
+
+  /**
+   * SogniPedit (Krea 2: --image the picture edited, --image2 a second reference): the persona's first picture as
+   * --image2 when it is free (with no --image it is the picture edited), its avatar text before the prompt.
+   */
+  public static void applyPedit(List<String> argv, Fetch fetch) {
+    said = null;
+    String name = take(argv);
+    if (name == null) return;
+    MediaCollections.Container k = find(name);
+    if (k == null) {
+      said = "Persona " + name + ": no such subcollection in " + COLLECTION + " (add pictures to it with a picture's long press: Add to Avatars Collection)";
+      return;
+    }
+    boolean edited = given(argv, "--image"), second = given(argv, "--image2");
+    String picture = null, text = null;
+    for (MediaCollections.Entry e : k.entries) {
+      boolean pic = MediaDir.kind(e.name) == MediaDir.PICTURE;
+      if (pic && picture == null && !second) {
+        File f = fetch == null ? null : fetch.file(e);
+        if (f != null) picture = f.getAbsolutePath();
+      } else if (!pic && text == null && e.name.toLowerCase(Locale.ROOT).endsWith(".txt")) {
+        File f = fetch == null ? null : fetch.file(e);
+        if (f != null) text = textOf(f);
+      }
+    }
+    if (picture != null) {
+      argv.add("--image2");
+      argv.add(picture);
+    }
+    String lead = picture == null ? "" : edited ? "Give the person the face and look of the person in the second picture (" + k.name + ")." : "Keep the person's face and look (" + k.name + ").";
+    if (text != null && !text.isEmpty()) lead = (lead.isEmpty() ? "" : lead + " ") + "They are: " + text;
+    if (!lead.isEmpty()) {
+      int p = argv.indexOf("--prompt");
+      if (p >= 0 && p + 1 < argv.size()) argv.set(p + 1, lead + " " + argv.get(p + 1));
+      else {
+        argv.add("--prompt");
+        argv.add(lead);
+      }
+    }
+    said = "Persona " + k.name + ": " + (picture != null ? "its first picture as " + (edited ? "reference 2" : "the picture edited") : second ? "no picture (reference 2 is used)" : "no picture in it")
+        + (text != null && !text.isEmpty() ? ", its avatar text before the prompt" : ", no avatar text in it");
+  }
+
+  static boolean given(List<String> argv, String flag) {
+    int i = argv.indexOf(flag);
+    return i >= 0 && i + 1 < argv.size() && !argv.get(i + 1).startsWith("--") && !argv.get(i + 1).trim().isEmpty();
   }
 
   /** A text file's words as one line (its markdown's stars and bullets left out). */

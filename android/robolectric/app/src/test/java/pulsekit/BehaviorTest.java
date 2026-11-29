@@ -16897,6 +16897,20 @@ public class BehaviorTest {
     Persona.apply(argv, 12, 9, e -> CollectionsScreen.fileFor(app, e));
     out.append("args: ").append(String.join(" | ", argv).replace(dir.getAbsolutePath(), "~")).append('\n');
     out.append("said: ").append(Persona.said).append('\n');
+    // SogniPedit: the first picture as reference 2 (or, with no --image, the picture edited); reference 2 used: no picture.
+    String peditRow = "";
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"))) if (Persona.TOKEN.equals(p.token)) peditRow = p.tab;
+    java.util.List<String> pe1 = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "On a beach.", "--image", "/x/beach.png", Persona.TOKEN, red.name));
+    Persona.applyPedit(pe1, e -> CollectionsScreen.fileFor(app, e));
+    String said1 = Persona.said;
+    java.util.List<String> pe2 = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "On a beach.", Persona.TOKEN, red.name));
+    Persona.applyPedit(pe2, e -> CollectionsScreen.fileFor(app, e));
+    String said2 = Persona.said;
+    java.util.List<String> pe3 = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "On a beach.", "--image2", "/x/dress.png", Persona.TOKEN, red.name));
+    Persona.applyPedit(pe3, e -> CollectionsScreen.fileFor(app, e));
+    out.append("pedit: ").append(peditRow).append(" | ").append(String.join(" | ", pe1).replace(dir.getAbsolutePath(), "~")).append(" | ").append(said1).append('\n');
+    out.append("pedit alone: ").append(String.join(" | ", pe2).replace(dir.getAbsolutePath(), "~")).append(" | ").append(said2).append('\n');
+    out.append("pedit full: ").append(pe3.size()).append(" | ").append(Persona.said).append('\n');
     java.util.List<String> none = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", Persona.TOKEN, "Nobody"));
     Persona.apply(none, 12, 9, e -> CollectionsScreen.fileFor(app, e));
     out.append("missing: ").append(none).append(" | ").append(Persona.said).append('\n');
@@ -16905,7 +16919,10 @@ public class BehaviorTest {
     boolean ok = t.contains("row: Input true\n")
         && t.contains("args: --prompt | <Picture 2>, <Picture 3> show the same person (" + red.name + "); keep their face and look. They are: Hair: Long red hair. A green dress. <Picture 1> walks in the market | --ref1 | /x/market.png | --ref2 | /x/walk.mp4 | --ref3 | ~/red1.png | --ref4 | ~/red2.png\n")
         && t.contains("said: Persona " + red.name + ": 2 pictures as <Picture 2> to <Picture 3>, its avatar text before the prompt\n")
-        && t.contains("missing: [--prompt, x] | Persona Nobody: no such subcollection in Avatars");
+        && t.contains("missing: [--prompt, x] | Persona Nobody: no such subcollection in Avatars")
+        && t.contains("pedit: Input | --prompt | Give the person the face and look of the person in the second picture (" + red.name + "). They are: Hair: Long red hair. A green dress. On a beach. | --image | /x/beach.png | --image2 | ~/red1.png | Persona " + red.name + ": its first picture as reference 2, its avatar text before the prompt\n")
+        && t.contains("pedit alone: --prompt | Keep the person's face and look (" + red.name + "). They are: Hair: Long red hair. A green dress. On a beach. | --image2 | ~/red1.png | Persona " + red.name + ": its first picture as the picture edited, its avatar text before the prompt\n")
+        && t.contains("pedit full: 4 | Persona " + red.name + ": no picture (reference 2 is used), its avatar text before the prompt\n");
     if (!ok) throw new AssertionError(t);
   }
 
