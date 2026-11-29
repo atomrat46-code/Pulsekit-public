@@ -107,7 +107,7 @@ public final class ProgramParams {
 
   /** The input rows moved together, in their order, after the first picture row (--image), else the prompt. */
   static void moveInputRows(List<Param> out) {
-    String[] order = {"--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files", "--skip_done", "--input_as", "--section"};
+    String[] order = {"--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files", "--skip_done", ChatFolder.STRICT, "--input_as", "--section"};
     List<Param> moved = new ArrayList<Param>();
     for (String t : order) {
       for (java.util.Iterator<Param> it = out.iterator(); it.hasNext();) {
@@ -362,15 +362,39 @@ public final class ProgramParams {
       out.add(ax);
     }
     // SogniChat's Avatars tab: avatar and background texts made from each answer (Pulsekit's, taken off the run).
-    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS}) {
+    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS}) {
       if (has(out, t)) continue;
       Param av = new Param();
       av.token = t;
       av.flag = true;
       av.takesValue = false;
       av.optional = true;
-      av.label = t.equals(AnswerParts.CREATE_AVATARS) ? AnswerParts.AVATARS_LABEL : AnswerParts.BACKGROUNDS_LABEL;
+      av.label = t.equals(AnswerParts.CREATE_AVATARS) ? AnswerParts.AVATARS_LABEL : t.equals(AnswerParts.RENDER_AVATARS) ? AnswerParts.RENDER_AVATARS_LABEL
+          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
+    }
+    // Persona (Sogni_RTV, SogniPedit): an Avatars subcollection's pictures as references, its avatar text before the prompt (Pulsekit's).
+    if ((rtv || pic) && !has(out, Persona.TOKEN)) {
+      Param pe = new Param();
+      pe.token = Persona.TOKEN;
+      pe.flag = true;
+      pe.takesValue = true;
+      pe.optional = true;
+      pe.typed = true;
+      pe.label = Persona.LABEL;
+      pe.hint = Persona.HINT;
+      out.add(pe);
+    }
+    // Strict duplicate rule (the Sogni programs with an Input folder): copies of a file there left out.
+    if ((pic || video || padd || textVideo || chat) && has(out, "--input_dir") && !has(out, ChatFolder.STRICT)) {
+      Param sd = new Param();
+      sd.token = ChatFolder.STRICT;
+      sd.flag = true;
+      sd.takesValue = false;
+      sd.optional = true;
+      sd.defaultOn = true;
+      sd.label = ChatFolder.STRICT_LABEL;
+      out.add(sd);
     }
     // Input group (the programs with an Input folder): a group's sections run in turn.
     if ((pic || video || padd || textVideo) && has(out, "--input_dir") && !has(out, InputGroup.TOKEN)) out.add(InputGroup.row());
@@ -1036,12 +1060,12 @@ public final class ProgramParams {
     String t = p.token;
     if (!p.flag) return p.output ? OUTPUT : INPUT;
     if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--system", "--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files",
-        "--skip_done", "--input_as", "--section", "--workflow", "--chat", "--run", "--continue").contains(t) || t.matches("--ref\\d+")) return INPUT;
+        "--skip_done", ChatFolder.STRICT, Persona.TOKEN, "--input_as", "--section", "--workflow", "--chat", "--run", "--continue").contains(t) || t.matches("--ref\\d+")) return INPUT;
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS)) return AnswerParts.TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

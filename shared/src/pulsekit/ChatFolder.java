@@ -52,14 +52,76 @@ public final class ChatFolder {
     return files(dir, false);
   }
 
-  /** As above; `deep`: its subfolders' files too (by name). */
+  /** Strict duplicate rule (Params, the programs with an Input folder): copies of a file in the folder left out. Pulsekit's, taken off the run. */
+  public static final String STRICT = "--strict_duplicates";
+  public static final String STRICT_LABEL = "Strict duplicate rule: copies of a file in the input folder (\"Image1 (1)\", \"Image1(2)\", \"Image1(1)(1)\" beside \"Image1\") left out";
+  /** The run's Strict duplicate rule (SogniChat's folder listing reads it). */
+  public static volatile boolean strict;
+
+  /** The run's Strict duplicate rule taken off its arguments. */
+  public static void takeStrict(List<String> argv) {
+    if (argv == null) return;
+    boolean on = false;
+    while (argv.remove(STRICT)) on = true;
+    strict = on;
+  }
+
+  /** As above; `deep`: its subfolders' files too (by name). Copies ("Image1 (1).png" beside "Image1.png") left out with the Strict duplicate rule. */
   public static List<File> files(File dir, boolean deep) {
+    return files(dir, deep, strict);
+  }
+
+  public static List<File> files(File dir, boolean deep, boolean strictRule) {
     List<File> out = new ArrayList<File>();
     collect(dir, deep, out, 0);
     java.util.Collections.sort(out, (a, b) -> {
       int c = a.getName().compareToIgnoreCase(b.getName());
       return c != 0 ? c : a.getName().compareTo(b.getName());
     });
+    lastCopies = 0;
+    if (!strictRule) return out;
+    List<String> keys = new ArrayList<String>();
+    for (File f : out) keys.add(f.getParent() + File.separator + f.getName());
+    java.util.Set<String> copies = new java.util.HashSet<String>(copies(keys));
+    List<File> kept = new ArrayList<File>();
+    for (File f : out) if (!copies.contains(f.getParent() + File.separator + f.getName())) kept.add(f);
+    lastCopies = out.size() - kept.size();
+    return kept;
+  }
+
+  /** How many copies the last listing left out (the run's note). */
+  public static volatile int lastCopies;
+
+  /** A copy's name: its stem ending in "(n)" groups ("Image1 (1)", "Image1(1)(1)"), the name before them in group 1. */
+  static final java.util.regex.Pattern COPY = java.util.regex.Pattern.compile("^(.*?)\\s*((?:\\s*\\(\\d+\\))+)$");
+
+  /**
+   * The names among `names` that are copies of another: "Image1 (1).png", "Image1(2).png" and "Image1(1)(1).png" when
+   * "Image1.png" is there (same folder, same extension); with no original, the copies after the first one (by name).
+   */
+  public static List<String> copies(List<String> names) {
+    java.util.Map<String, List<String>> groups = new java.util.LinkedHashMap<String, List<String>>();
+    java.util.Set<String> plain = new java.util.HashSet<String>();
+    for (String n : names) {
+      int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
+      String dir = slash < 0 ? "" : n.substring(0, slash + 1);
+      String file = n.substring(slash + 1);
+      int dot = file.lastIndexOf('.');
+      String stem = dot > 0 ? file.substring(0, dot) : file, ext = dot > 0 ? file.substring(dot).toLowerCase(Locale.ROOT) : "";
+      java.util.regex.Matcher m = COPY.matcher(stem);
+      if (m.matches() && !m.group(1).trim().isEmpty()) {
+        String key = (dir + m.group(1).trim() + ext).toLowerCase(Locale.ROOT);
+        List<String> g = groups.get(key);
+        if (g == null) groups.put(key, g = new ArrayList<String>());
+        g.add(n);
+      } else plain.add((dir + stem.trim() + ext).toLowerCase(Locale.ROOT));
+    }
+    List<String> out = new ArrayList<String>();
+    for (java.util.Map.Entry<String, List<String>> g : groups.entrySet()) {
+      List<String> list = g.getValue();
+      // (No original there: the first copy by name stands for it.)
+      out.addAll(plain.contains(g.getKey()) ? list : list.subList(1, list.size()));
+    }
     return out;
   }
 
@@ -147,12 +209,15 @@ public final class ChatFolder {
       all = fresh;
     }
     int max = max(argv);
+    if (lastCopies > 0 && notes != null) notes.add("Note: " + lastCopies + " cop" + (lastCopies == 1 ? "y" : "ies") + " left out (\"name (1)\", \"name (2)\"... of a file there)");
     List<String> out = new ArrayList<String>(argv);
     // (Listed here: SogniChat does not list the folder again, also when nothing is left.)
     out.add("--listed");
-    for (int i = 0; i < all.size() && i < max; i++) {
+    // Videos: their first frame asked about, as a picture, in their place (FirstFrames).
+    List<File> given = FirstFrames.replaced(new ArrayList<File>(all.subList(0, Math.min(max, all.size()))), notes);
+    for (File f : given) {
       out.add("--dir_file");
-      out.add(all.get(i).getAbsolutePath());
+      out.add(f.getAbsolutePath());
     }
     if (skipped > 0 && notes != null) notes.add("Note: " + skipped + " file" + (skipped == 1 ? "" : "s") + " in " + d.getName() + " answered before, left out (Skip already processed)");
     if (all.size() > max && notes != null) notes.add("Note: " + all.size() + " files in " + d.getName() + "; the first " + max + " by name are asked about (Max files)");
@@ -361,7 +426,10 @@ public final class ChatFolder {
     if (key == null || names.isEmpty() || doneDir == null) return;
     java.util.Set<String> have = done(key);
     StringBuilder sb = new StringBuilder();
-    for (String n : names) if (have.add(n)) sb.append(key).append('\t').append(n).append('\n');
+    // (A video's first frame: kept by the video's own name, the one the folder lists next time.)
+    List<String> real = new ArrayList<String>();
+    for (String n : names) real.add(FirstFrames.original(n));
+    for (String n : real) if (have.add(n)) sb.append(key).append('\t').append(n).append('\n');
     if (sb.length() == 0) return;
     try {
       doneDir.mkdirs();

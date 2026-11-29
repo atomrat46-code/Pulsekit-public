@@ -842,6 +842,20 @@ final class PyJav {
         InputGroup.strip(runArgs);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         TextReady.takeAutoExclude(PromptDb.dir(), name, runArgs);
+        // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).
+        ChatFolder.takeStrict(runArgs);
+        // Persona (Sogni_RTV): the Avatars subcollection's pictures as references, its avatar text before the prompt.
+        if (("Sogni_RTV.java".equals(name) || "SogniPedit.java".equals(name)) && runArgs.contains(Persona.TOKEN)) {
+            try {
+                MediaCollections.load(PromptDb.vault());
+            } catch (Exception ignored) {
+                // none known: said below
+            }
+            Persona.Fetch onDisk = e -> MediaCollections.KIND_FILE.equals(e.kind) && new File(e.ref).isFile() ? new File(e.ref) : null;
+            if ("SogniPedit.java".equals(name)) Persona.applyPedit(runArgs, onDisk);
+            else Persona.apply(runArgs, 12, 9, onDisk);
+            if (Persona.said != null) this.testNote(Persona.said);
+        }
         // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
         AnswerParts.take(name, runArgs);
         if (inBatchQ != null && groupPattern.length() > 0) {
@@ -3049,9 +3063,20 @@ final class PyJav {
             this.testNote(SogniSections.app(program) + ": the input folder is not there: " + folder);
             return;
         }
+        // Videos in it: their first frames read first, off the window's thread (then this again, the frames ready).
+        final java.util.List<File> listed = FolderRuns.files(program, dir, argv.contains("--subfolders"));
+        final int unread = FolderRuns.pictures(program) ? FirstFrames.unread(listed) : 0;
+        if (unread > 0) {
+            this.testNote(SogniSections.app(program) + ": reading the first frame of " + unread + " video" + (unread == 1 ? "" : "s") + "\u2026");
+            new Thread(() -> {
+                FirstFrames.prepare(listed);
+                SwingUtilities.invokeLater(() -> this.startFolderRun(program, ps, argv));
+            }, "pulsekit-first-frames").start();
+            return;
+        }
         java.util.List<String> notes = new java.util.ArrayList<String>();
         try {
-            BatchQueue q = FolderRuns.start(program, ps, this.loadParams(program), argv, FolderRuns.files(program, dir, argv.contains("--subfolders")), folder, PromptDb.vault(), notes, dir);
+            BatchQueue q = FolderRuns.start(program, ps, this.loadParams(program), argv, listed, folder, PromptDb.vault(), notes, dir);
             for (String n : notes) this.testNote(SogniSections.app(program) + ": " + n);
             if (q == null) return;
             this.testNote("Files: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(program) + " on " + dir.getName() + ", one after another");
@@ -3067,6 +3092,12 @@ final class PyJav {
         BatchQueue.stop();
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(false);
         this.testNote(q.summary());
+        // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
+        if (q.chatAuto && !q.avatarRound && !q.stopping && AnswerParts.roundWaiting()) {
+            final String target = q.program;
+            SwingUtilities.invokeLater(() -> this.startAvatarRound(target));
+            return;
+        }
         // Input folder and group both: the folder's runs after the group's (not after Stop batch).
         Runnable after = this.afterBatch;
         this.afterBatch = null;
@@ -3335,6 +3366,11 @@ final class PyJav {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
             if (TextReady.result(TextReady.text(f.bytes), set).trim().isEmpty()) {
                 empty++;
+                if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (not saved, sent or rendered)");
+                BatchLog.Entry e = ChatFolder.lastLog;
+                String source = ChatFolder.SOURCE_OF.get(f.name);
+                int at = e == null || source == null ? -1 : e.indexOf(source);
+                if (at >= 0) e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
                 continue;
             }
             if (preset != null) {
@@ -3365,8 +3401,11 @@ final class PyJav {
                     Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();
+                    // Auto render avatars: rendered in a round of its own when everything else is finished.
+                    if (avatar) AnswerParts.forRound(f.name, made[0], made[1], piece);
                 }
-                if (made[0] != null || made[2] != null) madeParts.add(to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
+                if (made[0] != null || made[2] != null) AnswerParts.MADE_FOR.put(f.name, made);
+                if (made[0] != null || made[2] != null) madeParts.add(f.name, to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());
             }
@@ -3529,6 +3568,22 @@ final class PyJav {
     }
 
     /** Auto render: the answers rendered by `target` with its Params (the answer its prompt), one run each as a batch. */
+    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img<the avatar's number>. */
+    void startAvatarRound(String target) {
+        if (BatchQueue.current() != null) return;
+        String text = programTextOf(target);
+        if (text == null) return;
+        BatchQueue q = AutoRender.startAvatars(target, ProgramParams.parse(text), this.loadParams(target));
+        if (q == null) return;
+        this.readyBackToProgram(target, "SogniChat.java");
+        avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img<the avatar's number>)";
+        this.testNote(avatarRoundSaid);
+        this.batchNext(q);
+    }
+
+    /** The avatar round's line said last (the tests). */
+    static volatile String avatarRoundSaid;
+
     void startAutoRender(String target, java.util.List<String[]> answers) {
         if (BatchQueue.current() != null) {
             autoRenderSaid = "A batch is running: Auto render left out";
@@ -3542,7 +3597,10 @@ final class PyJav {
             return;
         }
         BatchQueue q = AutoRender.start(target, ProgramParams.parse(text), this.loadParams(target), answers);
-        if (q == null) return;
+        if (q == null) {
+            if (AnswerParts.roundWaiting()) this.startAvatarRound(target);
+            return;
+        }
         // Its pictures' Back: SogniChat's page (Document ready, when it chained them, sets itself after this).
         this.readyBackToProgram(target, "SogniChat.java");
         autoRenderSaid = "Auto render: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target);

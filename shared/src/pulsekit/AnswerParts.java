@@ -19,11 +19,16 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds";
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars",
+      KEEP_NUDITY = "--keep_nudity";
+  public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
+  public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img<the avatar's number>";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
-  public static volatile boolean avatarsOn, backgroundsOn;
+  public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn;
+  /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
+  public static volatile boolean keepNudity;
 
   /** SogniChat's run: its Avatars tab's checkboxes taken off the arguments and kept for its answers. */
   public static void take(String program, List<String> argv) {
@@ -31,10 +36,17 @@ public final class AnswerParts {
     boolean a = false, b = false;
     while (argv.remove(CREATE_AVATARS)) a = true;
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
+    boolean r = false, k = false;
+    while (argv.remove(RENDER_AVATARS)) r = true;
+    while (argv.remove(KEEP_NUDITY)) k = true;
+    keepNudity = k;
     avatarsOn = a;
     backgroundsOn = b;
-    // A new run: the folder run's entry (if this is one) set again when it begins.
+    renderAvatarsOn = r && a;
+    AVATAR_ROUND.clear();
+    // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;
+    MADE_FOR.clear();
   }
 
   /** "Testi_43 - photo5_Avatar12.txt" for the answer "Testi_43 - photo5.txt" (%n: the next number, counted on across runs). */
@@ -61,12 +73,117 @@ public final class AnswerParts {
     return n;
   }
 
+  /** Each answer (the chat file's name) -> its avatar and background files {avatar, its place, background, its place} (the batch logs' lines). */
+  public static final java.util.Map<String, String[]> MADE_FOR = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+
+  /** The avatar round to come (Auto render avatars): each avatar file's name -> {its place, its text, the pictures' name}, in order. */
+  static final java.util.Map<String, String[]> AVATAR_ROUND = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, String[]>());
+  /** As above, kept after the round starts (the batch log's lines for its runs). */
+  public static final java.util.Map<String, String[]> AVATAR_ROUND_ALL = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** Each avatar file -> the pictures made from it ({name, place}). */
+  static final java.util.Map<String, List<String[]>> AVATAR_IMAGES = new java.util.concurrent.ConcurrentHashMap<String, List<String[]>>();
+  /** The entries showing an Avatars and backgrounds block, with their answers (refreshed as the avatar round makes pictures). */
+  static final java.util.Map<BatchLog.Entry, List<String>> BLOCKS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<BatchLog.Entry, List<String>>());
+  public static final String BLOCK_HEAD = "Avatars and backgrounds:";
+
+  /** An avatar written for `answer` (the chat file's name): kept for the avatar round when Auto render avatars is on. */
+  public static void forRound(String answer, String avatarName, String avatarAt, String text) {
+    if (!renderAvatarsOn || avatarName == null || text == null || text.trim().isEmpty()) return;
+    // The picture numbered as its avatar text ("x_Avatar12.txt": "x_Avatar_img12"), running on across runs like it;
+    // an avatar with no number: the next free one (%n).
+    java.util.regex.Matcher num = Pattern.compile("(?i)^(.*)_Avatar(\\d+)\\.txt$").matcher(avatarName);
+    String stem = avatarName.replaceAll("(?i)_Avatar\\d*\\.txt$", "");
+    String[] v = {avatarAt, text, num.matches() ? num.group(1) + "_Avatar_img" + num.group(2) : stem + "_Avatar_img%n"};
+    AVATAR_ROUND.put(avatarName, v);
+    AVATAR_ROUND_ALL.put(avatarName, v);
+  }
+
+  /** The avatar round's runs ({avatar file, its text, its pictures' name}), taken (the round runs once). */
+  public static List<String[]> avatarRound() {
+    List<String[]> out = new ArrayList<String[]>();
+    synchronized (AVATAR_ROUND) {
+      for (java.util.Map.Entry<String, String[]> e : AVATAR_ROUND.entrySet()) out.add(new String[] {e.getKey(), e.getValue()[1], e.getValue()[2]});
+      AVATAR_ROUND.clear();
+    }
+    return out;
+  }
+
+  /** Whether an avatar round waits (Auto render avatars, avatars written). */
+  public static boolean roundWaiting() {
+    return renderAvatarsOn && !AVATAR_ROUND.isEmpty();
+  }
+
+  /** The avatar round made `pictures` (name -> place) from the avatar `avatarName`: kept, and the blocks showing it written again. */
+  public static void avatarMade(String avatarName, java.util.Map<String, String> pictures) {
+    if (avatarName == null || pictures == null) return;
+    List<String[]> pics = new ArrayList<String[]>();
+    for (java.util.Map.Entry<String, String> p : pictures.entrySet()) if (MediaDir.kind(p.getKey()) != MediaDir.SOUND) pics.add(new String[] {p.getKey(), p.getValue()});
+    AVATAR_IMAGES.put(avatarName, pics);
+    List<BatchLog.Entry> entries;
+    synchronized (BLOCKS) {
+      entries = new ArrayList<BatchLog.Entry>(BLOCKS.keySet());
+    }
+    for (BatchLog.Entry e : entries) refresh(e);
+  }
+
+  /** `e` shows the Avatars and backgrounds block for `answers` too (below a line, after its runs; their files tap-open). */
+  public static void showBlock(BatchLog.Entry e, List<String> answers) {
+    if (e == null || answers == null) return;
+    boolean any = false;
+    for (String a : answers) any |= MADE_FOR.containsKey(a);
+    if (!any) return;
+    synchronized (BLOCKS) {
+      List<String> have = BLOCKS.get(e);
+      if (have == null) BLOCKS.put(e, have = new ArrayList<String>());
+      for (String a : answers) if (!have.contains(a)) have.add(a);
+    }
+    refresh(e);
+  }
+
+  static void refresh(BatchLog.Entry e) {
+    List<String> answers;
+    synchronized (BLOCKS) {
+      List<String> have = BLOCKS.get(e);
+      answers = have == null ? new ArrayList<String>() : new ArrayList<String>(have);
+    }
+    List<String> lines = new ArrayList<String>();
+    for (String a : answers) {
+      String[] m = MADE_FOR.get(a);
+      if (m == null) continue;
+      String where = AnswerNames.WHERE.get(a);
+      StringBuilder sb = new StringBuilder(where != null ? AnswerNames.nameIn(where) : a).append(BatchLog.ARROW);
+      if (m[0] != null) {
+        e.file(m[0], m[1]);
+        sb.append(m[0]);
+        List<String[]> pics = AVATAR_IMAGES.get(m[0]);
+        if (pics != null && !pics.isEmpty()) {
+          sb.append(BatchLog.ARROW);
+          for (int i = 0; i < pics.size(); i++) {
+            e.file(pics.get(i)[0], pics.get(i)[1]);
+            sb.append(i == 0 ? "" : ", ").append(pics.get(i)[0]);
+          }
+        }
+      }
+      if (m[2] != null) {
+        e.file(m[2], m[3]);
+        sb.append(m[0] != null ? ", " : "").append(m[2]);
+      }
+      lines.add(sb.toString());
+    }
+    e.block(BLOCK_HEAD, lines);
+  }
+
   /** What one save of answers made (answer, avatar, its place, background, its place), for the batch log. */
   public static final class Made {
     final List<String[]> rows = new ArrayList<String[]>();
 
     public void add(String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere) {
-      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere});
+      this.add(null, answer, answerWhere, avatar, avatarWhere, background, backgroundWhere);
+    }
+
+    /** As above, with the chat file's name (`raw`: the logs' blocks find its files by it). */
+    public void add(String raw, String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere) {
+      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere, raw});
     }
 
     /** The files written (avatars and backgrounds). */
@@ -96,12 +213,17 @@ public final class AnswerParts {
         e.state("finished", true);
         return e;
       }
-      synchronized (e) {
-        files(e);
-        e.tail.add("Avatars and backgrounds" + (folder == null ? "" : " (in " + folder + ")") + ":");
-        for (String[] r : this.rows) e.tail.add("  " + line(r));
-      }
-      e.write();
+      List<String> raws = new ArrayList<String>();
+      for (String[] r : this.rows) if (r.length > 6 && r[6] != null) raws.add(r[6]);
+      if (raws.isEmpty()) {
+        synchronized (e) {
+          files(e);
+          e.tail.add(BatchLog.SEPARATOR);
+          e.tail.add(BLOCK_HEAD);
+          for (String[] r : this.rows) e.tail.add("  " + line(r));
+        }
+        e.write();
+      } else showBlock(e, raws);
       return e;
     }
 
@@ -125,7 +247,8 @@ public final class AnswerParts {
       "lip", "lips", "smile", "teeth", "skin", "complexion", "forehead", "cheek", "cheeks", "chin", "jaw", "jawline", "ear", "ears", "expression", "makeup", "make-up",
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
-      "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe"};
+      "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows"};
@@ -160,9 +283,14 @@ public final class AnswerParts {
     int headingKind = 0;
     boolean headingShown = false;
     int fieldKind = 0;
+    // A Subject section's prose (not its fields): its sentences sorted into sections of their own (Pose, Clothing...), for the avatar.
+    boolean subject = false;
+    java.util.Map<String, StringBuilder> sorted = new java.util.LinkedHashMap<String, StringBuilder>();
     for (String line : text.replace("\r", "").split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
+        flush(sorted, out);
+        subject = avatar && (" " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ").contains(" subject ");
         heading = line;
         headingKind = kind(h.group(1));
         headingShown = false;
@@ -176,6 +304,17 @@ public final class AnswerParts {
         fieldKind = k != 0 ? k : headingKind;
       } else if (line.trim().isEmpty()) {
         continue;
+      } else if (subject && fieldKind == headingKind) {
+        Matcher s = SENTENCE.matcher(line.trim());
+        while (s.find()) {
+          String sentence = s.group().trim();
+          String section = sentenceSection(sentence);
+          if (section == null || sentence.isEmpty()) continue;
+          StringBuilder b = sorted.get(section);
+          if (b == null) sorted.put(section, b = new StringBuilder());
+          b.append(b.length() == 0 ? "" : " ").append(sentence);
+        }
+        continue;
       }
       // (Text under a field, a sub-bullet or a paragraph, goes with the field it follows.)
       if (fieldKind != want) continue;
@@ -186,6 +325,104 @@ public final class AnswerParts {
       }
       out.append(line).append('\n');
     }
-    return out.toString().trim();
+    flush(sorted, out);
+    return avatar ? avatarOnly(out.toString()).trim() : out.toString().trim();
+  }
+
+  /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
+  static final Pattern SENTENCE = Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
+  /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
+  /** A Subject sentence's sections, by its words (the section with the most of them wins; on a tie the first here). */
+  static final String[][] SENTENCE_SECTIONS = {
+      {"Appearance", "\\b(hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"},
+      {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
+      {"Clothing", "\\b(wear|wears|wearing|worn|dressed|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
+      {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
+      {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
+      {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
+  /** The sections as written: the person first, then how they stand, what they wear. */
+  static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Action", "Clothing", "Accessories", "Body"};
+  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background|view|bust-up|waist-up|headshot|head-and-shoulders|illustration|artwork|focal\\s+point|central\\s+focus|cropped|centered|foreground)\\b");
+
+  static String sentenceSection(String sentence) {
+    if (ABOUT_PICTURE.matcher(sentence).find()) return null;
+    String best = null;
+    int most = 0;
+    for (String[] s : SENTENCE_SECTIONS) {
+      Matcher m = Pattern.compile("(?i)" + s[1]).matcher(sentence);
+      int n = 0;
+      while (m.find()) n++;
+      if (n > most) {
+        most = n;
+        best = s[0];
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The avatar text's sentences that are not about the person alone left out: about the picture ("The image is cropped
+   * ...", "Only the collar is visible ..."), a sexual act or another figure in it; "visible at the bottom edge of the frame"
+   * and the like cut from a sentence that stays. A field left with no sentence goes, and a heading left with nothing under it.
+   */
+  static final Pattern NOT_AVATAR = Pattern.compile("(?i)^\\s*(?:the|this)\\s+(?:image|picture|photo|frame|framing|composition)\\b|^\\s*only\\b.*\\bvisible\\b|\\bcropped\\b|\\blighting\\b"
+      + "|\\b(?:fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
+  /** Sentences about nudity (left out of the avatar text unless Keep nudity descriptions is ticked). */
+  static final Pattern NUDITY = Pattern.compile("(?i)\\b(?:topless|bottomless|nude|nudity|naked|breasts?|nipples?|areolas?|areolae|bare\\s+chest(?:ed)?|buttocks|pubic|undressed)\\b");
+  static final Pattern FRAME_WORDS = Pattern.compile("(?i),?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
+      + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
+      + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
+
+  static String avatarOnly(String text) {
+    StringBuilder out = new StringBuilder();
+    Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
+    java.util.Set<String> headings = new java.util.HashSet<String>();
+    String last = null;
+    for (String line : text.split("\n", -1)) {
+      Matcher hm = HEADING.matcher(line);
+      if (hm.matches()) {
+        // The same heading again right after its section (a Subject sentence sorted into Clothing, then the answer's Clothing): one.
+        String name = hm.group(1).trim().toLowerCase(Locale.ROOT);
+        if (name.equals(last)) {
+          while (out.length() > 0 && out.charAt(out.length() - 1) == '\n' && out.length() > 1 && out.charAt(out.length() - 2) == '\n') out.setLength(out.length() - 1);
+          continue;
+        }
+        last = name;
+        headings.add(name);
+        out.append(line).append('\n');
+        continue;
+      }
+      if (line.trim().isEmpty()) {
+        out.append(line).append('\n');
+        continue;
+      }
+      Matcher lm = label.matcher(line);
+      String head = lm.matches() ? lm.group(1) : line.substring(0, line.length() - line.replaceAll("^\\s*(?:[*\\-+]\\s+)?", "").length());
+      String body = lm.matches() ? lm.group(2) : line.substring(head.length());
+      StringBuilder kept = new StringBuilder();
+      Matcher sm = SENTENCE.matcher(body);
+      while (sm.find()) {
+        String sentence = sm.group().trim();
+        if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
+        if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
+        sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
+        kept.append(kept.length() == 0 ? "" : " ").append(sentence);
+      }
+      if (kept.length() == 0) continue;
+      out.append(head).append(kept).append('\n');
+    }
+    return TextReady.emptyHeadingsOut(out.toString());
+  }
+
+  /** The Subject's sorted sentences as sections ("**Pose**" and its sentences), in the sections' order. */
+  static void flush(java.util.Map<String, StringBuilder> sorted, StringBuilder out) {
+    if (sorted.isEmpty()) return;
+    for (String name : SHOWN_ORDER) {
+      StringBuilder b = sorted.get(name);
+      if (b == null) continue;
+      if (out.length() > 0) out.append('\n');
+      out.append("**").append(name).append("**\n").append(b).append('\n');
+    }
+    sorted.clear();
   }
 }

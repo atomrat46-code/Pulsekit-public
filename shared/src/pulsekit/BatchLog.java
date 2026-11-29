@@ -17,6 +17,8 @@ public final class BatchLog {
   private BatchLog() {}
 
   public static final String TYPE = "Batches";
+  /** The line above a block after the runs (SogniChat's avatars and backgrounds). */
+  public static final String SEPARATOR = "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500";
   public static final String RUNNING = "running", DONE = "done", FAILED = "failed", WAITING = "waiting", NOT_RUN = "not run";
 
   /** One batch's entry. */
@@ -126,6 +128,24 @@ public final class BatchLog {
     }
 
     final List<String> tail = new ArrayList<String>();
+
+    /** A block after the runs, below a line ("────" then its head and its lines), put there again in place of the one before. */
+    public synchronized void block(String head, List<String> lines) {
+      int at = this.tail.indexOf(head);
+      if (at >= 0) {
+        int start = at > 0 && this.tail.get(at - 1).equals(SEPARATOR) ? at - 1 : at, end = at + 1;
+        while (end < this.tail.size() && this.tail.get(end).startsWith("  ")) end++;
+        this.tail.subList(start, end).clear();
+      }
+      if (lines == null || lines.isEmpty()) {
+        this.write();
+        return;
+      }
+      this.tail.add(SEPARATOR);
+      this.tail.add(head);
+      for (String l : lines) this.tail.add("  " + l);
+      this.write();
+    }
 
     /** A line after the runs, written at once. */
     public synchronized void addAfter(String line) {
@@ -245,6 +265,12 @@ public final class BatchLog {
         traced = true;
       }
     }
+    if (q.avatarRound) {
+      e.title = SogniSections.app(q.program) + ": Auto render of the avatars (" + q.runs.size() + (q.runs.size() == 1 ? " run)" : " runs)");
+      for (String l : q.labels) if (AnswerParts.AVATAR_ROUND_ALL.get(l) != null) e.file(l, AnswerParts.AVATAR_ROUND_ALL.get(l)[0]);
+      e.write();
+      return e;
+    }
     if (traced) {
       e.title = SogniSections.app(q.program) + ": Auto render of SogniChat's answers (" + q.runs.size() + (q.runs.size() == 1 ? " run)" : " runs)");
       String answers = null;
@@ -258,6 +284,12 @@ public final class BatchLog {
   /** "photo12.jpg --> photo12 - Testi_5.txt" (and " --> Testi_5.png" with `made`) for an answer Auto render renders, or null when it is not one. */
   public static String trace(String answer, List<String> made) {
     if (answer == null) return null;
+    // The avatar round's run: the avatar text --> the pictures made from it.
+    String[] avatar = AnswerParts.AVATAR_ROUND_ALL.get(answer);
+    if (avatar != null) {
+      List<String> pics = AnswerNames.made(made);
+      return answer + (pics.isEmpty() ? "" : ARROW + String.join(", ", pics));
+    }
     String where = AnswerNames.WHERE.get(answer);
     String source = ChatFolder.SOURCE_OF.get(answer);
     if (where == null && source == null) return null;

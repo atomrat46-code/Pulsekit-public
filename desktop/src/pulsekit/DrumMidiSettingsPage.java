@@ -224,6 +224,8 @@ final class DrumMidiSettingsPage {
         ProgramFolder.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
         PictureCopies.shrinker = new PictureShrink();
         ChatFolder.doneDir = new File(System.getProperty("user.home", "."), ".pulsekit");
+        // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo), read with VLC.
+        FirstFrames.grab = f -> VlcPlayer.available() ? VideoFrames.frame(f.getPath(), 0, 0) : null;
         SogniHistory.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
         this.loadDbSettings();
         JPanel col = new JPanel();

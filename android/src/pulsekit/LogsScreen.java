@@ -359,6 +359,17 @@ final class LogsScreen {
      * group above it (they take it as edited), Avatar editor and Background editor under them (its person's or its
      * background's fields, in an editor of their own), Save (back where it was read) and Save as (a place picked) under it.
      */
+    /** Where a file name's last number is ({start, end}; "Testi_79.png": 79), before its extension; null when it has none. */
+    static int[] numberIn(String name) {
+        if (name == null) return null;
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(stem);
+        int[] last = null;
+        while (m.find()) last = new int[] {m.start(), m.end()};
+        return last;
+    }
+
     static AlertDialog textEditor(final MainActivity app, String title, final String name, String content, final String where, boolean parts) {
         final android.widget.EditText t = new android.widget.EditText(app);
         t.setText(content);
@@ -397,6 +408,12 @@ final class LogsScreen {
         picture.setTag("text-preview:picture");
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
+        // Add to Avatars: the text (an avatar file's, say) into the Avatars collection: a Persona's text.
+        if (where != null && name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
+            TextView avatars = app.outline("Add to Avatars", false, v -> CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, where, name, t.getText().length()));
+            avatars.setTag("text-preview:avatars");
+            buttons.add(avatars);
+        }
         for (TextView b : buttons) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = app.dp(6);
@@ -405,7 +422,9 @@ final class LogsScreen {
         android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(app);
         rowScroll.addView(row);
         col.addView(rowScroll);
-        if (parts) {
+        // (An avatar file has no Avatar editor, a background file no Background editor: they are that part already.)
+        boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$"), isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$");
+        if (parts && !(isAvatar && isBackground)) {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
@@ -414,6 +433,7 @@ final class LogsScreen {
             TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
             background.setTag("text-preview:background");
             for (TextView b : new TextView[] {avatar, background}) {
+                if (b == avatar && isAvatar || b == background && isBackground) continue;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
                 row2.addView(b, lp);
@@ -485,6 +505,12 @@ final class LogsScreen {
                             preview(app, f.getKey(), f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    // The name's number (Testi_79's 79) in white and bold: a file found at a glance.
+                    int[] num = numberIn(f.getKey());
+                    if (num != null) {
+                        s.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFFFFF), at + num[0], at + num[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at + num[0], at + num[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                 }
             }
             body.setText(s);

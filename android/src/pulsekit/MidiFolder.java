@@ -99,6 +99,16 @@ final class MidiFolder {
         List<String[]> found = new ArrayList<String[]>();
         if (!listKids(ctx, ChatFolder::kind, tree, DocumentsContract.getTreeDocumentId(tree), "", deepChat, found, 0)) note.append("Could not read ").append(MediaDir.label(v));
         for (String[] k : found) kids.add(new String[] {k[0], k[1].replace("/", " - ")});
+        // Copies ("Image1 (1).png" beside "Image1.png", "Image1(1)(1).png"...): not copied, not asked about.
+        java.util.List<String> kidNames = new java.util.ArrayList<String>();
+        for (String[] k : kids) kidNames.add(k[1]);
+        java.util.Set<String> copyNames = new java.util.HashSet<String>(argv.contains(ChatFolder.STRICT) ? ChatFolder.copies(kidNames) : new java.util.ArrayList<String>());
+        if (!copyNames.isEmpty()) {
+            java.util.List<String[]> fewer = new java.util.ArrayList<String[]>();
+            for (String[] k : kids) if (!copyNames.contains(k[1])) fewer.add(k);
+            kids = fewer;
+            note.append(note.length() > 0 ? "; " : "").append(copyNames.size()).append(copyNames.size() == 1 ? " copy" : " copies").append(" left out (\"name (1)\", \"name (2)\"... of a file there)");
+        }
         java.util.Collections.sort(kids, (a, b) -> {
             int d = a[1].compareToIgnoreCase(b[1]);
             return d != 0 ? d : a[1].compareTo(b[1]);

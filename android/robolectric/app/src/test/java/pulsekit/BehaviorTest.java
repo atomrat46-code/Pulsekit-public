@@ -9363,7 +9363,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -16729,8 +16729,8 @@ public class BehaviorTest {
     TextReady.toGroup(gv, "SogniPadd", "Blue", "A blue kite", "Kites");
     TextReady.toGroup(gv, "SogniPadd", "Loose", "A loose kite", SectionCollection.NO_GROUP_PICK);
     java.util.List<PromptVault.SogniSection> kites = InputGroup.sections(PromptVault.open(app.getFilesDir()), "SogniPadd.java", "Kites");
-    out.append("input rows: pedit ").append(order.toString().trim().startsWith("--prompt --image --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done --input_as --section"))
-        .append(", padd ").append(paddOrder.toString().contains("--prompt --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done --section"))
+    out.append("input rows: pedit ").append(order.toString().trim().startsWith("--prompt --image --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done " + ChatFolder.STRICT + " --input_as --section"))
+        .append(", padd ").append(paddOrder.toString().contains("--prompt --input_dir " + InputGroup.TOKEN + " --subfolders --max_files --skip_done " + ChatFolder.STRICT + " --section"))
         .append(" | group sections ").append(kites.size()).append(", none ").append(InputGroup.sections(PromptVault.open(app.getFilesDir()), "SogniPadd.java", SectionCollection.NO_GROUP_PICK).size()).append('\n');
     PyJavParams.store(app, "SogniPadd.java", "--prompt \"x\" --input_dir \"" + deepDir.getAbsolutePath() + "\" " + InputGroup.TOKEN + " Kites");
     app.programMenus.selectProgram("Java", "SogniPadd.java");
@@ -16872,6 +16872,214 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Persona (Sogni_RTV): an Avatars subcollection's pictures as references after the run's own, its avatar text before the prompt. */
+  @Test
+  public void s284_persona() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> rtv = ProgramParams.parse(PyJavParams.programTextOf(app, "Sogni_RTV.java"));
+    String row = "";
+    for (ProgramParams.Param p : rtv) if (Persona.TOKEN.equals(p.token)) row = p.tab + " " + p.typed;
+    out.append("row: ").append(row).append('\n');
+    File dir = new File(app.getCacheDir(), "persona-src");
+    dir.mkdirs();
+    File a = new File(dir, "red1.png"), b = new File(dir, "red2.png"), txt = new File(dir, "red_Avatar3.txt");
+    java.nio.file.Files.write(a.toPath(), plainPng(20, 20));
+    java.nio.file.Files.write(b.toPath(), plainPng(20, 20));
+    java.nio.file.Files.write(txt.toPath(), "**Hair**\n* **Hair:** Long red hair.\n**Clothing**\nA green dress.".getBytes("UTF-8"));
+    MediaCollections.Collection av = MediaCollections.named("Avatars");
+    if (av == null) av = MediaCollections.add("Avatars");
+    MediaCollections.Container red = MediaCollections.addContainer(av.top, "Redheads");
+    MediaCollections.addEntry(red, MediaCollections.KIND_FILE, a.getAbsolutePath(), "red1.png", 10);
+    MediaCollections.addEntry(red, MediaCollections.KIND_FILE, txt.getAbsolutePath(), "red_Avatar3.txt", 10);
+    MediaCollections.addEntry(red, MediaCollections.KIND_FILE, b.getAbsolutePath(), "red2.png", 10);
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "<Picture 1> walks in the market", "--ref1", "/x/market.png",
+        "--ref2", "/x/walk.mp4", Persona.TOKEN, red.name));
+    Persona.apply(argv, 12, 9, e -> CollectionsScreen.fileFor(app, e));
+    out.append("args: ").append(String.join(" | ", argv).replace(dir.getAbsolutePath(), "~")).append('\n');
+    out.append("said: ").append(Persona.said).append('\n');
+    // SogniPedit: the first picture as reference 2 (or, with no --image, the picture edited); reference 2 used: no picture.
+    String peditRow = "";
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"))) if (Persona.TOKEN.equals(p.token)) peditRow = p.tab;
+    java.util.List<String> pe1 = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "On a beach.", "--image", "/x/beach.png", Persona.TOKEN, red.name));
+    Persona.applyPedit(pe1, e -> CollectionsScreen.fileFor(app, e));
+    String said1 = Persona.said;
+    java.util.List<String> pe2 = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "On a beach.", Persona.TOKEN, red.name));
+    Persona.applyPedit(pe2, e -> CollectionsScreen.fileFor(app, e));
+    String said2 = Persona.said;
+    java.util.List<String> pe3 = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "On a beach.", "--image2", "/x/dress.png", Persona.TOKEN, red.name));
+    Persona.applyPedit(pe3, e -> CollectionsScreen.fileFor(app, e));
+    out.append("pedit: ").append(peditRow).append(" | ").append(String.join(" | ", pe1).replace(dir.getAbsolutePath(), "~")).append(" | ").append(said1).append('\n');
+    out.append("pedit alone: ").append(String.join(" | ", pe2).replace(dir.getAbsolutePath(), "~")).append(" | ").append(said2).append('\n');
+    out.append("pedit full: ").append(pe3.size()).append(" | ").append(Persona.said).append('\n');
+    java.util.List<String> none = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", Persona.TOKEN, "Nobody"));
+    Persona.apply(none, 12, 9, e -> CollectionsScreen.fileFor(app, e));
+    out.append("missing: ").append(none).append(" | ").append(Persona.said).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("row: Input true\n")
+        && t.contains("args: --prompt | <Picture 2>, <Picture 3> show the same person (" + red.name + "); keep their face and look. They are: Hair: Long red hair. A green dress. <Picture 1> walks in the market | --ref1 | /x/market.png | --ref2 | /x/walk.mp4 | --ref3 | ~/red1.png | --ref4 | ~/red2.png\n")
+        && t.contains("said: Persona " + red.name + ": 2 pictures as <Picture 2> to <Picture 3>, its avatar text before the prompt\n")
+        && t.contains("missing: [--prompt, x] | Persona Nobody: no such subcollection in Avatars")
+        && t.contains("pedit: Input | --prompt | Give the person the face and look of the person in the second picture (" + red.name + "). They are: Hair: Long red hair. A green dress. On a beach. | --image | /x/beach.png | --image2 | ~/red1.png | Persona " + red.name + ": its first picture as reference 2, its avatar text before the prompt\n")
+        && t.contains("pedit alone: --prompt | Keep the person's face and look (" + red.name + "). They are: Hair: Long red hair. A green dress. On a beach. | --image2 | ~/red1.png | Persona " + red.name + ": its first picture as the picture edited, its avatar text before the prompt\n")
+        && t.contains("pedit full: 4 | Persona " + red.name + ": no picture (reference 2 is used), its avatar text before the prompt\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** A picture's long press: Add to Avatars Collection, into the root or a subcollection (a new one, or one picked). */
+  @Test
+  public void s283_add_to_avatars() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    // From Picture ready's long press.
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("face1.png", plainPng(40, 30)));
+    PictureOffer.offer(app, new JavaRun.Result("", one, 0));
+    idle();
+    PictureOffer.last.getWindow().getDecorView().findViewWithTag("picture-offer:face1.png").performLongClick();
+    idle();
+    java.util.List<String> menu = java.util.Arrays.asList(listItems(PictureOffer.menu).split(" \\| "));
+    out.append("menu has it: ").append(menu.contains(CollectionsScreen.ADD_AVATARS_ITEM)).append('\n');
+    org.robolectric.Shadows.shadowOf(PictureOffer.menu).clickOnItem(menu.indexOf(CollectionsScreen.ADD_AVATARS_ITEM));
+    idle();
+    out.append("asked: ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    // Root.
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    out.append("root: ").append(CollectionsScreen.lastSaid).append('\n');
+    PictureOffer.last.dismiss();
+    // A subcollection, none yet: its name asked.
+    CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, "/pics/face2.png", "face2.png", 10);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    ((android.widget.EditText) CollectionsScreen.lastAsk.getWindow().getDecorView().findViewWithTag("collections-name")).setText("Redheads");
+    CollectionsScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("first sub: ").append(CollectionsScreen.lastSaid).append('\n');
+    // Subcollections there: new or existing; new.
+    CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, "/pics/face3.png", "face3.png", 10);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    out.append("new or existing: ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    ((android.widget.EditText) CollectionsScreen.lastAsk.getWindow().getDecorView().findViewWithTag("collections-name")).setText("Glasses");
+    CollectionsScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("new sub: ").append(CollectionsScreen.lastSaid).append('\n');
+    // Existing: the list, one picked.
+    CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, "/pics/face4.png", "face4.png", 10);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(1);
+    idle();
+    out.append("list: ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    out.append("existing: ").append(CollectionsScreen.lastSaid).append('\n');
+    MediaCollections.Collection av = MediaCollections.named("Avatars");
+    out.append("counts: root ").append(av.top.entries.size()).append(" | total ").append(av.top.total()).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("menu has it: true\n") && t.contains("asked: Avatars (root) | A subcollection\n") && t.contains("root: face1.png added to Avatars\n")
+        && t.contains("first sub: face2.png added to Avatars \u203a Redheads\n") && t.contains("new or existing: New subcollection\u2026 | Existing subcollection\n")
+        && t.contains("new sub: face3.png added to Avatars \u203a Glasses\n") && t.contains("list: Avatars \u203a Redheads | Avatars \u203a Glasses\n")
+        && t.contains("existing: face4.png added to Avatars \u203a Redheads\n") && t.contains("counts: root 1 | total 4\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** Input folders with videos: each video's first frame, as a picture, asked about (SogniChat) or run (SogniPedit) in its place. */
+  @Test
+  public void s282_video_first_frames() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.function.Function<File, byte[]> was = FirstFrames.grab;
+    // (A stand-in reader: Robolectric's MediaMetadataRetriever gives no frames; "broken.mp4" has none.)
+    FirstFrames.grab = f -> f.getName().startsWith("broken") ? null : new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1, 2, 3};
+    try {
+      File dir = new File(app.getCacheDir(), "vid-in");
+      dir.mkdirs();
+      for (String n : new String[] {"a.png", "clip.mp4", "broken.mp4"}) java.nio.file.Files.write(new File(dir, n).toPath(), new byte[] {1});
+      java.util.List<String> notes = new java.util.ArrayList<String>();
+      java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--input_dir", dir.getAbsolutePath()));
+      java.util.List<String> expanded = ChatFolder.expand(argv, notes);
+      java.util.List<String> given = new java.util.ArrayList<String>();
+      for (int i = 0; i + 1 < expanded.size(); i++) if (expanded.get(i).equals("--dir_file")) given.add(new File(expanded.get(i + 1)).getName());
+      out.append("chat: ").append(given).append(" | notes ").append(notes).append('\n');
+      // Skip already processed keeps the video's own name.
+      ChatFolder.markDone("vid-key", java.util.Arrays.asList("clip-first-frame.jpg"));
+      out.append("done: ").append(ChatFolder.done("vid-key").contains("clip.mp4")).append('\n');
+      // SogniPedit's folder run: the frame as its picture, the video's name on the run's line.
+      java.util.List<File> files = FolderRuns.files("SogniPedit.java", dir);
+      java.util.List<String> fnotes = new java.util.ArrayList<String>();
+      BatchQueue q = FolderRuns.start("SogniPedit.java", ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java")), "", java.util.Arrays.asList("--input_dir", dir.getAbsolutePath()),
+          files, dir.getAbsolutePath(), null, fnotes);
+      BatchQueue.stop();
+      String params = q == null ? "" : String.join(" || ", q.params);
+      out.append("pedit: listed ").append(files.size()).append(" | runs ").append(q == null ? 0 : q.runs.size()).append(" | labels ").append(q == null ? null : q.labels)
+          .append(" | frame given ").append(params.contains("clip-first-frame.jpg")).append(" | notes ").append(fnotes).append('\n');
+      out.append("unread after: ").append(FirstFrames.unread(files)).append('\n');
+    } finally {
+      FirstFrames.grab = was;
+    }
+    // Copies in an input folder: "Image1 (1)", "Image1(2)", "Image1(1)(1)" beside "Image1" left out; with no original, the first copy kept.
+    out.append("copies: ").append(ChatFolder.copies(java.util.Arrays.asList("Image1.png", "Image1 (1).png", "Image1(2).png", "Image1(1)(1).png", "Photo (2023).png",
+        "Solo (1).jpg", "Solo (2).jpg", "Image1.jpg (1).txt", "sub/Image1 (1).png"))).append('\n');
+    File cdir = new File(app.getCacheDir(), "copies-in");
+    cdir.mkdirs();
+    for (String n : new String[] {"Image1.png", "Image1 (1).png", "Image1(1)(1).png", "Other.png"}) java.nio.file.Files.write(new File(cdir, n).toPath(), new byte[] {1});
+    // Strict duplicate rule off: every file; on (taken off the run's arguments): the copies left out.
+    ChatFolder.strict = false;
+    java.util.List<String> offExp = ChatFolder.expand(java.util.Arrays.asList("--prompt", "x", "--input_dir", cdir.getAbsolutePath()), new java.util.ArrayList<String>());
+    int offFiles = java.util.Collections.frequency(offExp, "--dir_file");
+    java.util.List<String> strictArgs = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", ChatFolder.STRICT));
+    ChatFolder.takeStrict(strictArgs);
+    out.append("strict: off ").append(offFiles).append(" files | taken ").append(strictArgs).append(' ').append(ChatFolder.strict).append('\n');
+    java.util.List<String> cnotes = new java.util.ArrayList<String>();
+    java.util.List<String> cexp = ChatFolder.expand(java.util.Arrays.asList("--prompt", "x", "--input_dir", cdir.getAbsolutePath()), cnotes);
+    java.util.List<String> cgiven = new java.util.ArrayList<String>();
+    for (int i = 0; i + 1 < cexp.size(); i++) if (cexp.get(i).equals("--dir_file")) cgiven.add(new File(cexp.get(i + 1)).getName());
+    out.append("folder: ").append(cgiven).append(" | ").append(cnotes).append('\n');
+    ChatFolder.strict = false;
+    java.util.List<ProgramParams.Param> peditPs = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    boolean row = false;
+    for (ProgramParams.Param p : peditPs) row |= ChatFolder.STRICT.equals(p.token) && p.defaultOn && ProgramParams.INPUT.equals(p.tab);
+    out.append("row: ").append(row).append('\n');
+    // Auto-exclude: a guess cut out of its sentence, highlights at a sentence's end cut, the Text / Technical Note / Distinctive Feature sections out.
+    out.append("exclude: ").append(TextReady.autoExclude("**The Object:**\nShe sits on a bright pink object that is highly phallic in shape. A large, unusual toy.\n\n**Eyes**\nShe has blue eyes with dark pupils and white specular highlights.\n\n**Text**\nThe word Avatarro.\n\n**Technical Note**\nThese include:\n\n**Distinctive Feature:**\nA visual effect.").replace('\n', '|')).append('\n');
+    // Avatar text: a Subject sentence to the section with most of its words; picture, frame and sexual-act sentences out.
+    out.append("sorted: ").append(AnswerParts.part("**Subject**\nDraped around her shoulders and upper arms is a fur stole. She is wearing simple silver hoop earrings. She is wearing a warm smile showing white teeth.", true).replace('\n', '|')).append('\n');
+    out.append("avatar only: ").append(AnswerParts.part("**The Woman**\n* **Clothing:** A black turtleneck collar is visible at the bottom of the frame.\n* **Action:** Her mouth is open. She appears to be performing fellatio on a male figure.\n* **Shoulders:** The image is cropped at the shoulders.", true).replace('\n', '|')).append('\n');
+    // Keep nudity descriptions: off, the sentences about nudity out of the avatar text; on, kept.
+    String nude = "**Torso**\n* **Anatomy:** She is depicted topless.\n* **Top:** A black top with cutouts, leaving her breasts exposed. It has long sleeves.";
+    AnswerParts.keepNudity = false;
+    out.append("nudity off: ").append(AnswerParts.part(nude, true).replace('\n', '|'));
+    AnswerParts.keepNudity = true;
+    out.append(" | on: ").append(AnswerParts.part(nude, true).replace('\n', '|')).append('\n');
+    AnswerParts.keepNudity = false;
+    int[] n79 = LogsScreen.numberIn("Testi_79.png"), nAv = LogsScreen.numberIn("answer-1772557785276_Avatar77.txt");
+    out.append("numbers: ").append("Testi_79.png".substring(n79[0], n79[1])).append(' ').append("answer-1772557785276_Avatar77.txt".substring(nAv[0], nAv[1])).append(' ').append(LogsScreen.numberIn("notes.txt") == null).append('\n');
+    out.append("new words: ").append(TextReady.autoExclude("Her cheeks show pinkish-red flushing. The specific anatomical rendering is odd. The hands are physically inconsistent. She smiles.")).append('\n');
+    out.append("action: ").append(AnswerParts.part("**The Subject**\nShe is biting a churro.\n\n**The Object:**\nA pink pig.", true).replace('\n', '|')).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("chat: [a.png, clip-first-frame.jpg] | notes [Note: 1 video taken as its first frame, Note: could not read the first frame of broken.mp4: left out]\n")
+        && t.contains("done: true\n") && t.contains("pedit: listed 3 | runs 2 | labels [a.png, clip.mp4 (first frame)] | frame given true | notes [Could not read the first frame of broken.mp4: left out]")
+        && t.contains("unread after: 0\n")
+        && t.contains("numbers: 79 77 true\n") && t.contains("new words: She smiles.\n")
+        && t.contains("copies: [Image1 (1).png, Image1(2).png, Image1(1)(1).png, Solo (2).jpg]\n")
+        && t.contains("strict: off 4 files | taken [--prompt, x] true\n") && t.contains("row: true\n")
+        && t.contains("folder: [Image1.png, Other.png] | [Note: 2 copies left out (\"name (1)\", \"name (2)\"... of a file there)]\n")
+        && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
+        && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")
+        && t.contains("sorted: **Appearance**|She is wearing a warm smile showing white teeth.||**Clothing**|Draped around her shoulders and upper arms is a fur stole.||**Accessories**|She is wearing simple silver hoop earrings.\n")
+        && t.contains("nudity off: **Torso**|* **Top:** It has long sleeves. | on: **Torso**|* **Anatomy:** She is depicted topless.|* **Top:** A black top with cutouts, leaving her breasts exposed. It has long sleeves.\n")
+        && t.contains("avatar only: **The Woman**|* **Clothing:** A black turtleneck collar.|* **Action:** Her mouth is open.\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** SogniChat's Avatars tab: its two checkboxes; each answer's avatar and background texts written beside it, named in the batch log. */
   @Test
   public void s281_avatar_files() throws Exception {
@@ -16921,9 +17129,40 @@ public class BehaviorTest {
     pics.put("Img7.png", "/out/Img7.png");
     ChatFolder.answerTraced("Chat7.txt", "photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png", pics, null);
     String traced = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    // Auto render's line for the answer: source --> answer --> pictures (its avatar and background in the block below a line).
+    String autoLine = BatchLog.trace("Chat7.txt", java.util.Arrays.asList("/out/Img7.png"));
+    out.append("auto line avatar: ").append(autoLine != null && autoLine.endsWith("Img7.png") && !autoLine.contains("_Avatar")).append('\n');
+    // A Subject paragraph's sentences sorted into sections of their own for the avatar.
+    out.append("subject: ").append(AnswerParts.part("**The Subject**\nThe woman is a young adult with blonde hair. She is standing with her arms at her sides. She is wearing a white sun hat. She wears small earrings.", true).replace('\n', '|')).append('\n');
     out.append("folder line: ").append(folderLog.contains("photo7.jpg --> Chat7-trimmed.txt\n")).append(" | answer named ").append(folderFiles.containsKey("Chat7-trimmed.txt"))
         .append(" | traced ").append(traced.contains("photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png\n")).append(" picture named ")
         .append("/out/Img7.png".equals(BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).get("Img7.png"))).append('\n');
+    // Auto render avatars: the avatar texts rendered in a round of their own, pictures <answer>_Avatar_img%n, in the logs' block.
+    java.util.List<String> rargv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--input_dir", "/in", AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS));
+    AnswerParts.take("SogniChat.java", rargv);
+    ChatFolder.runBegins(rargv, java.util.Arrays.asList("--dir_file", "/in/photo8.jpg"));
+    ChatFolder.runEnds("=== File 1 of 1: photo8.jpg ===\nWrote Chat8.txt\nSucceeded\nFolder done: 1", 0);
+    java.util.List<JavaRun.FileOut> eight = new java.util.ArrayList<JavaRun.FileOut>();
+    eight.add(new JavaRun.FileOut("Chat8.txt", answers.get(0).bytes));
+    TextOffer.saveAnswers(app, "SogniChat.java", rargv, new JavaRun.Result("Succeeded", eight, 0), null);
+    BatchLog.Entry chatEntry = ChatFolder.lastLog;
+    boolean waiting = AnswerParts.roundWaiting();
+    java.util.List<ProgramParams.Param> paddPs = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPadd.java"));
+    BatchQueue round = AutoRender.startAvatars("SogniPadd.java", paddPs, "");
+    String roundParams = round == null ? "" : round.params.get(0);
+    String avatarFile = round == null ? null : round.labels.get(0);
+    if (round != null) {
+      round.nextArgs();
+      round.done("Succeeded: x", java.util.Arrays.asList("/out/Chat8-trimmed_Avatar_img1.png"));
+      BatchQueue.stop();
+    }
+    String chatLog = chatEntry == null ? "" : BatchLog.shown(read(chatEntry.file));
+    String roundLog = round == null || round.log == null ? "" : BatchLog.shown(read(round.log.file));
+    out.append("round: waiting ").append(waiting).append(" | avatar round ").append(round != null && round.avatarRound).append(" | name ").append(round != null && avatarFile.replace("_Avatar", "_Avatar_img").replace(".txt", "").equals(round.outNames.get(0)) && round.withFile("--prompt \"x\"").contains(round.outNames.get(0)))
+        .append(" | prompt ").append(roundParams.contains("Eyes:")).append(" | once ").append(!AnswerParts.roundWaiting()).append('\n');
+    out.append("round log: ").append(roundLog.contains("Auto render of the avatars (1 run)")).append(' ').append(roundLog.contains(avatarFile + " --> Chat8-trimmed_Avatar_img1.png"))
+        .append(" | chat block ").append(chatLog.contains(BatchLog.SEPARATOR + "\n" + AnswerParts.BLOCK_HEAD + "\n")).append(' ')
+        .append(chatLog.contains("Chat8-trimmed.txt --> " + avatarFile + " --> Chat8-trimmed_Avatar_img1.png")).append('\n');
     // Off: none written.
     java.util.List<String> off = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x"));
     AnswerParts.take("SogniChat.java", off);
@@ -16932,10 +17171,11 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
-        && t.contains("log line: true\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
+        && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
+        && t.contains("subject: **Appearance**|The woman is a young adult with blonde hair.||**Pose**|She is standing with her arms at her sides.||**Clothing**|She is wearing a white sun hat.||**Accessories**|She wears small earrings.\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17038,6 +17278,16 @@ public class BehaviorTest {
     out.append("inputs: ").append(new java.util.TreeSet<String>(LogsScreen.inputsOf("1  done  in1.png --> a.txt --> out1.png\n2  done  in2.png\n", three))).append('\n');
     out.append("editor buttons: ").append(tv.findViewWithTag("text-preview:avatar") != null).append(' ').append(tv.findViewWithTag("text-preview:background") != null)
         .append(' ').append(tv.findViewWithTag("text-preview:save") != null).append(' ').append(tv.findViewWithTag("text-preview:save-as") != null).append('\n');
+    // An avatar file's Text preview: no Avatar editor (a background file's: no Background editor).
+    android.app.AlertDialog avd = LogsScreen.textEditor(app, "Text preview: x_Avatar3.txt", "x_Avatar3.txt", "**Hair**\nBlonde.", null, true);
+    idle();
+    boolean avNo = avd.getWindow().getDecorView().findViewWithTag("text-preview:avatar") == null && avd.getWindow().getDecorView().findViewWithTag("text-preview:background") != null;
+    avd.dismiss();
+    android.app.AlertDialog bgd = LogsScreen.textEditor(app, "Text preview: x_Background3.txt", "x_Background3.txt", "**Background**\nWall.", null, true);
+    idle();
+    boolean bgNo = bgd.getWindow().getDecorView().findViewWithTag("text-preview:background") == null && bgd.getWindow().getDecorView().findViewWithTag("text-preview:avatar") != null;
+    bgd.dismiss();
+    out.append("part files' buttons: ").append(avNo).append(' ').append(bgNo).append('\n');
     LogsScreen.partEditor(app, "photo12.txt", "**Physical Features:**\n*   **Hair:** Blonde hair.\n\n**Background and Lighting:**\n*   **Background:** A beige wall.\n", true);
     idle();
     out.append("avatar editor: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | ")
@@ -17060,6 +17310,7 @@ public class BehaviorTest {
     idle();
     String t = out.toString();
     write("s280_batch_log_previews", t);
+    if (!t.contains("part files' buttons: true true\n")) throw new AssertionError(t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
     ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
     ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");

@@ -102,6 +102,11 @@ final class TextOffer {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
             if (text.trim().isEmpty()) {
                 empty++;
+                if (log != null) log.accept("Skipped " + f.name + ": empty once processed (not saved, sent or rendered)");
+                BatchLog.Entry e = ChatFolder.lastLog;
+                String source = ChatFolder.SOURCE_OF.get(f.name);
+                int at = e == null || source == null ? -1 : e.indexOf(source);
+                if (at >= 0) e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
                 continue;
             }
             if (vault != null) {
@@ -134,10 +139,13 @@ final class TextOffer {
                     String addr = ArtJava.SAVED.get(at);
                     made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
                     made[part * 2 + 1] = addr != null ? addr : at;
+                    // Auto render avatars: rendered in a round of its own when everything else is finished.
+                    if (avatar) AnswerParts.forRound(f.name, made[0], made[1], piece);
                 }
                 if (made[0] != null || made[2] != null) {
+                    AnswerParts.MADE_FOR.put(f.name, made);
                     String answerAt = ArtJava.SAVED.get(got);
-                    madeParts.add(answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
+                    madeParts.add(f.name, answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
                 }
             }
         }
