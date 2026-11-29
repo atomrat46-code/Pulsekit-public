@@ -405,7 +405,9 @@ final class LogsScreen {
         android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(app);
         rowScroll.addView(row);
         col.addView(rowScroll);
-        if (parts) {
+        // (An avatar file has no Avatar editor, a background file no Background editor: they are that part already.)
+        boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$"), isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$");
+        if (parts && !(isAvatar && isBackground)) {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
@@ -414,6 +416,7 @@ final class LogsScreen {
             TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
             background.setTag("text-preview:background");
             for (TextView b : new TextView[] {avatar, background}) {
+                if (b == avatar && isAvatar || b == background && isBackground) continue;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
                 row2.addView(b, lp);

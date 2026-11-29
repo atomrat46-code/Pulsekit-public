@@ -1141,6 +1141,28 @@ final class PyJav {
     }
 
     /** A line under the run's log (kept when the log is still this run's). */
+    /**
+     * After SogniChat: what happens to its answers (saved, Auto render started or why not), said at the top of
+     * Output and on the status line too, not only at the end of the long log; `live` the Please wait line (null: none).
+     */
+    final java.util.List<String> pkTopNotes = new java.util.ArrayList<String>();
+    String pkTopShownNotes;
+
+    void pkNoteTop(String line, String live) {
+        if (line != null) this.pkTopNotes.add(line);
+        java.util.List<String> all = new java.util.ArrayList<String>(this.pkTopNotes);
+        if (live != null) all.add(live);
+        String top = String.join("\n", all);
+        if (this.pkPyHint != null && !all.isEmpty()) this.pkPyHint.setText(all.get(all.size() - 1));
+        String now = this.pkRunLog == null ? "" : this.pkRunLog;
+        // The notes shown before taken off first, then the new ones put first.
+        if (this.pkTopShownNotes != null && now.startsWith(this.pkTopShownNotes + "\n")) now = now.substring(this.pkTopShownNotes.length() + 1);
+        String next = top.isEmpty() ? now : top + "\n" + now;
+        if (this.pkPyLog != null && (this.pkRunLog == null || this.pkRunLog.equals(this.pkPyLog.getText().toString()))) this.pkPyLog.setText(next);
+        this.pkRunLog = next;
+        this.pkTopShownNotes = top.isEmpty() ? null : top;
+    }
+
     void pkAddLogLine(String line) {
         String now = this.pkRunLog == null ? "" : this.pkRunLog;
         String next = now.length() == 0 ? line : now + "\n" + line;
@@ -1393,6 +1415,8 @@ final class PyJav {
         }
         String extra = this.pkPyArgs != null ? this.pkPyArgs.getText().toString() : "";
         String hint = this.pkPyHint != null ? this.pkHintFull : "";
+        this.pkTopNotes.clear();
+        this.pkTopShownNotes = null;
         if (this.pkPyLog != null) this.pkPyLog.setText(this.pkPromptReport != null && this.pkPromptReport.length() > 0 ? this.pkPromptReport + "\nRunning…" : "Running…");
         boolean report = this.pkPromptReport != null && this.pkPromptReport.length() > 0;
         String top = (app.pyName == null ? "script.py" : app.pyName) + ": Running\u2026";
@@ -2148,7 +2172,11 @@ final class PyJav {
             // The folder run's batch log entry (its lines after the runs say what happened after the run).
             final pulsekit.BatchLog.Entry runEntry = pulsekit.ChatFolder.lastLog;
             final java.util.function.Consumer<String> said = line -> {
-                app.runOnUiThread(() -> this.pkAddLogLine(line));
+                app.runOnUiThread(() -> {
+                    this.pkAddLogLine(line);
+                    // At the top too (the end of a folder run's log is far down).
+                    if (!line.startsWith("Skipped ")) this.pkNoteTop(line, null);
+                });
                 if (runEntry != null) runEntry.addAfter(line);
             };
             Thread saving = new Thread(() -> {
@@ -2183,6 +2211,7 @@ final class PyJav {
                                 said.accept("Auto render could not start: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
                             }
                             if (autoRenderSaid != null && runEntry != null) runEntry.addAfter(autoRenderSaid);
+                            if (autoRenderSaid != null) this.pkNoteTop(autoRenderSaid, null);
                         });
                     }
                 }
@@ -2194,13 +2223,18 @@ final class PyJav {
             app.handler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    if (pkAnswersThread != saving || !saving.isAlive()) return;
+                    if (pkAnswersThread != saving) return;
+                    if (!saving.isAlive()) {
+                        // Saved: the Please wait line goes from the top (what was said there stays).
+                        pkNoteTop(null, null);
+                        return;
+                    }
                     long s = (System.currentTimeMillis() - savingFrom) / 1000;
                     String stage = TextOffer.stage;
                     String wait = "Please wait: " + (stage == null ? "preparing the database" : stage) + "\u2026 " + s + " s";
                     app.setNow(wait);
                     // On the run's own status line too (the one under the program's buttons), and in the log each 15 s.
-                    if (pkPyHint != null) pkPyHint.setText(wait);
+                    pkNoteTop(null, wait);
                     if (s > 0 && s % 15 == 0) pkAddLogLine("Still saving the answers: " + (stage == null ? "preparing the database" : stage) + " (" + s + " s)");
                     app.handler.postDelayed(this, 1000);
                 }
