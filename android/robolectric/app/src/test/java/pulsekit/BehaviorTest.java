@@ -9363,7 +9363,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -16065,7 +16065,7 @@ public class BehaviorTest {
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
-        "send: programs SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
+        "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
         "pasted: group menu Delete | Paste | Rename | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
@@ -16869,6 +16869,200 @@ public class BehaviorTest {
         "program: SogniVideoUpscale.java | input true | ready closed true | Return to Video ready", "returned: true"};
     boolean ok = true;
     for (String x : want) ok &= ("\n" + t).contains("\n" + x + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** SogniChat's Avatars tab: its two checkboxes; each answer's avatar and background texts written beside it, named in the batch log. */
+  @Test
+  public void s281_avatar_files() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> chat = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    String onTab = "";
+    for (ProgramParams.Param p : chat) if (AnswerParts.TAB.equals(p.tab)) onTab += p.token + " ";
+    out.append("tab: ").append(ProgramParams.tabs(chat).contains(AnswerParts.TAB)).append(" | ").append(onTab.trim()).append('\n');
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("taken: ").append(argv).append(" ").append(AnswerParts.avatarsOn).append(' ').append(AnswerParts.backgroundsOn).append('\n');
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("Testi_43.txt", ("=== You ===\nHi\n\n=== Sogni ===\n**Facial Features**\n* **Eyes:** Brown.\n* **Hair:** Blonde.\n\n"
+        + "**Background and Lighting**\n* **Background:** A grey wall.\n* **Lighting:** Soft.").getBytes("UTF-8")));
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", answers, 0), null);
+    String said = TextOffer.said;
+    String log = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    java.util.Map<String, String> files = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    String avatarName = null, bgName = null;
+    for (String k : files.keySet()) {
+      if (k.contains("_Avatar")) avatarName = k;
+      if (k.contains("_Background")) bgName = k;
+    }
+    File dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+    // (Robolectric's Download cannot be read back: the parts as written, and where the log says each is.)
+    String processed = TextReady.result(TextReady.text(answers.get(0).bytes), TextReady.setting(app.getFilesDir(), "SogniChat.java"));
+    String av = avatarName == null || files.get(avatarName) == null ? null : AnswerParts.part(processed, true);
+    String bgText = bgName == null || files.get(bgName) == null ? null : AnswerParts.part(processed, false);
+    out.append("saved ").append(n).append(" | ").append(said.contains("avatars and backgrounds written: 2")).append('\n');
+    out.append("names: ").append(avatarName).append(", ").append(bgName).append('\n');
+    out.append("avatar: ").append(av == null ? null : av.replace('\n', '|')).append('\n');
+    out.append("background: ").append(bgText == null ? null : bgText.replace('\n', '|')).append('\n');
+    out.append("log line: ").append(log.contains("Testi_43-trimmed.txt --> " + avatarName + ", " + bgName)).append('\n');
+    // A folder run: its line for each file "source --> answer", then traced on to the pictures Auto render made.
+    java.util.List<String> fargv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--input_dir", "/in", AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", fargv);
+    ChatFolder.runBegins(fargv, java.util.Arrays.asList("--dir_file", "/in/photo7.jpg"));
+    String runLog = "=== File 1 of 1: photo7.jpg ===\nWrote Chat7.txt\nSucceeded\nFolder done: 1";
+    ChatFolder.runEnds(runLog, 0);
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("Chat7.txt", answers.get(0).bytes));
+    TextOffer.saveAnswers(app, "SogniChat.java", fargv, new JavaRun.Result("Succeeded", one, 0), null);
+    String folderLog = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    java.util.Map<String, String> folderFiles = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    java.util.Map<String, String> pics = new java.util.HashMap<String, String>();
+    pics.put("Img7.png", "/out/Img7.png");
+    ChatFolder.answerTraced("Chat7.txt", "photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png", pics, null);
+    String traced = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    out.append("folder line: ").append(folderLog.contains("photo7.jpg --> Chat7-trimmed.txt\n")).append(" | answer named ").append(folderFiles.containsKey("Chat7-trimmed.txt"))
+        .append(" | traced ").append(traced.contains("photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png\n")).append(" picture named ")
+        .append("/out/Img7.png".equals(BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).get("Img7.png"))).append('\n');
+    // Off: none written.
+    java.util.List<String> off = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x"));
+    AnswerParts.take("SogniChat.java", off);
+    int before = Logs.entries(BatchLog.TYPE).size();
+    TextOffer.saveAnswers(app, "SogniChat.java", off, new JavaRun.Result("Succeeded", answers, 0), null);
+    out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
+        && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
+        && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
+        && t.contains("log line: true\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  static String read(File f) throws Exception {
+    return f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim() : null;
+  }
+
+  /** The Batches log: "Batch nn ddmmyyyy hh:mm:ss" first; a tap on a picture's name opens Image preview, on a text's Text preview. */
+  @Test
+  public void s280_batch_log_previews() throws Exception {
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "batch-files");
+    dir.mkdirs();
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(40, 30, android.graphics.Bitmap.Config.ARGB_8888);
+    File pic = new File(dir, "Testi_5.png");
+    java.io.FileOutputStream fos = new java.io.FileOutputStream(pic);
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fos);
+    fos.close();
+    File txt = new File(dir, "photo12.txt");
+    java.nio.file.Files.write(txt.toPath(), "A woman in a red coat.".getBytes("UTF-8"));
+    BatchLog.Entry e = BatchLog.begin("SogniPadd: test", java.util.Arrays.asList("photo12.txt --> Testi_5.png"), null);
+    e.file("photo12.txt", txt.getAbsolutePath());
+    e.file("Testi_5.png", pic.getAbsolutePath());
+    e.run(0, BatchLog.DONE, null);
+    Logs.Entry le = Logs.entries(BatchLog.TYPE).get(0);
+    String raw = Logs.text(le);
+    out.append("first line: ").append(BatchLog.shown(raw).split("\n\n", 2)[1].split("\n")[0].replaceAll("\\d{8} \\d\\d:\\d\\d:\\d\\d", "<when>")).append(" | title ").append(le.title.replaceAll("\\d+", "N")).append('\n');
+    LogsScreen.open(app, le, () -> {});
+    idle();
+    TextView body = (TextView) ((AlertDialog) ShadowDialog.getLatestDialog()).getWindow().getDecorView().findViewWithTag("logs-text");
+    android.text.Spanned sp = (android.text.Spanned) body.getText();
+    android.text.style.ClickableSpan[] links = sp.getSpans(0, sp.length(), android.text.style.ClickableSpan.class);
+    out.append("links: ").append(links.length).append(" | hidden lines shown ").append(body.getText().toString().contains(BatchLog.FILE_MARK)).append('\n');
+    String titles = "";
+    for (android.text.style.ClickableSpan l : links) {
+      String word = sp.subSequence(sp.getSpanStart(l), sp.getSpanEnd(l)).toString();
+      l.onClick(body);
+      for (int i = 0; i < 100 && !word.equals(LogsScreen.previewed); i++) idle();
+      android.app.Dialog d = null;
+      for (int i = 0; i < 100; i++) {
+        Thread.sleep(20);
+        ShadowLooper.idleMainLooper();
+        d = ShadowDialog.getLatestDialog();
+        CharSequence t = d == null ? null : org.robolectric.Shadows.shadowOf((AlertDialog) d).getTitle();
+        if (t != null && (t.toString().startsWith("Image preview") || t.toString().startsWith("Text preview"))) break;
+      }
+      titles += word + ": " + org.robolectric.Shadows.shadowOf((AlertDialog) d).getTitle() + "; ";
+      d.dismiss();
+      idle();
+    }
+    out.append("previews: ").append(titles.trim()).append('\n');
+    // Two pictures: Next on the first one's Image preview opens the second; Text preview's buttons; the entry's Previous and Next.
+    File pic2 = new File(dir, "Testi_6.png");
+    java.nio.file.Files.copy(pic.toPath(), pic2.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    java.util.Map<String, String> two = new java.util.LinkedHashMap<String, String>();
+    two.put("Testi_5.png", pic.getAbsolutePath());
+    two.put("photo12.txt", txt.getAbsolutePath());
+    two.put("Testi_6.png", pic2.getAbsolutePath());
+    LogsScreen.media = LogsScreen.mediaOf(two);
+    LogsScreen.entryFiles = two;
+    LogsScreen.mates = LogsScreen.matesOf("1  done  photo12.txt --> Testi_5.png\n2  done  x --> Testi_6.png\n", two);
+    LogsScreen.preview(app, "Testi_5.png", pic.getAbsolutePath());
+    android.view.View nextBtn = null, textBtn = null;
+    for (int i = 0; i < 100 && nextBtn == null; i++) {
+      Thread.sleep(20);
+      ShadowLooper.idleMainLooper();
+      android.app.Dialog d = ShadowDialog.getLatestDialog();
+      if (d != null && d.isShowing()) {
+        nextBtn = d.getWindow().getDecorView().findViewWithTag("preview:next");
+        textBtn = d.getWindow().getDecorView().findViewWithTag("preview:text");
+      }
+    }
+    out.append("next button: ").append(nextBtn != null).append(" | text button ").append(textBtn != null).append('\n');
+    if (nextBtn != null) nextBtn.performClick();
+    for (int i = 0; i < 100 && !"Testi_6.png".equals(LogsScreen.previewed); i++) idle();
+    out.append("after next: ").append(LogsScreen.previewed).append('\n');
+    for (int i = 0; i < 50; i++) {
+      Thread.sleep(20);
+      ShadowLooper.idleMainLooper();
+    }
+    if (ShadowDialog.getLatestDialog() != null) ShadowDialog.getLatestDialog().dismiss();
+    LogsScreen.show(app, "photo12.txt", "A woman.".getBytes("UTF-8"));
+    idle();
+    android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("picture button: ").append(tv.findViewWithTag("text-preview:picture") != null).append('\n');
+    // Edited and saved back where it was read.
+    LogsScreen.previewedAt = txt.getAbsolutePath();
+    ((android.widget.EditText) tv.findViewWithTag("logs-text-preview")).setText("A woman, edited.");
+    LogsScreen.saveBack(app, "photo12.txt", txt.getAbsolutePath(), ((android.widget.EditText) tv.findViewWithTag("logs-text-preview")).getText().toString());
+    for (int i = 0; i < 100 && !new String(java.nio.file.Files.readAllBytes(txt.toPath()), "UTF-8").equals("A woman, edited."); i++) {
+      Thread.sleep(20);
+      ShadowLooper.idleMainLooper();
+    }
+    out.append("saved: ").append(new String(java.nio.file.Files.readAllBytes(txt.toPath()), "UTF-8")).append('\n');
+    java.util.Map<String, String> three = new java.util.LinkedHashMap<String, String>();
+    three.put("in1.png", "x");
+    three.put("a.txt", "x");
+    three.put("out1.png", "x");
+    three.put("in2.png", "x");
+    out.append("inputs: ").append(new java.util.TreeSet<String>(LogsScreen.inputsOf("1  done  in1.png --> a.txt --> out1.png\n2  done  in2.png\n", three))).append('\n');
+    out.append("editor buttons: ").append(tv.findViewWithTag("text-preview:avatar") != null).append(' ').append(tv.findViewWithTag("text-preview:background") != null)
+        .append(' ').append(tv.findViewWithTag("text-preview:save") != null).append(' ').append(tv.findViewWithTag("text-preview:save-as") != null).append('\n');
+    LogsScreen.partEditor(app, "photo12.txt", "**Physical Features:**\n*   **Hair:** Blonde hair.\n\n**Background and Lighting:**\n*   **Background:** A beige wall.\n", true);
+    idle();
+    out.append("avatar editor: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | ")
+        .append(((android.widget.EditText) LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("logs-text-preview")).getText().toString().replace("\n", " / ")).append('\n');
+    LogsScreen.textPreview.dismiss();
+    idle();
+    LogsScreen.show(app, "photo12.txt", "A woman.".getBytes("UTF-8"));
+    idle();
+    tv = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("text buttons: ").append(tv.findViewWithTag("text-preview:copy") != null).append(' ').append(tv.findViewWithTag("text-preview:send") != null).append(' ').append(tv.findViewWithTag("text-preview:group") != null).append('\n');
+    LogsScreen.textPreview.dismiss();
+    BatchLog.begin("SogniPadd: second", java.util.Arrays.asList("x"), null);
+    java.util.List<Logs.Entry> all = Logs.entries(BatchLog.TYPE);
+    LogsScreen.open(app, all.get(1), () -> {});
+    idle();
+    LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-next").performClick();
+    idle();
+    out.append("entry next: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.entry).getTitle().toString().replaceAll("\\d+", "N")).append('\n');
+    for (AlertDialog dl : new AlertDialog[] {LogsScreen.entry}) if (dl != null && dl.isShowing()) dl.dismiss();
+    idle();
+    String t = out.toString();
+    write("s280_batch_log_previews", t);
+    boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
+    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
+    ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -18054,7 +18248,7 @@ public class BehaviorTest {
     LogsScreen.entry = null;
     write("s199_clear_logs_tabs", out.toString());
     boolean ok = hiddenEmpty && shownFull && cleared && noTmp && menu.equals("Open,Delete") && afterDelete == before - 1 && asked.equals(Logs.clearAllAsk(Logs.RUNS, before - 1))
-        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
+        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
         && model.equals("A 5 DrumMidi's own model (built-in) shown false | ticked: shown true, N shown false | first N kits: N shown true, value kits | Settings tab: N shown false");
     if (!ok) throw new AssertionError(out.toString());
   }

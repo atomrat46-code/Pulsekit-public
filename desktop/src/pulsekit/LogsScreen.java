@@ -27,6 +27,45 @@ import javax.swing.ListSelectionModel;
  * A right click on an entry: Open or Delete; on the type: Clear all its logs (asked first).
  */
 final class LogsScreen {
+    /** The files the entry shown names (a Batches entry's): name -> where. */
+    static java.util.Map<String, String> shownFiles = java.util.Collections.<String, String>emptyMap();
+    /** The preview last opened (the tests). */
+    static String previewed;
+
+    /** A file a batch log names: Image preview, Video preview or Text preview. */
+    static void preview(Pulsekit app, String name, File f) {
+        previewed = name;
+        if (!f.isFile()) {
+            app.setNow(name + " is gone from " + f.getParent());
+            return;
+        }
+        int kind = MediaDir.kind(name);
+        if (kind == MediaDir.PICTURE) {
+            PyJav.titleNext = "Image preview";
+            java.util.List<File> one = new java.util.ArrayList<File>();
+            one.add(f);
+            app.pyJav.offerPictures(one);
+            PyJav.titleNext = null;
+        } else if (kind == MediaDir.VIDEO) {
+            PyJav.titleNext = "Video preview";
+            app.pyJav.offerVideo(f, 1);
+            PyJav.titleNext = null;
+        } else if (kind == MediaDir.SOUND) {
+            app.pyJav.offerAudio(f);
+        } else {
+            try {
+                javax.swing.JTextArea t = new javax.swing.JTextArea(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8), 20, 60);
+                t.setEditable(false);
+                t.setLineWrap(true);
+                t.setWrapStyleWord(true);
+                t.setName("logs-text-preview");
+                javax.swing.JOptionPane.showMessageDialog(app, new javax.swing.JScrollPane(t), "Text preview: " + name, javax.swing.JOptionPane.PLAIN_MESSAGE);
+            } catch (Exception ex) {
+                app.setNow("Could not read " + name);
+            }
+        }
+    }
+
     private LogsScreen() {}
 
     /** The type shown last. */
@@ -76,10 +115,29 @@ final class LogsScreen {
             if (e.getValueIsAdjusting()) return;
             Logs.Entry at = list.getSelectedValue();
             if (at == null) return;
-            text.setText(Logs.text(at));
+            // Batches: the hidden lines (where its files are) left out; a click on a file's name opens its preview.
+            String all = Logs.text(at);
+            shownFiles = BatchLog.TYPE.equals(at.type) ? BatchLog.files(all) : java.util.Collections.<String, String>emptyMap();
+            text.setText(BatchLog.TYPE.equals(at.type) ? BatchLog.shown(all) : all);
             text.setCaretPosition(0);
         });
         pick.addActionListener(e -> fill.run());
+        text.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent ev) {
+                if (ev.getButton() != java.awt.event.MouseEvent.BUTTON1 || shownFiles.isEmpty()) return;
+                @SuppressWarnings("deprecation") int at = text.viewToModel(ev.getPoint());
+                String all = text.getText();
+                for (java.util.Map.Entry<String, String> f : shownFiles.entrySet()) {
+                    for (int i = BatchLog.nameAt(all, f.getKey(), 0); i >= 0; i = BatchLog.nameAt(all, f.getKey(), i + f.getKey().length())) {
+                        if (at >= i && at <= i + f.getKey().length()) {
+                            preview(app, f.getKey(), new File(f.getValue()));
+                            return;
+                        }
+                    }
+                }
+            }
+        });
         // A right click on an entry: Open or Delete; on the type: Clear all its logs (asked first).
         list.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override

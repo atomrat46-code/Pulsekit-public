@@ -361,6 +361,17 @@ public final class ProgramParams {
       ax.label = TextReady.AUTO_LABEL;
       out.add(ax);
     }
+    // SogniChat's Avatars tab: avatar and background texts made from each answer (Pulsekit's, taken off the run).
+    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS}) {
+      if (has(out, t)) continue;
+      Param av = new Param();
+      av.token = t;
+      av.flag = true;
+      av.takesValue = false;
+      av.optional = true;
+      av.label = t.equals(AnswerParts.CREATE_AVATARS) ? AnswerParts.AVATARS_LABEL : AnswerParts.BACKGROUNDS_LABEL;
+      out.add(av);
+    }
     // Input group (the programs with an Input folder): a group's sections run in turn.
     if ((pic || video || padd || textVideo) && has(out, "--input_dir") && !has(out, InputGroup.TOKEN)) out.add(InputGroup.row());
     // The input rows (Input folder, Input group, Include subfolders, Max files, Skip already processed, Input as,
@@ -1018,7 +1029,7 @@ public final class ProgramParams {
   public static final String HITS = "Hit model";
   /** The Sogni programs' Batch tab (Batch folder, group, usage warning, Chain, Batch prompt, Auto render). */
   public static final String BATCH = "Batch";
-  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, SETTINGS, FILES, MODEL, HITS};
+  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, SETTINGS, FILES, MODEL, HITS};
 
   /** A Sogni program's row's tab: Input (what it starts from), Output (where its files go), Batch, else Settings. */
   static String sogniTab(Param p) {
@@ -1030,6 +1041,7 @@ public final class ProgramParams {
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

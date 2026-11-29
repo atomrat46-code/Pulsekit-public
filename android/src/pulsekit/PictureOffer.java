@@ -23,6 +23,15 @@ final class PictureOffer {
     }
 
     /** Shows the run's pictures; false when it made none that decode. */
+    /** The next dialog's title instead of "Picture ready" (the batch log's "Image preview"), once. */
+    static String titleNext;
+
+    static String takeTitle(String usual) {
+        String t = titleNext;
+        titleNext = null;
+        return t != null ? t : usual;
+    }
+
     static boolean offer(MainActivity app, JavaRun.Result result) {
         if (result == null || result.files == null) return false;
         List<JavaRun.FileOut> pictures = new ArrayList<JavaRun.FileOut>();
@@ -33,6 +42,9 @@ final class PictureOffer {
         int width = app.getResources().getDisplayMetrics().widthPixels;
         LinearLayout col = app.col();
         col.setPadding(app.dp(12), app.dp(8), app.dp(12), app.dp(8));
+        // Opened from a batch log: Previous and Next go through its pictures and videos.
+        final AlertDialog[] self = {null};
+        navRow(app, col, self);
         int shown = 0;
         for (JavaRun.FileOut f : pictures) {
             // General settings > Show images off: the picture is not shown (its name and items still are).
@@ -73,12 +85,14 @@ final class PictureOffer {
                 java.util.List<String> base = new ArrayList<String>(java.util.Arrays.asList(isFavourite(app, pic.name, pic.bytes.length) ? FileFavourites.REMOVE_SHORT : FileFavourites.ADD_SHORT, FileGroups.ADD,
                     MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD));
                 if (crop[0] != null) base.add(CropBox.CROP);
+                base.add(UPSCALE);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
                 menu = new AlertDialog.Builder(app)
                     .setTitle(pic.name)
                     .setItems(picItems, (d, w) -> {
                         String it = picItems[w];
                         if (it.equals(CropBox.CROP) && crop[0] != null) crop[0].start();
+                        else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
                         else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, pic.name, pic.bytes, null);
                         else if (w == 0) toggleFavourite(app, pic.name, pic.bytes.length);
                         else if (it.equals(FileGroups.ADD)) GroupDialogs.addTo(app, groupKeys(app, pic.name, pic.bytes.length), pic.name, null, ReadyRecent.IMAGE);
@@ -103,7 +117,7 @@ final class PictureOffer {
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         AlertDialog.Builder b = new AlertDialog.Builder(app)
-            .setTitle(pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready")
+            .setTitle(takeTitle(pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready"))
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.
@@ -111,7 +125,71 @@ final class PictureOffer {
         // Made by a chain (Document ready's Auto render, SogniPadd's Chain): Back to the screen that chained it.
         ReadyBack.addTo(b);
         last = b.show();
+        self[0] = last;
         return true;
+    }
+
+    /** The long press's Upscale: ImageUpscaler with the picture (its Params open). */
+    static final String UPSCALE = "Upscale";
+
+    static void upscale(MainActivity app, String name, byte[] png) {
+        try {
+            if (last != null && last.isShowing()) last.dismiss();
+            java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+            if (!dir.isDirectory()) dir.mkdirs();
+            java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+            java.nio.file.Files.write(in.toPath(), png);
+            app.openKitView("py");
+            app.programMenus.selectProgram("Java", "ImageUpscaler.java");
+            app.pyJav.pkUseInputPath(in.getAbsolutePath());
+            app.pyJav.pkOpenParams();
+        } catch (Exception ex) {
+            app.setNow("Could not hand " + name + " to ImageUpscaler: " + ex.getMessage());
+        }
+    }
+
+    /** The batch log's Previous and Next for the next preview (consumed by it), or null. */
+    static Runnable[] navNext;
+
+    /** Previous and Next above the preview (navNext's), closing it first; none when not given. */
+    static void navRow(MainActivity app, LinearLayout col, final android.app.Dialog[] self) {
+        final Runnable[] nav = navNext;
+        navNext = null;
+        if (nav == null) return;
+        LinearLayout row = app.row();
+        row.setPadding(0, 0, 0, app.dp(6));
+        TextView prev = app.pill("\u25c0 Previous", false, v -> {
+            if (self[0] != null) self[0].dismiss();
+            nav[0].run();
+        });
+        prev.setTag("preview:previous");
+        prev.setEnabled(nav[0] != null);
+        TextView next = app.pill("Next \u25b6", false, v -> {
+            if (self[0] != null) self[0].dismiss();
+            nav[1].run();
+        });
+        next.setTag("preview:next");
+        next.setEnabled(nav[1] != null);
+        if (nav[0] == null) prev.setAlpha(0.4f);
+        if (nav[1] == null) next.setAlpha(0.4f);
+        // Text: the answer it was made from (its run line in the batch log).
+        TextView text = app.pill("Text", false, v -> {
+            if (self[0] != null) self[0].dismiss();
+            nav[2].run();
+        });
+        text.setTag("preview:text");
+        java.util.List<TextView> shown = new java.util.ArrayList<TextView>();
+        if (nav[0] != null || nav[1] != null) {
+            shown.add(prev);
+            shown.add(next);
+        }
+        if (nav.length > 2 && nav[2] != null) shown.add(text);
+        for (TextView b : shown) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.setMargins(app.dp(3), 0, app.dp(3), 0);
+            row.addView(b, lp);
+        }
+        col.addView(row);
     }
 
     /**

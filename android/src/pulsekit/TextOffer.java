@@ -61,6 +61,9 @@ final class TextOffer {
      * used last for it, saved into --output_dir (under Download, or a picked folder; % codes filled in)
      * with the chat's name, else beside the chats as <name>-trimmed.txt; `log` gets a line saying so.
      */
+    /** What saveAnswers is doing now ("sending answer 3 of 20 to the group"), for the screen's Please wait line; null when idle. */
+    static volatile String stage;
+
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
         if (answers.isEmpty()) return 0;
@@ -87,8 +90,14 @@ final class TextOffer {
             // not sent
         }
         if (vault != null) vault.holdSaves();
+        // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
+        final AnswerParts.Made madeParts = new AnswerParts.Made();
+        String partsNote = "";
         try {
+        int k = 0;
         for (JavaRun.FileOut f : answers) {
+            k++;
+            stage = "answer " + k + " of " + answers.size() + ": cleaning its text";
             String text = TextReady.result(TextReady.text(f.bytes), set);
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
             if (text.trim().isEmpty()) {
@@ -96,19 +105,49 @@ final class TextOffer {
                 continue;
             }
             if (vault != null) {
+                stage = "answer " + k + " of " + answers.size() + ": into the database (group " + preset[1] + ")";
                 try {
                     if (TextReady.sendToGroup(vault, preset[0], f.name, text, preset[1]).startsWith("Sent")) sent++;
                 } catch (Exception ignored) {
                     // not sent; the answer is saved all the same
                 }
             }
+            stage = "answer " + k + " of " + answers.size() + ": writing its file";
             String got = ArtJava.publish(app, ChatFolder.cutName(f.name, given != null || named, group), text.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
             if (got == null) continue;
+            // Kept for Auto render: the answer renamed with the pictures made from it.
+            AnswerNames.saved(f.name, got, ArtJava.SAVED.get(got));
             n++;
             where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
+            if (AnswerParts.avatarsOn || AnswerParts.backgroundsOn) {
+                String answerName = got.contains("/") ? got.substring(got.lastIndexOf('/') + 1) : got;
+                String[] made = new String[4];
+                for (int part = 0; part < 2; part++) {
+                    boolean avatar = part == 0;
+                    if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
+                    String piece = AnswerParts.part(text, avatar);
+                    if (piece.trim().isEmpty()) continue;
+                    stage = "answer " + k + " of " + answers.size() + ": writing its " + (avatar ? "avatar" : "background");
+                    String name = AnswerParts.fileName(answerName, avatar);
+                    String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
+                    if (at == null) continue;
+                    String addr = ArtJava.SAVED.get(at);
+                    made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
+                    made[part * 2 + 1] = addr != null ? addr : at;
+                }
+                if (made[0] != null || made[2] != null) {
+                    String answerAt = ArtJava.SAVED.get(got);
+                    madeParts.add(answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
+                }
+            }
+        }
+        if (!madeParts.isEmpty()) {
+            madeParts.log(where);
+            partsNote = "; avatars and backgrounds written: " + madeParts.count() + " (File > Logs, Batches)";
         }
         } finally {
             if (vault != null) {
+                stage = "saving the encrypted database";
                 try {
                     vault.releaseSaves();
                 } catch (Exception ex) {
@@ -116,10 +155,61 @@ final class TextOffer {
                 }
             }
         }
-        String line = (n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty);
+        String line = (n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + partsNote;
         said = line;
         if (log != null) log.accept(line);
         return n;
+    }
+
+    /**
+     * An Auto render run made `files` from the answer `answer`: the saved answer renamed with their names
+     * ("photo12 - Testi_5.txt"), off the screen's thread; `log` gets a line saying so.
+     */
+    static void renameWithPictures(final MainActivity app, final String answer, java.util.List<String> files, final java.util.function.Consumer<String> log, final BatchQueue batch) {
+        final String where = answer == null ? null : AnswerNames.WHERE.get(answer);
+        final java.util.List<String> pics = AnswerNames.made(files);
+        if (where == null || pics.isEmpty()) return;
+        // The batch log's entry (its preview of the answer reads it by its address).
+        final BatchLog.Entry entry = batch == null ? null : batch.log;
+        new Thread(() -> {
+            String current = AnswerNames.nameIn(where);
+            String next = AnswerNames.nameWith(current, pics);
+            if (next == null) return;
+            try {
+                String saved = ArtJava.SAVED.get(where);
+                android.net.Uri uri = saved != null && saved.startsWith("content:") ? android.net.Uri.parse(saved) : DownloadsScreen.uriFor(app, where);
+                String address;
+                if (uri != null && android.provider.DocumentsContract.isDocumentUri(app, uri)) {
+                    android.net.Uri done = android.provider.DocumentsContract.renameDocument(app.getContentResolver(), uri, next);
+                    address = (done != null ? done : uri).toString();
+                    ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, address);
+                } else if (uri != null) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, next);
+                    if (app.getContentResolver().update(uri, v, null, null) < 1) throw new java.io.IOException("Download did not rename it");
+                    address = uri.toString();
+                    ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, address);
+                } else {
+                    java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
+                    java.io.File to = new java.io.File(f.getParentFile(), next);
+                    if (!f.renameTo(to)) throw new java.io.IOException("could not rename it");
+                    address = to.getAbsolutePath();
+                }
+                // The batch log reads the answer there (its address, not its name: a picked folder's name is not a path).
+                if (entry != null) entry.fileNow(next, address);
+                ChatFolder.answerFile(answer, next, address);
+                AnswerNames.ADDRESS.put(answer, address);
+                AnswerNames.WHERE.put(answer, where.substring(0, where.length() - current.length()) + next);
+                if (log != null) app.runOnUiThread(() -> log.accept("Answer renamed: " + next));
+            } catch (Exception ex) {
+                // Not renamed: the log points to the answer as it is.
+                if (entry != null) {
+                    String saved = ArtJava.SAVED.get(where);
+                    entry.fileNow(current, saved != null ? saved : where);
+                }
+                if (log != null) app.runOnUiThread(() -> log.accept("Could not rename the answer " + current + " with its pictures: " + ex.getMessage()));
+            }
+        }, "pulsekit-answer-name").start();
     }
 
     static void show(final MainActivity app, final String program, String name, final String whole) {

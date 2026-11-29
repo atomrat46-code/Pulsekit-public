@@ -106,12 +106,22 @@ final class VideoOffer {
             if (playing) playPause();
             final int ms = Math.max(0, view.getCurrentPosition());
             final String[] frameItems = TagDialogs.withUseLast(app, new String[] {"Extract frame", "Capture frame and process as a reference", PictureOffer.isFavourite(app, clipName, clipSize) ? FileFavourites.REMOVE_SHORT : FileFavourites.ADD_SHORT, FileGroups.ADD,
-                MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD, FULL_SCREEN}, ReadyRecent.VIDEO);
+                MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD, FULL_SCREEN, VideoUp.BUTTON}, ReadyRecent.VIDEO);
             menu = new AlertDialog.Builder(app)
                 .setTitle("Frame at " + FileSets.mixTime(ms))
                 .setItems(frameItems, (d, w) -> {
                     String it = frameItems[w];
                     if (it.equals(FULL_SCREEN)) fullScreen(app, path, ms);
+                    else if (it.equals(VideoUp.BUTTON)) {
+                        // Upscale: SogniVideoUpscale with the clip (its Params open).
+                        try {
+                            byte[] data = java.nio.file.Files.readAllBytes(new java.io.File(path).toPath());
+                            if (dialog != null && dialog.isShowing()) dialog.dismiss();
+                            VideoUp.start(app, clipName, data, null, null);
+                        } catch (Exception ex) {
+                            app.setNow("Could not read " + clipName);
+                        }
+                    }
                     else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, clipName, null, new java.io.File(path));
                     else if (w < 2) extractFrame(app, path, clipName, ms, w == 1);
                     else if (w == 2) PictureOffer.toggleFavourite(app, clipName, clipSize);
@@ -368,6 +378,9 @@ final class VideoOffer {
         last = p;
         LinearLayout col = app.col();
         col.setPadding(app.dp(12), app.dp(8), app.dp(12), app.dp(8));
+        // Opened from a batch log: Previous and Next go through its pictures and videos.
+        final android.app.Dialog[] self = {null};
+        PictureOffer.navRow(app, col, self);
         String others = videos.size() > 1 ? " (+" + (videos.size() - 1) + " more in Downloads)" : "";
         TextView name = app.text(clip.name + ", " + (clip.bytes.length / 1024) + " KB" + others, 13, false);
         name.setPadding(0, 0, 0, app.dp(6));
@@ -485,7 +498,7 @@ final class VideoOffer {
         android.widget.ScrollView scroll = new android.widget.ScrollView(app);
         scroll.addView(col);
         AlertDialog.Builder vb = new AlertDialog.Builder(app)
-            .setTitle("Video ready")
+            .setTitle(PictureOffer.takeTitle("Video ready"))
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.
@@ -525,6 +538,7 @@ final class VideoOffer {
             }
         });
         p.dialog = dialog;
+        self[0] = dialog;
         p.window = dialog.getWindow();
         p.appWindow = app.getWindow();
         SidewaysVideo.opened(app, wide);

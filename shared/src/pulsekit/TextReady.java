@@ -114,7 +114,7 @@ public final class TextReady {
 
   /** Skip sentences with: the field's words and hint; Auto-exclude words: SogniChat's option. */
   public static final String SKIP_LABEL = "Skip sentences with", SKIP_HINT = "words; separated; by semicolons", AUTO_EXCLUDE = "--pk-auto-exclude",
-      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines...) and the \"AI artifacts\" section left out";
+      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam, dewy, smeared, blur, noise, Note:, screenshot, drips, pooling, cast with forehead, smudge, sections, crinkled, flares, overexposure, sweat, bags, waxy, digitally painted, patches, sheen, down the bridge, wet or ribbed with texture, reflection with face, receding hairline, texture spray, painterly, flash, bright circular highlight, hair with texture, warping, unnatural, patch, reflections with forehead, forehead with reflective, horizontal lines, vertical lines with eyebrows, pigmentation, peach fuzz, short hairs, shaving, porous, textured, *Note, indentation with chin, bump, enhanced, high level of detail, heavy with eyelids, forehead lines, fuzzy, tooth jewel; puffiness, double chin, resemblance, visible texture, digital generation, vertical lip lines, shine of her skin, slight redness, spiky, rosy flush, light hitting the forehead, faint vertical lines, skin texture, droplets, streaks, prominent stream, asymmetry, glabellar lines, filename, noticeable highlight with forehead, highlights the texture, fine lines, worry lines, expression lines, freckling; \"slightly uneven (...)\" cut out; the Rendering Details, Overall Quality, Overall Aesthetic, Overall Impression and Skin Texture sections; \"appears wet and\" and \"moist or\" cut out of their sentences...) and the \"AI artifacts\" section left out";
 
   /** SogniChat's run: its Auto-exclude words switch taken off the arguments and kept with its Document ready setting. */
   public static void takeAutoExclude(File dir, String program, List<String> argv) {
@@ -138,29 +138,71 @@ public final class TextReady {
 
   /** The words Auto-exclude leaves out (with their plurals), case aside. */
   static final java.util.regex.Pattern SPOILERS = java.util.regex.Pattern.compile(
-      "\\b(marks?|specks?|spots?|scars?|liquids?|freckles?|moles?|wrinkles?|anomaly|anomalies|artifacts?|artefacts?|deformed|deformations?|deformity|deformities|tear\\s+ducts?)\\b"
-          + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)", java.util.regex.Pattern.CASE_INSENSITIVE);
+      "\\b(marks?|specks?|spots?|scars?|liquids?|freckles?|moles?|wrinkles?|anomaly|anomalies|artifacts?|artefacts?|deformed|deformations?|deformity|deformities|tear\\s+ducts?"
+          + "|fringes?|watermarks?|water\\s+marks?|fly-?aways?|nasolabial|crow['’]?s|stray\\s+(?:hairs?|strands?)|strands?|creases?|creased|creasing|foams?|foamy|dewy|smears?|smeared|smearing|blurs?|blurred|blurry|blurring|noise|noisy|screenshots?|screen\\s+shots?|drips?|dripping|dripped|pooling|pooled|bags|waxy|warping|warped|unnatural|unnaturally|patch|horizontal\\s+lines?|forehead\\s+lines?|vertical\\s+lip\\s+lines?|puffy|puffiness|double\\s+chins?|resemblance|visible\\s+texture|digital\\s+generation|shine\\s+of\\s+(?:her|his|the)\\s+skin|slight\\s+redness|spiky|rosy\\s+flush|freckl(?:ing|ed|y)|faint\\s+vertical\\s+lines?|highlight(?:s|ing)?\\s+the\\s+texture|fine\\s+lines?|worry\\s+lines?|expression\\s+lines?|skin\\s+texture|droplets?|streaks?|streaked|streaky|streaking|prominent\\s+streams?|asymmetr(?:y|ies|ic|ical|ically)|glabellar|file\\s*names?|bumps?|enhanced|high\\s+level\\s+of\\s+detail|fuzzy|tooth\\s+jewels?|pigmentation|peach\\s+fuzz|short\\s+hairs|shaving|shaven|porous|pores|textured|sheens?|sheeny|down\\s+the\\s+bridge|receding\\s+hairlines?|texture\\s+sprays?|painterly|flash|flashes|bright\\s+circular\\s+highlights?|digitally\\s+painted|patches|patchy|smudges?|smudged|smudging|sections?|crinkles?|crinkled|crinkly|flares?|flaring|over-?exposure|over-?exposed|sweat|sweaty|sweating|pores?|cross-?hatch(?:ing|ed|es)?|brush-?strokes?|brush\\s+strokes?)\\b"
+          + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)" + "|\\bnote\\s*:|\\*\\s*note\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern CAST = java.util.regex.Pattern.compile("\\b(cast|casts|casting)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern FOREHEAD = java.util.regex.Pattern.compile("\\bforeheads?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern TEXTURE = java.util.regex.Pattern.compile("\\btextur(e|es|ed)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern WET_RIBBED = java.util.regex.Pattern.compile("\\b(wet|wetness|ribbed|ribbing)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern REFLECTION = java.util.regex.Pattern.compile("\\breflections?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern LINES = java.util.regex.Pattern.compile("\\blines?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FACE = java.util.regex.Pattern.compile("\\b(face|faces|facial)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  /** Two words that spoil a render only together in one sentence. */
+  static final java.util.regex.Pattern REFLECTIVE = java.util.regex.Pattern.compile("\\breflective\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern VERTICAL_LINES = java.util.regex.Pattern.compile("\\bvertical\\s+lines?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern EYEBROWS = java.util.regex.Pattern.compile("\\beyebrows?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern INDENTATION = java.util.regex.Pattern.compile("\\bindentations?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern CHIN = java.util.regex.Pattern.compile("\\bchins?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern HEAVY = java.util.regex.Pattern.compile("\\bheavy\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern EYELIDS = java.util.regex.Pattern.compile("\\beyelids?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern LIGHT_HITTING = java.util.regex.Pattern.compile("\\blight(?:ing)?\\s+hit(?:s|ting)?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern NOTICEABLE_HIGHLIGHT = java.util.regex.Pattern.compile("\\bnoticeable\\s+highlights?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern HAIR = java.util.regex.Pattern.compile("\\bhairs?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern[][] PAIRS = {{CAST, FOREHEAD}, {WET_RIBBED, TEXTURE}, {REFLECTION, FACE}, {REFLECTION, FOREHEAD}, {LINES, FACE}, {HAIR, TEXTURE},
+      {FOREHEAD, REFLECTIVE}, {VERTICAL_LINES, EYEBROWS}, {INDENTATION, CHIN}, {HEAVY, EYELIDS}, {LIGHT_HITTING, FOREHEAD}, {NOTICEABLE_HIGHLIGHT, FOREHEAD}};
+  /** "*Note this is an AI picture.*" (an asterisk before Note, no colon): cut out whole. */
+  static final java.util.regex.Pattern NOTE_SPAN = java.util.regex.Pattern.compile("(?i)[ \\t]*\\*\\s*note\\b(?!\\s*:)[^*\\n]*\\*?");
+  /** Words cut out of a sentence that is otherwise kept ("hair that appears wet and is pulled back": "hair that is pulled back"). */
+  static final java.util.regex.Pattern CUT_WORDS = java.util.regex.Pattern.compile("(?i)\\b(appears\\s+wet\\s+and|moist\\s+or)\\s+|,?\\s+with\\s+(?:(?:some|visible|faint|subtle|fine|small)\\s+)*vertical\\s+(?:lip\\s+)?lines?\\b(?=\\s*[.;!])|(?:,?\\s+(?:and|but)\\s+)?\\bslightly\\s+uneven\\b(?:\\s*\\([^)]*\\))?(?:\\s+and\\b)?");
   /** A bold heading line ("**Skin:**", "* **Specific Visual Anomalies (AI Artifacts):**"); the artifacts one starts a section left out. */
-  static final java.util.regex.Pattern HEADING = java.util.regex.Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+:\\s*\\*\\*.*$|^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+\\*\\*:.*$");
-  static final java.util.regex.Pattern ARTIFACT_HEADING = java.util.regex.Pattern.compile("anomal|artifact|artefact", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern HEADING = java.util.regex.Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+:\\s*\\*\\*.*$|^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+\\*\\*:.*$|^\\s*\\*\\*[^*]+\\*\\*\\s*$");
+  static final java.util.regex.Pattern ARTIFACT_HEADING = java.util.regex.Pattern.compile("anomal|artifact|artefact|rendering\\s+details|overall\\s+(quality|aesthetic|impression)|skin\\s+(and\\s+)?texture", java.util.regex.Pattern.CASE_INSENSITIVE);
+  /** A Skin Texture field ("* **Skin Texture:** ...", "    *   Skin Texture: ..."): the line left out whole. */
+  static final java.util.regex.Pattern SKIN_TEXTURE_FIELD = java.util.regex.Pattern.compile("(?i)^\\s*(?:[*\\-+]\\s+)?(?:\\*\\*)?skin\\s+(?:and\\s+)?texture(?:\\*\\*)?\\s*:");
 
   /** A sentence Auto-exclude leaves out. */
   static boolean spoils(String sentence) {
     if (SPOILERS.matcher(sentence).find()) return true;
-    return LINES.matcher(sentence).find() && FACE.matcher(sentence).find();
+    // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
+    for (java.util.regex.Pattern[] pair : PAIRS) if (pair[0].matcher(sentence).find() && pair[1].matcher(sentence).find()) return true;
+    return false;
   }
 
   /** Auto-exclude words: the "AI artifacts" section (its heading to the next bold heading) and each sentence with a spoiling word left out. */
   public static String autoExclude(String text) {
+    // First the words cut out of sentences that stay.
+    if (text != null) text = CUT_WORDS.matcher(text).replaceAll("");
+    // A typo the model makes: "i.s" for "is" (its dot would end the sentence there).
+    if (text != null) text = text.replaceAll("\\bi\\.s\\b", "is");
+    // An "*Note ...*" aside: cut whole, its closing asterisk too.
+    if (text != null) text = NOTE_SPAN.matcher(text).replaceAll("");
     if (text == null) return "";
     StringBuilder kept = new StringBuilder();
     boolean in = false;
     for (String line : text.replace("\r", "").split("\n", -1)) {
       boolean heading = HEADING.matcher(line).matches();
       if (heading) in = ARTIFACT_HEADING.matcher(line).find();
+      // A field with its text on the line ("* **Skin Texture:** High detail."): only that line out, not a section.
+      if (heading && in && headingLevel(line) < 0 && line.trim().startsWith("*") && !line.trim().startsWith("**")) {
+        in = false;
+        continue;
+      }
       if (in) continue;
+      if (SKIN_TEXTURE_FIELD.matcher(line).find()) continue;
+      // A field named by a spoiling word ("*   **Warping:** ...", "*   **Unnatural Reflection:** ..."): out whole.
+      java.util.regex.Matcher lab = FIELD_LABEL.matcher(line);
+      if (lab.lookingAt() && spoils(lab.group().replace("*", " "))) continue;
       kept.append(line).append('\n');
     }
     String t = kept.length() > 0 ? kept.substring(0, kept.length() - 1) : "";
@@ -179,6 +221,9 @@ public final class TextReady {
    * The text without the sentences that match (`needles`, else Auto-exclude's words): line by line, a sentence
    * ending at . ! ? (or the line's end); a line left with only its bullet or bold label goes too.
    */
+  /** A field's label at a line's start: "*   **Earrings:** " (its bullet, its bold name, the colon and spaces after). */
+  static final java.util.regex.Pattern FIELD_LABEL = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*");
+
   static String sentencesOut(String text, List<String> needles) {
     StringBuilder out = new StringBuilder();
     java.util.regex.Pattern end = java.util.regex.Pattern.compile("[^.!?]+(?:[.!?]+[\"'\u201d)\\]]*|$)");
@@ -187,8 +232,11 @@ public final class TextReady {
         out.append(line).append('\n');
         continue;
       }
-      java.util.regex.Matcher m = end.matcher(line);
-      StringBuilder kept = new StringBuilder();
+      // A field's label ("*   **Earrings:** "): kept with whatever of its sentences stays, not lost with the first one.
+      java.util.regex.Matcher lab = FIELD_LABEL.matcher(line);
+      String label = lab.lookingAt() ? lab.group() : "";
+      java.util.regex.Matcher m = end.matcher(line.substring(label.length()));
+      StringBuilder kept = new StringBuilder(label);
       boolean dropped = false;
       while (m.find()) {
         String sentence = m.group();
@@ -213,7 +261,35 @@ public final class TextReady {
       out.append(dropped ? indent + k.trim().replaceAll("(\\S)\\s{2,}(?=\\S)", "$1 ") : line).append('\n');
     }
     String t = out.length() > 0 ? out.substring(0, out.length() - 1) : "";
+    return emptyHeadingsOut(t.replaceAll("\n{3,}", "\n\n").trim());
+  }
+
+  /** A heading-only line ("**Background and Lighting:**") of which nothing stayed, up to the next heading of its level or above (or the end): out. */
+  static String emptyHeadingsOut(String text) {
+    String[] lines = text.split("\n", -1);
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < lines.length; i++) {
+      int lv = headingLevel(lines[i]);
+      if (lv >= 0) {
+        int j = i + 1;
+        while (j < lines.length && lines[j].trim().isEmpty()) j++;
+        if (j == lines.length || (headingLevel(lines[j]) >= 0 && headingLevel(lines[j]) <= lv)) {
+          // Its blank line after goes too.
+          while (i + 1 < lines.length && lines[i + 1].trim().isEmpty() && i + 1 < j) i++;
+          continue;
+        }
+      }
+      out.append(lines[i]).append('\n');
+    }
+    String t = out.length() > 0 ? out.substring(0, out.length() - 1) : "";
     return t.replaceAll("\n{3,}", "\n\n").trim();
+  }
+
+  /** A heading with no text after it: its level (0 unbulleted, else 1 + its indent); -1 for any other line. */
+  static int headingLevel(String line) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\s*)([*\\-+]\\s+)?\\*\\*[^*]+\\*\\*\\s*:?\\s*$").matcher(line);
+    if (!m.matches()) return -1;
+    return m.group(2) == null ? 0 : 1 + m.group(1).length();
   }
 
   /** Custom text: the item in the Select list, its field's hint, and its long press menu. */

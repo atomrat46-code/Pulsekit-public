@@ -316,6 +316,12 @@ public class MainActivity extends UiKit {
         SoundOut.init(this);
         if (!logStarted) SoundOut.openDrumMidi(this);
         if (!logStarted) {
+            // Batches left running by the process before (Android closed Pulsekit): said to be interrupted.
+            try {
+                BatchLog.interrupted();
+            } catch (Throwable ignored) {
+                // left as they are
+            }
             logStarted = true;
             Logs.started("Pulsekit " + appVersion() + " (Android " + Build.VERSION.RELEASE + ", API " + Build.VERSION.SDK_INT + ", "
                 + Build.MANUFACTURER + " " + Build.MODEL + ")");
@@ -355,6 +361,8 @@ public class MainActivity extends UiKit {
         String lastTab = this.getSharedPreferences(UI_PREFS, 0).getString("tab", null);
         // Shown through show() even when it is the first page already (it hides the bar Drum Tracks does not use).
         this.show(REMEMBERED_TABS.contains(lastTab) ? lastTab : this.view);
+        // A screen it was on over the tab (File > Logs, the entry open there): opened again.
+        if (!"robolectric".equals(Build.FINGERPRINT)) this.handler.post(() -> LogsScreen.reopen(this));
 
         ArtJava.pinWorkDir(this);
         // JoinVideo --size, SogniVideo --join_size: the phone's encoder makes the videos one size first.

@@ -28,7 +28,7 @@ public final class Logs {
   public static final String STARTS = "Pulsekit starts";
   /** SFZ and SF2 kits loaded onto the pads: which sample each pad took. */
   public static final String KITS = "Kits";
-  public static final String[] TYPES = {RUNS, ERRORS, SOUND, KITS, STARTS};
+  public static final String[] TYPES = {RUNS, BatchLog.TYPE, ERRORS, SOUND, KITS, STARTS};
   /** The type list's first choice: the entries of every type. */
   public static final String ALL = "All logs";
   public static final String SETTING = "Logging on (File > Logs)";
@@ -154,7 +154,8 @@ public final class Logs {
   /** The entries' texts one after another, a line between them. */
   public static String joined(List<Entry> entries) {
     StringBuilder sb = new StringBuilder();
-    for (Entry e : entries) sb.append(text(e)).append("\n----------------------------------------\n\n");
+    // (A batch log's hidden lines, where its files are, left out.)
+    for (Entry e : entries) sb.append(BatchLog.shown(text(e))).append("\n----------------------------------------\n\n");
     return sb.toString();
   }
 
@@ -265,7 +266,7 @@ public final class Logs {
     return type.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
   }
 
-  private static String oneLine(String s) {
+  static String oneLine(String s) {
     return s == null ? "" : s.replace('\n', ' ').replace('\r', ' ');
   }
 

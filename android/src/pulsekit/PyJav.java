@@ -486,7 +486,7 @@ final class PyJav {
         // Arguments: a tap shows or hides the args box. Hidden at first, as Params sets the args.
         final android.widget.TextView argsHead = app.text("Arguments \u25b8", 13, true);
         argsHead.setTag("pyjav-args-head");
-        argsHead.setPadding(0, app.dp(10), 0, app.dp(10));
+        argsHead.setPadding(0, app.dp(10), 0, app.dp(2));
         argsHead.setClickable(true);
         argsHead.setOnClickListener(v -> {
             boolean open = this.pkPyArgs.getVisibility() != 0;
@@ -498,7 +498,11 @@ final class PyJav {
         this.pkPyArgs = new android.widget.EditText(app);
         this.pkPyArgs.setHint("Extra args");
         this.pkPyArgs.setSingleLine(false);
-        this.pkPyArgs.setMinLines(2);
+        // One line at least, its text at the top (two lines centred left a gap under Arguments), a size smaller.
+        this.pkPyArgs.setMinLines(1);
+        this.pkPyArgs.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        this.pkPyArgs.setTextSize(14);
+        this.pkPyArgs.setPadding(this.pkPyArgs.getPaddingLeft(), app.dp(2), this.pkPyArgs.getPaddingRight(), this.pkPyArgs.getPaddingBottom());
         this.pkPyArgs.setTextColor(FG);
         this.pkPyArgs.setHintTextColor(MUTED);
         this.pkPyArgs.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1, -2));
@@ -1242,6 +1246,8 @@ final class PyJav {
                     return;
                 }
                 if (pkStopBtn != null && pkStopBtn.getVisibility() != 0) pkStopBtn.setVisibility(0);
+                // SogniChat on a folder: its batch log kept up, each file answered kept for Skip already processed as it comes.
+                pulsekit.ChatFolder.runProgress(live.text());
                 // Its workflow id, once printed: Copy workflow id.
                 String wf = pulsekit.SogniDownloads.workflowIn(live.text());
                 if (wf != null && !wf.equals(pkWorkflowId)) pkShowWorkflow(wf);
@@ -1521,6 +1527,8 @@ final class PyJav {
         pulsekit.InputGroup.strip(argv);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), name, argv);
+        // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
+        pulsekit.AnswerParts.take(name, argv);
         if (inBatchQ != null && groupPattern.length() > 0) {
             if (inBatchQ.group == null) inBatchQ.group = pulsekit.BatchGroup.resolve(app.getFilesDir(), groupPattern);
             java.util.List<String> groupFilled = pulsekit.BatchGroup.withGroup(pulsekit.ProgramParams.parse(PyJavParams.programTextOf(app, name)), argv, inBatchQ.group);
@@ -2131,31 +2139,49 @@ final class PyJav {
         final String autoTarget = chatFolder && !inBatch ? pulsekit.AutoRender.target(argv) : null;
         if (saveHere) {
             final java.util.List<String[]> rendered = new java.util.ArrayList<String[]>();
-            if (autoTarget != null) {
-                String[] set = pulsekit.TextReady.setting(app.getFilesDir(), program);
-                for (pulsekit.JavaRun.FileOut f : pulsekit.ChatFolder.answers(made == null ? null : made.files)) {
-                    String r = pulsekit.TextReady.result(pulsekit.TextReady.text(f.bytes), set);
-                    // (Empty once processed: not rendered.)
-                    if (!r.trim().isEmpty()) rendered.add(new String[] {f.name, r});
-                }
-            }
             app.setNow("Saving the answers\u2026");
             // Said in the log too: the run is over but the answers are still being saved (and sent) before Auto render.
-            this.pkAddLogLine("Saving the answers" + (autoTarget != null ? " (into the database and folders); Auto render of " + rendered.size() + " starts after" : "") + "\u2026");
+            this.pkAddLogLine("Saving the answers" + (autoTarget != null ? " (into the database and folders); Auto render starts after" : "") + "\u2026");
+            // The run's notification says so too (Pulsekit kept going while they are saved).
+            RunKeeper.start(app, pulsekit.SogniSections.app(program) + ": saving the answers");
+            TextOffer.stage = "preparing the answers";
             Thread saving = new Thread(() -> {
+                // The answers Auto render renders, processed here (not on the screen's thread: a big folder's took seconds).
+                if (autoTarget != null) {
+                    String[] set = pulsekit.TextReady.setting(app.getFilesDir(), program);
+                    for (pulsekit.JavaRun.FileOut f : pulsekit.ChatFolder.answers(made == null ? null : made.files)) {
+                        String r = pulsekit.TextReady.result(pulsekit.TextReady.text(f.bytes), set);
+                        // (Empty once processed: not rendered.)
+                        if (!r.trim().isEmpty()) rendered.add(new String[] {f.name, r});
+                    }
+                }
                 try {
                     TextOffer.saveAnswers(app, program, argv, made, line -> app.runOnUiThread(() -> this.pkAddLogLine(line)));
                 } catch (Throwable ex) {
                     app.runOnUiThread(() -> this.pkAddLogLine("Could not save the answers: " + ex.getMessage()));
                 }
+                TextOffer.stage = null;
+                RunKeeper.stop(app);
                 // Auto render, an input folder (or Silent auto mode): each answer rendered by the Send to program (no Document ready).
                 if (autoTarget != null) app.runOnUiThread(() -> {
-                    this.pkAddLogLine("Answers saved: Auto render goes on");
+                    this.pkAddLogLine("Answers saved: Auto render of " + rendered.size() + " goes on");
                     this.pkStartAutoRender(autoTarget, rendered);
                 });
             }, "pulsekit-answers");
             saving.start();
             pkAnswersThread = saving;
+            // While they are saved: a status that changes each second (the screen and the run's notification stay busy, not left looking stuck).
+            final long savingFrom = System.currentTimeMillis();
+            app.handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (pkAnswersThread != saving || !saving.isAlive()) return;
+                    long s = (System.currentTimeMillis() - savingFrom) / 1000;
+                    String stage = TextOffer.stage;
+                    app.setNow("Please wait: " + (stage == null ? "preparing the database" : stage) + "\u2026 " + s + " s");
+                    app.handler.postDelayed(this, 1000);
+                }
+            }, 1000);
         }
         // SogniChat's reply (the text it wrote) in Document ready, cut at its delimiter, with Copy and Send as prompt.
         // (With Output name the raw chat was not written: the processed one is saved on closing, in Download when no Output folder.)
@@ -2199,12 +2225,27 @@ final class PyJav {
             }
             // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
             if (ok && !batch.joining && !batch.chained && pulsekit.Chain.target(program, PyJavParams.load(app, program)) != null) batch.chainItems.addAll(this.pkChainItems(made, argv));
-            batch.done(status, this.pkBatchCopies(made));
+            java.util.List<String> copies = this.pkBatchCopies(made);
+            // Where each file was saved (Download/..., a picked folder): the batch log's previews open them there.
+            if (made != null && made.files != null) for (pulsekit.JavaRun.FileOut f : made.files) {
+                if (f == null || f.name == null) continue;
+                // A sound it made (SogniMusic's MP3): named in the batch log, its name opening the player.
+                if (MediaDir.kind(f.name) == MediaDir.SOUND) batch.sounds.add(f.name);
+                for (String k : ArtJava.SAVED.keySet()) if (k.endsWith("/" + f.name)) {
+                    batch.savedAs.put(f.name, k);
+                    String uri = ArtJava.SAVED.get(k);
+                    if (uri != null) batch.savedAt.put(f.name, uri);
+                }
+            }
+            // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
+            if (ok && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) TextOffer.renameWithPictures(app, batch.labels.get(batch.next - 1), copies, this::pkAddLogLine, batch);
+            batch.done(status, copies);
             // No connection to Sogni (the phone offline, its name not found): the batch pauses, kept from this run on.
             if (!ok && !batch.joining && pulsekit.BatchSave.offline(status + "\n" + (madeLog == null ? "" : madeLog))) {
                 pulsekit.BatchSave.save(app.getFilesDir(), batch, Math.max(0, batch.next - 1));
                 batch.kept = true;
                 batch.stopping = true;
+                batch.ended("paused: no connection to Sogni (kept: Pulsekit offers to go on when it starts next)");
                 this.pkAddLogLine("Batch paused: no connection to Sogni. Kept: " + (batch.runs.size() - Math.max(0, batch.next - 1)) + " runs left; Pulsekit offers to go on when it starts next (or Run again now)");
                 this.pkBatchOver(batch);
                 return;
@@ -2620,6 +2661,8 @@ final class PyJav {
 
     void pkBatchOver(pulsekit.BatchQueue q) {
         pulsekit.BatchQueue.stop();
+        // Its batch log: finished or stopped (paused said so already).
+        if (!q.kept) q.ended(q.stopping ? "stopped (Stop batch)" : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
         if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
         if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);

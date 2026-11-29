@@ -842,6 +842,8 @@ final class PyJav {
         InputGroup.strip(runArgs);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         TextReady.takeAutoExclude(PromptDb.dir(), name, runArgs);
+        // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
+        AnswerParts.take(name, runArgs);
         if (inBatchQ != null && groupPattern.length() > 0) {
             if (inBatchQ.group == null) inBatchQ.group = BatchGroup.resolve(PromptDb.dir(), groupPattern);
             java.util.List<String> groupFilled = BatchGroup.withGroup(ProgramParams.parse(this.programText()), runArgs, inBatchQ.group);
@@ -1313,6 +1315,13 @@ final class PyJav {
                     }
                     // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
                     if (result.code == 0 && !batch.joining && !batch.chained && Chain.target(name, this.loadParams(name)) != null) batch.chainItems.addAll(chainItems(savedPictures, argv));
+                    // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
+                    if (result.code == 0 && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) this.renameAnswer(batch.labels.get(batch.next - 1), paths);
+                    // Its sounds (SogniMusic's MP3s) too: named in the batch log, their names opening the player.
+                    for (File f : savedAudio.values()) {
+                        batch.sounds.add(f.getName());
+                        batch.savedAt.put(f.getName(), f.getAbsolutePath());
+                    }
                     batch.done(verdict, paths);
                     this.batchNext(batch);
                 } else if (BatchQueue.start(name, argv, verdict, result.log) != null) {
@@ -1401,7 +1410,7 @@ final class PyJav {
         if (back != null) opts.add(READY_BACK);
         opts.add("Close");
         Object[] options = opts.toArray();
-        int ans = pictureAnswer != null ? pictureAnswer.intValue() : JOptionPane.showOptionDialog(app, scroll, pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready",
+        int ans = pictureAnswer != null ? pictureAnswer.intValue() : JOptionPane.showOptionDialog(app, scroll, takeTitle(pictures.size() == 1 ? "Picture ready" : pictures.size() + " pictures ready"),
             JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
         lastPictureOptions = opts;
         Object picked = ans >= 0 && ans < options.length ? options[ans] : "Close";
@@ -3053,6 +3062,8 @@ final class PyJav {
     }
 
     void batchOver(BatchQueue q) {
+        // Its batch log: finished or stopped.
+        q.ended(q.stopping ? "stopped (Stop batch)" : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         BatchQueue.stop();
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(false);
         this.testNote(q.summary());
@@ -3276,6 +3287,21 @@ final class PyJav {
      * last for it, saved into --output_dir (% codes filled in, made when missing) with the chat's name, else
      * beside the chats as <name>-trimmed.txt; the run's log says where.
      */
+    /** The saved answer `answer` renamed with the pictures an Auto render run made from it ("photo12 - Testi_5.txt"). */
+    void renameAnswer(String answer, java.util.List<String> files) {
+        String where = answer == null ? null : AnswerNames.WHERE.get(answer);
+        if (where == null) return;
+        File f = new File(where);
+        String next = AnswerNames.nameWith(f.getName(), AnswerNames.made(files));
+        if (next == null || !f.isFile()) return;
+        File to = new File(f.getParentFile(), next);
+        if (!to.exists() && f.renameTo(to)) {
+            AnswerNames.WHERE.put(answer, to.getAbsolutePath());
+            ChatFolder.answerFile(answer, next, to.getAbsolutePath());
+            if (app.pyLog != null) app.pyLog.append("\nAnswer renamed: " + next);
+        } else if (app.pyLog != null) app.pyLog.append("\nCould not rename the answer " + f.getName() + " with its pictures");
+    }
+
     void saveAnswers(String program, java.util.List<String> argv, java.util.List<PythonRun.FileOut> files) {
         java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
         for (PythonRun.FileOut f : files) all.add(new JavaRun.FileOut(f.name, f.bytes));
@@ -3302,6 +3328,8 @@ final class PyJav {
             // not sent: the answers are saved all the same
         }
         if (held != null) held.holdSaves();
+        // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
+        AnswerParts.Made madeParts = new AnswerParts.Made();
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3322,8 +3350,23 @@ final class PyJav {
             String stem = name.replaceAll("\\.txt$", "");
             for (int k = 2; to.exists(); k++) to = new File(dir, stem + "-" + k + ".txt");
             try {
-                Files.write(to.toPath(), TextReady.result(TextReady.text(f.bytes), set).getBytes(StandardCharsets.UTF_8));
+                String text = TextReady.result(TextReady.text(f.bytes), set);
+                Files.write(to.toPath(), text.getBytes(StandardCharsets.UTF_8));
                 n++;
+                // Kept for Auto render: the answer renamed with the pictures made from it.
+                AnswerNames.saved(f.name, to.getAbsolutePath());
+                String[] made = new String[4];
+                for (int part = 0; part < 2; part++) {
+                    boolean avatar = part == 0;
+                    if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
+                    String piece = AnswerParts.part(text, avatar);
+                    if (piece.trim().isEmpty()) continue;
+                    File pf = new File(dir, AnswerParts.fileName(to.getName(), avatar));
+                    Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
+                    made[part * 2] = pf.getName();
+                    made[part * 2 + 1] = pf.getAbsolutePath();
+                }
+                if (made[0] != null || made[2] != null) madeParts.add(to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());
             }
@@ -3338,6 +3381,10 @@ final class PyJav {
             }
         }
         answersSaid = ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty);
+        if (!madeParts.isEmpty()) {
+            madeParts.log(dir.getPath());
+            answersSaid += "; avatars and backgrounds written: " + madeParts.count() + " (File > Logs, Batches)";
+        }
         if (app.pyLog != null) app.pyLog.append("\n" + answersSaid);
         app.setNow(answersSaid);
     }
@@ -4204,6 +4251,15 @@ final class PyJav {
      * decoder) with the same controls as on the phone: Play/Pause, Stop, Mute and a volume slider.
      * Open uses the system player; Close leaves it saved.
      */
+    /** The next ready dialog's title instead of "Picture ready" / "Video ready" (the batch log's previews), once. */
+    static String titleNext;
+
+    static String takeTitle(String usual) {
+        String t = titleNext;
+        titleNext = null;
+        return t != null ? t : usual;
+    }
+
     /** Video ready's Upscale: SogniVideoUpscale with the clip as its input. */
     static final String VIDEO_UPSCALE = "Upscale";
 
@@ -4227,7 +4283,7 @@ final class PyJav {
             Object[] options = videoItems.toArray();
             ans = JOptionPane.showOptionDialog(app, video.getName() + " (" + (video.length() / 1024) + " KB) is saved in " + video.getParent() + "." + more
                 + (vlc ? "\n\nPlay plays it here; a right click on the picture pauses it and has Extract frame."
-                    : "\n\nPlay opens it in the browser with Play/Pause, Stop, Mute and volume."), "Video ready",
+                    : "\n\nPlay opens it in the browser with Play/Pause, Stop, Mute and volume."), takeTitle("Video ready"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
             String it = ans < 0 ? "Close" : videoItems.get(ans);
             if (it.equals(BatchQueue.STOP_RUN)) {
