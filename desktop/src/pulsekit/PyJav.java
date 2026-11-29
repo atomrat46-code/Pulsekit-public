@@ -842,6 +842,8 @@ final class PyJav {
         InputGroup.strip(runArgs);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         TextReady.takeAutoExclude(PromptDb.dir(), name, runArgs);
+        // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
+        AnswerParts.take(name, runArgs);
         if (inBatchQ != null && groupPattern.length() > 0) {
             if (inBatchQ.group == null) inBatchQ.group = BatchGroup.resolve(PromptDb.dir(), groupPattern);
             java.util.List<String> groupFilled = BatchGroup.withGroup(ProgramParams.parse(this.programText()), runArgs, inBatchQ.group);
@@ -3325,6 +3327,8 @@ final class PyJav {
             // not sent: the answers are saved all the same
         }
         if (held != null) held.holdSaves();
+        // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
+        AnswerParts.Made madeParts = new AnswerParts.Made();
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3345,10 +3349,23 @@ final class PyJav {
             String stem = name.replaceAll("\\.txt$", "");
             for (int k = 2; to.exists(); k++) to = new File(dir, stem + "-" + k + ".txt");
             try {
-                Files.write(to.toPath(), TextReady.result(TextReady.text(f.bytes), set).getBytes(StandardCharsets.UTF_8));
+                String text = TextReady.result(TextReady.text(f.bytes), set);
+                Files.write(to.toPath(), text.getBytes(StandardCharsets.UTF_8));
                 n++;
                 // Kept for Auto render: the answer renamed with the pictures made from it.
                 AnswerNames.saved(f.name, to.getAbsolutePath());
+                String[] made = new String[4];
+                for (int part = 0; part < 2; part++) {
+                    boolean avatar = part == 0;
+                    if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
+                    String piece = AnswerParts.part(text, avatar);
+                    if (piece.trim().isEmpty()) continue;
+                    File pf = new File(dir, AnswerParts.fileName(to.getName(), avatar));
+                    Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
+                    made[part * 2] = pf.getName();
+                    made[part * 2 + 1] = pf.getAbsolutePath();
+                }
+                if (made[0] != null || made[2] != null) madeParts.add(to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());
             }
@@ -3363,6 +3380,10 @@ final class PyJav {
             }
         }
         answersSaid = ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty);
+        if (!madeParts.isEmpty()) {
+            madeParts.log(dir.getPath());
+            answersSaid += "; avatars and backgrounds written: " + madeParts.count() + " (File > Logs, Batches)";
+        }
         if (app.pyLog != null) app.pyLog.append("\n" + answersSaid);
         app.setNow(answersSaid);
     }

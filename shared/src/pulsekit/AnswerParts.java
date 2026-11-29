@@ -18,6 +18,109 @@ public final class AnswerParts {
 
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
+  /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds";
+  public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
+      BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
+  /** The run's checkboxes, as the last SogniChat run had them. */
+  public static volatile boolean avatarsOn, backgroundsOn;
+
+  /** SogniChat's run: its Avatars tab's checkboxes taken off the arguments and kept for its answers. */
+  public static void take(String program, List<String> argv) {
+    if (argv == null || !"SogniChat.java".equals(program)) return;
+    boolean a = false, b = false;
+    while (argv.remove(CREATE_AVATARS)) a = true;
+    while (argv.remove(CREATE_BACKGROUNDS)) b = true;
+    avatarsOn = a;
+    backgroundsOn = b;
+    // A new run: the folder run's entry (if this is one) set again when it begins.
+    ChatFolder.lastLog = null;
+  }
+
+  /** "Testi_43 - photo5_Avatar12.txt" for the answer "Testi_43 - photo5.txt" (%n: the next number, counted on across runs). */
+  public static String fileName(String answerName, boolean avatar) {
+    String stem = answerName == null ? "answer" : answerName.replaceAll("(?i)\\.txt$", "");
+    return stem + (avatar ? "_Avatar" : "_Background") + nextNumber(avatar) + ".txt";
+  }
+
+  static synchronized int nextNumber(boolean avatar) {
+    java.io.File f = new java.io.File(Logs.dir(), avatar ? "avatar-number.txt" : "background-number.txt");
+    int n = 0;
+    try {
+      if (f.isFile()) n = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim());
+    } catch (Exception ignored) {
+      // from 1
+    }
+    n++;
+    try {
+      f.getParentFile().mkdirs();
+      java.nio.file.Files.write(f.toPath(), String.valueOf(n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // counted again next time
+    }
+    return n;
+  }
+
+  /** What one save of answers made (answer, avatar, its place, background, its place), for the batch log. */
+  public static final class Made {
+    final List<String[]> rows = new ArrayList<String[]>();
+
+    public void add(String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere) {
+      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere});
+    }
+
+    /** The files written (avatars and backgrounds). */
+    public int count() {
+      int n = 0;
+      for (String[] r : this.rows) n += (r[2] != null ? 1 : 0) + (r[4] != null ? 1 : 0);
+      return n;
+    }
+
+    public boolean isEmpty() {
+      return this.rows.isEmpty();
+    }
+
+    /** Into the batch log: the folder run's entry, else an entry of its own; each line "answer --> avatar, background". */
+    public BatchLog.Entry log(String folder) {
+      if (this.rows.isEmpty()) return null;
+      BatchLog.Entry e = ChatFolder.lastLog;
+      if (e == null) {
+        List<String> labels = new ArrayList<String>();
+        for (String[] r : this.rows) labels.add(line(r));
+        List<String> about = new ArrayList<String>();
+        about.add("Program: SogniChat.java (its answers' avatar and background texts)");
+        if (folder != null) about.add("Output folder: " + folder);
+        e = BatchLog.begin("SogniChat: avatars and backgrounds (" + this.rows.size() + (this.rows.size() == 1 ? " answer)" : " answers)"), labels, about);
+        for (int i = 0; i < this.rows.size(); i++) e.run(i, BatchLog.DONE, null);
+        files(e);
+        e.state("finished", true);
+        return e;
+      }
+      synchronized (e) {
+        files(e);
+        e.tail.add("Avatars and backgrounds" + (folder == null ? "" : " (in " + folder + ")") + ":");
+        for (String[] r : this.rows) e.tail.add("  " + line(r));
+      }
+      e.write();
+      return e;
+    }
+
+    void files(BatchLog.Entry e) {
+      for (String[] r : this.rows) {
+        if (r[1] != null) e.file(r[0], r[1]);
+        if (r[2] != null) e.file(r[2], r[3]);
+        if (r[4] != null) e.file(r[4], r[5]);
+      }
+    }
+
+    static String line(String[] r) {
+      StringBuilder sb = new StringBuilder(r[0]).append(BatchLog.ARROW);
+      if (r[2] != null) sb.append(r[2]);
+      if (r[4] != null) sb.append(r[2] != null ? ", " : "").append(r[4]);
+      return sb.toString();
+    }
+  }
+
   static final String[] AVATAR_WORDS = {"face", "facial", "hair", "hairline", "eye", "eyes", "eyebrow", "eyebrows", "eyelash", "eyelashes", "glasses", "nose", "mouth",
       "lip", "lips", "smile", "teeth", "skin", "complexion", "forehead", "cheek", "cheeks", "chin", "jaw", "jawline", "ear", "ears", "expression", "makeup", "make-up",
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",

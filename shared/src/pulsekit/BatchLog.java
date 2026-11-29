@@ -82,6 +82,9 @@ public final class BatchLog {
         if (note != null && !note.isEmpty()) sb.append("  → ").append(note);
         sb.append('\n');
       }
+      // Lines after the runs (SogniChat's avatars and backgrounds made from its answers).
+      if (!this.tail.isEmpty()) sb.append('\n');
+      for (String a : this.tail) sb.append(a).append('\n');
       // Where its files are (not shown: File > Logs makes their names open previews).
       for (java.util.Map.Entry<String, String> f : this.files.entrySet()) sb.append(FILE_MARK).append(f.getKey()).append('\t').append(f.getValue()).append('\n');
       return sb.toString();
@@ -119,6 +122,14 @@ public final class BatchLog {
     public synchronized void state(String s, boolean over) {
       this.state = s;
       if (over) for (int i = 0; i < this.states.size(); i++) if (this.states.get(i).equals(RUNNING)) this.states.set(i, NOT_RUN);
+      this.write();
+    }
+
+    final List<String> tail = new ArrayList<String>();
+
+    /** A line after the runs, written at once. */
+    public synchronized void addAfter(String line) {
+      this.tail.add(line);
       this.write();
     }
 

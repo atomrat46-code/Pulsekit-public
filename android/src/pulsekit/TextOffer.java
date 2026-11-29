@@ -90,6 +90,9 @@ final class TextOffer {
             // not sent
         }
         if (vault != null) vault.holdSaves();
+        // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
+        final AnswerParts.Made madeParts = new AnswerParts.Made();
+        String partsNote = "";
         try {
         int k = 0;
         for (JavaRun.FileOut f : answers) {
@@ -116,6 +119,31 @@ final class TextOffer {
             AnswerNames.saved(f.name, got, ArtJava.SAVED.get(got));
             n++;
             where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
+            if (AnswerParts.avatarsOn || AnswerParts.backgroundsOn) {
+                String answerName = got.contains("/") ? got.substring(got.lastIndexOf('/') + 1) : got;
+                String[] made = new String[4];
+                for (int part = 0; part < 2; part++) {
+                    boolean avatar = part == 0;
+                    if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
+                    String piece = AnswerParts.part(text, avatar);
+                    if (piece.trim().isEmpty()) continue;
+                    stage = "answer " + k + " of " + answers.size() + ": writing its " + (avatar ? "avatar" : "background");
+                    String name = AnswerParts.fileName(answerName, avatar);
+                    String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
+                    if (at == null) continue;
+                    String addr = ArtJava.SAVED.get(at);
+                    made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
+                    made[part * 2 + 1] = addr != null ? addr : at;
+                }
+                if (made[0] != null || made[2] != null) {
+                    String answerAt = ArtJava.SAVED.get(got);
+                    madeParts.add(answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
+                }
+            }
+        }
+        if (!madeParts.isEmpty()) {
+            madeParts.log(where);
+            partsNote = "; avatars and backgrounds written: " + madeParts.count() + " (File > Logs, Batches)";
         }
         } finally {
             if (vault != null) {
@@ -127,7 +155,7 @@ final class TextOffer {
                 }
             }
         }
-        String line = (n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty);
+        String line = (n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + partsNote;
         said = line;
         if (log != null) log.accept(line);
         return n;

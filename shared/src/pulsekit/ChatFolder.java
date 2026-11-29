@@ -241,6 +241,8 @@ public final class ChatFolder {
   /** Each folder file asked about (its name) -> its path (the batch log's previews). */
   public static final java.util.Map<String, String> SOURCE_PATH = new java.util.concurrent.ConcurrentHashMap<String, String>();
   static volatile String runKey;
+  /** The folder run's entry, kept after it ends (its answers' avatars and backgrounds added to it); null from each SogniChat run's start. */
+  public static volatile BatchLog.Entry lastLog;
   static int runSeen = -1;
 
   /** A folder run begins (its files, as --dir_file gives them): its entry in File > Logs' Batches. */
@@ -264,7 +266,7 @@ public final class ChatFolder {
     // (A picked folder's address as people read it; a path as it is.)
     String k = key(argv);
     lastSource = k != null && k.startsWith("content:") ? MediaDir.label(k) : k != null ? k : dir;
-    runLog = BatchLog.begin("SogniChat: input folder " + (dir == null ? "" : new File(dir).getName()) + " (" + names.size() + " files)", names, about);
+    lastLog = runLog = BatchLog.begin("SogniChat: input folder " + (dir == null ? "" : new File(dir).getName()) + " (" + names.size() + " files)", names, about);
     for (String n : names) runLog.file(n, SOURCE_PATH.get(n));
   }
 

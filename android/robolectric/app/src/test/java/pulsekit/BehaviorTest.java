@@ -16872,6 +16872,59 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** SogniChat's Avatars tab: its two checkboxes; each answer's avatar and background texts written beside it, named in the batch log. */
+  @Test
+  public void s281_avatar_files() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> chat = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    String onTab = "";
+    for (ProgramParams.Param p : chat) if (AnswerParts.TAB.equals(p.tab)) onTab += p.token + " ";
+    out.append("tab: ").append(ProgramParams.tabs(chat).contains(AnswerParts.TAB)).append(" | ").append(onTab.trim()).append('\n');
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("taken: ").append(argv).append(" ").append(AnswerParts.avatarsOn).append(' ').append(AnswerParts.backgroundsOn).append('\n');
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("Testi_43.txt", ("=== You ===\nHi\n\n=== Sogni ===\n**Facial Features**\n* **Eyes:** Brown.\n* **Hair:** Blonde.\n\n"
+        + "**Background and Lighting**\n* **Background:** A grey wall.\n* **Lighting:** Soft.").getBytes("UTF-8")));
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", answers, 0), null);
+    String said = TextOffer.said;
+    String log = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    java.util.Map<String, String> files = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    String avatarName = null, bgName = null;
+    for (String k : files.keySet()) {
+      if (k.contains("_Avatar")) avatarName = k;
+      if (k.contains("_Background")) bgName = k;
+    }
+    File dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+    // (Robolectric's Download cannot be read back: the parts as written, and where the log says each is.)
+    String processed = TextReady.result(TextReady.text(answers.get(0).bytes), TextReady.setting(app.getFilesDir(), "SogniChat.java"));
+    String av = avatarName == null || files.get(avatarName) == null ? null : AnswerParts.part(processed, true);
+    String bgText = bgName == null || files.get(bgName) == null ? null : AnswerParts.part(processed, false);
+    out.append("saved ").append(n).append(" | ").append(said.contains("avatars and backgrounds written: 2")).append('\n');
+    out.append("names: ").append(avatarName).append(", ").append(bgName).append('\n');
+    out.append("avatar: ").append(av == null ? null : av.replace('\n', '|')).append('\n');
+    out.append("background: ").append(bgText == null ? null : bgText.replace('\n', '|')).append('\n');
+    out.append("log line: ").append(log.contains("Testi_43-trimmed.txt --> " + avatarName + ", " + bgName)).append('\n');
+    // Off: none written.
+    java.util.List<String> off = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x"));
+    AnswerParts.take("SogniChat.java", off);
+    int before = Logs.entries(BatchLog.TYPE).size();
+    TextOffer.saveAnswers(app, "SogniChat.java", off, new JavaRun.Result("Succeeded", answers, 0), null);
+    out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
+        && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
+        && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
+        && t.contains("log line: true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  static String read(File f) throws Exception {
+    return f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim() : null;
+  }
+
   /** The Batches log: "Batch nn ddmmyyyy hh:mm:ss" first; a tap on a picture's name opens Image preview, on a text's Text preview. */
   @Test
   public void s280_batch_log_previews() throws Exception {
@@ -18177,7 +18230,7 @@ public class BehaviorTest {
     LogsScreen.entry = null;
     write("s199_clear_logs_tabs", out.toString());
     boolean ok = hiddenEmpty && shownFull && cleared && noTmp && menu.equals("Open,Delete") && afterDelete == before - 1 && asked.equals(Logs.clearAllAsk(Logs.RUNS, before - 1))
-        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
+        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
         && model.equals("A 5 DrumMidi's own model (built-in) shown false | ticked: shown true, N shown false | first N kits: N shown true, value kits | Settings tab: N shown false");
     if (!ok) throw new AssertionError(out.toString());
   }
