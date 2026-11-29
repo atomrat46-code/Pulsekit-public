@@ -19,11 +19,12 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds";
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars";
+  public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img%n";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
-  public static volatile boolean avatarsOn, backgroundsOn;
+  public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn;
 
   /** SogniChat's run: its Avatars tab's checkboxes taken off the arguments and kept for its answers. */
   public static void take(String program, List<String> argv) {
@@ -31,8 +32,12 @@ public final class AnswerParts {
     boolean a = false, b = false;
     while (argv.remove(CREATE_AVATARS)) a = true;
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
+    boolean r = false;
+    while (argv.remove(RENDER_AVATARS)) r = true;
     avatarsOn = a;
     backgroundsOn = b;
+    renderAvatarsOn = r && a;
+    AVATAR_ROUND.clear();
     // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;
     MADE_FOR.clear();
@@ -65,19 +70,98 @@ public final class AnswerParts {
   /** Each answer (the chat file's name) -> its avatar and background files {avatar, its place, background, its place} (the batch logs' lines). */
   public static final java.util.Map<String, String[]> MADE_FOR = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
 
-  /** " + Testi_5_Avatar3.txt, Testi_5_Background3.txt" after an answer's line ("" when none were made). */
-  public static String madeNote(String answer) {
-    String[] m = answer == null ? null : MADE_FOR.get(answer);
-    if (m == null || m[0] == null && m[2] == null) return "";
-    return " + " + (m[0] != null ? m[0] : "") + (m[0] != null && m[2] != null ? ", " : "") + (m[2] != null ? m[2] : "");
+  /** The avatar round to come (Auto render avatars): each avatar file's name -> {its place, its text, the pictures' name}, in order. */
+  static final java.util.Map<String, String[]> AVATAR_ROUND = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, String[]>());
+  /** As above, kept after the round starts (the batch log's lines for its runs). */
+  public static final java.util.Map<String, String[]> AVATAR_ROUND_ALL = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** Each avatar file -> the pictures made from it ({name, place}). */
+  static final java.util.Map<String, List<String[]>> AVATAR_IMAGES = new java.util.concurrent.ConcurrentHashMap<String, List<String[]>>();
+  /** The entries showing an Avatars and backgrounds block, with their answers (refreshed as the avatar round makes pictures). */
+  static final java.util.Map<BatchLog.Entry, List<String>> BLOCKS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<BatchLog.Entry, List<String>>());
+  public static final String BLOCK_HEAD = "Avatars and backgrounds:";
+
+  /** An avatar written for `answer` (the chat file's name): kept for the avatar round when Auto render avatars is on. */
+  public static void forRound(String answer, String avatarName, String avatarAt, String text) {
+    if (!renderAvatarsOn || avatarName == null || text == null || text.trim().isEmpty()) return;
+    String stem = avatarName.replaceAll("(?i)_Avatar\\d*\\.txt$", "");
+    String[] v = {avatarAt, text, stem + "_Avatar_img%n"};
+    AVATAR_ROUND.put(avatarName, v);
+    AVATAR_ROUND_ALL.put(avatarName, v);
   }
 
-  /** The answer's avatar and background files named in `e` (a tap opens their text). */
-  public static void madeFiles(String answer, BatchLog.Entry e) {
-    String[] m = answer == null || e == null ? null : MADE_FOR.get(answer);
-    if (m == null) return;
-    if (m[0] != null) e.file(m[0], m[1]);
-    if (m[2] != null) e.file(m[2], m[3]);
+  /** The avatar round's runs ({avatar file, its text, its pictures' name}), taken (the round runs once). */
+  public static List<String[]> avatarRound() {
+    List<String[]> out = new ArrayList<String[]>();
+    synchronized (AVATAR_ROUND) {
+      for (java.util.Map.Entry<String, String[]> e : AVATAR_ROUND.entrySet()) out.add(new String[] {e.getKey(), e.getValue()[1], e.getValue()[2]});
+      AVATAR_ROUND.clear();
+    }
+    return out;
+  }
+
+  /** Whether an avatar round waits (Auto render avatars, avatars written). */
+  public static boolean roundWaiting() {
+    return renderAvatarsOn && !AVATAR_ROUND.isEmpty();
+  }
+
+  /** The avatar round made `pictures` (name -> place) from the avatar `avatarName`: kept, and the blocks showing it written again. */
+  public static void avatarMade(String avatarName, java.util.Map<String, String> pictures) {
+    if (avatarName == null || pictures == null) return;
+    List<String[]> pics = new ArrayList<String[]>();
+    for (java.util.Map.Entry<String, String> p : pictures.entrySet()) if (MediaDir.kind(p.getKey()) != MediaDir.SOUND) pics.add(new String[] {p.getKey(), p.getValue()});
+    AVATAR_IMAGES.put(avatarName, pics);
+    List<BatchLog.Entry> entries;
+    synchronized (BLOCKS) {
+      entries = new ArrayList<BatchLog.Entry>(BLOCKS.keySet());
+    }
+    for (BatchLog.Entry e : entries) refresh(e);
+  }
+
+  /** `e` shows the Avatars and backgrounds block for `answers` too (below a line, after its runs; their files tap-open). */
+  public static void showBlock(BatchLog.Entry e, List<String> answers) {
+    if (e == null || answers == null) return;
+    boolean any = false;
+    for (String a : answers) any |= MADE_FOR.containsKey(a);
+    if (!any) return;
+    synchronized (BLOCKS) {
+      List<String> have = BLOCKS.get(e);
+      if (have == null) BLOCKS.put(e, have = new ArrayList<String>());
+      for (String a : answers) if (!have.contains(a)) have.add(a);
+    }
+    refresh(e);
+  }
+
+  static void refresh(BatchLog.Entry e) {
+    List<String> answers;
+    synchronized (BLOCKS) {
+      List<String> have = BLOCKS.get(e);
+      answers = have == null ? new ArrayList<String>() : new ArrayList<String>(have);
+    }
+    List<String> lines = new ArrayList<String>();
+    for (String a : answers) {
+      String[] m = MADE_FOR.get(a);
+      if (m == null) continue;
+      String where = AnswerNames.WHERE.get(a);
+      StringBuilder sb = new StringBuilder(where != null ? AnswerNames.nameIn(where) : a).append(BatchLog.ARROW);
+      if (m[0] != null) {
+        e.file(m[0], m[1]);
+        sb.append(m[0]);
+        List<String[]> pics = AVATAR_IMAGES.get(m[0]);
+        if (pics != null && !pics.isEmpty()) {
+          sb.append(BatchLog.ARROW);
+          for (int i = 0; i < pics.size(); i++) {
+            e.file(pics.get(i)[0], pics.get(i)[1]);
+            sb.append(i == 0 ? "" : ", ").append(pics.get(i)[0]);
+          }
+        }
+      }
+      if (m[2] != null) {
+        e.file(m[2], m[3]);
+        sb.append(m[0] != null ? ", " : "").append(m[2]);
+      }
+      lines.add(sb.toString());
+    }
+    e.block(BLOCK_HEAD, lines);
   }
 
   /** What one save of answers made (answer, avatar, its place, background, its place), for the batch log. */
@@ -85,7 +169,12 @@ public final class AnswerParts {
     final List<String[]> rows = new ArrayList<String[]>();
 
     public void add(String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere) {
-      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere});
+      this.add(null, answer, answerWhere, avatar, avatarWhere, background, backgroundWhere);
+    }
+
+    /** As above, with the chat file's name (`raw`: the logs' blocks find its files by it). */
+    public void add(String raw, String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere) {
+      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere, raw});
     }
 
     /** The files written (avatars and backgrounds). */
@@ -115,12 +204,17 @@ public final class AnswerParts {
         e.state("finished", true);
         return e;
       }
-      synchronized (e) {
-        files(e);
-        e.tail.add("Avatars and backgrounds" + (folder == null ? "" : " (in " + folder + ")") + ":");
-        for (String[] r : this.rows) e.tail.add("  " + line(r));
-      }
-      e.write();
+      List<String> raws = new ArrayList<String>();
+      for (String[] r : this.rows) if (r.length > 6 && r[6] != null) raws.add(r[6]);
+      if (raws.isEmpty()) {
+        synchronized (e) {
+          files(e);
+          e.tail.add(BatchLog.SEPARATOR);
+          e.tail.add(BLOCK_HEAD);
+          for (String[] r : this.rows) e.tail.add("  " + line(r));
+        }
+        e.write();
+      } else showBlock(e, raws);
       return e;
     }
 

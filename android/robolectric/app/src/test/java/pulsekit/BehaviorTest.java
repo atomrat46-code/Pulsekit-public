@@ -16929,6 +16929,32 @@ public class BehaviorTest {
     out.append("folder line: ").append(folderLog.contains("photo7.jpg --> Chat7-trimmed.txt\n")).append(" | answer named ").append(folderFiles.containsKey("Chat7-trimmed.txt"))
         .append(" | traced ").append(traced.contains("photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png\n")).append(" picture named ")
         .append("/out/Img7.png".equals(BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).get("Img7.png"))).append('\n');
+    // Auto render avatars: the avatar texts rendered in a round of their own, pictures <answer>_Avatar_img%n, in the logs' block.
+    java.util.List<String> rargv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--input_dir", "/in", AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS));
+    AnswerParts.take("SogniChat.java", rargv);
+    ChatFolder.runBegins(rargv, java.util.Arrays.asList("--dir_file", "/in/photo8.jpg"));
+    ChatFolder.runEnds("=== File 1 of 1: photo8.jpg ===\nWrote Chat8.txt\nSucceeded\nFolder done: 1", 0);
+    java.util.List<JavaRun.FileOut> eight = new java.util.ArrayList<JavaRun.FileOut>();
+    eight.add(new JavaRun.FileOut("Chat8.txt", answers.get(0).bytes));
+    TextOffer.saveAnswers(app, "SogniChat.java", rargv, new JavaRun.Result("Succeeded", eight, 0), null);
+    BatchLog.Entry chatEntry = ChatFolder.lastLog;
+    boolean waiting = AnswerParts.roundWaiting();
+    java.util.List<ProgramParams.Param> paddPs = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPadd.java"));
+    BatchQueue round = AutoRender.startAvatars("SogniPadd.java", paddPs, "");
+    String roundParams = round == null ? "" : round.params.get(0);
+    String avatarFile = round == null ? null : round.labels.get(0);
+    if (round != null) {
+      round.nextArgs();
+      round.done("Succeeded: x", java.util.Arrays.asList("/out/Chat8-trimmed_Avatar_img1.png"));
+      BatchQueue.stop();
+    }
+    String chatLog = chatEntry == null ? "" : BatchLog.shown(read(chatEntry.file));
+    String roundLog = round == null || round.log == null ? "" : BatchLog.shown(read(round.log.file));
+    out.append("round: waiting ").append(waiting).append(" | avatar round ").append(round != null && round.avatarRound).append(" | name ").append(roundParams.contains("Chat8-trimmed_Avatar_img%n"))
+        .append(" | prompt ").append(roundParams.contains("Eyes:")).append(" | once ").append(!AnswerParts.roundWaiting()).append('\n');
+    out.append("round log: ").append(roundLog.contains("Auto render of the avatars (1 run)")).append(' ').append(roundLog.contains(avatarFile + " --> Chat8-trimmed_Avatar_img1.png"))
+        .append(" | chat block ").append(chatLog.contains(BatchLog.SEPARATOR + "\n" + AnswerParts.BLOCK_HEAD + "\n")).append(' ')
+        .append(chatLog.contains("Chat8-trimmed.txt --> " + avatarFile + " --> Chat8-trimmed_Avatar_img1.png")).append('\n');
     // Off: none written.
     java.util.List<String> off = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x"));
     AnswerParts.take("SogniChat.java", off);
@@ -16940,7 +16966,7 @@ public class BehaviorTest {
     boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
-        && t.contains("log line: true\n") && t.contains("auto line avatar: true\n")
+        && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
         && t.contains("subject: **Appearance**|The woman is a young adult with blonde hair.||**Pose**|She is standing with her arms at her sides.||**Clothing**|She is wearing a white sun hat.||**Accessories**|She wears small earrings.\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
     if (!ok) throw new AssertionError(t);
   }

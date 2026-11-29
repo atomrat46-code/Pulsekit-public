@@ -33,15 +33,33 @@ public final class AutoRender {
 
   /** The batch: each answer ({its file's name, its text}) rendered by `program`; null when there is none. */
   public static BatchQueue start(String program, List<ProgramParams.Param> ps, String saved, List<String[]> answers) {
-    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>();
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>();
     for (String[] a : answers) {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
       params.add(paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
+      outs.add(a.length > 2 ? a[2] : null);
     }
     if (params.isEmpty()) return null;
     BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
-    if (q != null) q.notes.add("Auto render: SogniChat's answer" + (labels.size() == 1 ? "" : "s") + " as " + SogniSections.app(program) + "'s prompt; its Params put back after each run");
+    if (q != null) {
+      q.outNames.addAll(outs);
+      q.chatAuto = true;
+      q.notes.add("Auto render: SogniChat's answer" + (labels.size() == 1 ? "" : "s") + " as " + SogniSections.app(program) + "'s prompt; its Params put back after each run");
+    }
     return q;
   }
+
+  /** The avatar round (Auto render avatars): each avatar text rendered last, its pictures named "<answer>_Avatar_img%n"; null when there is none. */
+  public static BatchQueue startAvatars(String program, List<ProgramParams.Param> ps, String saved) {
+    List<String[]> round = AnswerParts.avatarRound();
+    if (round.isEmpty()) return null;
+    BatchQueue q = start(program, ps, saved, round);
+    if (q == null) return null;
+    q.avatarRound = true;
+    q.notes.clear();
+    q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt, its pictures named <answer>_Avatar_img%n");
+    return q;
+  }
+
 }

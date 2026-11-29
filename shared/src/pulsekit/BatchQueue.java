@@ -86,9 +86,16 @@ public final class BatchQueue {
   public String doneKey;
   /** What starting it said (files left out, Max files, the section): first in its summary. */
   public final List<String> notes = new ArrayList<String>();
+  /** Auto render of SogniChat's answers (its avatars rendered after, Auto render avatars); and that avatar round itself. */
+  public boolean chatAuto, avatarRound;
+  /** Each run's own output name (null: the line's as it is). */
+  public final List<String> outNames = new ArrayList<String>();
 
   /** An input folder's run: the argument line with %f (in its output name) the file's name, for the run in progress. */
   public String withFile(String line) {
+    // The run's own output name (the avatar round's "<answer>_Avatar_img%n"): in place of the line's.
+    if (line != null && this.next >= 1 && this.next <= this.outNames.size() && this.outNames.get(this.next - 1) != null)
+      line = ProgramParams.withOutput(this.ps, line, this.outNames.get(this.next - 1), true);
     if (line == null || !this.byFiles() || this.next < 1 || this.next > this.fileNames.size()) return line;
     String stem = this.fileNames.get(this.next - 1).replaceAll("\\.[A-Za-z0-9]{1,7}$", "").replaceAll("[\\\\/:*?\"<>| ]", "_");
     return line.replace("%f", stem);
@@ -295,12 +302,10 @@ public final class BatchQueue {
         String source = ChatFolder.SOURCE_OF.get(label);
         if (source != null && ChatFolder.SOURCE_PATH.get(source) != null) this.log.file(source, ChatFolder.SOURCE_PATH.get(source));
         this.log.label(this.next - 1, trace);
-        AnswerParts.madeFiles(label, this.log);
-        String[] parts = AnswerParts.MADE_FOR.get(label);
-        if (parts != null) {
-          if (parts[0] != null) named.put(parts[0], parts[1]);
-          if (parts[2] != null) named.put(parts[2], parts[3]);
-        }
+        // The avatar round: the pictures made from each avatar kept with it (the logs' Avatars and backgrounds block);
+        // else the answer's avatar and background files in this entry's block.
+        if (this.avatarRound) AnswerParts.avatarMade(label, named);
+        else AnswerParts.showBlock(this.log, java.util.Collections.singletonList(label));
         // SogniChat's folder run's entry too: its line for this answer's file traced on to the pictures.
         ChatFolder.answerTraced(label, trace, named, this.log);
         if (this.log.folders != null && this.log.folders.endsWith("(not made yet)") && firstAt != null)

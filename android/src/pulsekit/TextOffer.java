@@ -139,11 +139,13 @@ final class TextOffer {
                     String addr = ArtJava.SAVED.get(at);
                     made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
                     made[part * 2 + 1] = addr != null ? addr : at;
+                    // Auto render avatars: rendered in a round of its own when everything else is finished.
+                    if (avatar) AnswerParts.forRound(f.name, made[0], made[1], piece);
                 }
                 if (made[0] != null || made[2] != null) {
                     AnswerParts.MADE_FOR.put(f.name, made);
                     String answerAt = ArtJava.SAVED.get(got);
-                    madeParts.add(answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
+                    madeParts.add(f.name, answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
                 }
             }
         }

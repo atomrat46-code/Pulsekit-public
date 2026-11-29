@@ -3067,6 +3067,12 @@ final class PyJav {
         BatchQueue.stop();
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(false);
         this.testNote(q.summary());
+        // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
+        if (q.chatAuto && !q.avatarRound && !q.stopping && AnswerParts.roundWaiting()) {
+            final String target = q.program;
+            SwingUtilities.invokeLater(() -> this.startAvatarRound(target));
+            return;
+        }
         // Input folder and group both: the folder's runs after the group's (not after Stop batch).
         Runnable after = this.afterBatch;
         this.afterBatch = null;
@@ -3370,9 +3376,11 @@ final class PyJav {
                     Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();
+                    // Auto render avatars: rendered in a round of its own when everything else is finished.
+                    if (avatar) AnswerParts.forRound(f.name, made[0], made[1], piece);
                 }
                 if (made[0] != null || made[2] != null) AnswerParts.MADE_FOR.put(f.name, made);
-                if (made[0] != null || made[2] != null) madeParts.add(to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
+                if (made[0] != null || made[2] != null) madeParts.add(f.name, to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());
             }
@@ -3535,6 +3543,22 @@ final class PyJav {
     }
 
     /** Auto render: the answers rendered by `target` with its Params (the answer its prompt), one run each as a batch. */
+    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img%n. */
+    void startAvatarRound(String target) {
+        if (BatchQueue.current() != null) return;
+        String text = programTextOf(target);
+        if (text == null) return;
+        BatchQueue q = AutoRender.startAvatars(target, ProgramParams.parse(text), this.loadParams(target));
+        if (q == null) return;
+        this.readyBackToProgram(target, "SogniChat.java");
+        avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img%n)";
+        this.testNote(avatarRoundSaid);
+        this.batchNext(q);
+    }
+
+    /** The avatar round's line said last (the tests). */
+    static volatile String avatarRoundSaid;
+
     void startAutoRender(String target, java.util.List<String[]> answers) {
         if (BatchQueue.current() != null) {
             autoRenderSaid = "A batch is running: Auto render left out";
@@ -3548,7 +3572,10 @@ final class PyJav {
             return;
         }
         BatchQueue q = AutoRender.start(target, ProgramParams.parse(text), this.loadParams(target), answers);
-        if (q == null) return;
+        if (q == null) {
+            if (AnswerParts.roundWaiting()) this.startAvatarRound(target);
+            return;
+        }
         // Its pictures' Back: SogniChat's page (Document ready, when it chained them, sets itself after this).
         this.readyBackToProgram(target, "SogniChat.java");
         autoRenderSaid = "Auto render: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target);

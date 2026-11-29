@@ -2724,6 +2724,12 @@ final class PyJav {
         if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
         if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);
         this.pkAddLogLine(q.summary());
+        // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
+        if (q.chatAuto && !q.avatarRound && !q.stopping && pulsekit.AnswerParts.roundWaiting()) {
+            final String target = q.program;
+            app.handler.post(() -> this.pkStartAvatarRound(target));
+            return;
+        }
         // Input folder and group both: the folder's runs after the group's (not after Stop batch).
         Runnable after = this.pkAfterBatch;
         this.pkAfterBatch = null;
@@ -2824,6 +2830,20 @@ final class PyJav {
     }
 
     /** Auto render: the answers rendered by `target` with its Params (the answer its prompt), one run each as a batch. */
+    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img%n. */
+    void pkStartAvatarRound(String target) {
+        if (pulsekit.BatchQueue.current() != null) return;
+        String text = pulsekit.PyJavParams.programTextOf(app, target);
+        if (text == null) return;
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startAvatars(target, pulsekit.ProgramParams.parse(text), pulsekit.PyJavParams.load(app, target));
+        if (q == null) return;
+        ReadyBack.toProgram(app, target, "SogniChat.java");
+        String said = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + pulsekit.SogniSections.app(target) + " (pictures named <answer>_Avatar_img%n)";
+        this.pkAddLogLine(said);
+        this.pkNoteTop(said, null);
+        this.pkBatchNext(q);
+    }
+
     void pkStartAutoRender(String target, java.util.List<String[]> answers) {
         autoRenderSaid = null;
         this.pkEndStaleBatch("SogniChat.java");
@@ -2842,6 +2862,8 @@ final class PyJav {
         if (q == null) {
             autoRenderSaid = "Auto render: nothing to render (" + answers.size() + " answer" + (answers.size() == 1 ? "" : "s") + " left once processed)";
             this.pkAddLogLine(autoRenderSaid);
+            // Auto render avatars: their round all the same.
+            if (pulsekit.AnswerParts.roundWaiting()) this.pkStartAvatarRound(target);
             return;
         }
         // Its pictures' Back: SogniChat's page (Document ready, when it chained them, sets itself after this).
