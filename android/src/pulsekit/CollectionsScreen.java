@@ -383,6 +383,38 @@ final class CollectionsScreen {
         }).setNegativeButton("Cancel", null).show();
     }
 
+    /**
+     * A link's file as a file the programs can read (Persona's references): a path as it is, a picked folder's or
+     * Download's file copied into the cache; null when it is not there (or a DB file).
+     */
+    static java.io.File fileFor(MainActivity app, MediaCollections.Entry e) {
+        if (e == null || !MediaCollections.KIND_FILE.equals(e.kind)) return null;
+        String r = e.ref == null ? "" : e.ref;
+        try {
+            java.io.File plain = new java.io.File(r);
+            if (r.startsWith("/") && plain.isFile()) return plain;
+            java.io.InputStream in = null;
+            if (r.startsWith("content:")) in = app.getContentResolver().openInputStream(android.net.Uri.parse(r));
+            else if (r.startsWith("Download/")) {
+                java.io.File d = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), r.substring(9));
+                if (d.isFile()) return d;
+                android.net.Uri u = DownloadsScreen.uriFor(app, r);
+                if (u != null) in = app.getContentResolver().openInputStream(u);
+            }
+            if (in == null) return null;
+            java.io.File dir = new java.io.File(app.getCacheDir(), "persona");
+            dir.mkdirs();
+            java.io.File out = new java.io.File(dir, e.name.replace('/', '_'));
+            try (java.io.InputStream src = in; java.io.FileOutputStream o = new java.io.FileOutputStream(out)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = src.read(buf)) > 0;) o.write(buf, 0, n);
+            }
+            return out;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     /** Add to Avatars Collection (a picture's long press): the collection's name, made when missing. */
     static final String AVATARS = "Avatars", ADD_AVATARS_ITEM = "Add to Avatars Collection";
     static final String TO_ROOT = "Avatars (root)", TO_SUB = "A subcollection", NEW_SUB = "New subcollection\u2026", EXISTING_SUB = "Existing subcollection";

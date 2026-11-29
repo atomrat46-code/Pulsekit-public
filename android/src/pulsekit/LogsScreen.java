@@ -397,6 +397,12 @@ final class LogsScreen {
         picture.setTag("text-preview:picture");
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
+        // Add to Avatars: the text (an avatar file's, say) into the Avatars collection: a Persona's text.
+        if (where != null && name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
+            TextView avatars = app.outline("Add to Avatars", false, v -> CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, where, name, t.getText().length()));
+            avatars.setTag("text-preview:avatars");
+            buttons.add(avatars);
+        }
         for (TextView b : buttons) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = app.dp(6);

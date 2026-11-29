@@ -16872,6 +16872,43 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Persona (Sogni_RTV): an Avatars subcollection's pictures as references after the run's own, its avatar text before the prompt. */
+  @Test
+  public void s284_persona() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> rtv = ProgramParams.parse(PyJavParams.programTextOf(app, "Sogni_RTV.java"));
+    String row = "";
+    for (ProgramParams.Param p : rtv) if (Persona.TOKEN.equals(p.token)) row = p.tab + " " + p.typed;
+    out.append("row: ").append(row).append('\n');
+    File dir = new File(app.getCacheDir(), "persona-src");
+    dir.mkdirs();
+    File a = new File(dir, "red1.png"), b = new File(dir, "red2.png"), txt = new File(dir, "red_Avatar3.txt");
+    java.nio.file.Files.write(a.toPath(), plainPng(20, 20));
+    java.nio.file.Files.write(b.toPath(), plainPng(20, 20));
+    java.nio.file.Files.write(txt.toPath(), "**Hair**\n* **Hair:** Long red hair.\n**Clothing**\nA green dress.".getBytes("UTF-8"));
+    MediaCollections.Collection av = MediaCollections.named("Avatars");
+    if (av == null) av = MediaCollections.add("Avatars");
+    MediaCollections.Container red = MediaCollections.addContainer(av.top, "Redheads");
+    MediaCollections.addEntry(red, MediaCollections.KIND_FILE, a.getAbsolutePath(), "red1.png", 10);
+    MediaCollections.addEntry(red, MediaCollections.KIND_FILE, txt.getAbsolutePath(), "red_Avatar3.txt", 10);
+    MediaCollections.addEntry(red, MediaCollections.KIND_FILE, b.getAbsolutePath(), "red2.png", 10);
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "<Picture 1> walks in the market", "--ref1", "/x/market.png",
+        "--ref2", "/x/walk.mp4", Persona.TOKEN, red.name));
+    Persona.apply(argv, 12, 9, e -> CollectionsScreen.fileFor(app, e));
+    out.append("args: ").append(String.join(" | ", argv).replace(dir.getAbsolutePath(), "~")).append('\n');
+    out.append("said: ").append(Persona.said).append('\n');
+    java.util.List<String> none = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", Persona.TOKEN, "Nobody"));
+    Persona.apply(none, 12, 9, e -> CollectionsScreen.fileFor(app, e));
+    out.append("missing: ").append(none).append(" | ").append(Persona.said).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("row: Input true\n")
+        && t.contains("args: --prompt | <Picture 2>, <Picture 3> show the same person (" + red.name + "); keep their face and look. They are: Hair: Long red hair. A green dress. <Picture 1> walks in the market | --ref1 | /x/market.png | --ref2 | /x/walk.mp4 | --ref3 | ~/red1.png | --ref4 | ~/red2.png\n")
+        && t.contains("said: Persona " + red.name + ": 2 pictures as <Picture 2> to <Picture 3>, its avatar text before the prompt\n")
+        && t.contains("missing: [--prompt, x] | Persona Nobody: no such subcollection in Avatars");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** A picture's long press: Add to Avatars Collection, into the root or a subcollection (a new one, or one picked). */
   @Test
   public void s283_add_to_avatars() throws Exception {

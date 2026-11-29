@@ -1553,6 +1553,12 @@ final class PyJav {
         pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), name, argv);
         // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).
         pulsekit.ChatFolder.takeStrict(argv);
+        // Persona (Sogni_RTV): the Avatars subcollection's pictures as references, its avatar text before the prompt.
+        if ("Sogni_RTV.java".equals(name) && argv.contains(pulsekit.Persona.TOKEN)) {
+            CollectionsScreen.load(app);
+            pulsekit.Persona.apply(argv, 12, 9, e -> CollectionsScreen.fileFor(app, e));
+            if (pulsekit.Persona.said != null) this.pkAddLogLine(pulsekit.Persona.said);
+        }
         // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
         pulsekit.AnswerParts.take(name, argv);
         if (inBatchQ != null && groupPattern.length() > 0) {
