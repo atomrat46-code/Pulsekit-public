@@ -3554,7 +3554,7 @@ final class PyJav {
     }
 
     /** Auto render: the answers rendered by `target` with its Params (the answer its prompt), one run each as a batch. */
-    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img%n. */
+    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img<the avatar's number>. */
     void startAvatarRound(String target) {
         if (BatchQueue.current() != null) return;
         String text = programTextOf(target);
@@ -3562,7 +3562,7 @@ final class PyJav {
         BatchQueue q = AutoRender.startAvatars(target, ProgramParams.parse(text), this.loadParams(target));
         if (q == null) return;
         this.readyBackToProgram(target, "SogniChat.java");
-        avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img%n)";
+        avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img<the avatar's number>)";
         this.testNote(avatarRoundSaid);
         this.batchNext(q);
     }

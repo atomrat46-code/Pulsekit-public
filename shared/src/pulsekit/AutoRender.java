@@ -50,7 +50,7 @@ public final class AutoRender {
     return q;
   }
 
-  /** The avatar round (Auto render avatars): each avatar text rendered last, its pictures named "<answer>_Avatar_img%n"; null when there is none. */
+  /** The avatar round (Auto render avatars): each avatar text rendered last, its pictures named "<answer>_Avatar_img<the avatar's number>"; null when there is none. */
   public static BatchQueue startAvatars(String program, List<ProgramParams.Param> ps, String saved) {
     List<String[]> round = AnswerParts.avatarRound();
     if (round.isEmpty()) return null;
@@ -58,7 +58,7 @@ public final class AutoRender {
     if (q == null) return null;
     q.avatarRound = true;
     q.notes.clear();
-    q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt, its pictures named <answer>_Avatar_img%n");
+    q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt, its pictures named <answer>_Avatar_img<the avatar's number>");
     return q;
   }
 

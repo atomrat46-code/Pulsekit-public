@@ -2830,7 +2830,7 @@ final class PyJav {
     }
 
     /** Auto render: the answers rendered by `target` with its Params (the answer its prompt), one run each as a batch. */
-    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img%n. */
+    /** Auto render avatars: each avatar text rendered by `target` in a round of its own (after everything else), its pictures <answer>_Avatar_img<the avatar's number>. */
     void pkStartAvatarRound(String target) {
         if (pulsekit.BatchQueue.current() != null) return;
         String text = pulsekit.PyJavParams.programTextOf(app, target);
@@ -2838,7 +2838,7 @@ final class PyJav {
         pulsekit.BatchQueue q = pulsekit.AutoRender.startAvatars(target, pulsekit.ProgramParams.parse(text), pulsekit.PyJavParams.load(app, target));
         if (q == null) return;
         ReadyBack.toProgram(app, target, "SogniChat.java");
-        String said = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + pulsekit.SogniSections.app(target) + " (pictures named <answer>_Avatar_img%n)";
+        String said = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + pulsekit.SogniSections.app(target) + " (pictures named <answer>_Avatar_img<the avatar's number>)";
         this.pkAddLogLine(said);
         this.pkNoteTop(said, null);
         this.pkBatchNext(q);

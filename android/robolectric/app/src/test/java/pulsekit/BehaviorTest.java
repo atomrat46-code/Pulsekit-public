@@ -16991,7 +16991,7 @@ public class BehaviorTest {
     }
     String chatLog = chatEntry == null ? "" : BatchLog.shown(read(chatEntry.file));
     String roundLog = round == null || round.log == null ? "" : BatchLog.shown(read(round.log.file));
-    out.append("round: waiting ").append(waiting).append(" | avatar round ").append(round != null && round.avatarRound).append(" | name ").append(round != null && "Chat8-trimmed_Avatar_img%n".equals(round.outNames.get(0)) && round.withFile("--prompt \"x\"").contains("Chat8-trimmed_Avatar_img%n"))
+    out.append("round: waiting ").append(waiting).append(" | avatar round ").append(round != null && round.avatarRound).append(" | name ").append(round != null && avatarFile.replace("_Avatar", "_Avatar_img").replace(".txt", "").equals(round.outNames.get(0)) && round.withFile("--prompt \"x\"").contains(round.outNames.get(0)))
         .append(" | prompt ").append(roundParams.contains("Eyes:")).append(" | once ").append(!AnswerParts.roundWaiting()).append('\n');
     out.append("round log: ").append(roundLog.contains("Auto render of the avatars (1 run)")).append(' ').append(roundLog.contains(avatarFile + " --> Chat8-trimmed_Avatar_img1.png"))
         .append(" | chat block ").append(chatLog.contains(BatchLog.SEPARATOR + "\n" + AnswerParts.BLOCK_HEAD + "\n")).append(' ')

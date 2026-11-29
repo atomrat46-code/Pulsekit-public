@@ -20,7 +20,7 @@ public final class AnswerParts {
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
   public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars";
-  public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img%n";
+  public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img<the avatar's number>";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
@@ -83,8 +83,11 @@ public final class AnswerParts {
   /** An avatar written for `answer` (the chat file's name): kept for the avatar round when Auto render avatars is on. */
   public static void forRound(String answer, String avatarName, String avatarAt, String text) {
     if (!renderAvatarsOn || avatarName == null || text == null || text.trim().isEmpty()) return;
+    // The picture numbered as its avatar text ("x_Avatar12.txt": "x_Avatar_img12"), running on across runs like it;
+    // an avatar with no number: the next free one (%n).
+    java.util.regex.Matcher num = Pattern.compile("(?i)^(.*)_Avatar(\\d+)\\.txt$").matcher(avatarName);
     String stem = avatarName.replaceAll("(?i)_Avatar\\d*\\.txt$", "");
-    String[] v = {avatarAt, text, stem + "_Avatar_img%n"};
+    String[] v = {avatarAt, text, num.matches() ? num.group(1) + "_Avatar_img" + num.group(2) : stem + "_Avatar_img%n"};
     AVATAR_ROUND.put(avatarName, v);
     AVATAR_ROUND_ALL.put(avatarName, v);
   }

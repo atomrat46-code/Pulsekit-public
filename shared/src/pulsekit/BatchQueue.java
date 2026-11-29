@@ -93,7 +93,7 @@ public final class BatchQueue {
 
   /** An input folder's run: the argument line with %f (in its output name) the file's name, for the run in progress. */
   public String withFile(String line) {
-    // The run's own output name (the avatar round's "<answer>_Avatar_img%n"): in place of the line's.
+    // The run's own output name (the avatar round's "<answer>_Avatar_img12"): in place of the line's.
     if (line != null && this.next >= 1 && this.next <= this.outNames.size() && this.outNames.get(this.next - 1) != null)
       line = ProgramParams.withOutput(this.ps, line, this.outNames.get(this.next - 1), true);
     if (line == null || !this.byFiles() || this.next < 1 || this.next > this.fileNames.size()) return line;
