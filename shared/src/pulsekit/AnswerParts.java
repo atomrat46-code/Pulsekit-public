@@ -241,7 +241,8 @@ public final class AnswerParts {
       "lip", "lips", "smile", "teeth", "skin", "complexion", "forehead", "cheek", "cheeks", "chin", "jaw", "jawline", "ear", "ears", "expression", "makeup", "make-up",
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
-      "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe"};
+      "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
+      "object", "headwear"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows"};
@@ -329,11 +330,12 @@ public final class AnswerParts {
       {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?)\\b"},
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|scarf)\\b"},
       {"Clothing", "\\b(wear|wears|wearing|worn|dressed|dress|shirt|top|blouse|jacket|coat|hat|cap|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|clothing|clothes|garment|sweater|hoodie|suit|gown|shoes|boots|sleeves?)\\b"},
+      {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|waves|dancing|dances|running|runs|jumping|jumps)\\b"},
       {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body)\\b"},
-      {"Appearance", "\\b(hair|blonde|brunette|redhead|skin|complexion|eyes|face|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"}};
+      {"Appearance", "\\b(hair|blonde|brunette|redhead|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"}};
   /** The sections as written: the person first, then how they stand, what they wear. */
-  static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Clothing", "Accessories", "Body"};
-  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framed|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background)\\b");
+  static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Action", "Clothing", "Accessories", "Body"};
+  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background)\\b");
 
   static String sentenceSection(String sentence) {
     if (ABOUT_PICTURE.matcher(sentence).find()) return null;
