@@ -16907,6 +16907,9 @@ public class BehaviorTest {
     }
     // Auto-exclude: a guess cut out of its sentence, highlights at a sentence's end cut, the Text / Technical Note / Distinctive Feature sections out.
     out.append("exclude: ").append(TextReady.autoExclude("**The Object:**\nShe sits on a bright pink object that is highly phallic in shape. A large, unusual toy.\n\n**Eyes**\nShe has blue eyes with dark pupils and white specular highlights.\n\n**Text**\nThe word Avatarro.\n\n**Technical Note**\nThese include:\n\n**Distinctive Feature:**\nA visual effect.").replace('\n', '|')).append('\n');
+    // Avatar text: a Subject sentence to the section with most of its words; picture, frame and sexual-act sentences out.
+    out.append("sorted: ").append(AnswerParts.part("**Subject**\nDraped around her shoulders and upper arms is a fur stole. She is wearing simple silver hoop earrings. She is wearing a warm smile showing white teeth.", true).replace('\n', '|')).append('\n');
+    out.append("avatar only: ").append(AnswerParts.part("**The Woman**\n* **Clothing:** A black turtleneck collar is visible at the bottom of the frame.\n* **Action:** Her mouth is open. She appears to be performing fellatio on a male figure.\n* **Shoulders:** The image is cropped at the shoulders.", true).replace('\n', '|')).append('\n');
     out.append("action: ").append(AnswerParts.part("**The Subject**\nShe is biting a churro.\n\n**The Object:**\nA pink pig.", true).replace('\n', '|')).append('\n');
     String t = out.toString();
     System.out.println(t);
@@ -16914,7 +16917,9 @@ public class BehaviorTest {
         && t.contains("done: true\n") && t.contains("pedit: listed 3 | runs 2 | labels [a.png, clip.mp4 (first frame)] | frame given true | notes [Could not read the first frame of broken.mp4: left out]")
         && t.contains("unread after: 0\n")
         && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
-        && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n");
+        && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")
+        && t.contains("sorted: **Appearance**|She is wearing a warm smile showing white teeth.||**Clothing**|Draped around her shoulders and upper arms is a fur stole.||**Accessories**|She is wearing simple silver hoop earrings.\n")
+        && t.contains("avatar only: **The Woman**|* **Clothing:** A black turtleneck collar.|* **Action:** Her mouth is open.\n");
     if (!ok) throw new AssertionError(t);
   }
 

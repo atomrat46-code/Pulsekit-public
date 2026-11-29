@@ -242,7 +242,7 @@ public final class AnswerParts {
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
-      "object", "headwear"};
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows"};
@@ -320,27 +320,89 @@ public final class AnswerParts {
       out.append(line).append('\n');
     }
     flush(sorted, out);
-    return out.toString().trim();
+    return avatar ? avatarOnly(out.toString()).trim() : out.toString().trim();
   }
 
   /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
   static final Pattern SENTENCE = Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
   /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
+  /** A Subject sentence's sections, by its words (the section with the most of them wins; on a tie the first here). */
   static final String[][] SENTENCE_SECTIONS = {
-      {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?)\\b"},
-      {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|scarf)\\b"},
-      {"Clothing", "\\b(wear|wears|wearing|worn|dressed|dress|shirt|top|blouse|jacket|coat|hat|cap|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|clothing|clothes|garment|sweater|hoodie|suit|gown|shoes|boots|sleeves?)\\b"},
-      {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|waves|dancing|dances|running|runs|jumping|jumps)\\b"},
-      {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body)\\b"},
-      {"Appearance", "\\b(hair|blonde|brunette|redhead|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"}};
+      {"Appearance", "\\b(hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"},
+      {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
+      {"Clothing", "\\b(wear|wears|wearing|worn|dressed|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
+      {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
+      {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
+      {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
   /** The sections as written: the person first, then how they stand, what they wear. */
   static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Action", "Clothing", "Accessories", "Body"};
-  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background)\\b");
+  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background|view|bust-up|waist-up|headshot|head-and-shoulders|illustration|artwork|focal\\s+point|central\\s+focus|cropped|centered|foreground)\\b");
 
   static String sentenceSection(String sentence) {
     if (ABOUT_PICTURE.matcher(sentence).find()) return null;
-    for (String[] s : SENTENCE_SECTIONS) if (Pattern.compile("(?i)" + s[1]).matcher(sentence).find()) return s[0];
-    return null;
+    String best = null;
+    int most = 0;
+    for (String[] s : SENTENCE_SECTIONS) {
+      Matcher m = Pattern.compile("(?i)" + s[1]).matcher(sentence);
+      int n = 0;
+      while (m.find()) n++;
+      if (n > most) {
+        most = n;
+        best = s[0];
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The avatar text's sentences that are not about the person alone left out: about the picture ("The image is cropped
+   * ...", "Only the collar is visible ..."), a sexual act or another figure in it; "visible at the bottom edge of the frame"
+   * and the like cut from a sentence that stays. A field left with no sentence goes, and a heading left with nothing under it.
+   */
+  static final Pattern NOT_AVATAR = Pattern.compile("(?i)^\\s*(?:the|this)\\s+(?:image|picture|photo|frame|framing|composition)\\b|^\\s*only\\b.*\\bvisible\\b|\\bcropped\\b|\\blighting\\b"
+      + "|\\b(?:fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
+  static final Pattern FRAME_WORDS = Pattern.compile("(?i),?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
+      + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
+      + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
+
+  static String avatarOnly(String text) {
+    StringBuilder out = new StringBuilder();
+    Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
+    java.util.Set<String> headings = new java.util.HashSet<String>();
+    String last = null;
+    for (String line : text.split("\n", -1)) {
+      Matcher hm = HEADING.matcher(line);
+      if (hm.matches()) {
+        // The same heading again right after its section (a Subject sentence sorted into Clothing, then the answer's Clothing): one.
+        String name = hm.group(1).trim().toLowerCase(Locale.ROOT);
+        if (name.equals(last)) {
+          while (out.length() > 0 && out.charAt(out.length() - 1) == '\n' && out.length() > 1 && out.charAt(out.length() - 2) == '\n') out.setLength(out.length() - 1);
+          continue;
+        }
+        last = name;
+        headings.add(name);
+        out.append(line).append('\n');
+        continue;
+      }
+      if (line.trim().isEmpty()) {
+        out.append(line).append('\n');
+        continue;
+      }
+      Matcher lm = label.matcher(line);
+      String head = lm.matches() ? lm.group(1) : line.substring(0, line.length() - line.replaceAll("^\\s*(?:[*\\-+]\\s+)?", "").length());
+      String body = lm.matches() ? lm.group(2) : line.substring(head.length());
+      StringBuilder kept = new StringBuilder();
+      Matcher sm = SENTENCE.matcher(body);
+      while (sm.find()) {
+        String sentence = sm.group().trim();
+        if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
+        sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
+        kept.append(kept.length() == 0 ? "" : " ").append(sentence);
+      }
+      if (kept.length() == 0) continue;
+      out.append(head).append(kept).append('\n');
+    }
+    return TextReady.emptyHeadingsOut(out.toString());
   }
 
   /** The Subject's sorted sentences as sections ("**Pose**" and its sentences), in the sections' order. */
