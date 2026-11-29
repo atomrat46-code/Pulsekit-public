@@ -24,12 +24,13 @@ public final class AnswerNames {
   /** An answer saved: `answer` (the chat file's name) is at `where`. */
   public static void saved(String answer, String where) {
     if (answer != null && where != null) WHERE.put(answer, where);
+    ChatFolder.answerSaved(answer, where, null);
   }
 
   /** As above, with its address (a picked folder's document: its name is not a path). */
   public static void saved(String answer, String where, String address) {
-    saved(answer, where);
     if (answer != null && address != null) ADDRESS.put(answer, address);
+    saved(answer, where);
   }
 
   /** The pictures and videos among a run's files, by their names without folders. */

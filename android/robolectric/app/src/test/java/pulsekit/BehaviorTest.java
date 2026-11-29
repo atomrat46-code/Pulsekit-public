@@ -16906,6 +16906,24 @@ public class BehaviorTest {
     out.append("avatar: ").append(av == null ? null : av.replace('\n', '|')).append('\n');
     out.append("background: ").append(bgText == null ? null : bgText.replace('\n', '|')).append('\n');
     out.append("log line: ").append(log.contains("Testi_43-trimmed.txt --> " + avatarName + ", " + bgName)).append('\n');
+    // A folder run: its line for each file "source --> answer", then traced on to the pictures Auto render made.
+    java.util.List<String> fargv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--input_dir", "/in", AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", fargv);
+    ChatFolder.runBegins(fargv, java.util.Arrays.asList("--dir_file", "/in/photo7.jpg"));
+    String runLog = "=== File 1 of 1: photo7.jpg ===\nWrote Chat7.txt\nSucceeded\nFolder done: 1";
+    ChatFolder.runEnds(runLog, 0);
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("Chat7.txt", answers.get(0).bytes));
+    TextOffer.saveAnswers(app, "SogniChat.java", fargv, new JavaRun.Result("Succeeded", one, 0), null);
+    String folderLog = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    java.util.Map<String, String> folderFiles = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    java.util.Map<String, String> pics = new java.util.HashMap<String, String>();
+    pics.put("Img7.png", "/out/Img7.png");
+    ChatFolder.answerTraced("Chat7.txt", "photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png", pics, null);
+    String traced = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    out.append("folder line: ").append(folderLog.contains("photo7.jpg --> Chat7-trimmed.txt\n")).append(" | answer named ").append(folderFiles.containsKey("Chat7-trimmed.txt"))
+        .append(" | traced ").append(traced.contains("photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png\n")).append(" picture named ")
+        .append("/out/Img7.png".equals(BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).get("Img7.png"))).append('\n');
     // Off: none written.
     java.util.List<String> off = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x"));
     AnswerParts.take("SogniChat.java", off);
@@ -16917,7 +16935,7 @@ public class BehaviorTest {
     boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
-        && t.contains("log line: true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
+        && t.contains("log line: true\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
     if (!ok) throw new AssertionError(t);
   }
 

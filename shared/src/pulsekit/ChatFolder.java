@@ -241,6 +241,42 @@ public final class ChatFolder {
   /** Each folder file asked about (its name) -> its path (the batch log's previews). */
   public static final java.util.Map<String, String> SOURCE_PATH = new java.util.concurrent.ConcurrentHashMap<String, String>();
   static volatile String runKey;
+  /** Each answer saved from a folder run (the chat file's name) -> that run's entry (its line traced on as Auto render makes pictures). */
+  public static final java.util.Map<String, BatchLog.Entry> ENTRY_OF = new java.util.concurrent.ConcurrentHashMap<String, BatchLog.Entry>();
+
+  /** An answer saved: the folder run's line for its file "source --> answer" (a tap on the answer opens its processed text). */
+  public static void answerSaved(String answer, String where, String address) {
+    BatchLog.Entry e = lastLog;
+    String source = answer == null ? null : SOURCE_OF.get(answer);
+    if (e == null || source == null || where == null) return;
+    int i = e.indexOf(source);
+    if (i < 0) return;
+    String name = AnswerNames.nameIn(where);
+    String at = AnswerNames.ADDRESS.get(answer);
+    ENTRY_OF.put(answer, e);
+    e.file(name, at != null ? at : where);
+    e.label(i, source + BatchLog.ARROW + name);
+  }
+
+  /** Auto render made pictures from `answer`: its folder run's line traced on ("source --> answer --> pictures"), the files named. */
+  public static void answerTraced(String answer, String trace, java.util.Map<String, String> files, BatchLog.Entry not) {
+    BatchLog.Entry e = answer == null ? null : ENTRY_OF.get(answer);
+    String source = answer == null ? null : SOURCE_OF.get(answer);
+    if (e == null || e == not || source == null || trace == null) return;
+    int i = -1;
+    synchronized (e) {
+      for (int k = 0; k < e.labels.size(); k++) if (e.labels.get(k).equals(source) || e.labels.get(k).startsWith(source + BatchLog.ARROW)) i = k;
+      if (files != null) for (java.util.Map.Entry<String, String> f : files.entrySet()) e.file(f.getKey(), f.getValue());
+    }
+    if (i >= 0) e.label(i, trace);
+  }
+
+  /** A file the answer's folder run names now has another name (the answer renamed with its pictures). */
+  public static void answerFile(String answer, String name, String where) {
+    BatchLog.Entry e = answer == null ? null : ENTRY_OF.get(answer);
+    if (e != null) e.fileNow(name, where);
+  }
+
   /** The folder run's entry, kept after it ends (its answers' avatars and backgrounds added to it); null from each SogniChat run's start. */
   public static volatile BatchLog.Entry lastLog;
   static int runSeen = -1;

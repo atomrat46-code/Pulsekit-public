@@ -197,6 +197,7 @@ final class TextOffer {
                 }
                 // The batch log reads the answer there (its address, not its name: a picked folder's name is not a path).
                 if (entry != null) entry.fileNow(next, address);
+                ChatFolder.answerFile(answer, next, address);
                 AnswerNames.ADDRESS.put(answer, address);
                 AnswerNames.WHERE.put(answer, where.substring(0, where.length() - current.length()) + next);
                 if (log != null) app.runOnUiThread(() -> log.accept("Answer renamed: " + next));

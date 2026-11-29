@@ -3297,6 +3297,7 @@ final class PyJav {
         File to = new File(f.getParentFile(), next);
         if (!to.exists() && f.renameTo(to)) {
             AnswerNames.WHERE.put(answer, to.getAbsolutePath());
+            ChatFolder.answerFile(answer, next, to.getAbsolutePath());
             if (app.pyLog != null) app.pyLog.append("\nAnswer renamed: " + next);
         } else if (app.pyLog != null) app.pyLog.append("\nCould not rename the answer " + f.getName() + " with its pictures");
     }

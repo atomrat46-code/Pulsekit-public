@@ -270,11 +270,13 @@ public final class BatchQueue {
       // Auto render: the run's line "source picture --> answer --> pictures made" (the answer as it is renamed), the pictures' folder on the first line.
       // The files it made, where they are (a tap on a name in the log previews it).
       String firstAt = null;
+      java.util.Map<String, String> named = new java.util.LinkedHashMap<String, String>();
       if (files != null) for (String f : files) {
         String n = new File(f).getName();
         String at = this.savedAs.containsKey(n) ? this.savedAs.get(n) : f;
         if (firstAt == null) firstAt = at;
         this.log.file(n, this.savedAt.containsKey(n) ? this.savedAt.get(n) : at);
+        named.put(n, this.savedAt.containsKey(n) ? this.savedAt.get(n) : at);
       }
       String label = this.next <= this.labels.size() ? this.labels.get(this.next - 1) : null;
       String trace = good && label != null ? BatchLog.trace(label, files) : null;
@@ -288,10 +290,13 @@ public final class BatchQueue {
           // Its address when known (a picked folder's answer: its name is no path; the rename puts the new one in after).
           String address = AnswerNames.ADDRESS.get(label);
           this.log.file(name, address != null ? address : where.substring(0, where.length() - saved.length()) + name);
+          named.put(name, address != null ? address : where.substring(0, where.length() - saved.length()) + name);
         }
         String source = ChatFolder.SOURCE_OF.get(label);
         if (source != null && ChatFolder.SOURCE_PATH.get(source) != null) this.log.file(source, ChatFolder.SOURCE_PATH.get(source));
         this.log.label(this.next - 1, trace);
+        // SogniChat's folder run's entry too: its line for this answer's file traced on to the pictures.
+        ChatFolder.answerTraced(label, trace, named, this.log);
         if (this.log.folders != null && this.log.folders.endsWith("(not made yet)") && firstAt != null)
           this.log.folders(this.log.folders.replace("(not made yet)", BatchLog.folderOf(firstAt)));
       }
