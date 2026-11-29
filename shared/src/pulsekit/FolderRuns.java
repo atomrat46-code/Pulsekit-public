@@ -43,7 +43,8 @@ public final class FolderRuns {
   public static boolean kind(String program, String name) {
     String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
     if (n.startsWith(".")) return false;
-    if (pictures(program)) return n.matches(".+\\.(png|jpe?g|webp)$");
+    // (A video: its first frame is the picture, when the platform can read it.)
+    if (pictures(program)) return n.matches(".+\\.(png|jpe?g|webp)$") || FirstFrames.on() && FirstFrames.video(n);
     return n.endsWith(".txt") || n.endsWith(".prompt");
   }
 
@@ -197,8 +198,17 @@ public final class FolderRuns {
         more++;
         continue;
       }
-      params.add(paramsFor(program, ps, base, f, bytes));
-      labels.add(rel(root, f));
+      // A video: its first frame as the run's picture (its own name kept for the log and Skip already processed).
+      File given = f;
+      if (pictures(program) && FirstFrames.video(f.getName())) {
+        given = FirstFrames.frameOf(f);
+        if (given == null) {
+          notes.add("Could not read the first frame of " + rel(root, f) + ": left out");
+          continue;
+        }
+      }
+      params.add(paramsFor(program, ps, base, given, bytes));
+      labels.add(rel(root, f) + (given != f ? " (first frame)" : ""));
       names.add(rel(root, f));
     }
     if (empty > 0) notes.add(empty + " file" + (empty == 1 ? "" : "s") + " with no prompt in it, passed over (not counted in Max files)");

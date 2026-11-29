@@ -2909,10 +2909,21 @@ final class PyJav {
             this.pkAddLogLine(app0 + ": the input folder is not there: " + folder);
             return;
         }
+        // Videos in it: their first frames read first, off the screen's thread (then this again, the frames ready).
+        final java.util.List<java.io.File> listed = pulsekit.FolderRuns.files(program, dir, argv.contains("--subfolders"));
+        final int unread = pulsekit.FolderRuns.pictures(program) ? pulsekit.FirstFrames.unread(listed) : 0;
+        if (unread > 0) {
+            this.pkAddLogLine(app0 + ": reading the first frame of " + unread + " video" + (unread == 1 ? "" : "s") + "\u2026");
+            new Thread(() -> {
+                pulsekit.FirstFrames.prepare(listed);
+                app.runOnUiThread(() -> this.pkFolderRunFrom(program, ps, argv, folder, app0, dir));
+            }, "pulsekit-first-frames").start();
+            return;
+        }
         java.util.List<String> notes = new java.util.ArrayList<String>();
         try {
             pulsekit.BatchQueue q = pulsekit.FolderRuns.start(program, ps, pulsekit.PyJavParams.load(app, program), argv,
-                pulsekit.FolderRuns.files(program, dir, argv.contains("--subfolders")), folder, pulsekit.PromptVault.open(app.getFilesDir()), notes, dir);
+                listed, folder, pulsekit.PromptVault.open(app.getFilesDir()), notes, dir);
             for (String n : notes) this.pkAddLogLine(app0 + ": " + n);
             if (q == null) return;
             this.pkAddLogLine("Files: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + app0 + " on " + dir.getName() + ", one after another");

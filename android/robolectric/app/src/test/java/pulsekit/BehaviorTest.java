@@ -16872,6 +16872,47 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Input folders with videos: each video's first frame, as a picture, asked about (SogniChat) or run (SogniPedit) in its place. */
+  @Test
+  public void s282_video_first_frames() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.function.Function<File, byte[]> was = FirstFrames.grab;
+    // (A stand-in reader: Robolectric's MediaMetadataRetriever gives no frames; "broken.mp4" has none.)
+    FirstFrames.grab = f -> f.getName().startsWith("broken") ? null : new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1, 2, 3};
+    try {
+      File dir = new File(app.getCacheDir(), "vid-in");
+      dir.mkdirs();
+      for (String n : new String[] {"a.png", "clip.mp4", "broken.mp4"}) java.nio.file.Files.write(new File(dir, n).toPath(), new byte[] {1});
+      java.util.List<String> notes = new java.util.ArrayList<String>();
+      java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--input_dir", dir.getAbsolutePath()));
+      java.util.List<String> expanded = ChatFolder.expand(argv, notes);
+      java.util.List<String> given = new java.util.ArrayList<String>();
+      for (int i = 0; i + 1 < expanded.size(); i++) if (expanded.get(i).equals("--dir_file")) given.add(new File(expanded.get(i + 1)).getName());
+      out.append("chat: ").append(given).append(" | notes ").append(notes).append('\n');
+      // Skip already processed keeps the video's own name.
+      ChatFolder.markDone("vid-key", java.util.Arrays.asList("clip-first-frame.jpg"));
+      out.append("done: ").append(ChatFolder.done("vid-key").contains("clip.mp4")).append('\n');
+      // SogniPedit's folder run: the frame as its picture, the video's name on the run's line.
+      java.util.List<File> files = FolderRuns.files("SogniPedit.java", dir);
+      java.util.List<String> fnotes = new java.util.ArrayList<String>();
+      BatchQueue q = FolderRuns.start("SogniPedit.java", ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java")), "", java.util.Arrays.asList("--input_dir", dir.getAbsolutePath()),
+          files, dir.getAbsolutePath(), null, fnotes);
+      BatchQueue.stop();
+      String params = q == null ? "" : String.join(" || ", q.params);
+      out.append("pedit: listed ").append(files.size()).append(" | runs ").append(q == null ? 0 : q.runs.size()).append(" | labels ").append(q == null ? null : q.labels)
+          .append(" | frame given ").append(params.contains("clip-first-frame.jpg")).append(" | notes ").append(fnotes).append('\n');
+      out.append("unread after: ").append(FirstFrames.unread(files)).append('\n');
+    } finally {
+      FirstFrames.grab = was;
+    }
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("chat: [a.png, clip-first-frame.jpg] | notes [Note: 1 video taken as its first frame, Note: could not read the first frame of broken.mp4: left out]\n")
+        && t.contains("done: true\n") && t.contains("pedit: listed 3 | runs 2 | labels [a.png, clip.mp4 (first frame)] | frame given true | notes [Could not read the first frame of broken.mp4: left out]")
+        && t.contains("unread after: 0\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** SogniChat's Avatars tab: its two checkboxes; each answer's avatar and background texts written beside it, named in the batch log. */
   @Test
   public void s281_avatar_files() throws Exception {

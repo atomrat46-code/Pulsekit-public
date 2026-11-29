@@ -150,9 +150,11 @@ public final class ChatFolder {
     List<String> out = new ArrayList<String>(argv);
     // (Listed here: SogniChat does not list the folder again, also when nothing is left.)
     out.add("--listed");
-    for (int i = 0; i < all.size() && i < max; i++) {
+    // Videos: their first frame asked about, as a picture, in their place (FirstFrames).
+    List<File> given = FirstFrames.replaced(new ArrayList<File>(all.subList(0, Math.min(max, all.size()))), notes);
+    for (File f : given) {
       out.add("--dir_file");
-      out.add(all.get(i).getAbsolutePath());
+      out.add(f.getAbsolutePath());
     }
     if (skipped > 0 && notes != null) notes.add("Note: " + skipped + " file" + (skipped == 1 ? "" : "s") + " in " + d.getName() + " answered before, left out (Skip already processed)");
     if (all.size() > max && notes != null) notes.add("Note: " + all.size() + " files in " + d.getName() + "; the first " + max + " by name are asked about (Max files)");
@@ -361,7 +363,10 @@ public final class ChatFolder {
     if (key == null || names.isEmpty() || doneDir == null) return;
     java.util.Set<String> have = done(key);
     StringBuilder sb = new StringBuilder();
-    for (String n : names) if (have.add(n)) sb.append(key).append('\t').append(n).append('\n');
+    // (A video's first frame: kept by the video's own name, the one the folder lists next time.)
+    List<String> real = new ArrayList<String>();
+    for (String n : names) real.add(FirstFrames.original(n));
+    for (String n : real) if (have.add(n)) sb.append(key).append('\t').append(n).append('\n');
     if (sb.length() == 0) return;
     try {
       doneDir.mkdirs();

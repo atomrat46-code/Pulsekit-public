@@ -51,6 +51,9 @@ final class DrumMidiSettingsPage {
         ProgramFolder.init(new java.io.File(app.getFilesDir(), "sogni"));
         PictureCopies.shrinker = new PictureShrink();
         ChatFolder.doneDir = new java.io.File(app.getFilesDir(), "sogni");
+        // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo).
+        FirstFrames.dir = new java.io.File(app.getCacheDir(), "first-frames");
+        FirstFrames.grab = VideoFirstFrame::jpeg;
         SogniHistory.init(new java.io.File(app.getFilesDir(), "sogni"));
         LinearLayout pane = app.col();
         pane.setVisibility(View.GONE);

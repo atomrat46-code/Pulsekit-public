@@ -3049,9 +3049,20 @@ final class PyJav {
             this.testNote(SogniSections.app(program) + ": the input folder is not there: " + folder);
             return;
         }
+        // Videos in it: their first frames read first, off the window's thread (then this again, the frames ready).
+        final java.util.List<File> listed = FolderRuns.files(program, dir, argv.contains("--subfolders"));
+        final int unread = FolderRuns.pictures(program) ? FirstFrames.unread(listed) : 0;
+        if (unread > 0) {
+            this.testNote(SogniSections.app(program) + ": reading the first frame of " + unread + " video" + (unread == 1 ? "" : "s") + "\u2026");
+            new Thread(() -> {
+                FirstFrames.prepare(listed);
+                SwingUtilities.invokeLater(() -> this.startFolderRun(program, ps, argv));
+            }, "pulsekit-first-frames").start();
+            return;
+        }
         java.util.List<String> notes = new java.util.ArrayList<String>();
         try {
-            BatchQueue q = FolderRuns.start(program, ps, this.loadParams(program), argv, FolderRuns.files(program, dir, argv.contains("--subfolders")), folder, PromptDb.vault(), notes, dir);
+            BatchQueue q = FolderRuns.start(program, ps, this.loadParams(program), argv, listed, folder, PromptDb.vault(), notes, dir);
             for (String n : notes) this.testNote(SogniSections.app(program) + ": " + n);
             if (q == null) return;
             this.testNote("Files: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(program) + " on " + dir.getName() + ", one after another");
