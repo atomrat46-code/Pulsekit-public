@@ -16921,9 +16921,9 @@ public class BehaviorTest {
     pics.put("Img7.png", "/out/Img7.png");
     ChatFolder.answerTraced("Chat7.txt", "photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png", pics, null);
     String traced = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
-    // Auto render's line for the answer names its avatar too (a tap opens it).
+    // Auto render's line for the answer: source --> answer --> pictures (its avatar and background in the block below a line).
     String autoLine = BatchLog.trace("Chat7.txt", java.util.Arrays.asList("/out/Img7.png"));
-    out.append("auto line avatar: ").append(autoLine != null && autoLine.matches(".*Img7\\.png \\+ Chat7-trimmed_Avatar\\d+\\.txt$")).append('\n');
+    out.append("auto line avatar: ").append(autoLine != null && autoLine.endsWith("Img7.png") && !autoLine.contains("_Avatar")).append('\n');
     // A Subject paragraph's sentences sorted into sections of their own for the avatar.
     out.append("subject: ").append(AnswerParts.part("**The Subject**\nThe woman is a young adult with blonde hair. She is standing with her arms at her sides. She is wearing a white sun hat. She wears small earrings.", true).replace('\n', '|')).append('\n');
     out.append("folder line: ").append(folderLog.contains("photo7.jpg --> Chat7-trimmed.txt\n")).append(" | answer named ").append(folderFiles.containsKey("Chat7-trimmed.txt"))
@@ -16950,7 +16950,7 @@ public class BehaviorTest {
     }
     String chatLog = chatEntry == null ? "" : BatchLog.shown(read(chatEntry.file));
     String roundLog = round == null || round.log == null ? "" : BatchLog.shown(read(round.log.file));
-    out.append("round: waiting ").append(waiting).append(" | avatar round ").append(round != null && round.avatarRound).append(" | name ").append(roundParams.contains("Chat8-trimmed_Avatar_img%n"))
+    out.append("round: waiting ").append(waiting).append(" | avatar round ").append(round != null && round.avatarRound).append(" | name ").append(round != null && "Chat8-trimmed_Avatar_img%n".equals(round.outNames.get(0)) && round.withFile("--prompt \"x\"").contains("Chat8-trimmed_Avatar_img%n"))
         .append(" | prompt ").append(roundParams.contains("Eyes:")).append(" | once ").append(!AnswerParts.roundWaiting()).append('\n');
     out.append("round log: ").append(roundLog.contains("Auto render of the avatars (1 run)")).append(' ').append(roundLog.contains(avatarFile + " --> Chat8-trimmed_Avatar_img1.png"))
         .append(" | chat block ").append(chatLog.contains(BatchLog.SEPARATOR + "\n" + AnswerParts.BLOCK_HEAD + "\n")).append(' ')
@@ -16963,7 +16963,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
