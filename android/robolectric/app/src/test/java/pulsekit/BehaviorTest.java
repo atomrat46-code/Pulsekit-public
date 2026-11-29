@@ -16921,6 +16921,11 @@ public class BehaviorTest {
     pics.put("Img7.png", "/out/Img7.png");
     ChatFolder.answerTraced("Chat7.txt", "photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png", pics, null);
     String traced = BatchLog.shown(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    // Auto render's line for the answer names its avatar too (a tap opens it).
+    String autoLine = BatchLog.trace("Chat7.txt", java.util.Arrays.asList("/out/Img7.png"));
+    out.append("auto line avatar: ").append(autoLine != null && autoLine.matches(".*Img7\\.png \\+ Chat7-trimmed_Avatar\\d+\\.txt$")).append('\n');
+    // A Subject paragraph's sentences sorted into sections of their own for the avatar.
+    out.append("subject: ").append(AnswerParts.part("**The Subject**\nThe woman is a young adult with blonde hair. She is standing with her arms at her sides. She is wearing a white sun hat. She wears small earrings.", true).replace('\n', '|')).append('\n');
     out.append("folder line: ").append(folderLog.contains("photo7.jpg --> Chat7-trimmed.txt\n")).append(" | answer named ").append(folderFiles.containsKey("Chat7-trimmed.txt"))
         .append(" | traced ").append(traced.contains("photo7.jpg --> Img7 - Chat7-trimmed.txt --> Img7.png\n")).append(" picture named ")
         .append("/out/Img7.png".equals(BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).get("Img7.png"))).append('\n');
@@ -16935,7 +16940,8 @@ public class BehaviorTest {
     boolean ok = t.contains("tab: true | --create_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
-        && t.contains("log line: true\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
+        && t.contains("log line: true\n") && t.contains("auto line avatar: true\n")
+        && t.contains("subject: **Appearance**|The woman is a young adult with blonde hair.||**Pose**|She is standing with her arms at her sides.||**Clothing**|She is wearing a white sun hat.||**Accessories**|She wears small earrings.\n") && t.contains("folder line: true | answer named true | traced true picture named true\n") && t.contains("off: false true\n") && t.contains("saved 1 | true");
     if (!ok) throw new AssertionError(t);
   }
 

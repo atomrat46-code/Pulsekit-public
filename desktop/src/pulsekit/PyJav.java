@@ -3371,6 +3371,7 @@ final class PyJav {
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();
                 }
+                if (made[0] != null || made[2] != null) AnswerParts.MADE_FOR.put(f.name, made);
                 if (made[0] != null || made[2] != null) madeParts.add(to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());

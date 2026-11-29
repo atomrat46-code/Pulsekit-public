@@ -141,6 +141,7 @@ final class TextOffer {
                     made[part * 2 + 1] = addr != null ? addr : at;
                 }
                 if (made[0] != null || made[2] != null) {
+                    AnswerParts.MADE_FOR.put(f.name, made);
                     String answerAt = ArtJava.SAVED.get(got);
                     madeParts.add(answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
                 }

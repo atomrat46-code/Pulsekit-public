@@ -33,8 +33,9 @@ public final class AnswerParts {
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
     avatarsOn = a;
     backgroundsOn = b;
-    // A new run: the folder run's entry (if this is one) set again when it begins.
+    // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;
+    MADE_FOR.clear();
   }
 
   /** "Testi_43 - photo5_Avatar12.txt" for the answer "Testi_43 - photo5.txt" (%n: the next number, counted on across runs). */
@@ -59,6 +60,24 @@ public final class AnswerParts {
       // counted again next time
     }
     return n;
+  }
+
+  /** Each answer (the chat file's name) -> its avatar and background files {avatar, its place, background, its place} (the batch logs' lines). */
+  public static final java.util.Map<String, String[]> MADE_FOR = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+
+  /** " + Testi_5_Avatar3.txt, Testi_5_Background3.txt" after an answer's line ("" when none were made). */
+  public static String madeNote(String answer) {
+    String[] m = answer == null ? null : MADE_FOR.get(answer);
+    if (m == null || m[0] == null && m[2] == null) return "";
+    return " + " + (m[0] != null ? m[0] : "") + (m[0] != null && m[2] != null ? ", " : "") + (m[2] != null ? m[2] : "");
+  }
+
+  /** The answer's avatar and background files named in `e` (a tap opens their text). */
+  public static void madeFiles(String answer, BatchLog.Entry e) {
+    String[] m = answer == null || e == null ? null : MADE_FOR.get(answer);
+    if (m == null) return;
+    if (m[0] != null) e.file(m[0], m[1]);
+    if (m[2] != null) e.file(m[2], m[3]);
   }
 
   /** What one save of answers made (answer, avatar, its place, background, its place), for the batch log. */
@@ -160,9 +179,14 @@ public final class AnswerParts {
     int headingKind = 0;
     boolean headingShown = false;
     int fieldKind = 0;
+    // A Subject section's prose (not its fields): its sentences sorted into sections of their own (Pose, Clothing...), for the avatar.
+    boolean subject = false;
+    java.util.Map<String, StringBuilder> sorted = new java.util.LinkedHashMap<String, StringBuilder>();
     for (String line : text.replace("\r", "").split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
+        flush(sorted, out);
+        subject = avatar && (" " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ").contains(" subject ");
         heading = line;
         headingKind = kind(h.group(1));
         headingShown = false;
@@ -176,6 +200,17 @@ public final class AnswerParts {
         fieldKind = k != 0 ? k : headingKind;
       } else if (line.trim().isEmpty()) {
         continue;
+      } else if (subject && fieldKind == headingKind) {
+        Matcher s = SENTENCE.matcher(line.trim());
+        while (s.find()) {
+          String sentence = s.group().trim();
+          String section = sentenceSection(sentence);
+          if (section == null || sentence.isEmpty()) continue;
+          StringBuilder b = sorted.get(section);
+          if (b == null) sorted.put(section, b = new StringBuilder());
+          b.append(b.length() == 0 ? "" : " ").append(sentence);
+        }
+        continue;
       }
       // (Text under a field, a sub-bullet or a paragraph, goes with the field it follows.)
       if (fieldKind != want) continue;
@@ -186,6 +221,38 @@ public final class AnswerParts {
       }
       out.append(line).append('\n');
     }
+    flush(sorted, out);
     return out.toString().trim();
+  }
+
+  /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
+  static final Pattern SENTENCE = Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
+  /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
+  static final String[][] SENTENCE_SECTIONS = {
+      {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?)\\b"},
+      {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|scarf)\\b"},
+      {"Clothing", "\\b(wear|wears|wearing|worn|dressed|dress|shirt|top|blouse|jacket|coat|hat|cap|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|clothing|clothes|garment|sweater|hoodie|suit|gown|shoes|boots|sleeves?)\\b"},
+      {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body)\\b"},
+      {"Appearance", "\\b(hair|blonde|brunette|redhead|skin|complexion|eyes|face|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"}};
+  /** The sections as written: the person first, then how they stand, what they wear. */
+  static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Clothing", "Accessories", "Body"};
+  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framed|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background)\\b");
+
+  static String sentenceSection(String sentence) {
+    if (ABOUT_PICTURE.matcher(sentence).find()) return null;
+    for (String[] s : SENTENCE_SECTIONS) if (Pattern.compile("(?i)" + s[1]).matcher(sentence).find()) return s[0];
+    return null;
+  }
+
+  /** The Subject's sorted sentences as sections ("**Pose**" and its sentences), in the sections' order. */
+  static void flush(java.util.Map<String, StringBuilder> sorted, StringBuilder out) {
+    if (sorted.isEmpty()) return;
+    for (String name : SHOWN_ORDER) {
+      StringBuilder b = sorted.get(name);
+      if (b == null) continue;
+      if (out.length() > 0) out.append('\n');
+      out.append("**").append(name).append("**\n").append(b).append('\n');
+    }
+    sorted.clear();
   }
 }

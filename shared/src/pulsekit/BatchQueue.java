@@ -295,6 +295,12 @@ public final class BatchQueue {
         String source = ChatFolder.SOURCE_OF.get(label);
         if (source != null && ChatFolder.SOURCE_PATH.get(source) != null) this.log.file(source, ChatFolder.SOURCE_PATH.get(source));
         this.log.label(this.next - 1, trace);
+        AnswerParts.madeFiles(label, this.log);
+        String[] parts = AnswerParts.MADE_FOR.get(label);
+        if (parts != null) {
+          if (parts[0] != null) named.put(parts[0], parts[1]);
+          if (parts[2] != null) named.put(parts[2], parts[3]);
+        }
         // SogniChat's folder run's entry too: its line for this answer's file traced on to the pictures.
         ChatFolder.answerTraced(label, trace, named, this.log);
         if (this.log.folders != null && this.log.folders.endsWith("(not made yet)") && firstAt != null)

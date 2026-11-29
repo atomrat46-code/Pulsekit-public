@@ -242,6 +242,7 @@ public final class BatchLog {
       String t = trace(answer, null);
       if (t != null) {
         e.labels.set(i, t);
+        AnswerParts.madeFiles(answer, e);
         traced = true;
       }
     }
@@ -266,6 +267,8 @@ public final class BatchLog {
     String renamed = AnswerNames.nameWith(saved, pics);
     StringBuilder sb = new StringBuilder(source == null ? "?" : source).append(ARROW).append(renamed != null ? renamed : saved);
     if (!pics.isEmpty()) sb.append(ARROW).append(String.join(", ", pics));
+    // Its avatar and background texts (SogniChat's Avatars tab).
+    sb.append(AnswerParts.madeNote(answer));
     return sb.toString();
   }
 
