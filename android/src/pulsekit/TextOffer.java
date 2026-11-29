@@ -137,10 +137,12 @@ final class TextOffer {
      * An Auto render run made `files` from the answer `answer`: the saved answer renamed with their names
      * ("photo12 - Testi_5.txt"), off the screen's thread; `log` gets a line saying so.
      */
-    static void renameWithPictures(final MainActivity app, final String answer, java.util.List<String> files, final java.util.function.Consumer<String> log) {
+    static void renameWithPictures(final MainActivity app, final String answer, java.util.List<String> files, final java.util.function.Consumer<String> log, final BatchQueue batch) {
         final String where = answer == null ? null : AnswerNames.WHERE.get(answer);
         final java.util.List<String> pics = AnswerNames.made(files);
         if (where == null || pics.isEmpty()) return;
+        // The batch log's entry (its preview of the answer reads it by its address).
+        final BatchLog.Entry entry = batch == null ? null : batch.log;
         new Thread(() -> {
             String current = AnswerNames.nameIn(where);
             String next = AnswerNames.nameWith(current, pics);
@@ -148,21 +150,33 @@ final class TextOffer {
             try {
                 String saved = ArtJava.SAVED.get(where);
                 android.net.Uri uri = saved != null && saved.startsWith("content:") ? android.net.Uri.parse(saved) : DownloadsScreen.uriFor(app, where);
+                String address;
                 if (uri != null && android.provider.DocumentsContract.isDocumentUri(app, uri)) {
                     android.net.Uri done = android.provider.DocumentsContract.renameDocument(app.getContentResolver(), uri, next);
-                    if (done != null) ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, done.toString());
+                    address = (done != null ? done : uri).toString();
+                    ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, address);
                 } else if (uri != null) {
                     android.content.ContentValues v = new android.content.ContentValues();
                     v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, next);
                     if (app.getContentResolver().update(uri, v, null, null) < 1) throw new java.io.IOException("Download did not rename it");
-                    ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, uri.toString());
+                    address = uri.toString();
+                    ArtJava.SAVED.put(where.substring(0, where.length() - current.length()) + next, address);
                 } else {
                     java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
-                    if (!f.renameTo(new java.io.File(f.getParentFile(), next))) throw new java.io.IOException("could not rename it");
+                    java.io.File to = new java.io.File(f.getParentFile(), next);
+                    if (!f.renameTo(to)) throw new java.io.IOException("could not rename it");
+                    address = to.getAbsolutePath();
                 }
+                // The batch log reads the answer there (its address, not its name: a picked folder's name is not a path).
+                if (entry != null) entry.fileNow(next, address);
                 AnswerNames.WHERE.put(answer, where.substring(0, where.length() - current.length()) + next);
                 if (log != null) app.runOnUiThread(() -> log.accept("Answer renamed: " + next));
             } catch (Exception ex) {
+                // Not renamed: the log points to the answer as it is.
+                if (entry != null) {
+                    String saved = ArtJava.SAVED.get(where);
+                    entry.fileNow(current, saved != null ? saved : where);
+                }
                 if (log != null) app.runOnUiThread(() -> log.accept("Could not rename the answer " + current + " with its pictures: " + ex.getMessage()));
             }
         }, "pulsekit-answer-name").start();

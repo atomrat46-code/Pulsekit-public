@@ -174,23 +174,23 @@ final class LogsScreen {
         new Thread(() -> {
             byte[] data = null;
             String why = null;
-            try {
-                String saved = ArtJava.SAVED.get(where);
-                String at = saved != null ? saved : where;
-                android.net.Uri uri = at.startsWith("content:") ? android.net.Uri.parse(at) : at.startsWith("Download/") ? DownloadsScreen.uriFor(app, at) : null;
-                java.io.InputStream in = uri != null ? app.getContentResolver().openInputStream(uri)
-                    : new java.io.FileInputStream(at.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), at.substring(9)) : new java.io.File(at));
+            // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path.
+            for (int k = 0; k < 5 && data == null; k++) {
                 try {
-                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-                    data = bos.toByteArray();
-                } finally {
-                    in.close();
+                    java.io.InputStream in = open(app, name, where, k);
+                    if (in == null) continue;
+                    try {
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                        data = bos.toByteArray();
+                    } finally {
+                        in.close();
+                    }
+                } catch (Exception ex) {
+                    if (why == null) why = ex.getMessage();
                 }
-            } catch (Exception ex) {
-                why = ex.getMessage();
             }
             final byte[] got = data;
             final String failed = why;
@@ -206,6 +206,33 @@ final class LogsScreen {
 
     /** The Text preview shown last. */
     static AlertDialog textPreview;
+
+    /** The `k`th place to read a logged file from (null when that one does not apply). */
+    static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
+        if (k == 0) return where.startsWith("content:") ? app.getContentResolver().openInputStream(android.net.Uri.parse(where)) : null;
+        if (k == 1) {
+            String saved = ArtJava.SAVED.get(where);
+            if (saved == null) return null;
+            return saved.startsWith("content:") ? app.getContentResolver().openInputStream(android.net.Uri.parse(saved)) : new java.io.FileInputStream(saved);
+        }
+        if (k == 2) {
+            if (!where.startsWith("Download/")) return null;
+            android.net.Uri uri = DownloadsScreen.uriFor(app, where);
+            return uri == null ? null : app.getContentResolver().openInputStream(uri);
+        }
+        if (k == 3) {
+            java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
+            return f.isFile() ? new java.io.FileInputStream(f) : null;
+        }
+        // Download's newest file of that name, wherever in Download it is.
+        if (android.os.Build.VERSION.SDK_INT < 29) return null;
+        try (android.database.Cursor c = app.getContentResolver().query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            new String[] {android.provider.MediaStore.MediaColumns._ID}, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name},
+            android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+            if (c == null || !c.moveToFirst()) return null;
+            return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
+        }
+    }
 
     static void show(final MainActivity app, final String name, byte[] data) {
         java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();

@@ -42,6 +42,12 @@ public final class BatchLog {
       if (name == null || where == null || name.isEmpty()) return;
       this.files.put(name, where);
     }
+
+    /** As above, written at once (a file's address known later: an answer renamed). */
+    public synchronized void fileNow(String name, String where) {
+      this.file(name, where);
+      this.write();
+    }
     final List<String> about = new ArrayList<String>();
     final List<String> labels = new ArrayList<String>(), states = new ArrayList<String>(), notes = new ArrayList<String>();
     final List<Long> times = new ArrayList<Long>();

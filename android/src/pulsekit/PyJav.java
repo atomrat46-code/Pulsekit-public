@@ -2223,10 +2223,14 @@ final class PyJav {
             // Where each file was saved (Download/..., a picked folder): the batch log's previews open them there.
             if (made != null && made.files != null) for (pulsekit.JavaRun.FileOut f : made.files) {
                 if (f == null || f.name == null) continue;
-                for (String k : ArtJava.SAVED.keySet()) if (k.endsWith("/" + f.name)) batch.savedAs.put(f.name, k);
+                for (String k : ArtJava.SAVED.keySet()) if (k.endsWith("/" + f.name)) {
+                    batch.savedAs.put(f.name, k);
+                    String uri = ArtJava.SAVED.get(k);
+                    if (uri != null) batch.savedAt.put(f.name, uri);
+                }
             }
             // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
-            if (ok && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) TextOffer.renameWithPictures(app, batch.labels.get(batch.next - 1), copies, this::pkAddLogLine);
+            if (ok && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) TextOffer.renameWithPictures(app, batch.labels.get(batch.next - 1), copies, this::pkAddLogLine, batch);
             batch.done(status, copies);
             // No connection to Sogni (the phone offline, its name not found): the batch pauses, kept from this run on.
             if (!ok && !batch.joining && pulsekit.BatchSave.offline(status + "\n" + (madeLog == null ? "" : madeLog))) {

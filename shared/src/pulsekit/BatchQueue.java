@@ -208,6 +208,8 @@ public final class BatchQueue {
 
   /** Where the phone saved each file a run made, by its name ("Download/Batches/Testi_5.png"): the batch log's previews. */
   public final java.util.Map<String, String> savedAs = new java.util.concurrent.ConcurrentHashMap<String, String>();
+  /** The same files' addresses (a content:// address or a path), read by the batch log's previews after a restart too. */
+  public final java.util.Map<String, String> savedAt = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
   /** Its entry in File > Logs' Batches (begun with its first run). */
   public BatchLog.Entry log;
@@ -264,7 +266,7 @@ public final class BatchQueue {
         String n = new File(f).getName();
         String at = this.savedAs.containsKey(n) ? this.savedAs.get(n) : f;
         if (firstAt == null) firstAt = at;
-        this.log.file(n, at);
+        this.log.file(n, this.savedAt.containsKey(n) ? this.savedAt.get(n) : at);
       }
       String label = this.next <= this.labels.size() ? this.labels.get(this.next - 1) : null;
       String trace = good && label != null ? BatchLog.trace(label, files) : null;
