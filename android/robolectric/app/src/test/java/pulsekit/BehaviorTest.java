@@ -16950,6 +16950,21 @@ public class BehaviorTest {
     idle();
     android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
     out.append("picture button: ").append(tv.findViewWithTag("text-preview:picture") != null).append('\n');
+    // Edited and saved back where it was read.
+    LogsScreen.previewedAt = txt.getAbsolutePath();
+    ((android.widget.EditText) tv.findViewWithTag("logs-text-preview")).setText("A woman, edited.");
+    LogsScreen.saveBack(app, "photo12.txt", txt.getAbsolutePath(), ((android.widget.EditText) tv.findViewWithTag("logs-text-preview")).getText().toString());
+    for (int i = 0; i < 100 && !new String(java.nio.file.Files.readAllBytes(txt.toPath()), "UTF-8").equals("A woman, edited."); i++) {
+      Thread.sleep(20);
+      ShadowLooper.idleMainLooper();
+    }
+    out.append("saved: ").append(new String(java.nio.file.Files.readAllBytes(txt.toPath()), "UTF-8")).append('\n');
+    java.util.Map<String, String> three = new java.util.LinkedHashMap<String, String>();
+    three.put("in1.png", "x");
+    three.put("a.txt", "x");
+    three.put("out1.png", "x");
+    three.put("in2.png", "x");
+    out.append("inputs: ").append(new java.util.TreeSet<String>(LogsScreen.inputsOf("1  done  in1.png --> a.txt --> out1.png\n2  done  in2.png\n", three))).append('\n');
     out.append("text buttons: ").append(tv.findViewWithTag("text-preview:copy") != null).append(' ').append(tv.findViewWithTag("text-preview:send") != null).append(' ').append(tv.findViewWithTag("text-preview:group") != null).append('\n');
     LogsScreen.textPreview.dismiss();
     BatchLog.begin("SogniPadd: second", java.util.Arrays.asList("x"), null);
@@ -16964,7 +16979,7 @@ public class BehaviorTest {
     String t = out.toString();
     write("s280_batch_log_previews", t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
-    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
+    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
     ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }

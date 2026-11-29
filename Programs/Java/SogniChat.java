@@ -517,8 +517,33 @@ public final class SogniChat {
    * the output name: the file's name there), else <file>.txt. Pulsekit lists the folder before the run
    * and gives each file as --dir_file (with --seen_copy for a big JPEG); on its own SogniChat lists it.
    */
+  /**
+   * A picked folder's address as a path people read: content://...tree/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FTestit
+   * gives /storage/emulated/0/Download/Testit, primary:Download/Testit gives /storage/emulated/0/Download/Testit; a path as
+   * it is; null when none is given.
+   */
+  static String folderLabel(String key) {
+    if (key == null || key.trim().isEmpty()) return null;
+    String k = key.trim();
+    if (!k.startsWith("content:")) return k;
+    try {
+      String d = java.net.URLDecoder.decode(k, "UTF-8");
+      int tree = d.indexOf("/tree/");
+      String id = tree >= 0 ? d.substring(tree + 6) : d.substring(d.lastIndexOf('/') + 1);
+      int doc = id.indexOf("/document/");
+      if (doc >= 0) id = id.substring(0, doc);
+      if (id.startsWith("raw:")) return id.substring(4);
+      if (id.startsWith("primary:")) return "/storage/emulated/0/" + id.substring(8);
+      int colon = id.indexOf(':');
+      return colon >= 0 ? id.substring(0, colon) + " " + id.substring(colon + 1) : id;
+    } catch (Exception ex) {
+      return k;
+    }
+  }
+
   static int runFolder(String[] args) throws Exception {
     System.out.println(VERSION);
+    String doneKey = null;
     String dir = null;
     int max = 20;
     List<String[]> items = new ArrayList<String[]>();
@@ -546,10 +571,12 @@ public final class SogniChat {
         // Pulsekit listed the folder (--dir_file), with Skip already processed leaving out the files answered before.
         if (a.equals("--listed")) listed = true;
       } else if (a.equals("--done_key") && i + 1 < args.length) {
-        i++;
+        doneKey = args[++i];
       } else rest.add(a);
     }
-    String where = dir == null || dir.isEmpty() ? "the files given" : new File(dir).getName();
+    // The folder as picked (Pulsekit copies a picked folder before the run: its copy's name says nothing).
+    String picked = folderLabel(doneKey);
+    String where = picked != null ? picked : dir == null || dir.isEmpty() ? "the files given" : new File(dir).getName();
     if (items.isEmpty() && listed) {
       System.out.println("Nothing new in " + where + ": every file in it was answered before (Skip already processed)");
       System.out.println("Succeeded");

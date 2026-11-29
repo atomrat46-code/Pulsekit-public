@@ -152,11 +152,32 @@ final class LogsScreen {
         return null;
     }
 
-    /** Previous and Next for the preview of `name` among the entry's pictures and videos (null at the ends), and Text: its answer. */
+    /** The entry's input pictures and videos (a run line's sources: before its first " --> ", or alone on the line); the rest are outputs. */
+    static java.util.Set<String> inputs = new java.util.HashSet<String>();
+
+    static java.util.Set<String> inputsOf(String shown, java.util.Map<String, String> files) {
+        java.util.Set<String> out = new java.util.HashSet<String>();
+        for (String line : shown.split("\n")) {
+            int arrow = line.indexOf(BatchLog.ARROW);
+            int note = line.indexOf("  \u2192 ");
+            for (String n : files.keySet()) {
+                int at = BatchLog.nameAt(line, n, 0);
+                if (at < 0) continue;
+                // Before the trace's first arrow; or on a line without one, before its result note (a folder's file).
+                if (arrow >= 0 ? at < arrow : note < 0 || at < note) out.add(n);
+            }
+        }
+        return out;
+    }
+
+    /** Previous and Next for the preview of `name` among the entry's pictures and videos of its own side (inputs or outputs; null at the ends), and Text: its answer. */
     static Runnable[] nav(final MainActivity app, String name) {
+        final boolean input = inputs.contains(name);
+        java.util.List<String[]> side = new java.util.ArrayList<String[]>();
+        for (String[] m : media) if (inputs.contains(m[0]) == input) side.add(m);
         int at = -1;
-        for (int i = 0; i < media.size(); i++) if (media.get(i)[0].equals(name)) at = i;
-        final String[] prev = at > 0 ? media.get(at - 1) : null, next = at >= 0 && at + 1 < media.size() ? media.get(at + 1) : null;
+        for (int i = 0; i < side.size(); i++) if (side.get(i)[0].equals(name)) at = i;
+        final String[] prev = at > 0 ? side.get(at - 1) : null, next = at >= 0 && at + 1 < side.size() ? side.get(at + 1) : null;
         final String text = mate(name, true);
         final String textAt = text == null ? null : entryFiles.get(text);
         if (prev == null && next == null && textAt == null) return null;
@@ -170,6 +191,7 @@ final class LogsScreen {
      */
     static void preview(final MainActivity app, final String name, final String where) {
         previewed = name;
+        previewedAt = where;
         app.setNow("Opening " + name + "\u2026");
         new Thread(() -> {
             byte[] data = null;
@@ -206,6 +228,42 @@ final class LogsScreen {
 
     /** The Text preview shown last. */
     static AlertDialog textPreview;
+    /** Where the preview shown last was read from (Save writes the text back there). */
+    static String previewedAt;
+
+    /** Save: the edited text written back where it was read (its address, Download, a path), off the screen's thread. */
+    static void saveBack(final MainActivity app, final String name, final String where, final String text) {
+        if (where == null) {
+            app.setNow("Not saved: where " + name + " is is not known (use Save as)");
+            return;
+        }
+        new Thread(() -> {
+            String said;
+            try {
+                byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                String saved = ArtJava.SAVED.get(where);
+                String at = where.startsWith("content:") ? where : saved != null ? saved : where;
+                android.net.Uri uri = at.startsWith("content:") ? android.net.Uri.parse(at) : at.startsWith("Download/") ? DownloadsScreen.uriFor(app, at) : null;
+                if (uri != null) {
+                    java.io.OutputStream out = app.getContentResolver().openOutputStream(uri, "wt");
+                    if (out == null) throw new java.io.IOException("it cannot be written");
+                    try {
+                        out.write(bytes);
+                    } finally {
+                        out.close();
+                    }
+                } else {
+                    java.io.File f = at.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), at.substring(9)) : new java.io.File(at);
+                    java.nio.file.Files.write(f.toPath(), bytes);
+                }
+                said = "Saved " + name;
+            } catch (Exception ex) {
+                said = "Could not save " + name + ": " + ex.getMessage() + " (use Save as)";
+            }
+            final String line = said;
+            app.runOnUiThread(() -> app.setNow(line));
+        }, "pulsekit-log-save").start();
+    }
 
     /** The `k`th place to read a logged file from (null when that one does not apply). */
     static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
@@ -256,26 +314,33 @@ final class LogsScreen {
             if (!AudioOffer.offer(app, name, data)) app.setNow("No player for " + name);
         } else {
             final String content = new String(data, java.nio.charset.StandardCharsets.UTF_8);
-            TextView t = app.text(content, 13, false);
+            final String where = previewedAt;
+            // Editable: Save writes it back where it is, Save as asks where; Copy and the Send buttons take it as edited.
+            final android.widget.EditText t = new android.widget.EditText(app);
+            t.setText(content);
+            t.setTextSize(13);
+            t.setTextColor(0xFFEDEDE8);
             t.setTag("logs-text-preview");
-            t.setTextIsSelectable(true);
             t.setPadding(app.dp(16), app.dp(8), app.dp(16), app.dp(8));
+            t.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
             // Copy, Send to a program (as its prompt), Send to a program's group (as a section): above the text.
             LinearLayout col = app.col();
             LinearLayout row = app.row();
             row.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
             TextView copy = app.outline("Copy", false, v -> {
                 android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                clips.setPrimaryClip(android.content.ClipData.newPlainText(name, content));
-                app.setNow("Copied " + name + " (" + content.length() + " characters)");
+                String now = t.getText().toString();
+                clips.setPrimaryClip(android.content.ClipData.newPlainText(name, now));
+                app.setNow("Copied " + name + " (" + now.length() + " characters)");
             });
             copy.setTag("text-preview:copy");
             TextView send = app.outline("Send to program", false, v -> {
+                String now = t.getText().toString();
                 if (textPreview != null) textPreview.dismiss();
-                TextOffer.send(app, content);
+                TextOffer.send(app, now);
             });
             send.setTag("text-preview:send");
-            TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, content));
+            TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, t.getText().toString()));
             group.setTag("text-preview:group");
             // Picture (or Video): the preview of what was made from this text (on its run line in the batch log).
             final String pic = mate(name, false);
@@ -298,7 +363,13 @@ final class LogsScreen {
             col.addView(t);
             ScrollView s = new ScrollView(app);
             s.addView(col);
-            textPreview = new AlertDialog.Builder(app).setTitle("Text preview: " + name).setView(s).setPositiveButton("Close", null).show();
+            // Save (where it is) and Save as (a place picked): the dialog's left buttons.
+            textPreview = new AlertDialog.Builder(app).setTitle("Text preview: " + name).setView(s).setPositiveButton("Close", null)
+                .setNeutralButton("Save", null).setNegativeButton("Save as", (d, w) -> SaveText.save(app, name, t.getText().toString())).create();
+            textPreview.show();
+            // Save keeps the preview open (its own click: not closing it).
+            android.widget.Button save = textPreview.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (save != null) save.setOnClickListener(v -> saveBack(app, name, where, t.getText().toString()));
         }
     }
 
@@ -322,6 +393,7 @@ final class LogsScreen {
                             media = mediaOf(files);
                             entryFiles = files;
                             mates = matesOf(shown, files);
+                            inputs = inputsOf(shown, files);
                             preview(app, f.getKey(), f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
