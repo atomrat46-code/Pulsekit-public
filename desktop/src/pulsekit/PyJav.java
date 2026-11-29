@@ -1315,6 +1315,11 @@ final class PyJav {
                     if (result.code == 0 && !batch.joining && !batch.chained && Chain.target(name, this.loadParams(name)) != null) batch.chainItems.addAll(chainItems(savedPictures, argv));
                     // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
                     if (result.code == 0 && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) this.renameAnswer(batch.labels.get(batch.next - 1), paths);
+                    // Its sounds (SogniMusic's MP3s) too: named in the batch log, their names opening the player.
+                    for (File f : savedAudio.values()) {
+                        batch.sounds.add(f.getName());
+                        batch.savedAt.put(f.getName(), f.getAbsolutePath());
+                    }
                     batch.done(verdict, paths);
                     this.batchNext(batch);
                 } else if (BatchQueue.start(name, argv, verdict, result.log) != null) {

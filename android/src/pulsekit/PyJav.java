@@ -2223,6 +2223,8 @@ final class PyJav {
             // Where each file was saved (Download/..., a picked folder): the batch log's previews open them there.
             if (made != null && made.files != null) for (pulsekit.JavaRun.FileOut f : made.files) {
                 if (f == null || f.name == null) continue;
+                // A sound it made (SogniMusic's MP3): named in the batch log, its name opening the player.
+                if (MediaDir.kind(f.name) == MediaDir.SOUND) batch.sounds.add(f.name);
                 for (String k : ArtJava.SAVED.keySet()) if (k.endsWith("/" + f.name)) {
                     batch.savedAs.put(f.name, k);
                     String uri = ArtJava.SAVED.get(k);

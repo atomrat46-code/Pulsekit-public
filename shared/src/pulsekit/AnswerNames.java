@@ -18,9 +18,18 @@ public final class AnswerNames {
   /** The longest name made (the system's limit is 255 bytes). */
   static final int MAX = 180;
 
+  /** Each answer's address (a picked folder's content:// document, a path), when it is not `where` itself. */
+  public static final Map<String, String> ADDRESS = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
   /** An answer saved: `answer` (the chat file's name) is at `where`. */
   public static void saved(String answer, String where) {
     if (answer != null && where != null) WHERE.put(answer, where);
+  }
+
+  /** As above, with its address (a picked folder's document: its name is not a path). */
+  public static void saved(String answer, String where, String address) {
+    saved(answer, where);
+    if (answer != null && address != null) ADDRESS.put(answer, address);
   }
 
   /** The pictures and videos among a run's files, by their names without folders. */

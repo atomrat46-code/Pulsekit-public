@@ -113,7 +113,7 @@ final class TextOffer {
             String got = ArtJava.publish(app, ChatFolder.cutName(f.name, given != null || named, group), text.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
             if (got == null) continue;
             // Kept for Auto render: the answer renamed with the pictures made from it.
-            AnswerNames.saved(f.name, got);
+            AnswerNames.saved(f.name, got, ArtJava.SAVED.get(got));
             n++;
             where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
         }
@@ -169,6 +169,7 @@ final class TextOffer {
                 }
                 // The batch log reads the answer there (its address, not its name: a picked folder's name is not a path).
                 if (entry != null) entry.fileNow(next, address);
+                AnswerNames.ADDRESS.put(answer, address);
                 AnswerNames.WHERE.put(answer, where.substring(0, where.length() - current.length()) + next);
                 if (log != null) app.runOnUiThread(() -> log.accept("Answer renamed: " + next));
             } catch (Exception ex) {

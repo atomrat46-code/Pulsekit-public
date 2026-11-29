@@ -251,6 +251,9 @@ final class LogsScreen {
             if (!VideoOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
+        } else if (kind == MediaDir.SOUND) {
+            // A sound (SogniMusic's MP3): its player.
+            if (!AudioOffer.offer(app, name, data)) app.setNow("No player for " + name);
         } else {
             final String content = new String(data, java.nio.charset.StandardCharsets.UTF_8);
             TextView t = app.text(content, 13, false);

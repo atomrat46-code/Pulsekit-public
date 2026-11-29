@@ -208,6 +208,8 @@ public final class BatchQueue {
 
   /** Where the phone saved each file a run made, by its name ("Download/Batches/Testi_5.png"): the batch log's previews. */
   public final java.util.Map<String, String> savedAs = new java.util.concurrent.ConcurrentHashMap<String, String>();
+  /** The run's sound files (their names), for the batch log: set before done. */
+  public final List<String> sounds = new ArrayList<String>();
   /** The same files' addresses (a content:// address or a path), read by the batch log's previews after a restart too. */
   public final java.util.Map<String, String> savedAt = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
@@ -259,6 +261,12 @@ public final class BatchQueue {
       boolean good = status != null && status.startsWith("Succeeded");
       StringBuilder names = new StringBuilder();
       if (files != null) for (int i = 0; i < files.size(); i++) names.append(i == 0 ? "" : ", ").append(new File(files.get(i)).getName());
+      // Its sounds too (SogniMusic's MP3s: not among the pictures and videos above).
+      for (String n : this.sounds) {
+        names.append(names.length() == 0 ? "" : ", ").append(n);
+        this.log.file(n, this.savedAt.containsKey(n) ? this.savedAt.get(n) : this.savedAs.containsKey(n) ? this.savedAs.get(n) : n);
+      }
+      this.sounds.clear();
       // Auto render: the run's line "source picture --> answer --> pictures made" (the answer as it is renamed), the pictures' folder on the first line.
       // The files it made, where they are (a tap on a name in the log previews it).
       String firstAt = null;
@@ -277,7 +285,9 @@ public final class BatchQueue {
           String saved = AnswerNames.nameIn(where);
           String renamed = AnswerNames.nameWith(saved, AnswerNames.made(files));
           String name = renamed != null ? renamed : saved;
-          this.log.file(name, where.substring(0, where.length() - saved.length()) + name);
+          // Its address when known (a picked folder's answer: its name is no path; the rename puts the new one in after).
+          String address = AnswerNames.ADDRESS.get(label);
+          this.log.file(name, address != null ? address : where.substring(0, where.length() - saved.length()) + name);
         }
         String source = ChatFolder.SOURCE_OF.get(label);
         if (source != null && ChatFolder.SOURCE_PATH.get(source) != null) this.log.file(source, ChatFolder.SOURCE_PATH.get(source));

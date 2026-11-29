@@ -50,6 +50,8 @@ final class LogsScreen {
             PyJav.titleNext = "Video preview";
             app.pyJav.offerVideo(f, 1);
             PyJav.titleNext = null;
+        } else if (kind == MediaDir.SOUND) {
+            app.pyJav.offerAudio(f);
         } else {
             try {
                 javax.swing.JTextArea t = new javax.swing.JTextArea(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8), 20, 60);
