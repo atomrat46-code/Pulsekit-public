@@ -16910,6 +16910,13 @@ public class BehaviorTest {
     // Avatar text: a Subject sentence to the section with most of its words; picture, frame and sexual-act sentences out.
     out.append("sorted: ").append(AnswerParts.part("**Subject**\nDraped around her shoulders and upper arms is a fur stole. She is wearing simple silver hoop earrings. She is wearing a warm smile showing white teeth.", true).replace('\n', '|')).append('\n');
     out.append("avatar only: ").append(AnswerParts.part("**The Woman**\n* **Clothing:** A black turtleneck collar is visible at the bottom of the frame.\n* **Action:** Her mouth is open. She appears to be performing fellatio on a male figure.\n* **Shoulders:** The image is cropped at the shoulders.", true).replace('\n', '|')).append('\n');
+    // Keep nudity descriptions: off, the sentences about nudity out of the avatar text; on, kept.
+    String nude = "**Torso**\n* **Anatomy:** She is depicted topless.\n* **Top:** A black top with cutouts, leaving her breasts exposed. It has long sleeves.";
+    AnswerParts.keepNudity = false;
+    out.append("nudity off: ").append(AnswerParts.part(nude, true).replace('\n', '|'));
+    AnswerParts.keepNudity = true;
+    out.append(" | on: ").append(AnswerParts.part(nude, true).replace('\n', '|')).append('\n');
+    AnswerParts.keepNudity = false;
     out.append("action: ").append(AnswerParts.part("**The Subject**\nShe is biting a churro.\n\n**The Object:**\nA pink pig.", true).replace('\n', '|')).append('\n');
     String t = out.toString();
     System.out.println(t);
@@ -16919,6 +16926,7 @@ public class BehaviorTest {
         && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
         && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")
         && t.contains("sorted: **Appearance**|She is wearing a warm smile showing white teeth.||**Clothing**|Draped around her shoulders and upper arms is a fur stole.||**Accessories**|She is wearing simple silver hoop earrings.\n")
+        && t.contains("nudity off: **Torso**|* **Top:** It has long sleeves. | on: **Torso**|* **Anatomy:** She is depicted topless.|* **Top:** A black top with cutouts, leaving her breasts exposed. It has long sleeves.\n")
         && t.contains("avatar only: **The Woman**|* **Clothing:** A black turtleneck collar.|* **Action:** Her mouth is open.\n");
     if (!ok) throw new AssertionError(t);
   }
@@ -17014,7 +17022,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

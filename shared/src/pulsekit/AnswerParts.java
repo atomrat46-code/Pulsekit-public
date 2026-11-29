@@ -19,12 +19,16 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars";
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars",
+      KEEP_NUDITY = "--keep_nudity";
+  public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
   public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img<the avatar's number>";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
   public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn;
+  /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
+  public static volatile boolean keepNudity;
 
   /** SogniChat's run: its Avatars tab's checkboxes taken off the arguments and kept for its answers. */
   public static void take(String program, List<String> argv) {
@@ -32,8 +36,10 @@ public final class AnswerParts {
     boolean a = false, b = false;
     while (argv.remove(CREATE_AVATARS)) a = true;
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
-    boolean r = false;
+    boolean r = false, k = false;
     while (argv.remove(RENDER_AVATARS)) r = true;
+    while (argv.remove(KEEP_NUDITY)) k = true;
+    keepNudity = k;
     avatarsOn = a;
     backgroundsOn = b;
     renderAvatarsOn = r && a;
@@ -361,6 +367,8 @@ public final class AnswerParts {
    */
   static final Pattern NOT_AVATAR = Pattern.compile("(?i)^\\s*(?:the|this)\\s+(?:image|picture|photo|frame|framing|composition)\\b|^\\s*only\\b.*\\bvisible\\b|\\bcropped\\b|\\blighting\\b"
       + "|\\b(?:fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
+  /** Sentences about nudity (left out of the avatar text unless Keep nudity descriptions is ticked). */
+  static final Pattern NUDITY = Pattern.compile("(?i)\\b(?:topless|bottomless|nude|nudity|naked|breasts?|nipples?|areolas?|areolae|bare\\s+chest(?:ed)?|buttocks|pubic|undressed)\\b");
   static final Pattern FRAME_WORDS = Pattern.compile("(?i),?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
       + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
       + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
@@ -396,6 +404,7 @@ public final class AnswerParts {
       while (sm.find()) {
         String sentence = sm.group().trim();
         if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
+        if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);
       }
