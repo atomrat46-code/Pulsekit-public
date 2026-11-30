@@ -400,11 +400,12 @@ public final class SogniDownloads {
   /** Where the newest download named `name` is now (after a Move to its folder, a rename), or null when none is listed. */
   public static synchronized String whereNow(String name) {
     if (name == null) return null;
+    // (Its own name first; then a copy of it: Move renames one that meets a file of its name, "Testi_59 (1).png".)
     Item best = null;
     long when = -1;
-    for (Run r : RUNS) for (Item it : r.items) {
+    for (int pass = 0; pass < 2 && best == null; pass++) for (Run r : RUNS) for (Item it : r.items) {
       long t = r.ended > 0 ? r.ended : r.started;
-      if (name.equals(it.name) && t >= when) {
+      if ((pass == 0 ? name.equals(it.name) : ChatFolder.copyOf(name, it.name)) && t >= when && it.where != null && !it.where.isEmpty()) {
         best = it;
         when = t;
       }

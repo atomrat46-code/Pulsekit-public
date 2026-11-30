@@ -16930,11 +16930,22 @@ public class BehaviorTest {
     }
     out.append("moved: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
     if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    // Renamed when moved beside one of its name: "Moved_82 (1).png" found for Moved_82.png.
+    java.nio.file.Files.write(new File(sub, "Moved_82 (1).png").toPath(), plainPng(30, 20));
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Moved_82.png", "content://media/external/downloads/999998");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("copy: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append(' ')
+        .append(ChatFolder.copyOf("Testi_59.png", "Testi_59 (1).png")).append(ChatFolder.copyOf("Testi_59.png", "Testi_59(2)(1).png")).append(ChatFolder.copyOf("Testi_5.png", "Testi_59 (1).png")).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
     DownloadMove.setFolder("picture", was, was);
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("moved: true\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 
