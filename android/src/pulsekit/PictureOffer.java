@@ -127,11 +127,20 @@ final class PictureOffer {
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.
         if (app.pyJav != null && app.pyJav.pkMultiRunning()) b.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> app.pyJav.pkStopMulti());
         // Made by a chain (Document ready's Auto render, SogniPadd's Chain): Back to the screen that chained it.
-        ReadyBack.addTo(b);
+        // The batch log's Image preview: Delete on the left (asked first).
+        final Runnable delete = deleteNext;
+        deleteNext = null;
+        if (delete != null) b.setNeutralButton(DELETE, null);
+        else ReadyBack.addTo(b);
         last = b.show();
         self[0] = last;
+        if (delete != null) last.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> delete.run());
         return true;
     }
+
+    /** The batch log's Delete for the next preview (consumed by it), or null. */
+    static Runnable deleteNext;
+    static final String DELETE = "Delete";
 
     /** Where the picture is (the batch log's preview: its address; else where this run saved it; else its name). */
     static String addressOf(String name) {

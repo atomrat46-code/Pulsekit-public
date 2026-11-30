@@ -16876,6 +16876,42 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Image preview from the batch log: Delete (asked) deletes the picture's file, its name in the log becomes "Img removed". */
+  @Test
+  public void s287_image_preview_delete() throws Exception {
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "delete-files");
+    dir.mkdirs();
+    File pic = new File(dir, "Testi_79.png");
+    java.nio.file.Files.write(pic.toPath(), plainPng(40, 30));
+    BatchLog.Entry be = BatchLog.begin("SogniPadd: delete test", java.util.Arrays.asList("a.txt --> Testi_79.png"), null);
+    be.file("Testi_79.png", pic.getAbsolutePath());
+    be.run(0, BatchLog.DONE, null);
+    Logs.Entry le = Logs.entries(BatchLog.TYPE).get(0);
+    LogsScreen.open(app, le, () -> {});
+    idle();
+    LogsScreen.preview(app, "Testi_79.png", pic.getAbsolutePath());
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    android.widget.Button del = PictureOffer.last.getButton(AlertDialog.BUTTON_NEUTRAL);
+    out.append("button: ").append(del != null ? del.getText() : null).append('\n');
+    del.performClick();
+    idle();
+    out.append("asked: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.deleteAsk).getTitle()).append('\n');
+    LogsScreen.deleteAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String text = Logs.text(Logs.entries(BatchLog.TYPE).get(0));
+    out.append("after: preview open ").append(PictureOffer.last.isShowing()).append(" | file there ").append(pic.isFile()).append(" | log ").append(BatchLog.shown(text).contains("a.txt --> " + LogsScreen.IMG_REMOVED))
+        .append(" | name left ").append(text.contains("Testi_79.png")).append('\n');
+    if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
@@ -16915,7 +16951,11 @@ public class BehaviorTest {
     org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
     idle();
     out.append("added: ").append(CollectionsScreen.lastSaid).append('\n');
-    // Resize first: ImageUpscaler's picture on to Avatars once its run is over.
+    // Resize first: ImageUpscaler run at once (no Params window) with the crop as its input.
+    CollectionsScreen.upscaleSilently(app, "face9-crop.png", plainPng(20, 20));
+    idle();
+    out.append("silent: ").append(app.pyName).append(' ').append(String.valueOf(app.pyJav.pkLastArgv).contains("face9-crop.png")).append(' ').append(PyJavParams.shown == null || !PyJavParams.shown.isShowing()).append('\n');
+    // Its picture on to Avatars once its run is over.
     CollectionsScreen.afterUpscale = "face9-crop.png";
     java.util.List<JavaRun.FileOut> up = new java.util.ArrayList<JavaRun.FileOut>();
     up.add(new JavaRun.FileOut("face9-crop-x2.png", plainPng(20, 20)));
@@ -16929,7 +16969,7 @@ public class BehaviorTest {
     boolean ok = t.contains("menu: true true\n") && t.contains("crop: true | said " + CollectionsScreen.CROP_AVATARS_HINT + "\n")
         && t.contains("asked: " + CollectionsScreen.RESIZE_ASK + " | " + CollectionsScreen.NO_RESIZE + " | " + CollectionsScreen.RESIZE + "\n")
         && t.matches("(?s).*no resize: Add \\S+\\.png to Avatars\n.*") && t.matches("(?s).*added: \\S+\\.png added to Avatars\n.*")
-        && t.contains("after upscale: Add face9-crop-x2.png to Avatars | waiting null\n");
+        && t.contains("after upscale: Add face9-crop-x2.png to Avatars | waiting null\n") && t.contains("silent: ImageUpscaler.java true true\n");
     if (!ok) throw new AssertionError(t);
   }
 

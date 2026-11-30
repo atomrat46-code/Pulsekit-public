@@ -465,8 +465,7 @@ final class CollectionsScreen {
             if (w == 1) {
                 afterUpscale = name;
                 try {
-                    resize.use(png);
-                    app.setNow("ImageUpscaler with " + name + ": when it has made it, it goes on to Avatars");
+                    upscaleSilently(app, name, png);
                 } catch (Exception ex) {
                     afterUpscale = null;
                     app.setNow("Could not hand " + name + " to ImageUpscaler: " + ex.getMessage());
@@ -482,6 +481,24 @@ final class CollectionsScreen {
                 });
             }, "pulsekit-crop-avatars").start();
         }).setNegativeButton("Cancel", null).show();
+    }
+
+    /**
+     * Resize first: ImageUpscaler run at once with its Params as they are (no Params window), the crop its input;
+     * its Picture ready not shown (PyJav), its picture on to Avatars when it is over.
+     */
+    static void upscaleSilently(MainActivity app, String name, byte[] png) throws Exception {
+        java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+        if (!dir.isDirectory()) dir.mkdirs();
+        java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+        java.nio.file.Files.write(in.toPath(), png);
+        if (PictureOffer.last != null && PictureOffer.last.isShowing()) PictureOffer.last.dismiss();
+        app.openKitView("py");
+        app.programMenus.selectProgram("Java", "ImageUpscaler.java");
+        app.pyJav.pkUseInputPath(in.getAbsolutePath());
+        app.pyJav.pkRunConfirmed = true;
+        app.pyJav.pkRunPyJav();
+        app.setNow("ImageUpscaler resizing " + name + ": it goes on to Avatars when it is done");
     }
 
     /** ImageUpscaler's run over: its picture on to Avatars when Resize first waits for it. */

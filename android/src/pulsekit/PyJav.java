@@ -2157,10 +2157,11 @@ final class PyJav {
         this.pkOffer("the sound", ok && !testing && !inBatch, () -> AudioOffer.offer(app, pulsekit.PyJavHints.madeAudio(madeLog), made));
         // VideoFrames --upscale: the first frame goes on to ImageUpscaler (its Params open) instead of being shown.
         final boolean upscaling = ok && "VideoFrames.java".equals(program) && argv != null && argv.contains("--upscale") && this.pkFrameToUpscaler(made);
-        // Crop & Add to Avatars, Resize first: ImageUpscaler's picture on to Avatars.
+        // Crop & Add to Avatars, Resize first: ImageUpscaler's picture on to Avatars (its Picture ready not shown: it ran silently).
+        final boolean toAvatars = ok && CollectionsScreen.afterUpscale != null && "ImageUpscaler.java".equals(program);
         if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
-        this.pkOffer("the pictures", ok && !upscaling && !inBatch, () -> PictureOffer.offer(app, made));
+        this.pkOffer("the pictures", ok && !upscaling && !inBatch && !toAvatars, () -> PictureOffer.offer(app, made));
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
         this.pkOffer("the video", ok && !inBatch, () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)

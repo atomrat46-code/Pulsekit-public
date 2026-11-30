@@ -337,9 +337,12 @@ final class LogsScreen {
         if (kind == MediaDir.PICTURE) {
             PictureOffer.titleNext = "Image preview";
             PictureOffer.navNext = nav(app, name);
+            final String at = name.equals(previewed) ? previewedAt : null;
+            PictureOffer.deleteNext = openEntry == null ? null : () -> askDelete(app, name, at);
             if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
+            PictureOffer.deleteNext = null;
         } else if (kind == MediaDir.VIDEO) {
             PictureOffer.titleNext = "Video preview";
             PictureOffer.navNext = nav(app, name);
@@ -545,7 +548,77 @@ final class LogsScreen {
     }
 
     /** One entry: its text (selectable), Copy, Export, Close; Delete above the text. */
+    /** The log entry open (Image preview's Delete writes it again), and what its own Delete does after. */
+    static Logs.Entry openEntry;
+    static Runnable openDeleted;
+    static AlertDialog deleteAsk;
+    public static final String IMG_REMOVED = "Img removed";
+
+    /** Image preview's Delete: asked; yes: the preview closed, the picture's file deleted, its name in the log made "Img removed". */
+    static void askDelete(final MainActivity app, final String name, final String where) {
+        deleteAsk = new AlertDialog.Builder(app).setTitle("Delete " + name + "?")
+            .setMessage("The picture's file is deleted, and its name in this batch log becomes \"" + IMG_REMOVED + "\".")
+            .setPositiveButton("Delete", (d, w) -> {
+                if (PictureOffer.last != null) PictureOffer.last.dismiss();
+                boolean gone = deleteFile(app, name, where);
+                Logs.Entry e = openEntry;
+                if (e != null) {
+                    removeFromLog(e, name);
+                    if (entry != null && entry.isShowing()) {
+                        entry.dismiss();
+                        open(app, e, openDeleted);
+                    }
+                }
+                app.setNow((gone ? "Deleted " : "Could not delete the file of ") + name + "; the log says " + IMG_REMOVED);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** The file at `where` (a content:// address, Download/..., a path) deleted; whether it went. */
+    static boolean deleteFile(MainActivity app, String name, String where) {
+        if (where == null) return false;
+        try {
+            if (where.startsWith("content:")) {
+                android.net.Uri u = android.net.Uri.parse(where);
+                if (android.provider.DocumentsContract.isDocumentUri(app, u)) return android.provider.DocumentsContract.deleteDocument(app.getContentResolver(), u);
+                return app.getContentResolver().delete(u, null, null) > 0;
+            }
+            if (where.startsWith("Download/")) {
+                java.io.File f = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9));
+                if (f.isFile()) return f.delete();
+                android.net.Uri u = DownloadsScreen.uriFor(app, where);
+                return u != null && app.getContentResolver().delete(u, null, null) > 0;
+            }
+            java.io.File f = new java.io.File(where);
+            return f.isFile() && f.delete();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    /** The entry's text with `name` (as a whole name) made "Img removed" and its hidden where-line left out. */
+    static void removeFromLog(Logs.Entry e, String name) {
+        try {
+            String text = new String(java.nio.file.Files.readAllBytes(e.file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            StringBuilder out = new StringBuilder();
+            for (String line : text.split("\n", -1)) {
+                if (line.startsWith(BatchLog.FILE_MARK + name + "\t")) continue;
+                if (!line.startsWith(BatchLog.FILE_MARK)) {
+                    for (int at = BatchLog.nameAt(line, name, 0); at >= 0; at = BatchLog.nameAt(line, name, 0)) line = line.substring(0, at) + IMG_REMOVED + line.substring(at + name.length());
+                }
+                out.append(line).append('\n');
+            }
+            String t = out.toString();
+            if (!text.endsWith("\n") && t.endsWith("\n")) t = t.substring(0, t.length() - 1);
+            java.nio.file.Files.write(e.file.toPath(), t.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // left as it was
+        }
+    }
+
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
+        openEntry = e;
+        openDeleted = deleted;
         final String text = Logs.text(e);
         // Batches: the hidden lines (where its files are) left out, and the files' names open their previews.
         final boolean batch = BatchLog.TYPE.equals(e.type);
