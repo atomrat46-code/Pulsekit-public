@@ -465,7 +465,7 @@ final class LogsScreen {
             int[] num = numberIn(n);
             if (num == null || !stem.substring(num[0], num[1]).replaceFirst("^0+(?=\\d)", "").equals(want.replaceFirst("^0+(?=\\d)", ""))) continue;
             // (Not an avatar's or a background's file when a plain one is there.)
-            boolean part = n.matches("(?i).*_(Avatar|Background)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
+            boolean part = n.matches("(?i).*_(Avatar|Background|Action)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
             if (!prefix.isEmpty() && stem.startsWith(prefix)) {
                 if (startsPrefix == null || !part && startsPart) {
                     startsPrefix = n;
@@ -993,7 +993,8 @@ final class LogsScreen {
         rowScroll.addView(row);
         col.addView(rowScroll);
         // (An avatar file has no Avatar editor, a background file no Background editor: they are that part already.)
-        boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$"), isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$");
+        boolean isAction = name != null && name.matches("(?i).*_Action\\d*\\.txt$");
+        boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$") || isAction, isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$") || isAction;
         if (parts && !(isAvatar && isBackground)) {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();

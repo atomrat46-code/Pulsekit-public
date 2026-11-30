@@ -19,7 +19,7 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds",
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
   public static final String AVATAR_BACKGROUND = "--avatar_background";
@@ -45,13 +45,14 @@ public final class AnswerParts {
     return t.isEmpty() ? b : t.replaceAll("[\\s.]+$", "") + ". " + b.substring(0, 1).toUpperCase(Locale.ROOT) + b.substring(1) + (b.endsWith(".") ? "" : ".");
   }
 
+  public static final String ACTIONS_LABEL = "Create actions: each answer's action text too (<answer>_Action<n>.txt; not rendered): what she does, her pose and the other people, taken out of the avatar text";
   public static final String RENDER_BACKGROUNDS_LABEL = "Auto render backgrounds (with Create backgrounds and Auto render): each background text rendered as it is in the extra round too (the program's Batch prompt and reference pictures left out); its pictures named <answer>_Background_img<the background's number>";
   public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
   public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img<the avatar's number>";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
-  public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn, renderBackgroundsOn;
+  public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn, renderBackgroundsOn, actionsOn;
   /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
   public static volatile boolean keepNudity;
 
@@ -61,6 +62,9 @@ public final class AnswerParts {
     boolean a = false, b = false;
     while (argv.remove(CREATE_AVATARS)) a = true;
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
+    boolean ac = false;
+    while (argv.remove(CREATE_ACTIONS)) ac = true;
+    actionsOn = ac;
     boolean r = false, k = false;
     // Avatar render background (its value after it; a value starting "--" is the next switch).
     String bg = null;
@@ -86,12 +90,21 @@ public final class AnswerParts {
 
   /** "Testi_43 - photo5_Avatar12.txt" for the answer "Testi_43 - photo5.txt" (%n: the next number, counted on across runs). */
   public static String fileName(String answerName, boolean avatar) {
+    return fileName(answerName, avatar ? "Avatar" : "Background");
+  }
+
+  /** As above for a part named `part` ("Avatar", "Background", "Action"). */
+  public static String fileName(String answerName, String part) {
     String stem = answerName == null ? "answer" : answerName.replaceAll("(?i)\\.txt$", "");
-    return stem + (avatar ? "_Avatar" : "_Background") + nextNumber(avatar) + ".txt";
+    return stem + "_" + part + nextNumber(part) + ".txt";
   }
 
   static synchronized int nextNumber(boolean avatar) {
-    java.io.File f = new java.io.File(Logs.dir(), avatar ? "avatar-number.txt" : "background-number.txt");
+    return nextNumber(avatar ? "Avatar" : "Background");
+  }
+
+  static synchronized int nextNumber(String part) {
+    java.io.File f = new java.io.File(Logs.dir(), part.toLowerCase(Locale.ROOT) + "-number.txt");
     int n = 0;
     try {
       if (f.isFile()) n = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim());
@@ -209,6 +222,7 @@ public final class AnswerParts {
         e.file(m[2], m[3]);
         sb.append(m[0] != null ? ", " : "").append(m[2]);
         List<String[]> bpics = AVATAR_IMAGES.get(m[2]);
+        // (The action text after it, below.)
         if (bpics != null && !bpics.isEmpty()) {
           sb.append(BatchLog.ARROW);
           for (int i = 0; i < bpics.size(); i++) {
@@ -216,6 +230,10 @@ public final class AnswerParts {
             sb.append(i == 0 ? "" : ", ").append(bpics.get(i)[0]);
           }
         }
+      }
+      if (m.length > 5 && m[4] != null) {
+        e.file(m[4], m[5]);
+        sb.append(m[0] != null || m[2] != null ? ", " : "").append(m[4]);
       }
       lines.add(sb.toString());
     }
@@ -232,13 +250,18 @@ public final class AnswerParts {
 
     /** As above, with the chat file's name (`raw`: the logs' blocks find its files by it). */
     public void add(String raw, String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere) {
-      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere, raw});
+      this.add(raw, answer, answerWhere, avatar, avatarWhere, background, backgroundWhere, null, null);
+    }
+
+    /** As above, with the action text (Create actions). */
+    public void add(String raw, String answer, String answerWhere, String avatar, String avatarWhere, String background, String backgroundWhere, String action, String actionWhere) {
+      this.rows.add(new String[] {answer, answerWhere, avatar, avatarWhere, background, backgroundWhere, raw, action, actionWhere});
     }
 
     /** The files written (avatars and backgrounds). */
     public int count() {
       int n = 0;
-      for (String[] r : this.rows) n += (r[2] != null ? 1 : 0) + (r[4] != null ? 1 : 0);
+      for (String[] r : this.rows) n += (r[2] != null ? 1 : 0) + (r[4] != null ? 1 : 0) + (r.length > 7 && r[7] != null ? 1 : 0);
       return n;
     }
 
@@ -281,6 +304,7 @@ public final class AnswerParts {
         if (r[1] != null) e.file(r[0], r[1]);
         if (r[2] != null) e.file(r[2], r[3]);
         if (r[4] != null) e.file(r[4], r[5]);
+        if (r.length > 7 && r[7] != null) e.file(r[7], r[8]);
       }
     }
 
@@ -288,6 +312,7 @@ public final class AnswerParts {
       StringBuilder sb = new StringBuilder(r[0]).append(BatchLog.ARROW);
       if (r[2] != null) sb.append(r[2]);
       if (r[4] != null) sb.append(r[2] != null ? ", " : "").append(r[4]);
+      if (r.length > 7 && r[7] != null) sb.append(r[2] != null || r[4] != null ? ", " : "").append(r[7]);
       return sb.toString();
     }
   }
@@ -304,6 +329,84 @@ public final class AnswerParts {
 
   /** Cut into model: the Model collection, a subcollection a section, its texts there. */
   public static final String CUT_INTO_MODEL = "Cut into model", MODEL = "Model";
+
+  /** The words of an action heading ("Action", "Pose", "Body Position", "Interaction"). */
+  static final String[] ACTION_WORDS = {"action", "actions", "activity", "pose", "posing", "posture", "position", "positions", "positioning", "interaction", "movement", "gesture", "stance"};
+
+  /** Whether a heading is about what she does (an action word, and no other part of her: "Pose", not "Pose and Attire"). */
+  static boolean actionHeading(String name) {
+    String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
+    boolean action = false;
+    for (String w : ACTION_WORDS) action |= low.contains(" " + w + " ");
+    if (!action) return false;
+    java.util.Set<String> acts = new java.util.HashSet<String>(java.util.Arrays.asList(ACTION_WORDS));
+    for (String w : AVATAR_WORDS) if (!acts.contains(w) && !w.equals("body") && low.contains(" " + w + " ")) return false;
+    return true;
+  }
+
+  /** Whether a sentence is about what she does: her pose or action, or the other person with her. */
+  static boolean actionSentence(String sentence, boolean twoPeople) {
+    if (twoPeople && (OTHER_PERSON.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) return true;
+    if (ABOUT_PICTURE.matcher(sentence).find()) return false;
+    // Her pose or action as much as anything else in it ("The woman is positioned on a sofa": pose, not appearance).
+    int act = 0, other = 0;
+    for (String[] s : SENTENCE_SECTIONS) {
+      Matcher m = Pattern.compile("(?i)" + s[1]).matcher(sentence);
+      int n = 0;
+      while (m.find()) n++;
+      if (s[0].equals("Pose") || s[0].equals("Action")) act += n;
+      else other = Math.max(other, n);
+    }
+    return act > 0 && act >= other;
+  }
+
+  /**
+   * Create actions: the avatar text ({avatar, action}) split: an action heading's section ("Pose", "Action", "Body Position")
+   * and the sentences about what she does elsewhere (her pose, the other people) into the action text; the rest stays hers.
+   */
+  public static String[] withActions(String text) {
+    String full = partWith(text, true, true);
+    boolean twoPeople = HER.matcher(text == null ? "" : text).find() && Pattern.compile("(?i)\\b(?:he|his|him)\\b").matcher(text).find();
+    StringBuilder av = new StringBuilder(), ac = new StringBuilder();
+    Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*([^*]+)\\*\\*:?\\s*)(.*)$");
+    String heading = null;
+    boolean sectionAction = false;
+    for (String line : full.split("\n", -1)) {
+      Matcher hm = HEADING.matcher(line);
+      if (hm.matches()) {
+        heading = line;
+        sectionAction = actionHeading(hm.group(1));
+        av.append('\n').append(line).append('\n');
+        ac.append('\n').append(line).append('\n');
+        continue;
+      }
+      if (line.trim().isEmpty()) continue;
+      Matcher lm = label.matcher(line);
+      boolean fieldAction = lm.matches() && (actionHeading(lm.group(2)) || twoPeople && OTHER_PERSON.matcher(lm.group(2)).find() && !HER.matcher(lm.group(2)).find());
+      if (sectionAction || fieldAction) {
+        ac.append(line).append('\n');
+        continue;
+      }
+      String head = lm.matches() ? lm.group(1) : line.substring(0, line.length() - line.replaceAll("^\\s*(?:[*\\-+]\\s+)?", "").length());
+      String body = lm.matches() ? lm.group(3) : line.substring(head.length());
+      StringBuilder a = new StringBuilder(), b = new StringBuilder();
+      Matcher sm = SENTENCE.matcher(body);
+      while (sm.find()) {
+        String sentence = sm.group().trim();
+        if (sentence.isEmpty()) continue;
+        StringBuilder to = actionSentence(sentence, twoPeople) ? b : a;
+        to.append(to.length() == 0 ? "" : " ").append(sentence);
+      }
+      if (a.length() > 0) av.append(head).append(a).append('\n');
+      if (b.length() > 0) ac.append(head).append(b).append('\n');
+    }
+    return new String[] {TextReady.emptyHeadingsOut(av.toString()).trim(), TextReady.emptyHeadingsOut(ac.toString()).trim()};
+  }
+
+  /** The action text (Create actions) of an answer's text, or "". */
+  public static String actionPart(String text) {
+    return withActions(text)[1];
+  }
 
   /** An avatar text's main sections ({name, its text}): each heading ("**Hair**", "**Facial Features:**") and the lines under it. */
   public static List<String[]> sections(String text) {
@@ -364,6 +467,13 @@ public final class AnswerParts {
 
   /** The answer's avatar part (`avatar`) or background part: its fields with their headings, in their order; "" when there is none. */
   public static String part(String text, boolean avatar) {
+    // Create actions: what she does goes to the action text, not hers.
+    if (avatar && actionsOn) return withActions(text)[0];
+    return partWith(text, avatar, false);
+  }
+
+  /** As above; `keepOthers`: the other people's sentences kept (Create actions takes them). */
+  static String partWith(String text, boolean avatar, boolean keepOthers) {
     if (text == null) return "";
     int want = avatar ? 1 : 2;
     StringBuilder out = new StringBuilder();
@@ -439,7 +549,7 @@ public final class AnswerParts {
       out.append(line).append('\n');
     }
     flush(sorted, out);
-    return avatar ? avatarOnly(out.toString()).trim() : out.toString().trim();
+    return avatar ? avatarOnly(out.toString(), keepOthers).trim() : out.toString().trim();
   }
 
   /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
@@ -450,7 +560,7 @@ public final class AnswerParts {
       {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"},
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
       {"Clothing", "\\b(wear|wears|wearing|worn|dressed|costume|gown|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
-      {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
+      {"Pose", "\\b(positioned|position|reclining|reclines|reclined|perched|crouch|crouches|crouching|squat|squats|squatting|bending|bends|bent|straddling|stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
       {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
       {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
   /** The sections as written: the person first, then how they stand, what they wear. */
@@ -496,8 +606,12 @@ public final class AnswerParts {
   static final Pattern OTHER_PERSON = Pattern.compile("(?i)\\b(?:he|his|him|himself|man|man's|male|boy|boyfriend|husband|partner)\\b");
 
   static String avatarOnly(String text) {
+    return avatarOnly(text, false);
+  }
+
+  static String avatarOnly(String text, boolean keepOthers) {
     StringBuilder out = new StringBuilder();
-    boolean twoPeople = HER.matcher(text).find() && Pattern.compile("(?i)\\b(?:he|his|him)\\b").matcher(text).find();
+    boolean twoPeople = !keepOthers && HER.matcher(text).find() && Pattern.compile("(?i)\\b(?:he|his|him)\\b").matcher(text).find();
     Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
     java.util.Set<String> headings = new java.util.HashSet<String>();
     String last = null;

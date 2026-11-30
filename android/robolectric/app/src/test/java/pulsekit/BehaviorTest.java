@@ -17157,7 +17157,15 @@ public class BehaviorTest {
     System.out.println(av);
     boolean ok = av.contains("She sits on a sofa.") && !av.contains("room") && av.contains("The earring hangs down to her jawline.") && av.contains("A small ring on her finger.")
         && av.contains("She leans back.") && !av.contains("He is") && !av.contains("His Pose") && !av.contains("Background and Composition");
-    if (!ok) throw new AssertionError(av);
+    // Create actions: her pose, what she does and the other person go to the action text; who she is stays.
+    AnswerParts.actionsOn = true;
+    String[] both = AnswerParts.withActions("**Appearance**\nShe has red hair. The woman is positioned on a sofa.\n\n**Pose**\nShe leans back.\n\n**The Man**\n*   **Appearance:** He has short hair.\n");
+    String avatarNow = AnswerParts.part("**Appearance**\nShe has red hair. She is sitting.\n", true);
+    AnswerParts.actionsOn = false;
+    System.out.println(both[0] + "\n---\n" + both[1]);
+    ok &= both[0].contains("She has red hair.") && !both[0].contains("positioned") && !both[0].contains("leans") && !both[0].contains("short hair")
+        && both[1].contains("The woman is positioned on a sofa.") && both[1].contains("She leans back.") && both[1].contains("He has short hair.") && !avatarNow.contains("sitting");
+    if (!ok) throw new AssertionError(av + "\n---\n" + both[0] + "\n---\n" + both[1]);
   }
 
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
@@ -17497,7 +17505,7 @@ public class BehaviorTest {
     String processed = TextReady.result(TextReady.text(answers.get(0).bytes), TextReady.setting(app.getFilesDir(), "SogniChat.java"));
     String av = avatarName == null || files.get(avatarName) == null ? null : AnswerParts.part(processed, true);
     String bgText = bgName == null || files.get(bgName) == null ? null : AnswerParts.part(processed, false);
-    out.append("saved ").append(n).append(" | ").append(said.contains("avatars and backgrounds written: 2")).append('\n');
+    out.append("saved ").append(n).append(" | ").append(said.contains("avatars, backgrounds and actions written: 2")).append('\n');
     out.append("names: ").append(avatarName).append(", ").append(bgName).append('\n');
     out.append("avatar: ").append(av == null ? null : av.replace('\n', '|')).append('\n');
     out.append("background: ").append(bgText == null ? null : bgText.replace('\n', '|')).append('\n');
@@ -17559,7 +17567,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_background\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --create_actions --avatar_background\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

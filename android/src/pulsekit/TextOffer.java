@@ -121,9 +121,9 @@ final class TextOffer {
             AnswerNames.saved(f.name, got, ArtJava.SAVED.get(got));
             n++;
             where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
-            if (AnswerParts.avatarsOn || AnswerParts.backgroundsOn) {
+            if (AnswerParts.avatarsOn || AnswerParts.backgroundsOn || AnswerParts.actionsOn) {
                 String answerName = got.contains("/") ? got.substring(got.lastIndexOf('/') + 1) : got;
-                String[] made = new String[4];
+                String[] made = new String[6];
                 for (int part = 0; part < 2; part++) {
                     boolean avatar = part == 0;
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
@@ -139,16 +139,29 @@ final class TextOffer {
                     // Auto render avatars: rendered in a round of its own when everything else is finished.
                     AnswerParts.forRound(f.name, made[part * 2], made[part * 2 + 1], piece, avatar);
                 }
-                if (made[0] != null || made[2] != null) {
+                // Create actions: what she does, her pose and the other people (not rendered).
+                if (AnswerParts.actionsOn) {
+                    String piece = AnswerParts.actionPart(text);
+                    if (!piece.trim().isEmpty()) {
+                        stage = "answer " + k + " of " + answers.size() + ": writing its action";
+                        String at = ArtJava.publish(app, AnswerParts.fileName(answerName, "Action"), piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
+                        if (at != null) {
+                            String addr = ArtJava.SAVED.get(at);
+                            made[4] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
+                            made[5] = addr != null ? addr : at;
+                        }
+                    }
+                }
+                if (made[0] != null || made[2] != null || made[4] != null) {
                     AnswerParts.MADE_FOR.put(f.name, made);
                     String answerAt = ArtJava.SAVED.get(got);
-                    madeParts.add(f.name, answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3]);
+                    madeParts.add(f.name, answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3], made[4], made[5]);
                 }
             }
         }
         if (!madeParts.isEmpty()) {
             madeParts.log(where);
-            partsNote = "; avatars and backgrounds written: " + madeParts.count() + " (File > Logs, Batches)";
+            partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)";
         }
         } finally {
             if (vault != null) {
