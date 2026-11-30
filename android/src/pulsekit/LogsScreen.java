@@ -238,17 +238,25 @@ final class LogsScreen {
             // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path,
             // Download's newest file of that name, then the phone's pictures and videos of that name (moved out of Download).
             // The folder this log's last file was found in, first (its other places only when it is not there).
-            final Object log = openEntry;
-            String[] h = hint;
-            if (h != null && hintFor == log) {
-                try {
-                    java.io.InputStream in = openHinted(app, name, h);
-                    if (in != null) data = readAll(in);
-                } catch (Exception ex) {
-                    // (Not there now: the other places.)
-                }
-            }
+            final Logs.Entry log = openEntry;
+            near.set(log == null ? 0L : log.when);
+            // Where it was opened from when not its own address (said: it may be another file of that name).
+            String from = null;
             for (int k = 0; k < TRIES.length && data == null; k++) {
+                // After its own addresses: the folder this log's last file of the same kind was found in (its other places only when it is not there).
+                String[] h = hint;
+                if (k == 2 && h != null && hintFor == log && hintKind == MediaDir.kind(name)) {
+                    try {
+                        java.io.InputStream in = openHinted(app, name, h);
+                        if (in != null) {
+                            data = readAll(in);
+                            from = "the folder its log's last file was found in";
+                            break;
+                        }
+                    } catch (Exception ex) {
+                        // (Not there now: the other places.)
+                    }
+                }
                 found.remove();
                 try {
                     java.io.InputStream in = open(app, name, where, k);
@@ -257,11 +265,13 @@ final class LogsScreen {
                         continue;
                     }
                     data = readAll(in);
-                    // Found by a folder search: that folder first for the log's next files.
+                    if (k >= 4) from = TRIES[k].toLowerCase(java.util.Locale.ROOT);
+                    // Found by a folder search: that folder first for the log's next files of its kind.
                     String[] at = found.get();
                     if (at != null) {
                         hint = at;
                         hintFor = log;
+                        hintKind = MediaDir.kind(name);
                     }
                 } catch (Exception ex) {
                     if (why == null) why = ex.getMessage();
@@ -270,6 +280,7 @@ final class LogsScreen {
             }
             final byte[] got = data;
             final String failed = why;
+            final String foundBy = from;
             app.runOnUiThread(() -> {
                 if (got == null) {
                     app.setNow("Could not open " + name + " (" + (failed == null ? "it is gone from " + where : failed) + ")");
@@ -277,6 +288,7 @@ final class LogsScreen {
                     return;
                 }
                 show(app, name, got);
+                if (foundBy != null) app.setNow("Its own address is gone: " + name + " opened from " + foundBy + " (by its name: if it does not match, it is another file of that name)");
             });
         }, "pulsekit-log-preview").start();
     }
@@ -287,8 +299,9 @@ final class LogsScreen {
      * only when it is not there. {"tree", the picked folder, the folder's document} or {"dir", its path}.
      */
     static volatile String[] hint;
-    /** The log the hint is for. */
+    /** The log the hint is for, and the kind of file found there (a picture's folder not searched for a text). */
     static volatile Object hintFor;
+    static volatile int hintKind;
     /** Where this thread's search found its file (the hint after it opens). */
     static final ThreadLocal<String[]> found = new ThreadLocal<String[]>();
 
@@ -315,7 +328,7 @@ final class LogsScreen {
             } else {
                 java.io.File[] all = new java.io.File(h[1]).listFiles();
                 java.io.File best = null;
-                if (all != null) for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || f.lastModified() > best.lastModified())) best = f;
+                if (all != null) for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || closer(f.lastModified(), best.lastModified()))) best = f;
                 if (best != null) return fromFile(best);
             }
         }
@@ -505,15 +518,41 @@ final class LogsScreen {
         return findUnder(dir, n -> n.equals(name), depth);
     }
 
-    /** A file whose name `takes` in `dir` or its subfolders (at most 6 deep; the newest when several), or null. */
+    /** The batch log's time (ms; 0: none): a lookup by name takes the file of that name nearest to it, not the newest (another batch's file of the same name). */
+    static final ThreadLocal<Long> near = new ThreadLocal<Long>();
+
+    /** Whether a file of time `t` (ms) is a better pick than one of time `best`: nearer the log's time, else newer. */
+    static boolean closer(long t, long best) {
+        Long n = near.get();
+        if (n == null || n <= 0) return t > best;
+        return Math.abs(t - n) < Math.abs(best - n);
+    }
+
+    /** Of a MediaStore query's rows (_ID, DATE_MODIFIED in seconds, DISPLAY_NAME), the id of the one `takes` nearest the log's time; -1: none. */
+    static long nearest(android.database.Cursor c, java.util.function.Predicate<String> takes) {
+        long id = -1, at = 0;
+        while (c != null && c.moveToNext()) {
+            if (takes != null && !takes.test(c.getString(2))) continue;
+            long t = c.getLong(1) * 1000L;
+            if (id < 0 || closer(t, at)) {
+                id = c.getLong(0);
+                at = t;
+            }
+        }
+        return id;
+    }
+
+    static final String[] ID_DATE_NAME = {android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DATE_MODIFIED, android.provider.MediaStore.MediaColumns.DISPLAY_NAME};
+
+    /** A file whose name `takes` in `dir` or its subfolders (at most 6 deep; the nearest the log's time when several), or null. */
     static java.io.File findUnder(java.io.File dir, java.util.function.Predicate<String> takes, int depth) {
         java.io.File[] all = dir == null || depth > 6 ? null : dir.listFiles();
         if (all == null) return null;
         java.io.File best = null;
-        for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || f.lastModified() > best.lastModified())) best = f;
+        for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || closer(f.lastModified(), best.lastModified()))) best = f;
         for (java.io.File f : all) if (f.isDirectory()) {
             java.io.File hit = findUnder(f, takes, depth + 1);
-            if (hit != null && (best == null || hit.lastModified() > best.lastModified())) best = hit;
+            if (hit != null && (best == null || closer(hit.lastModified(), best.lastModified()))) best = hit;
         }
         return best;
     }
@@ -553,9 +592,10 @@ final class LogsScreen {
         int dot = name.lastIndexOf('.');
         String stem = dot > 0 ? name.substring(0, dot) : name;
         for (android.net.Uri coll : colls) {
-            try (android.database.Cursor c = app.getContentResolver().query(coll, new String[] {android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DISPLAY_NAME},
-                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?" /* (its _ and % match more: the names are checked here) */, new String[] {stem + "%"}, android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
-                while (c != null && c.moveToNext()) if (takes.test(c.getString(1))) return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(coll, c.getLong(0)));
+            try (android.database.Cursor c = app.getContentResolver().query(coll, ID_DATE_NAME,
+                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?" /* (its _ and % match more: the names are checked here) */, new String[] {stem + "%"}, null)) {
+                long id = nearest(c, takes);
+                if (id >= 0) return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(coll, id));
             } catch (Exception ex) {
                 // (Not readable: the next.)
             }
@@ -617,19 +657,18 @@ final class LogsScreen {
             android.net.Uri coll = kind == MediaDir.PICTURE ? android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                 : kind == MediaDir.VIDEO ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI : null;
             if (coll == null) return null;
-            try (android.database.Cursor c = app.getContentResolver().query(coll, new String[] {android.provider.MediaStore.MediaColumns._ID},
-                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name}, android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
-                if (c == null || !c.moveToFirst()) return null;
-                return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(coll, c.getLong(0)));
+            try (android.database.Cursor c = app.getContentResolver().query(coll, ID_DATE_NAME,
+                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name}, null)) {
+                long id = nearest(c, null);
+                return id < 0 ? null : app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(coll, id));
             }
         }
-        // Download's newest file of that name, wherever in Download it is.
+        // Download's file of that name nearest the log's time, wherever in Download it is.
         if (android.os.Build.VERSION.SDK_INT < 29) return null;
         try (android.database.Cursor c = app.getContentResolver().query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-            new String[] {android.provider.MediaStore.MediaColumns._ID}, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name},
-            android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
-            if (c == null || !c.moveToFirst()) return null;
-            return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
+            ID_DATE_NAME, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name}, null)) {
+            long id = nearest(c, null);
+            return id < 0 ? null : app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, id));
         }
     }
 
