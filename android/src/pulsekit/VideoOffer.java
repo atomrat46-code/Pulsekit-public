@@ -502,7 +502,7 @@ final class VideoOffer {
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.
-        if (app.pyJav != null && app.pyJav.pkMultiRunning()) vb.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> app.pyJav.pkStopMulti());
+        if (app.pyJav != null && app.pyJav.pkMultiRunning()) vb.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> PictureOffer.askStop(app));
         // Made by a chain (SogniPadd's Chain, Document ready's Auto render): Back to the screen that chained it.
         ReadyBack.addTo(vb);
         AlertDialog dialog = vb.create();

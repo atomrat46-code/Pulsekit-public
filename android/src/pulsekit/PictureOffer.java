@@ -125,7 +125,7 @@ final class PictureOffer {
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.
-        if (app.pyJav != null && app.pyJav.pkMultiRunning()) b.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> app.pyJav.pkStopMulti());
+        if (app.pyJav != null && app.pyJav.pkMultiRunning()) b.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> askStop(app));
         // Made by a chain (Document ready's Auto render, SogniPadd's Chain): Back to the screen that chained it.
         // The batch log's Image preview: Delete on the left (asked first).
         final Runnable delete = deleteNext;
@@ -136,6 +136,14 @@ final class PictureOffer {
         self[0] = last;
         if (delete != null) last.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> delete.run());
         return true;
+    }
+
+    /** Stop run's question (asked first: a tap by mistake ends a whole batch). */
+    static AlertDialog stopAsk;
+
+    static void askStop(MainActivity app) {
+        stopAsk = new AlertDialog.Builder(app).setTitle("Stop the run?").setMessage("The batch stops, and the run in progress too.")
+            .setPositiveButton("Stop", (d, w) -> app.pyJav.pkStopMulti()).setNegativeButton("Keep running", null).show();
     }
 
     /** The batch log's Delete for the next preview (consumed by it), or null. */

@@ -17094,10 +17094,23 @@ public class BehaviorTest {
     if (PictureOffer.last != null) PictureOffer.last.dismiss();
     LogsScreen.goTo(app, false, "5", "Testi_", null);
     out.append("missing: ").append(LogsScreen.goSaid).append('\n');
+    // Text preview's arrows: the log's texts before and after.
+    java.util.Map<String, String> texts = new java.util.LinkedHashMap<String, String>();
+    texts.put("Testi_1.txt", "a");
+    texts.put("Testi_1.png", "b");
+    texts.put("Testi_2.txt", "c");
+    texts.put("Testi_3.txt", "d");
+    LogsScreen.openFiles = texts;
+    out.append("around: ").append(java.util.Arrays.toString(LogsScreen.textsAround("Testi_2.txt"))).append(' ').append(java.util.Arrays.toString(LogsScreen.textsAround("Testi_1.txt"))).append('\n');
+    // Stop run asks first.
+    PictureOffer.askStop(app);
+    idle();
+    out.append("stop: ").append(org.robolectric.Shadows.shadowOf(PictureOffer.stopAsk).getTitle()).append(' ').append(PictureOffer.stopAsk.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()).append('\n');
+    PictureOffer.stopAsk.dismiss();
     LogsScreen.openFiles = null;
     String t = out.toString();
     System.out.println(t);
-    if (!t.equals("prefix: Testi_ | answer_\nfind: Testi_76.png Testi_76.txt answer_12.txt Testi_7.png null\nopened: Go to Testi_76.png true\nmissing: No Testi_5 in this batch log\n")) throw new AssertionError(t);
+    if (!t.equals("prefix: Testi_ | answer_\nfind: Testi_76.png Testi_76.txt answer_12.txt Testi_7.png null\nopened: Go to Testi_76.png true\nmissing: No Testi_5 in this batch log\naround: [Testi_1.txt, Testi_3.txt] [null, Testi_2.txt]\nstop: Stop the run? Stop\n")) throw new AssertionError(t);
   }
 
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */

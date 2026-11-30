@@ -412,6 +412,17 @@ final class LogsScreen {
     /** The open batch log's files (name -> where): its names' taps read it, so an address found is used at once. */
     static java.util.Map<String, String> openFiles;
 
+    /** The open batch log's texts before and after `name` ({previous, next}; null at the ends), or null when it has no other text. */
+    static String[] textsAround(String name) {
+        java.util.Map<String, String> files = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+        if (files == null || name == null) return null;
+        java.util.List<String> texts = new java.util.ArrayList<String>();
+        for (String n : files.keySet()) if (n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) texts.add(n);
+        int at = texts.indexOf(name);
+        if (at < 0 || texts.size() < 2) return null;
+        return new String[] {at > 0 ? texts.get(at - 1) : null, at + 1 < texts.size() ? texts.get(at + 1) : null};
+    }
+
     /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
     static final String GO_TO = "Go to";
     static AlertDialog goAsk;
@@ -941,6 +952,22 @@ final class LogsScreen {
             TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));
             cut.setTag("text-preview:cut-model");
             buttons.add(cut);
+        }
+        // ◀ ▶: the batch log's text before and after this one (in the log's order).
+        final String[] around = openEntry == null ? null : textsAround(name);
+        if (around != null) {
+            for (int k = 0; k < 2; k++) {
+                final String to = around[k];
+                TextView arrow = app.outline(k == 0 ? "\u25c0" : "\u25b6", false, v -> {
+                    if (to == null) return;
+                    if (self[0] != null) self[0].dismiss();
+                    java.util.Map<String, String> files = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+                    preview(app, to, files.get(to));
+                });
+                arrow.setTag(k == 0 ? "text-preview:previous" : "text-preview:next");
+                if (to == null) arrow.setAlpha(0.4f);
+                buttons.add(k, arrow);
+            }
         }
         // Go to: another text of the open batch log, by its number (76: Testi_76.txt).
         if (openEntry != null) {
