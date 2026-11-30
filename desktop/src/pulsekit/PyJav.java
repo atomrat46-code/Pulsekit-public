@@ -5135,6 +5135,25 @@ final class PyJav {
                 javax.swing.JCheckBox check = new javax.swing.JCheckBox("On", DrumMidiArgs.on(values[i]));
                 check.setName("params-check:" + p.token);
                 checks[i] = check;
+                if (p.more != null) {
+                    // The checkbox and its Word list button (a popup with the list, Close).
+                    JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+                    row.add(check);
+                    JButton more = new JButton(TextReady.WORD_LIST);
+                    more.setName("params-more:" + p.token);
+                    final String title = p.moreTitle, text = p.more;
+                    more.addActionListener(ev -> {
+                        javax.swing.JTextArea area = new javax.swing.JTextArea(text, 18, 48);
+                        area.setLineWrap(true);
+                        area.setWrapStyleWord(true);
+                        area.setEditable(false);
+                        area.setCaretPosition(0);
+                        JOptionPane.showOptionDialog(more, new javax.swing.JScrollPane(area), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, new Object[] {"Close"}, "Close");
+                    });
+                    row.add(more);
+                    form.add(row);
+                    continue;
+                }
                 form.add(check);
                 continue;
             }

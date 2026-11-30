@@ -26,6 +26,8 @@ public final class ProgramParams {
     public String suggested = "";
     /** A switch starting with "-". Otherwise a value given in order. */
     public boolean flag;
+    /** A popup's title and text for a button after the row (Auto-exclude's Word list), or null. */
+    public String moreTitle, more;
     /** The switch is followed by a value. False for on/off switches such as --no-hpss. */
     public boolean takesValue = true;
     public boolean optional;
@@ -359,6 +361,8 @@ public final class ProgramParams {
       ax.takesValue = false;
       ax.optional = true;
       ax.label = TextReady.AUTO_LABEL;
+      ax.moreTitle = TextReady.AUTO_WORDS_TITLE;
+      ax.more = TextReady.AUTO_WORDS;
       out.add(ax);
     }
     // SogniChat's Avatars tab: avatar and background texts made from each answer (Pulsekit's, taken off the run).

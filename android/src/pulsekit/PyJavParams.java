@@ -131,6 +131,22 @@ public final class PyJavParams {
         check.setChecked(DrumMidiArgs.on(values[i]));
         check.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
         checks[i] = check;
+        if (p.more != null) {
+          // The checkbox and its Word list button (a popup with the list, Close).
+          LinearLayout row = new LinearLayout(activity);
+          row.setOrientation(LinearLayout.VERTICAL);
+          row.addView(check);
+          android.widget.Button more = new android.widget.Button(activity);
+          more.setText(TextReady.WORD_LIST);
+          more.setTag("params-more:" + p.token);
+          more.setAllCaps(false);
+          final String title = p.moreTitle, text = p.more;
+          more.setOnClickListener(v -> moreShown = new android.app.AlertDialog.Builder(activity).setTitle(title).setMessage(text).setPositiveButton("Close", null).show());
+          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+          row.addView(more, lp);
+          box.addView(row);
+          continue;
+        }
         box.addView(check);
         continue;
       }
@@ -2505,6 +2521,9 @@ public final class PyJavParams {
   }
 
   /** The folder picked for the waiting Directory row: kept readable, shown, and opened in the Media browser. */
+  /** The Word list popup shown last (the tests). */
+  static android.app.AlertDialog moreShown;
+
   public static void dirPicked(MainActivity app, android.net.Uri tree) {
     if (tree == null) return;
     MediaBrowser.keep(app, tree);
