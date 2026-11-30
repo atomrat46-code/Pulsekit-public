@@ -315,7 +315,52 @@ final class LogsScreen {
     static final String[] TRIES = {"Its address", "The address this run kept for it", "Download, by its place", "Its path", "Download, by its name", "The phone's pictures and videos, by its name",
         "File > Downloads (where Move put it)", "The Move folders (Downloads' Images, Videos, Music) and their subfolders, by its name",
         "Download and its subfolders (a program's destination subfolder), by its name",
-        "Copies of its name (\"Testi_59 (1).png\": renamed when moved beside one of the same name), in all those places"};
+        "Copies of its name (\"Testi_59 (1).png\": renamed when moved beside one of the same name), in all those places",
+        "The folders you picked for previews (Pick folder) and their subfolders, by its name or a copy's"};
+    /** The popup's button: Android's folder picker, the file looked for in the folder picked (kept for the next previews too). */
+    static final String PICK_FOLDER = "Pick folder";
+
+    /** The folders picked with Pick folder (a tree's address each), kept in the app's files. */
+    static java.util.List<String> pickedFolders(MainActivity app) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            java.io.File f = new java.io.File(app.getFilesDir(), "preview-folders.txt");
+            if (f.isFile()) for (String l : java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) if (!l.trim().isEmpty()) out.add(l.trim());
+        } catch (Exception ignored) {
+            // (none kept)
+        }
+        return out;
+    }
+
+    /** A folder picked kept first (the newest searched first; at most 10). */
+    static void keepFolder(MainActivity app, String folder) {
+        java.util.List<String> all = pickedFolders(app);
+        all.remove(folder);
+        all.add(0, folder);
+        while (all.size() > 10) all.remove(all.size() - 1);
+        try {
+            java.nio.file.Files.write(new java.io.File(app.getFilesDir(), "preview-folders.txt").toPath(), String.join("\n", all).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // (searched this time only)
+        }
+    }
+
+    /** The folder `folder` (a tree's address or a path) and its subfolders searched for `name` or a copy of it. */
+    static java.io.InputStream openIn(MainActivity app, String folder, String name) throws Exception {
+        for (int pass = 0; pass < 2; pass++) {
+            java.util.function.Predicate<String> takes = named(name, pass == 1);
+            if (folder.startsWith("content:")) {
+                android.net.Uri tree = android.net.Uri.parse(folder);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
+                if (!kids.isEmpty()) return app.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, kids.get(kids.size() - 1)[0]));
+            } else {
+                java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
+                if (hit != null) return new java.io.FileInputStream(hit);
+            }
+        }
+        return null;
+    }
     /** The popup shown last when a file could not be opened, and its text (the tests). */
     static AlertDialog cannotDialog;
     static String cannotSaid;
@@ -334,8 +379,14 @@ final class LogsScreen {
         if (permission) sb.append("Pulsekit has no permission to read it any more: its folder was picked with Browse in an earlier run. Pick that folder again (Params, Browse), then open the log again.");
         else if (missing) sb.append("The file is not where it was: it was moved (Downloads' Move to folders, a file manager) or deleted. Its name is in the log, but no file of that name was found.");
         else sb.append("The file is there but could not be read.");
+        if (missing) sb.append("\n\nKnow where it is? Pick folder: pick the folder it is in (or one above it); it is looked for there and in its subfolders, and that folder is searched in the next previews too.");
         cannotSaid = sb.toString();
-        cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot show " + name).setMessage(cannotSaid).setPositiveButton("OK", null).show();
+        cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot show " + name).setMessage(cannotSaid).setPositiveButton("OK", null)
+            .setNeutralButton(PICK_FOLDER, (d, w) -> PluginBrowser.pickFolder(app, folder -> {
+                keepFolder(app, folder);
+                app.setNow("Looking for " + name + " in the folder picked\u2026");
+                preview(app, name, where);
+            }, true)).show();
     }
 
     /** A file named `name` in `dir` or its subfolders (at most 6 deep), or null. */
@@ -438,6 +489,17 @@ final class LogsScreen {
             return hit == null ? null : new java.io.FileInputStream(hit);
         }
         if (k == 9) return openByName(app, name, true);
+        if (k == 10) {
+            for (String folder : pickedFolders(app)) {
+                try {
+                    java.io.InputStream in = openIn(app, folder, name);
+                    if (in != null) return in;
+                } catch (Exception ex) {
+                    // (That folder not readable now: the next.)
+                }
+            }
+            return null;
+        }
         if (k == 5) {
             // The phone's pictures (or videos) of that name: one moved out of Download (to Pictures, a folder Move put it in).
             int kind = MediaDir.kind(name);

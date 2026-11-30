@@ -16914,7 +16914,22 @@ public class BehaviorTest {
     }
     out.append("gone: ").append(LogsScreen.cannotDialog == null ? null : org.robolectric.Shadows.shadowOf(LogsScreen.cannotDialog).getTitle()).append(" | ")
         .append(LogsScreen.cannotSaid == null ? null : LogsScreen.cannotSaid.contains("Its path: not there") && LogsScreen.cannotSaid.contains("moved")).append('\n');
+    out.append("pick: ").append(LogsScreen.cannotDialog == null ? null : LogsScreen.cannotDialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).getText()).append('\n');
     if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
+    // A folder picked with Pick folder: searched (its subfolders, copies of the name) in the next previews.
+    File picked = new File(new File(app.getFilesDir(), "picked-for-preview"), "deep");
+    picked.mkdirs();
+    java.nio.file.Files.write(new File(picked, "Gone_80 (1).png").toPath(), plainPng(30, 20));
+    LogsScreen.keepFolder(app, picked.getParentFile().getAbsolutePath());
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Gone_80.png", "content://media/external/downloads/999997");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("picked: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    new File(app.getFilesDir(), "preview-folders.txt").delete();
     // Moved by Move downloaded media files to: found in the Images folder's subfolders by its name.
     File moveDir = new File(app.getFilesDir(), "move-img");
     File sub = new File(new File(moveDir, "30112026"), "Testi_301125");
@@ -16945,7 +16960,7 @@ public class BehaviorTest {
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("pick: Pick folder\n") && t.contains("picked: true\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 
