@@ -412,6 +412,88 @@ final class LogsScreen {
     /** The open batch log's files (name -> where): its names' taps read it, so an address found is used at once. */
     static java.util.Map<String, String> openFiles;
 
+    /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
+    static final String GO_TO = "Go to";
+    static AlertDialog goAsk;
+
+    /**
+     * The prefix of a program's Output name ("Testi_%n%": "Testi_"): what a number typed in Go to is put after.
+     * Pictures: SogniPadd's; texts: SogniChat's.
+     */
+    static String goPrefix(MainActivity app, boolean text) {
+        String out = PyJavParams.load(app, (text ? "SogniChat.java" : "SogniPadd.java") + ProgramParams.OUTPUT_KEY);
+        if (out == null) return "";
+        out = out.trim();
+        int pc = out.indexOf('%');
+        String pre = pc >= 0 ? out.substring(0, pc) : out.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+        return pre.contains("/") ? pre.substring(pre.lastIndexOf('/') + 1) : pre;
+    }
+
+    /**
+     * The open log's file `typed` names (`text`: a text, else a picture or video): "76" is prefix + 76 ("Testi_76.png"), else
+     * a name of its own ("Testi_76"); a name whose last number is 76 when no name fits better. Null when there is none.
+     */
+    static String goFind(java.util.Collection<String> names, String typed, String prefix, boolean text) {
+        String want = typed == null ? "" : typed.trim();
+        if (want.isEmpty()) return null;
+        boolean number = want.matches("\\d+");
+        String exact = number ? prefix + want : want.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+        String startsPrefix = null, anyNumber = null;
+        boolean startsPart = false;
+        for (String n : names) {
+            int k = MediaDir.kind(n);
+            boolean isText = n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
+            if (text ? !isText : k != MediaDir.PICTURE && k != MediaDir.VIDEO) continue;
+            int dot = n.lastIndexOf('.');
+            String stem = dot > 0 ? n.substring(0, dot) : n;
+            if (stem.equalsIgnoreCase(exact)) return n;
+            if (!number) continue;
+            int[] num = numberIn(n);
+            if (num == null || !stem.substring(num[0], num[1]).replaceFirst("^0+(?=\\d)", "").equals(want.replaceFirst("^0+(?=\\d)", ""))) continue;
+            // (Not an avatar's or a background's file when a plain one is there.)
+            boolean part = n.matches("(?i).*_(Avatar|Background)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
+            if (!prefix.isEmpty() && stem.startsWith(prefix)) {
+                if (startsPrefix == null || !part && startsPart) {
+                    startsPrefix = n;
+                    startsPart = part;
+                }
+            } else if (anyNumber == null && !part) anyNumber = n;
+        }
+        return startsPrefix != null ? startsPrefix : anyNumber;
+    }
+
+    /** Go to's question: a number (or a name); OK opens that file of the batch log in its preview (`close`: the preview open now). */
+    static void askGoTo(final MainActivity app, final boolean text, final android.app.Dialog close) {
+        final String prefix = goPrefix(app, text);
+        final android.widget.EditText field = new android.widget.EditText(app);
+        field.setSingleLine(true);
+        field.setHint("e.g. 76 (" + (prefix.isEmpty() ? "" : prefix) + "76)");
+        field.setTag("go-to:field");
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(20), app.dp(8), app.dp(20), 0);
+        box.addView(field);
+        goAsk = new AlertDialog.Builder(app).setTitle(GO_TO).setView(box).setNegativeButton("Cancel", null)
+            .setPositiveButton("OK", (d, w) -> goTo(app, text, field.getText().toString(), prefix, close)).show();
+    }
+
+    /** What Go to found and opened (the tests), or why not. */
+    static String goSaid;
+
+    static void goTo(MainActivity app, boolean text, String typed, String prefix, android.app.Dialog close) {
+        java.util.Map<String, String> files = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+        String name = files == null ? null : goFind(files.keySet(), typed, prefix, text);
+        if (name == null) {
+            goSaid = "No " + (typed.trim().matches("\\d+") ? prefix + typed.trim() : typed.trim()) + " in this batch log";
+            app.setNow(goSaid);
+            return;
+        }
+        goSaid = "Go to " + name;
+        if (close != null) close.dismiss();
+        if (media == null || media.isEmpty()) media = mediaOf(files);
+        if (entryFiles == null || entryFiles.isEmpty()) entryFiles = files;
+        preview(app, name, files.get(name));
+    }
+
     /** The Text preview shown last. */
     static AlertDialog textPreview;
     /** Where the preview shown last was read from (Save writes the text back there). */
@@ -780,10 +862,12 @@ final class LogsScreen {
             PictureOffer.navNext = nav(app, name);
             final String at = name.equals(previewed) ? previewedAt : null;
             PictureOffer.deleteNext = openEntry == null ? null : () -> askDelete(app, name, at);
+            PictureOffer.goNext = openEntry == null ? null : close -> askGoTo(app, false, close);
             if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
             PictureOffer.deleteNext = null;
+            PictureOffer.goNext = null;
         } else if (kind == MediaDir.VIDEO) {
             PictureOffer.titleNext = "Video preview";
             PictureOffer.navNext = nav(app, name);
@@ -857,6 +941,12 @@ final class LogsScreen {
             TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));
             cut.setTag("text-preview:cut-model");
             buttons.add(cut);
+        }
+        // Go to: another text of the open batch log, by its number (76: Testi_76.txt).
+        if (openEntry != null) {
+            TextView go = app.outline(GO_TO, false, v -> askGoTo(app, true, self[0]));
+            go.setTag("text-preview:go");
+            buttons.add(go);
         }
         // Add to Avatars: the text (an avatar file's, say) into the Avatars collection: a Persona's text.
         if (where != null && name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {

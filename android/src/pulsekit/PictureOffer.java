@@ -170,12 +170,17 @@ final class PictureOffer {
 
     /** The batch log's Previous and Next for the next preview (consumed by it), or null. */
     static Runnable[] navNext;
+    /** The batch log's Go to for the next preview (consumed by it; given the preview to close), or null. */
+    static java.util.function.Consumer<android.app.Dialog> goNext;
 
     /** Previous and Next above the preview (navNext's), closing it first; none when not given. */
     static void navRow(MainActivity app, LinearLayout col, final android.app.Dialog[] self) {
-        final Runnable[] nav = navNext;
+        final Runnable[] nav0 = navNext;
         navNext = null;
-        if (nav == null) return;
+        final java.util.function.Consumer<android.app.Dialog> go = goNext;
+        goNext = null;
+        if (nav0 == null && go == null) return;
+        final Runnable[] nav = nav0 != null ? nav0 : new Runnable[3];
         LinearLayout row = app.row();
         row.setPadding(0, 0, 0, app.dp(6));
         TextView prev = app.pill("\u25c0 Previous", false, v -> {
@@ -204,6 +209,12 @@ final class PictureOffer {
             shown.add(next);
         }
         if (nav.length > 2 && nav[2] != null) shown.add(text);
+        // Go to: another picture of the batch log by its number (76: Testi_76.png).
+        if (go != null) {
+            TextView goTo = app.pill(LogsScreen.GO_TO, false, v -> go.accept(self[0]));
+            goTo.setTag("preview:go");
+            shown.add(goTo);
+        }
         for (TextView b : shown) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(app.dp(3), 0, app.dp(3), 0);

@@ -17062,6 +17062,44 @@ public class BehaviorTest {
     if (!t.equals("browser: true true\nrecent kept: true quiet after: false\ntapped: true true true\n")) throw new AssertionError(t);
   }
 
+  /** Image and Text preview's Go to: a number typed opens that file of the batch log (SogniPadd's Output name prefix for pictures, SogniChat's for texts). */
+  @Test
+  public void s290_go_to() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavParams.store(app, "SogniPadd.java" + ProgramParams.OUTPUT_KEY, "Testi_%n%");
+    PyJavParams.store(app, "SogniChat.java" + ProgramParams.OUTPUT_KEY, "answer_%g%.txt");
+    out.append("prefix: ").append(LogsScreen.goPrefix(app, false)).append(" | ").append(LogsScreen.goPrefix(app, true)).append('\n');
+    java.util.List<String> names = java.util.Arrays.asList("Testi_7.png", "Testi_76.png", "Testi_76_Avatar_img3.png", "Testi_76.txt", "Testi_76_Avatar3.txt", "answer_12.txt", "photo76.jpg");
+    out.append("find: ").append(LogsScreen.goFind(names, "76", "Testi_", false)).append(' ').append(LogsScreen.goFind(names, "76", "answer_", true)).append(' ')
+        .append(LogsScreen.goFind(names, "12", "answer_", true)).append(' ').append(LogsScreen.goFind(names, "Testi_7", "Testi_", false)).append(' ').append(LogsScreen.goFind(names, "99", "Testi_", false)).append('\n');
+    // OK in the popup: the picture opens in its preview.
+    File dir = new File(app.getFilesDir(), "goto");
+    dir.mkdirs();
+    File pic = new File(dir, "Testi_76.png");
+    java.nio.file.Files.write(pic.toPath(), plainPng(20, 20));
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    files.put("Testi_7.png", "/nowhere/Testi_7.png");
+    files.put("Testi_76.png", pic.getAbsolutePath());
+    LogsScreen.openFiles = files;
+    LogsScreen.entryFiles = files;
+    LogsScreen.media = LogsScreen.mediaOf(files);
+    LogsScreen.inputs = new java.util.HashSet<String>();
+    PictureOffer.last = null;
+    LogsScreen.goTo(app, false, "76", "Testi_", null);
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("opened: ").append(LogsScreen.goSaid).append(' ').append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    LogsScreen.goTo(app, false, "5", "Testi_", null);
+    out.append("missing: ").append(LogsScreen.goSaid).append('\n');
+    LogsScreen.openFiles = null;
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("prefix: Testi_ | answer_\nfind: Testi_76.png Testi_76.txt answer_12.txt Testi_7.png null\nopened: Go to Testi_76.png true\nmissing: No Testi_5 in this batch log\n")) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
