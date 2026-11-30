@@ -237,7 +237,7 @@ final class LogsScreen {
             final java.util.List<String> tried = new java.util.ArrayList<String>();
             // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path,
             // Download's newest file of that name, then the phone's pictures and videos of that name (moved out of Download).
-            for (int k = 0; k < 6 && data == null; k++) {
+            for (int k = 0; k < TRIES.length && data == null; k++) {
                 try {
                     java.io.InputStream in = open(app, name, where, k);
                     if (in == null) {
@@ -312,7 +312,8 @@ final class LogsScreen {
 
     /** The `k`th place to read a logged file from (null when that one does not apply). */
     /** The places a preview looks for its file, in turn (named in the popup when none opens it). */
-    static final String[] TRIES = {"Its address", "The address this run kept for it", "Download, by its place", "Its path", "Download, by its name", "The phone's pictures and videos, by its name"};
+    static final String[] TRIES = {"Its address", "The address this run kept for it", "Download, by its place", "Its path", "Download, by its name", "The phone's pictures and videos, by its name",
+        "File > Downloads (where Move put it)", "The Move folders (Downloads' Images, Videos, Music) and their subfolders, by its name"};
     /** The popup shown last when a file could not be opened, and its text (the tests). */
     static AlertDialog cannotDialog;
     static String cannotSaid;
@@ -335,6 +336,18 @@ final class LogsScreen {
         cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot show " + name).setMessage(cannotSaid).setPositiveButton("OK", null).show();
     }
 
+    /** A file named `name` in `dir` or its subfolders (at most 6 deep), or null. */
+    static java.io.File findUnder(java.io.File dir, String name, int depth) {
+        java.io.File[] all = dir == null || depth > 6 ? null : dir.listFiles();
+        if (all == null) return null;
+        for (java.io.File f : all) if (f.isFile() && f.getName().equals(name)) return f;
+        for (java.io.File f : all) if (f.isDirectory()) {
+            java.io.File hit = findUnder(f, name, depth + 1);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
     static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
         if (k == 0) return where.startsWith("content:") ? app.getContentResolver().openInputStream(android.net.Uri.parse(where)) : null;
         if (k == 1) {
@@ -350,6 +363,34 @@ final class LogsScreen {
         if (k == 3) {
             java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
             return f.isFile() ? new java.io.FileInputStream(f) : null;
+        }
+        if (k == 6) {
+            // Where File > Downloads says it is now (Move downloaded media files to, a rename).
+            SogniDownloads.init(app.getFilesDir());
+            String now = SogniDownloads.whereNow(name);
+            if (now == null || now.equals(where)) return null;
+            if (now.startsWith("content:")) return app.getContentResolver().openInputStream(android.net.Uri.parse(now));
+            if (now.startsWith("Download/")) {
+                android.net.Uri u = DownloadsScreen.uriFor(app, now);
+                if (u != null) return app.getContentResolver().openInputStream(u);
+            }
+            java.io.File f = new java.io.File(now);
+            return f.isFile() ? new java.io.FileInputStream(f) : null;
+        }
+        if (k == 7) {
+            // The Move folders and their subfolders (dates, a program's destination subfolder), by its name.
+            int kind = MediaDir.kind(name);
+            String folder = DownloadMove.folderOf(kind == MediaDir.PICTURE ? "picture" : kind == MediaDir.VIDEO ? "video" : kind == MediaDir.SOUND ? "audio" : "");
+            if (folder == null || folder.isEmpty()) return null;
+            if (folder.startsWith("content:")) {
+                android.net.Uri tree = android.net.Uri.parse(folder.contains("|") ? folder.substring(0, folder.indexOf('|')) : folder);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                MidiFolder.listKids(app, n -> n.equals(name), tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
+                if (kids.isEmpty()) return null;
+                return app.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, kids.get(kids.size() - 1)[0]));
+            }
+            java.io.File hit = findUnder(new java.io.File(folder), name, 0);
+            return hit == null ? null : new java.io.FileInputStream(hit);
         }
         if (k == 5) {
             // The phone's pictures (or videos) of that name: one moved out of Download (to Pictures, a folder Move put it in).

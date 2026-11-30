@@ -397,6 +397,21 @@ public final class SogniDownloads {
     return out;
   }
 
+  /** Where the newest download named `name` is now (after a Move to its folder, a rename), or null when none is listed. */
+  public static synchronized String whereNow(String name) {
+    if (name == null) return null;
+    Item best = null;
+    long when = -1;
+    for (Run r : RUNS) for (Item it : r.items) {
+      long t = r.ended > 0 ? r.ended : r.started;
+      if (name.equals(it.name) && t >= when) {
+        best = it;
+        when = t;
+      }
+    }
+    return best == null || best.where == null || best.where.isEmpty() ? null : best.where;
+  }
+
   /** The runs in one tab (PENDING, PROGRESS, or FINISHED for finished and failed); Finished in the order Sort by says, the others by program, the newest first. */
   public static synchronized List<Run> tab(String state) {
     List<Run> out = new ArrayList<Run>();

@@ -16915,10 +16915,26 @@ public class BehaviorTest {
     out.append("gone: ").append(LogsScreen.cannotDialog == null ? null : org.robolectric.Shadows.shadowOf(LogsScreen.cannotDialog).getTitle()).append(" | ")
         .append(LogsScreen.cannotSaid == null ? null : LogsScreen.cannotSaid.contains("Its path: not there") && LogsScreen.cannotSaid.contains("moved")).append('\n');
     if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
+    // Moved by Move downloaded media files to: found in the Images folder's subfolders by its name.
+    File moveDir = new File(app.getFilesDir(), "move-img");
+    File sub = new File(new File(moveDir, "30112026"), "Testi_301125");
+    sub.mkdirs();
+    java.nio.file.Files.write(new File(sub, "Moved_81.png").toPath(), plainPng(30, 20));
+    String was = DownloadMove.folderOf("picture");
+    DownloadMove.setFolder("picture", moveDir.getAbsolutePath(), "move-img");
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Moved_81.png", "content://media/external/downloads/999999");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("moved: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    DownloadMove.setFolder("picture", was, was);
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("moved: true\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 
