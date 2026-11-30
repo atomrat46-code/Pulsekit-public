@@ -17647,13 +17647,18 @@ public class BehaviorTest {
     LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-next").performClick();
     idle();
     out.append("entry next: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.entry).getTitle().toString().replaceAll("\\d+", "N")).append('\n');
+    // Refresh: the entry read again (a line written meanwhile shown).
+    AlertDialog before = LogsScreen.entry;
+    LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-refresh").performClick();
+    idle();
+    out.append("refresh: ").append(LogsScreen.entry != before && LogsScreen.entry.isShowing()).append(' ').append(org.robolectric.Shadows.shadowOf(LogsScreen.entry).getTitle().toString().replaceAll("\\d+", "N")).append('\n');
     for (AlertDialog dl : new AlertDialog[] {LogsScreen.entry}) if (dl != null && dl.isShowing()) dl.dismiss();
     idle();
     String t = out.toString();
     write("s280_batch_log_previews", t);
     if (!t.contains("part files' buttons: true true\n")) throw new AssertionError(t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
-    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second");
+    ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second") && t.contains("refresh: true Batches: Batch N: SogniPadd: second");
     ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }

@@ -423,6 +423,9 @@ final class LogsScreen {
         return new String[] {at > 0 ? texts.get(at - 1) : null, at + 1 < texts.size() ? texts.get(at + 1) : null};
     }
 
+    /** Where Refresh found the entry scrolled to (opened there again). */
+    static int refreshY;
+
     /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
     static final String GO_TO = "Go to";
     static AlertDialog goAsk;
@@ -1247,7 +1250,14 @@ final class LogsScreen {
         nextE.setTag("logs-next");
         if (older == null) prevE.setAlpha(0.4f);
         if (newer == null) nextE.setAlpha(0.4f);
-        for (TextView b : new TextView[] {prevE, nextE}) {
+        // Refresh: the entry read again (a batch going on writes to it), where it was scrolled to.
+        final ScrollView[] scrolled = {null};
+        TextView refresh = app.outline("Refresh", false, v -> {
+            refreshY = scrolled[0] == null ? 0 : scrolled[0].getScrollY();
+            open(app, e, deleted);
+        });
+        refresh.setTag("logs-refresh");
+        for (TextView b : new TextView[] {prevE, nextE, refresh}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.leftMargin = app.dp(8);
             top.addView(b, lp);
@@ -1256,6 +1266,12 @@ final class LogsScreen {
         col.addView(body);
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
+        scrolled[0] = scroll;
+        if (refreshY > 0) {
+            final int y = refreshY;
+            scroll.post(() -> scroll.scrollTo(0, y));
+        }
+        refreshY = 0;
         if (entry != null && entry.isShowing()) entry.dismiss();
         entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(scroll)
             .setPositiveButton("Copy", (d, w) -> {
