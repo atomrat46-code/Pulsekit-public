@@ -233,11 +233,17 @@ final class LogsScreen {
         new Thread(() -> {
             byte[] data = null;
             String why = null;
-            // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path.
-            for (int k = 0; k < 5 && data == null; k++) {
+            // What each try found (said when none opens it).
+            final java.util.List<String> tried = new java.util.ArrayList<String>();
+            // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path,
+            // Download's newest file of that name, then the phone's pictures and videos of that name (moved out of Download).
+            for (int k = 0; k < 6 && data == null; k++) {
                 try {
                     java.io.InputStream in = open(app, name, where, k);
-                    if (in == null) continue;
+                    if (in == null) {
+                        tried.add(TRIES[k] + ": not there");
+                        continue;
+                    }
                     try {
                         java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                         byte[] buf = new byte[65536];
@@ -249,6 +255,7 @@ final class LogsScreen {
                     }
                 } catch (Exception ex) {
                     if (why == null) why = ex.getMessage();
+                    tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : ex instanceof java.io.FileNotFoundException ? "not found (" + ex.getMessage() + ")" : ex.toString()));
                 }
             }
             final byte[] got = data;
@@ -256,6 +263,7 @@ final class LogsScreen {
             app.runOnUiThread(() -> {
                 if (got == null) {
                     app.setNow("Could not open " + name + " (" + (failed == null ? "it is gone from " + where : failed) + ")");
+                    cannotOpen(app, name, where, tried);
                     return;
                 }
                 show(app, name, got);
@@ -303,6 +311,30 @@ final class LogsScreen {
     }
 
     /** The `k`th place to read a logged file from (null when that one does not apply). */
+    /** The places a preview looks for its file, in turn (named in the popup when none opens it). */
+    static final String[] TRIES = {"Its address", "The address this run kept for it", "Download, by its place", "Its path", "Download, by its name", "The phone's pictures and videos, by its name"};
+    /** The popup shown last when a file could not be opened, and its text (the tests). */
+    static AlertDialog cannotDialog;
+    static String cannotSaid;
+
+    /** A preview that could not open its file: a popup saying where it was looked for, what each place said, and what may be wrong. */
+    static void cannotOpen(MainActivity app, String name, String where, java.util.List<String> tried) {
+        boolean permission = false, missing = true;
+        for (String t : tried) {
+            permission |= t.contains("no permission");
+            missing &= t.endsWith("not there") || t.contains("not found");
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Kept address: ").append(where == null ? "(none)" : where).append("\n\n");
+        for (String t : tried) sb.append("\u2022 ").append(t).append('\n');
+        sb.append('\n');
+        if (permission) sb.append("Pulsekit has no permission to read it any more: its folder was picked with Browse in an earlier run. Pick that folder again (Params, Browse), then open the log again.");
+        else if (missing) sb.append("The file is not where it was: it was moved (Downloads' Move to folders, a file manager) or deleted. Its name is in the log, but no file of that name was found.");
+        else sb.append("The file is there but could not be read.");
+        cannotSaid = sb.toString();
+        cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot show " + name).setMessage(cannotSaid).setPositiveButton("OK", null).show();
+    }
+
     static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
         if (k == 0) return where.startsWith("content:") ? app.getContentResolver().openInputStream(android.net.Uri.parse(where)) : null;
         if (k == 1) {
@@ -318,6 +350,18 @@ final class LogsScreen {
         if (k == 3) {
             java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
             return f.isFile() ? new java.io.FileInputStream(f) : null;
+        }
+        if (k == 5) {
+            // The phone's pictures (or videos) of that name: one moved out of Download (to Pictures, a folder Move put it in).
+            int kind = MediaDir.kind(name);
+            android.net.Uri coll = kind == MediaDir.PICTURE ? android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                : kind == MediaDir.VIDEO ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI : null;
+            if (coll == null) return null;
+            try (android.database.Cursor c = app.getContentResolver().query(coll, new String[] {android.provider.MediaStore.MediaColumns._ID},
+                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name}, android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+                if (c == null || !c.moveToFirst()) return null;
+                return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(coll, c.getLong(0)));
+            }
         }
         // Download's newest file of that name, wherever in Download it is.
         if (android.os.Build.VERSION.SDK_INT < 29) return null;

@@ -16905,10 +16905,20 @@ public class BehaviorTest {
     String text = Logs.text(Logs.entries(BatchLog.TYPE).get(0));
     out.append("after: preview open ").append(PictureOffer.last.isShowing()).append(" | file there ").append(pic.isFile()).append(" | log ").append(BatchLog.shown(text).contains("a.txt --> " + LogsScreen.IMG_REMOVED))
         .append(" | name left ").append(text.contains("Testi_79.png")).append('\n');
+    // A picture whose file is gone: a popup says where it was looked for and what may be wrong.
+    LogsScreen.cannotDialog = null;
+    LogsScreen.preview(app, "Gone_80.png", "/nowhere/Gone_80.png");
+    for (int i = 0; i < 100 && LogsScreen.cannotDialog == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("gone: ").append(LogsScreen.cannotDialog == null ? null : org.robolectric.Shadows.shadowOf(LogsScreen.cannotDialog).getTitle()).append(" | ")
+        .append(LogsScreen.cannotSaid == null ? null : LogsScreen.cannotSaid.contains("Its path: not there") && LogsScreen.cannotSaid.contains("moved")).append('\n');
+    if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 
