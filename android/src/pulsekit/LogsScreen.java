@@ -320,6 +320,53 @@ final class LogsScreen {
     /** The popup's button: Android's folder picker, the file looked for in the folder picked (kept for the next previews too). */
     static final String PICK_FOLDER = "Pick folder";
 
+    /** Pick folder's request (MainActivity.onActivityResult hands the folder to folderPicked). */
+    static final int PICK_PREVIEW_FOLDER = 163;
+
+    /** Android's folder picker for a file a preview could not find; the file kept in the app's files (Android may close Pulsekit while the picker is open). */
+    static void pickFolder(MainActivity app, String name, String where) {
+        try {
+            java.nio.file.Files.write(new java.io.File(app.getFilesDir(), "preview-pick.txt").toPath(), (name + "\n" + (where == null ? "" : where)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // (the folder is still kept; the file not opened after)
+        }
+        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            app.startActivityForResult(intent, PICK_PREVIEW_FOLDER);
+        } catch (Exception ex) {
+            app.setNow("No folder picker on this phone: " + ex.getMessage());
+        }
+    }
+
+    /** The folder picked: kept for good (with Android's lasting permission to read it), and the file looked for in it. What was said. */
+    static String folderPicked(MainActivity app, android.net.Uri tree, int flags) {
+        java.io.File pick = new java.io.File(app.getFilesDir(), "preview-pick.txt");
+        String name = null, where = null;
+        try {
+            if (pick.isFile()) {
+                java.util.List<String> l = java.nio.file.Files.readAllLines(pick.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                name = l.isEmpty() || l.get(0).isEmpty() ? null : l.get(0);
+                where = l.size() > 1 && !l.get(1).isEmpty() ? l.get(1) : "";
+            }
+        } catch (Exception ignored) {
+            // (no file to open after)
+        }
+        pick.delete();
+        if (tree == null) return null;
+        String permission = "";
+        try {
+            app.getContentResolver().takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ex) {
+            permission = " (Android gave no lasting permission to read it: " + ex.getMessage() + ")";
+        }
+        keepFolder(app, tree.toString());
+        String said = "Kept " + PluginBrowser.shown(tree.toString()) + ": searched in every preview from now on" + permission;
+        app.setNow(said);
+        if (name != null) preview(app, name, where);
+        return said;
+    }
+
     /** The folders picked with Pick folder (a tree's address each), kept in the app's files. */
     static java.util.List<String> pickedFolders(MainActivity app) {
         java.util.List<String> out = new java.util.ArrayList<String>();
@@ -379,14 +426,15 @@ final class LogsScreen {
         if (permission) sb.append("Pulsekit has no permission to read it any more: its folder was picked with Browse in an earlier run. Pick that folder again (Params, Browse), then open the log again.");
         else if (missing) sb.append("The file is not where it was: it was moved (Downloads' Move to folders, a file manager) or deleted. Its name is in the log, but no file of that name was found.");
         else sb.append("The file is there but could not be read.");
+        java.util.List<String> kept = pickedFolders(app);
+        if (!kept.isEmpty()) {
+            sb.append("\n\nFolders you picked (searched in every preview):");
+            for (String f : kept) sb.append("\n\u2022 ").append(PluginBrowser.shown(f));
+        }
         if (missing) sb.append("\n\nKnow where it is? Pick folder: pick the folder it is in (or one above it); it is looked for there and in its subfolders, and that folder is searched in the next previews too.");
         cannotSaid = sb.toString();
         cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot show " + name).setMessage(cannotSaid).setPositiveButton("OK", null)
-            .setNeutralButton(PICK_FOLDER, (d, w) -> PluginBrowser.pickFolder(app, folder -> {
-                keepFolder(app, folder);
-                app.setNow("Looking for " + name + " in the folder picked\u2026");
-                preview(app, name, where);
-            }, true)).show();
+            .setNeutralButton(PICK_FOLDER, (d, w) -> pickFolder(app, name, where)).show();
     }
 
     /** A file named `name` in `dir` or its subfolders (at most 6 deep), or null. */

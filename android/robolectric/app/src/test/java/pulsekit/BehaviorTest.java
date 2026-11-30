@@ -16929,6 +16929,18 @@ public class BehaviorTest {
     }
     out.append("picked: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
     if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    // Picked with Android's picker: kept for good even when Pulsekit was closed meanwhile (the file asked for is kept in a file).
+    LogsScreen.pickFolder(app, "Gone_80.png", "content://media/external/downloads/999997");
+    android.net.Uri tree = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fsogn");
+    String said = LogsScreen.folderPicked(app, tree, 0);
+    out.append("kept: ").append(LogsScreen.pickedFolders(app).get(0).equals(tree.toString())).append(' ').append(said != null && said.startsWith("Kept ") && said.contains("every preview"))
+        .append(' ').append(new File(app.getFilesDir(), "preview-pick.txt").exists()).append('\n');
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
     new File(app.getFilesDir(), "preview-folders.txt").delete();
     // Moved by Move downloaded media files to: found in the Images folder's subfolders by its name.
     File moveDir = new File(app.getFilesDir(), "move-img");
@@ -16960,7 +16972,7 @@ public class BehaviorTest {
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("pick: Pick folder\n") && t.contains("picked: true\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("pick: Pick folder\n") && t.contains("picked: true\n") && t.contains("kept: true true false\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 

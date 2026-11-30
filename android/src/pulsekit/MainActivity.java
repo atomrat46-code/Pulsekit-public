@@ -890,6 +890,11 @@ public class MainActivity extends UiKit {
             if (n2 == -1 && intent != null && intent.getData() != null) DrumLibraryScreen.picked(this, n, intent.getData());
             return;
         }
+        if (n == LogsScreen.PICK_PREVIEW_FOLDER) {
+            super.onActivityResult(n, n2, intent);
+            if (n2 == -1 && intent != null && intent.getData() != null) LogsScreen.folderPicked(this, intent.getData(), intent.getFlags());
+            return;
+        }
         if (n == PluginBrowser.PICK_KIT_FOLDER) {
             super.onActivityResult(n, n2, intent);
             if (n2 == -1 && intent != null && intent.getData() != null) PluginBrowser.folderPicked(this, intent.getData());
