@@ -17146,6 +17146,20 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Avatar texts from the big test set: the room and the light out, picture positions cut, another person's sentences out, mixed headings to her sentences. */
+  @Test
+  public void s292_avatar_only_her() throws Exception {
+    String text = "**Pose and Setting**\nShe sits on a sofa. The background depicts a spacious, well-lit room.\n\n"
+        + "**Accessories**\n*   **Earrings:** The earring on the left side of the image hangs down to her jawline.\n*   **Ring:** A small ring (visible on the right side of the image) on her finger.\n\n"
+        + "**The Couple**\n*   **Her Pose:** She leans back.\n*   **His Pose:** He is positioned behind the woman, with his head over her shoulder.\n\n"
+        + "**Background and Composition**\nShe is centered.\n";
+    String av = AnswerParts.part(text, true);
+    System.out.println(av);
+    boolean ok = av.contains("She sits on a sofa.") && !av.contains("room") && av.contains("The earring hangs down to her jawline.") && av.contains("A small ring on her finger.")
+        && av.contains("She leans back.") && !av.contains("He is") && !av.contains("His Pose") && !av.contains("Background and Composition");
+    if (!ok) throw new AssertionError(av);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {

@@ -335,6 +335,21 @@ public final class AnswerParts {
   /** A section about the picture itself (its overview, composition, framing): in neither part. */
   static final String[] PICTURE_WORDS = {"overview", "composition", "framing", "camera", "style", "quality", "summary", "impression", "aesthetic"};
 
+  /** Whether a heading names the room, the light or the scenery ("Background and Composition"). */
+  static boolean namesRoom(String name) {
+    String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
+    for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) return true;
+    return false;
+  }
+
+  /** Whether a heading names the person and the room or the picture too ("Pose and Setting", "Expression and Lighting"). */
+  static boolean mixed(String name) {
+    String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
+    for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) return true;
+    for (String w : PICTURE_WORDS) if (low.contains(" " + w + " ")) return true;
+    return false;
+  }
+
   /** 1: avatar, 2: background, 0: neither (by the words in `name`). */
   static int kind(String name) {
     if (name == null) return 0;
@@ -371,10 +386,12 @@ public final class AnswerParts {
         subject = avatar && words.contains(" subject ");
         personOnly = avatar && words.contains(" action ") && (words.contains(" positioning ") || words.contains(" position "));
         // "Overall Composition and Theme": its sentences about the person (she is a fairy, sitting on a teal sofa) for the avatar.
-        boolean overview = avatar && kind(h.group(1)) == 0 && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
+        boolean overview = avatar && kind(h.group(1)) == 0 && !namesRoom(h.group(1)) && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
         heading = line;
         headingKind = overview ? 1 : kind(h.group(1));
         if (overview) personOnly = true;
+        // A heading of the person and of the room or the picture ("Pose and Setting", "Clothing and Lighting"): only its sentences about her.
+        if (avatar && headingKind == 1 && mixed(h.group(1))) personOnly = true;
         headingShown = false;
         fieldKind = headingKind;
         continue;
@@ -412,6 +429,8 @@ public final class AnswerParts {
         line = indent + kept.toString().replaceAll("^\\s+", "");
         if (line.replaceAll("[*\\-+:\\s]", "").isEmpty()) continue;
       }
+      // (A heading of the other part not shown over a field of this one: "Background and Lighting" over a clothing note.)
+      if (heading != null && !headingShown && headingKind != want) headingShown = true;
       if (heading != null && !headingShown) {
         if (out.length() > 0) out.append('\n');
         out.append(heading).append('\n');
@@ -460,15 +479,25 @@ public final class AnswerParts {
    * and the like cut from a sentence that stays. A field left with no sentence goes, and a heading left with nothing under it.
    */
   static final Pattern NOT_AVATAR = Pattern.compile("(?i)^\\s*(?:the|this)\\s+(?:image|picture|photo|frame|framing|composition)\\b|^\\s*only\\b.*\\bvisible\\b|\\bcropped\\b|\\blighting\\b"
-      + "|\\b(?:fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
+      // The room behind her, the light on her, how the picture was made: not the person.
+      + "|\\b(?:the|in\\s+the|into\\s+the|against\\s+the)\\s+(?:back|fore)ground\\b|\\bbehind\\s+her\\b|\\bwalls?\\b|\\bwindows?\\b|\\bsunlit\\b|\\bshaded\\b|\\bshadows?\\s+(?:is\\s+|are\\s+)?cast\\b|\\b(?:of|in)\\s+the\\s+(?:image|picture|photo|frame)\\b|\\bdoors?\\b|\\b(?:living\\s+|bed|class|bath)?room\\b|\\bdaylight\\b|\\bsunlight\\b|\\billuminat\\w*|\\bscene\\b"
+      + "|\\b(?:digitally\\s+)?rendered\\b|\\brendering\\b|\\bretouched\\b|\\bairbrushed\\b|\\bai\\s+images?\\b"
+      + "|\\b(?:penetrat\\w*|cowgirl|fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
   /** Sentences about nudity (left out of the avatar text unless Keep nudity descriptions is ticked). */
   static final Pattern NUDITY = Pattern.compile("(?i)\\b(?:topless|bottomless|nude|nudity|naked|breasts?|nipples?|areolas?|areolae|bare\\s+chest(?:ed)?|buttocks|pubic|undressed)\\b");
-  static final Pattern FRAME_WORDS = Pattern.compile("(?i),?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
+  static final Pattern FRAME_WORDS = Pattern.compile("(?i)\\s*\\([^()]*\\b(?:image|viewer|viewer's|frame|picture|photo)\\b[^()]*\\)|,?\\s*(?:visible\\s+)?(?:on|at|in)\\s+the\\s+(?:far\\s+|lower\\s+|upper\\s+|bottom\\s+|top\\s+)?(?:left|right|bottom|top)(?:\\s+(?:side|edge|corner|half))?\\s+of\\s+the\\s+(?:image|frame|picture|photo)\\b|,?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
       + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
       + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
 
+  /** He and she both in a text: two people (the avatar is hers; his sentences left out). */
+  static final Pattern HER = Pattern.compile("(?i)\\b(?:she|her|hers|herself)\\b");
+  /** A sentence about him ("He is positioned behind her..."). */
+  static final Pattern HIS_SENTENCE = Pattern.compile("(?i)^\\W*(?:he|his|him|the\\s+man|the\\s+man's|a\\s+man)\\b");
+  static final Pattern OTHER_PERSON = Pattern.compile("(?i)\\b(?:he|his|him|himself|man|man's|male|boy|boyfriend|husband|partner)\\b");
+
   static String avatarOnly(String text) {
     StringBuilder out = new StringBuilder();
+    boolean twoPeople = HER.matcher(text).find() && Pattern.compile("(?i)\\b(?:he|his|him)\\b").matcher(text).find();
     Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
     java.util.Set<String> headings = new java.util.HashSet<String>();
     String last = null;
@@ -491,13 +520,18 @@ public final class AnswerParts {
         continue;
       }
       Matcher lm = label.matcher(line);
+      if (twoPeople && lm.matches() && OTHER_PERSON.matcher(lm.group(1)).find() && !HER.matcher(lm.group(1)).find()) continue;
       String head = lm.matches() ? lm.group(1) : line.substring(0, line.length() - line.replaceAll("^\\s*(?:[*\\-+]\\s+)?", "").length());
       String body = lm.matches() ? lm.group(2) : line.substring(head.length());
       StringBuilder kept = new StringBuilder();
       Matcher sm = SENTENCE.matcher(body);
       while (sm.find()) {
         String sentence = sm.group().trim();
+        // ("on the left side of the image" and the like cut first: the sentence about her stays.)
+        sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
+        // Another person in the picture (a man beside her): his sentences not hers.
+        if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);
