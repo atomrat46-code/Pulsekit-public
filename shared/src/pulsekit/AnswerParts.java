@@ -248,7 +248,7 @@ public final class AnswerParts {
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
-      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing"};
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
@@ -290,12 +290,11 @@ public final class AnswerParts {
   static int kind(String name) {
     if (name == null) return 0;
     String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
-    for (String w : PICTURE_WORDS) if (low.contains(" " + w + " ")) return 0;
-    // "**Subject:**" alone: an overview of the picture (its fields, Hair, Clothing..., are sorted by their own names).
-    if (low.trim().equals("subject")) return 0;
     int a = 0, b = 0;
     for (String w : AVATAR_WORDS) if (low.contains(" " + w + " ")) a++;
     for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) b++;
+    // About the picture (composition, style...): neither, unless it names the person too ("Expression and Composition", "Subject and Composition").
+    for (String w : PICTURE_WORDS) if (low.contains(" " + w + " ")) return a > 0 && b == 0 ? 1 : 0;
     return a == 0 && b == 0 ? 0 : a >= b ? 1 : 2;
   }
 
@@ -322,8 +321,11 @@ public final class AnswerParts {
         String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
         subject = avatar && words.contains(" subject ");
         personOnly = avatar && words.contains(" action ") && (words.contains(" positioning ") || words.contains(" position "));
+        // "Overall Composition and Theme": its sentences about the person (she is a fairy, sitting on a teal sofa) for the avatar.
+        boolean overview = avatar && kind(h.group(1)) == 0 && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
         heading = line;
-        headingKind = kind(h.group(1));
+        headingKind = overview ? 1 : kind(h.group(1));
+        if (overview) personOnly = true;
         headingShown = false;
         fieldKind = headingKind;
         continue;
@@ -356,7 +358,9 @@ public final class AnswerParts {
           String sentence = s.group();
           if (sentence.trim().isEmpty() || sentenceSection(sentence.replaceAll("\\*\\*[^*]+\\*\\*:?", "")) != null) kept.append(sentence);
         }
-        line = kept.toString();
+        // (A dropped first sentence leaves the next one's space: the line's own indent kept, no more.)
+        String indent = line.replaceAll("^(\\s*).*$", "$1");
+        line = indent + kept.toString().replaceAll("^\\s+", "");
         if (line.replaceAll("[*\\-+:\\s]", "").isEmpty()) continue;
       }
       if (heading != null && !headingShown) {
@@ -375,9 +379,9 @@ public final class AnswerParts {
   /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
   /** A Subject sentence's sections, by its words (the section with the most of them wins; on a tie the first here). */
   static final String[][] SENTENCE_SECTIONS = {
-      {"Appearance", "\\b(hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"},
+      {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"},
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
-      {"Clothing", "\\b(wear|wears|wearing|worn|dressed|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
+      {"Clothing", "\\b(wear|wears|wearing|worn|dressed|costume|gown|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
       {"Pose", "\\b(stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
       {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
       {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
