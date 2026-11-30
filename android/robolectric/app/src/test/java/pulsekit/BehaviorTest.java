@@ -17679,7 +17679,11 @@ public class BehaviorTest {
     String label = stop == null ? "none" : String.valueOf(stop.getText());
     if (stop != null) stop.performClick();
     idle();
-    out.append("picture ready in a batch: ").append(label).append(" | stopping ").append(q.stopping).append('\n');
+    // Asked first: not stopped until Stop is tapped in the question.
+    boolean before = q.stopping;
+    if (PictureOffer.stopAsk != null && PictureOffer.stopAsk.isShowing()) PictureOffer.stopAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("picture ready in a batch: ").append(label).append(" | stopping ").append(!before && q.stopping).append('\n');
     BatchQueue.stop();
     PictureOffer.offer(app, new JavaRun.Result("Succeeded: pic.png", files, 0));
     idle();
