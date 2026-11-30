@@ -564,7 +564,7 @@ public final class AnswerParts {
       out.append(line).append('\n');
     }
     flush(sorted, out);
-    return avatar ? avatarOnly(out.toString(), keepOthers).trim() : out.toString().trim();
+    return avatar ? avatarOnly(out.toString(), keepOthers).trim() : backgroundOnly(out.toString()).trim();
   }
 
   /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
@@ -627,6 +627,50 @@ public final class AnswerParts {
 
   static String avatarOnly(String text) {
     return avatarOnly(text, false);
+  }
+
+  /** Someone in a background sentence (the person the picture is of, or anyone). */
+  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's)\\b");
+  /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
+  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
+  static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
+  /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
+  static final Pattern HER_CLAUSE = Pattern.compile("(?i),\\s*(?:which|that|drawing|framing|highlighting|creating|making|emphasizing|focusing)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
+
+  /**
+   * The background text: the place only. Where things are from her kept without her ("Behind her to the right is a
+   * staircase": "Behind, to the right, is a staircase"), a clause about her cut, a sentence still about someone left out.
+   */
+  static String backgroundOnly(String text) {
+    StringBuilder out = new StringBuilder();
+    Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
+    for (String line : text.split("\n", -1)) {
+      if (HEADING.matcher(line).matches() || line.trim().isEmpty()) {
+        out.append(line).append('\n');
+        continue;
+      }
+      Matcher lm = label.matcher(line);
+      String head = lm.matches() ? lm.group(1) : line.substring(0, line.length() - line.replaceAll("^\\s*(?:[*\\-+]\\s+)?", "").length());
+      String body = lm.matches() ? lm.group(2) : line.substring(head.length());
+      StringBuilder kept = new StringBuilder();
+      Matcher sm = SENTENCE.matcher(body);
+      while (sm.find()) {
+        String sentence = sm.group().trim();
+        if (sentence.isEmpty()) continue;
+        sentence = HER_CLAUSE.matcher(sentence).replaceAll("");
+        sentence = NEXT_TO_HER.matcher(sentence).replaceAll("");
+        Matcher f = FROM_HER.matcher(sentence);
+        StringBuffer sb = new StringBuffer();
+        while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
+        f.appendTail(sb);
+        sentence = sb.toString().replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
+        if (PERSON.matcher(sentence).find()) continue;
+        kept.append(kept.length() == 0 ? "" : " ").append(sentence);
+      }
+      if (kept.length() == 0) continue;
+      out.append(head).append(kept).append('\n');
+    }
+    return TextReady.emptyHeadingsOut(out.toString());
   }
 
   static String avatarOnly(String text, boolean keepOthers) {

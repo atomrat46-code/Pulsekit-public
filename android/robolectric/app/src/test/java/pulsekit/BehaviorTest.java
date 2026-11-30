@@ -17204,6 +17204,16 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A background text: the place only (behind her: behind; a clause or a sentence about her out; her handbag not in it). */
+  @Test
+  public void s294_background_only_place() throws Exception {
+    String bg = AnswerParts.part("**Props**\n*   **Handbag:** In her hands, she is holding a clutch.\n\n**Setting and Background**\n*   **Staircase:** Behind her to the right is a curved staircase.\n*   **Lighting:** Directly above and slightly behind her hangs a chandelier.\n*   **Architecture:** There are marble pillars. The background is out of focus, which draws the viewer's eye to the woman in the foreground.\n*   **People:** A woman walks by the door.\n", false);
+    System.out.println(bg);
+    boolean ok = !bg.contains("clutch") && !bg.contains("her") && !bg.contains("woman") && bg.contains("Behind, to the right is a curved staircase.") && bg.contains("Directly above and slightly behind hangs a chandelier.")
+        && bg.contains("The background is out of focus.") && !bg.contains("People");
+    if (!ok) throw new AssertionError(bg);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
