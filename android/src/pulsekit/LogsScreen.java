@@ -464,8 +464,22 @@ final class LogsScreen {
     /** Pick folder's request (MainActivity.onActivityResult hands the folder to folderPicked). */
     static final int PICK_PREVIEW_FOLDER = 163;
 
-    /** Android's folder picker for a file a preview could not find; the file kept in the app's files (Android may close Pulsekit while the picker is open). */
-    static void pickFolder(MainActivity app, String name, String where) {
+    /**
+     * Browse for a file a preview could not find: Pulsekit's Media browser (Choose file; the Recent MB folder left as it is,
+     * so Params that use it are not changed). The file tapped there (it, or a copy of its name) is where the log says it is
+     * from now on; another file tapped: its folder is searched for it, and kept for the next previews.
+     */
+    static void pickFolder(final MainActivity app, final String name, final String where) {
+        final Logs.Entry log = openEntry;
+        app.setNow("Open the folder " + name + " is in and tap it");
+        MediaBrowser.quiet = true;
+        // Other…: a folder the Media browser has no tab for, picked with the system's picker (kept for the next previews).
+        MediaBrowser.choose(app, (tapped, copy) -> browsed(app, log, name, where, tapped, MediaBrowser.chosenFrom, MediaBrowser.chosenDir), () -> pickSystemFolder(app, name, where));
+    }
+
+    /** Other…: the system's folder picker (its folder searched for the file, and kept). */
+    static void pickSystemFolder(MainActivity app, String name, String where) {
+        MediaBrowser.quiet = false;
         try {
             java.nio.file.Files.write(new java.io.File(app.getFilesDir(), "preview-pick.txt").toPath(), (name + "\n" + (where == null ? "" : where)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (Exception ignored) {
@@ -478,6 +492,35 @@ final class LogsScreen {
         } catch (Exception ex) {
             app.setNow("No folder picker on this phone: " + ex.getMessage());
         }
+    }
+
+    /** What Browse's Media browser gave: `tapped` at `from`, in the folder `dir`. What was said. */
+    static String browsed(MainActivity app, Logs.Entry log, String name, String where, String tapped, String from, String[] dir) {
+        MediaBrowser.quiet = false;
+        String said;
+        if (from != null && (tapped.equals(name) || ChatFolder.copyOf(name, tapped))) {
+            if (log != null) relocate(log, name, from);
+            said = name + " is at " + from + " now (the log keeps it)";
+            if (dir != null) {
+                hint = dir;
+                hintFor = log;
+                hintKind = MediaDir.kind(name);
+            }
+            app.setNow(said);
+            preview(app, name, from);
+            return said;
+        }
+        // Another file of the folder: the folder searched for it (and kept for the next previews).
+        if (dir != null) {
+            keepFolder(app, "tree".equals(dir[0]) ? dir[1] : dir[1]);
+            hint = dir;
+            hintFor = log;
+            hintKind = MediaDir.kind(name);
+        }
+        said = "Looking for " + name + " in the folder of " + tapped + "\u2026";
+        app.setNow(said);
+        preview(app, name, where);
+        return said;
     }
 
     /** The folder picked: kept for good (with Android's lasting permission to read it), and the file looked for in it. What was said. */

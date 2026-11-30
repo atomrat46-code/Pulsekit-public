@@ -16930,7 +16930,7 @@ public class BehaviorTest {
     out.append("picked: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
     if (PictureOffer.last != null) PictureOffer.last.dismiss();
     // Picked with Android's picker: kept for good even when Pulsekit was closed meanwhile (the file asked for is kept in a file).
-    LogsScreen.pickFolder(app, "Gone_80.png", "content://media/external/downloads/999997");
+    LogsScreen.pickSystemFolder(app, "Gone_80.png", "content://media/external/downloads/999997");
     android.net.Uri tree = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fsogn");
     String said = LogsScreen.folderPicked(app, tree, 0);
     out.append("kept: ").append(LogsScreen.pickedFolders(app).get(0).equals(tree.toString())).append(' ').append(said != null && said.startsWith("Kept ") && said.contains("every preview"))
@@ -17024,6 +17024,42 @@ public class BehaviorTest {
     boolean ok = t.contains("cut: [] [] [A woman stands by a red car.] [The man cannot see the car.]\n") && t.contains("empty: true false\n")
         && t.contains("relocated: /storage/emulated/0/.bck/img/Testi_9.png | /storage/emulated/0/.bck/img/Testi_9.png\n") && t.contains("log: Testi_5.png" + BatchLog.ARROW + "Testi_5.txt" + ChatFolder.EMPTY_MARK + "\n");
     if (!ok) throw new AssertionError(t);
+  }
+
+  /** The batch log's Browse: the Media browser (Choose file) without changing the Recent MB folder; the file tapped is where the log says it is. */
+  @Test
+  public void s289_browse_with_media_browser() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    MediaDir.remember("content://com.android.externalstorage.documents/tree/primary%3AInput", new java.util.ArrayList<String>());
+    MediaBrowser.save(app);
+    LogsScreen.pickFolder(app, "Gone_1.png", "content://media/external/downloads/1");
+    idle();
+    out.append("browser: ").append(MediaBrowser.last != null && MediaBrowser.last.chooser != null).append(' ').append(MediaBrowser.last != null && !MediaBrowser.last.remembers).append('\n');
+    if (MediaBrowser.last != null && MediaBrowser.last.dialog != null) MediaBrowser.last.dialog.dismiss();
+    idle();
+    out.append("recent kept: ").append(MediaDir.lastRoot.endsWith("primary%3AInput") ? "true" : MediaDir.lastRoot).append(" quiet after: ").append(MediaBrowser.quiet).append('\n');
+    // The file tapped: the log's line says where it is now.
+    File dir = new File(app.getFilesDir(), "browsed");
+    dir.mkdirs();
+    File pic = new File(dir, "Gone_1 (1).png");
+    java.nio.file.Files.write(pic.toPath(), plainPng(20, 20));
+    File lf = new File(app.getFilesDir(), "browse-log.txt");
+    java.nio.file.Files.write(lf.toPath(), ("Gone_1.png\n" + BatchLog.FILE_MARK + "Gone_1.png\tcontent://media/external/downloads/1\n").getBytes("UTF-8"));
+    Logs.Entry le = new Logs.Entry(lf, BatchLog.TYPE, "t", 0);
+    PictureOffer.last = null;
+    String said = LogsScreen.browsed(app, le, "Gone_1.png", "content://media/external/downloads/1", "Gone_1 (1).png", pic.getAbsolutePath(), new String[] {"dir", dir.getAbsolutePath()});
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("tapped: ").append(said.contains("the log keeps it")).append(' ').append(pic.getAbsolutePath().equals(BatchLog.files(new String(java.nio.file.Files.readAllBytes(lf.toPath()), "UTF-8")).get("Gone_1.png")))
+        .append(' ').append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    LogsScreen.hint = null;
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("browser: true true\nrecent kept: true quiet after: false\ntapped: true true true\n")) throw new AssertionError(t);
   }
 
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
