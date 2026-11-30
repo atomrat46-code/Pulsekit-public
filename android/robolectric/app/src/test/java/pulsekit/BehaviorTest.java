@@ -17157,6 +17157,10 @@ public class BehaviorTest {
     System.out.println(av);
     boolean ok = av.contains("She sits on a sofa.") && !av.contains("room") && av.contains("The earring hangs down to her jawline.") && av.contains("A small ring on her finger.")
         && av.contains("She leans back.") && !av.contains("He is") && !av.contains("His Pose") && !av.contains("Background and Composition");
+    // Someone else behind her (an attendant): not sorted into her sections; one Pose, one Clothing.
+    String two = AnswerParts.part("**Subject**\nShe has dark hair. Her arms are crossed. She wears a white coat. An aircraft attendant stands in the doorway. The attendant appears to be wearing a dark skirt suit.\n\n**Pose**\nShe stands on stairs.\n\n**The Attendant**\nShe wears a navy uniform.\n", true);
+    System.out.println(two);
+    ok &= !two.contains("attendant") && !two.contains("navy") && two.split("\\*\\*Pose\\*\\*", -1).length == 2 && two.contains("Her arms are crossed.") && two.contains("She stands on stairs.") && two.contains("white coat");
     // Create actions: her pose, what she does and the other person go to the action text; who she is stays.
     AnswerParts.actionsOn = true;
     String[] both = AnswerParts.withActions("**Appearance**\nShe has red hair. The woman is positioned on a sofa.\n\n**Pose**\nShe leans back.\n\n**The Man**\n*   **Appearance:** He has short hair.\n");

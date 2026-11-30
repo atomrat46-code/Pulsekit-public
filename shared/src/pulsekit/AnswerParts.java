@@ -322,10 +322,10 @@ public final class AnswerParts {
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
-      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe"};
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe", "armor", "armour", "accents", "figure", "props", "styling"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
-      "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
+      "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
 
   /** Cut into model: the Model collection, a subcollection a section, its texts there. */
   public static final String CUT_INTO_MODEL = "Cut into model", MODEL = "Model";
@@ -347,6 +347,7 @@ public final class AnswerParts {
   /** Whether a sentence is about what she does: her pose or action, or the other person with her. */
   static boolean actionSentence(String sentence, boolean twoPeople) {
     if (twoPeople && (OTHER_PERSON.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) return true;
+    if (THIRD.matcher(sentence).find()) return true;
     if (ABOUT_PICTURE.matcher(sentence).find()) return false;
     // Her pose or action as much as anything else in it ("The woman is positioned on a sofa": pose, not appearance).
     int act = 0, other = 0;
@@ -355,6 +356,8 @@ public final class AnswerParts {
       int n = 0;
       while (m.find()) n++;
       if (s[0].equals("Pose") || s[0].equals("Action")) act += n;
+      // (What she wears or holds is her look: "In her left hand, she holds a tan handbag" stays hers.)
+      else if ((s[0].equals("Clothing") || s[0].equals("Accessories")) && n > 0) return false;
       else other = Math.max(other, n);
     }
     return act > 0 && act >= other;
@@ -375,7 +378,7 @@ public final class AnswerParts {
       Matcher hm = HEADING.matcher(line);
       if (hm.matches()) {
         heading = line;
-        sectionAction = actionHeading(hm.group(1));
+        sectionAction = actionHeading(hm.group(1)) || OTHER_HEADING.matcher(hm.group(1)).find();
         av.append('\n').append(line).append('\n');
         ac.append('\n').append(line).append('\n');
         continue;
@@ -400,7 +403,7 @@ public final class AnswerParts {
       if (a.length() > 0) av.append(head).append(a).append('\n');
       if (b.length() > 0) ac.append(head).append(b).append('\n');
     }
-    return new String[] {TextReady.emptyHeadingsOut(av.toString()).trim(), TextReady.emptyHeadingsOut(ac.toString()).trim()};
+    return new String[] {mergeSame(TextReady.emptyHeadingsOut(av.toString())), mergeSame(TextReady.emptyHeadingsOut(ac.toString()))};
   }
 
   /** The action text (Create actions) of an answer's text, or "". */
@@ -483,6 +486,8 @@ public final class AnswerParts {
     int fieldKind = 0;
     // A Subject section's prose (not its fields): its sentences sorted into sections of their own (Pose, Clothing...), for the avatar.
     boolean subject = false;
+    // A section about someone else ("The Attendant", "Second Figure", "The Man"): not hers (kept for Create actions' text).
+    boolean otherSection = false;
     java.util.Map<String, StringBuilder> sorted = new java.util.LinkedHashMap<String, StringBuilder>();
     // An Action and Positioning section: only its sentences about the person (what they do, how they are placed, what they hold), not the camera's or the room's.
     boolean personOnly = false;
@@ -494,6 +499,13 @@ public final class AnswerParts {
         flush(sorted, out);
         String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
         subject = avatar && words.contains(" subject ");
+        otherSection = avatar && OTHER_HEADING.matcher(h.group(1)).find();
+        if (otherSection && !keepOthers) {
+          heading = null;
+          headingKind = 0;
+          fieldKind = 0;
+          continue;
+        }
         personOnly = avatar && words.contains(" action ") && (words.contains(" positioning ") || words.contains(" position "));
         // "Overall Composition and Theme": its sentences about the person (she is a fairy, sitting on a teal sofa) for the avatar.
         boolean overview = avatar && kind(h.group(1)) == 0 && !namesRoom(h.group(1)) && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
@@ -506,6 +518,7 @@ public final class AnswerParts {
         fieldKind = headingKind;
         continue;
       }
+      if (otherSection && !keepOthers) continue;
       Matcher f = FIELD.matcher(line);
       if (f.matches()) {
         int k = kind(f.group(1));
@@ -519,6 +532,8 @@ public final class AnswerParts {
           String sentence = s.group().trim();
           String section = sentenceSection(sentence);
           if (section == null || sentence.isEmpty()) continue;
+          // Someone else in the picture (an attendant behind her): not sorted into her sections.
+          if (!keepOthers && THIRD.matcher(sentence).find()) continue;
           StringBuilder b = sorted.get(section);
           if (b == null) sorted.put(section, b = new StringBuilder());
           b.append(b.length() == 0 ? "" : " ").append(sentence);
@@ -601,6 +616,11 @@ public final class AnswerParts {
 
   /** He and she both in a text: two people (the avatar is hers; his sentences left out). */
   static final Pattern HER = Pattern.compile("(?i)\\b(?:she|her|hers|herself)\\b");
+  /** Someone else in the picture: an attendant, a bystander, another woman, a second figure. */
+  static final Pattern THIRD = Pattern.compile("(?i)\\b(?:attendants?|stewardess(?:es)?|bystanders?|passers?-?by|pedestrians?|crowds?|onlookers?|spectators?|waiters?|waitress(?:es)?|guards?|officers?|soldiers?|companions?|audience)\\b"
+      + "|\\b(?:another|a\\s+second|the\\s+second|the\\s+other|other|second|third)\\s+(?:woman|women|girl|man|men|person|people|figure|figures|individual|character)\\b|\\b(?:people|persons|figures)\\s+in\\s+the\\s+background\\b");
+  /** A heading about someone else ("The Attendant", "Second Figure", "The Man", "Other People"). */
+  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b");
   /** A sentence about him ("He is positioned behind her..."). */
   static final Pattern HIS_SENTENCE = Pattern.compile("(?i)^\\W*(?:he|his|him|the\\s+man|the\\s+man's|a\\s+man)\\b");
   static final Pattern OTHER_PERSON = Pattern.compile("(?i)\\b(?:he|his|him|himself|man|man's|male|boy|boyfriend|husband|partner)\\b");
@@ -646,6 +666,7 @@ public final class AnswerParts {
         if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
+        if (!keepOthers && THIRD.matcher(sentence).find()) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);
@@ -653,7 +674,35 @@ public final class AnswerParts {
       if (kept.length() == 0) continue;
       out.append(head).append(kept).append('\n');
     }
-    return TextReady.emptyHeadingsOut(out.toString());
+    return mergeSame(TextReady.emptyHeadingsOut(out.toString()));
+  }
+
+  /** The same heading twice ("**Pose**" from the Subject's sentences and the answer's own Pose): one, its lines together, where it came first. */
+  static String mergeSame(String text) {
+    java.util.LinkedHashMap<String, StringBuilder> sections = new java.util.LinkedHashMap<String, StringBuilder>();
+    java.util.Map<String, String> shown = new java.util.HashMap<String, String>();
+    StringBuilder before = new StringBuilder();
+    String key = null;
+    for (String line : text.split("\n", -1)) {
+      Matcher hm = HEADING.matcher(line);
+      if (hm.matches()) {
+        key = hm.group(1).replaceAll("[:\\s]+$", "").trim().toLowerCase(Locale.ROOT);
+        if (!sections.containsKey(key)) {
+          sections.put(key, new StringBuilder());
+          shown.put(key, line);
+        }
+        continue;
+      }
+      if (line.trim().isEmpty()) continue;
+      (key == null ? before : sections.get(key)).append(line).append('\n');
+    }
+    StringBuilder out = new StringBuilder(before);
+    for (java.util.Map.Entry<String, StringBuilder> e : sections.entrySet()) {
+      if (e.getValue().length() == 0) continue;
+      if (out.length() > 0) out.append('\n');
+      out.append(shown.get(e.getKey())).append('\n').append(e.getValue());
+    }
+    return out.toString().trim();
   }
 
   /** The Subject's sorted sentences as sections ("**Pose**" and its sentences), in the sections' order. */
