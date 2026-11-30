@@ -271,6 +271,13 @@ final class MediaBrowser {
 
     /** The folder the file Choose file handed on last came from ("root\tfolder..." or "download"). */
     static String chosenPlace;
+    /** Choose file's last file: its own address (a picked folder's document, a Download item, or its path), and its folder ({"tree", tree, folder document} or {"dir", path}). */
+    static String chosenFrom;
+    static String[] chosenDir;
+    /** The next Choose file leaves the Recent MB folder as it is (a batch log's Browse: Params that use the Recent MB folder are not changed by it). */
+    static boolean quiet;
+    /** Whether this browser makes the folder it opens the Recent MB folder. */
+    boolean remembers = true;
 
     /** Where this browser is, as a row's place: "download", or its folder and the folders opened under it. */
     String placeHere() {
@@ -301,6 +308,7 @@ final class MediaBrowser {
             b.base = null;
         }
         b.chooser = picked;
+        b.remembers = !quiet;
         b.tab = tab;
         b.other = other;
         last = b;
@@ -820,6 +828,8 @@ final class MediaBrowser {
                 if (this.dialog != null) this.dialog.dismiss();
                 this.app.setNow("Chose " + e.name);
                 chosenPlace = this.placeHere();
+                chosenFrom = this.onDisk(e) ? e.id : this.uri(e).toString();
+                chosenDir = this.tree != null ? new String[] {"tree", this.tree.toString(), here()} : this.onDisk(e) ? new String[] {"dir", new File(e.id).getParent()} : null;
                 picked.picked(e.name, got);
             });
         }, "pulsekit-choose-file").start();
@@ -837,8 +847,12 @@ final class MediaBrowser {
                 if (t[0].equals(this.tab)) return;
                 if (this.dialog != null) this.dialog.dismiss();
                 // Choose file opens on this tab next time.
-                MediaDir.usedTab(t[0]);
-                save(this.app);
+                boolean q = !this.remembers;
+                if (!q) {
+                    MediaDir.usedTab(t[0]);
+                    save(this.app);
+                }
+                quiet = q;
                 chooseTab(this.app, t[0], this.chooser, this.other);
             });
             pill.setTag("media-tab:" + t[0]);
@@ -847,7 +861,9 @@ final class MediaBrowser {
                     MediaDir.removeFavourite(Integer.parseInt(t[0].substring(4)));
                     save(this.app);
                     this.app.setNow(t[1] + " is no longer a favourite");
+                    boolean q = !this.remembers;
                     if (this.dialog != null) this.dialog.dismiss();
+                    quiet = q;
                     chooseTab(this.app, "download", this.chooser, this.other);
                     return true;
                 });
@@ -1771,6 +1787,8 @@ final class MediaBrowser {
             this.rememberScroll();
             this.token++;
             if (last == this) last = null;
+            // (A quiet Choose file over: the next one remembers again.)
+            if (!this.remembers) quiet = false;
         });
         this.dialog.show();
         this.load(here());
@@ -1779,7 +1797,7 @@ final class MediaBrowser {
     /** Opens folder `at` (already on the path) at its first page. */
     void load(String at) {
         // Remembered: this folder, for the next time the Media browser opens on the same one.
-        if (this.root != null) {
+        if (this.root != null && this.remembers) {
             MediaDir.remember(this.root, this.path.subList(1, this.path.size()));
             save(this.app);
         }
@@ -2703,6 +2721,12 @@ final class MediaBrowser {
             withPlaylist = java.util.Arrays.copyOf(withPlaylist, withPlaylist.length + 1);
             withPlaylist[withPlaylist.length - 1] = MediaCollections.ADD;
         }
+        // A picture: Add to Avatars Collection, and Crop & Add to Avatars (its viewer, the frame up).
+        if (e.dbId == 0 && e.kind == MediaDir.PICTURE) {
+            withPlaylist = java.util.Arrays.copyOf(withPlaylist, withPlaylist.length + 2);
+            withPlaylist[withPlaylist.length - 2] = CollectionsScreen.ADD_AVATARS_ITEM;
+            withPlaylist[withPlaylist.length - 1] = CollectionsScreen.CROP_ADD_AVATARS;
+        }
         // A made file carrying its Sogni job id: Sogni job id (and the workflow that made it).
         final String job = e.dbId == 0 ? SogniJobDialog.of(this.app, e.id, e.name) : null;
         if (job != null) {
@@ -2755,6 +2779,13 @@ final class MediaBrowser {
                 else if (MediaDir.FIRST_FRAME_REF.equals(items[which])) this.firstFrameChosen(e);
                 else if (MediaDir.FIRST_FRAME_AS_REF.equals(items[which]))
                     RefImages.firstFrameAsRef(this.app, e.name, this.onDisk(e) ? e.id : null, this.onDisk(e) ? null : this.uri(e), this.dialog, this.returner());
+                else if (CollectionsScreen.ADD_AVATARS_ITEM.equals(items[which])) CollectionsScreen.addToAvatars(this.app, MediaCollections.KIND_FILE, this.playlistAddress(e), e.name, e.size);
+                else if (CollectionsScreen.CROP_ADD_AVATARS.equals(items[which])) {
+                    java.util.List<MediaDir.Entry> one = new java.util.ArrayList<MediaDir.Entry>();
+                    one.add(e);
+                    this.picture(e, one);
+                    if (this.viewerCrop != null) this.viewerCrop.startForAvatars();
+                }
                 else if (MediaCollections.ADD.equals(items[which])) CollectionsScreen.addTo(this.app, MediaCollections.KIND_FILE, this.playlistAddress(e), e.name, e.size);
                 else if (Mp4Media.EXTRACT.equals(items[which])) AudioExtract.run(this.app, e.name, this.onDisk(e) ? e.id : null, this.onDisk(e) ? null : this.uri(e), null);
                 else if (VideoFit.RERENDER.equals(items[which])) VideoRender.ask(this.app, e.name, this.onDisk(e) ? e.id : null, this.onDisk(e) ? null : this.uri(e), null);
@@ -3811,6 +3842,7 @@ final class MediaBrowser {
             }
         });
         crop.setTag("media-full-crop-box");
+        this.viewerCrop = crop;
         frame.addView(crop, new FrameLayout.LayoutParams(-1, -1));
         final Runnable cropOff = crop::stop;
         final Runnable show = () -> {
@@ -3927,6 +3959,9 @@ final class MediaBrowser {
         d.show();
         show.run();
     }
+
+    /** The picture viewer's crop frame (Crop & Add to Avatars puts it up). */
+    CropLayer viewerCrop;
 
     /** The picture viewer's menu shown last (for the tests). */
     static AlertDialog lastPictureMenu;

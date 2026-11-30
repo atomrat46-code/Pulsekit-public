@@ -99,7 +99,9 @@ public class BehaviorTest {
     boolean hiddenIdle = stop != null && stop.getVisibility() == View.GONE;
     JavaRun.Live live = new JavaRun.Live();
     app.pyJav.pkLive = live;
-    stop.setVisibility(View.VISIBLE);
+    // A run starting: Stop shown at once (not on the first tick, which a page built again could lose).
+    app.pyJav.pkTickLive(live, "");
+    org.junit.Assert.assertEquals("Stop shown as the run starts", View.VISIBLE, stop.getVisibility());
     stop.performClick();
     idle();
     org.junit.Assert.assertTrue("Stop hidden when idle: " + hiddenIdle, hiddenIdle);
@@ -9363,7 +9365,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -15647,6 +15649,8 @@ public class BehaviorTest {
     b.dialog.getWindow().getDecorView().findViewWithTag("media-card:shot.png").performLongClick();
     idle();
     java.util.List<String> menu = java.util.Arrays.asList(listItems(MediaBrowser.lastMenu).split(" \\| "));
+    // A picture's menu: Add to Avatars Collection and Crop & Add to Avatars too.
+    org.junit.Assert.assertTrue("avatars items: " + menu, menu.contains(CollectionsScreen.ADD_AVATARS_ITEM) && menu.contains(CollectionsScreen.CROP_ADD_AVATARS));
     org.robolectric.Shadows.shadowOf(MediaBrowser.lastMenu).clickOnItem(menu.indexOf(MediaCollections.ADD));
     idle();
     String pick = listItems(CollectionsScreen.lastAsk);
@@ -16872,6 +16876,343 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Image preview from the batch log: Delete (asked) deletes the picture's file, its name in the log becomes "Img removed". */
+  @Test
+  public void s287_image_preview_delete() throws Exception {
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "delete-files");
+    dir.mkdirs();
+    File pic = new File(dir, "Testi_79.png");
+    java.nio.file.Files.write(pic.toPath(), plainPng(40, 30));
+    BatchLog.Entry be = BatchLog.begin("SogniPadd: delete test", java.util.Arrays.asList("a.txt --> Testi_79.png"), null);
+    be.file("Testi_79.png", pic.getAbsolutePath());
+    be.run(0, BatchLog.DONE, null);
+    Logs.Entry le = Logs.entries(BatchLog.TYPE).get(0);
+    LogsScreen.open(app, le, () -> {});
+    idle();
+    LogsScreen.preview(app, "Testi_79.png", pic.getAbsolutePath());
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    android.widget.Button del = PictureOffer.last.getButton(AlertDialog.BUTTON_NEUTRAL);
+    out.append("button: ").append(del != null ? del.getText() : null).append('\n');
+    del.performClick();
+    idle();
+    out.append("asked: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.deleteAsk).getTitle()).append('\n');
+    LogsScreen.deleteAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String text = Logs.text(Logs.entries(BatchLog.TYPE).get(0));
+    out.append("after: preview open ").append(PictureOffer.last.isShowing()).append(" | file there ").append(pic.isFile()).append(" | log ").append(BatchLog.shown(text).contains("a.txt --> " + LogsScreen.IMG_REMOVED))
+        .append(" | name left ").append(text.contains("Testi_79.png")).append('\n');
+    // A picture whose file is gone: a popup says where it was looked for and what may be wrong.
+    LogsScreen.cannotDialog = null;
+    LogsScreen.preview(app, "Gone_80.png", "/nowhere/Gone_80.png");
+    for (int i = 0; i < 100 && LogsScreen.cannotDialog == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("gone: ").append(LogsScreen.cannotDialog == null ? null : org.robolectric.Shadows.shadowOf(LogsScreen.cannotDialog).getTitle()).append(" | ")
+        .append(LogsScreen.cannotSaid == null ? null : LogsScreen.cannotSaid.contains("is not where the log says") && LogsScreen.cannotSaid.contains("Browse")).append('\n');
+    out.append("pick: ").append(LogsScreen.cannotDialog == null ? null : LogsScreen.cannotDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()).append('\n');
+    if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
+    // A folder picked with Pick folder: searched (its subfolders, copies of the name) in the next previews.
+    File picked = new File(new File(app.getFilesDir(), "picked-for-preview"), "deep");
+    picked.mkdirs();
+    java.nio.file.Files.write(new File(picked, "Gone_80 (1).png").toPath(), plainPng(30, 20));
+    LogsScreen.keepFolder(app, picked.getParentFile().getAbsolutePath());
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Gone_80.png", "content://media/external/downloads/999997");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("picked: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    // Picked with Android's picker: kept for good even when Pulsekit was closed meanwhile (the file asked for is kept in a file).
+    LogsScreen.pickSystemFolder(app, "Gone_80.png", "content://media/external/downloads/999997");
+    android.net.Uri tree = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fsogn");
+    String said = LogsScreen.folderPicked(app, tree, 0);
+    out.append("kept: ").append(LogsScreen.pickedFolders(app).get(0).equals(tree.toString())).append(' ').append(said != null && said.startsWith("Kept ") && said.contains("every preview"))
+        .append(' ').append(new File(app.getFilesDir(), "preview-pick.txt").exists()).append('\n');
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
+    new File(app.getFilesDir(), "preview-folders.txt").delete();
+    // Moved by Move downloaded media files to: found in the Images folder's subfolders by its name.
+    File moveDir = new File(app.getFilesDir(), "move-img");
+    File sub = new File(new File(moveDir, "30112026"), "Testi_301125");
+    sub.mkdirs();
+    java.nio.file.Files.write(new File(sub, "Moved_81.png").toPath(), plainPng(30, 20));
+    String was = DownloadMove.folderOf("picture");
+    DownloadMove.setFolder("picture", moveDir.getAbsolutePath(), "move-img");
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Moved_81.png", "content://media/external/downloads/999999");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("moved: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    // Renamed when moved beside one of its name: "Moved_82 (1).png" found for Moved_82.png.
+    java.nio.file.Files.write(new File(sub, "Moved_82 (1).png").toPath(), plainPng(30, 20));
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Moved_82.png", "content://media/external/downloads/999998");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("copy: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append(' ')
+        .append(ChatFolder.copyOf("Testi_59.png", "Testi_59 (1).png")).append(ChatFolder.copyOf("Testi_59.png", "Testi_59(2)(1).png")).append(ChatFolder.copyOf("Testi_5.png", "Testi_59 (1).png")).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    // The folder it was found in is the log's first place now: found there with the Move folder no longer set.
+    out.append("hint: ").append(LogsScreen.hint == null ? null : LogsScreen.hint[1].equals(sub.getAbsolutePath()));
+    DownloadMove.setFolder("picture", was, was);
+    java.nio.file.Files.write(new File(sub, "Moved_83.png").toPath(), plainPng(30, 20));
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Moved_83.png", "content://media/external/downloads/999996");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append(' ').append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    LogsScreen.hint = null;
+    if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("hint: true true\n") && t.contains("pick: Browse\n") && t.contains("picked: true\n") && t.contains("kept: true true false\n") && t.contains("gone: Cannot find Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** The model's refusals left out always; an answer that was only a refusal is empty (Custom text not counted): skipped, its name marked in the batch log. */
+  @Test
+  public void s288_refusals_out() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("cut: [").append(TextReady.withoutRefusals("I am unable to provide a description of this image.")).append("] [")
+        .append(TextReady.withoutRefusals("I'm sorry, but I can't help with that request.")).append("] [")
+        .append(TextReady.withoutRefusals("A woman stands by a red car. I'm unable to provide more detail.")).append("] [")
+        .append(TextReady.withoutRefusals("The man cannot see the car.")).append("]\n");
+    String[] set = TextReady.setting(app.getFilesDir(), "SogniChat.java").clone();
+    set[TextReady.F_MODE] = TextReady.NO_CUT;
+    set[TextReady.F_CUSTOM] = "cinematic light";
+    set[TextReady.F_CUSTOM_ADD] = TextReady.ON;
+    out.append("empty: ").append(TextReady.emptyAnswer("I'm sorry, I can't describe this image.", set)).append(' ').append(TextReady.emptyAnswer("A woman by a car.", set)).append('\n');
+    java.util.List<String> labels = new java.util.ArrayList<String>();
+    labels.add("Testi_5.png");
+    BatchLog.Entry e = BatchLog.begin("SogniChat: input folder t (1 files)", labels, new java.util.ArrayList<String>());
+    ChatFolder.lastLog = e;
+    ChatFolder.SOURCE_OF.put("Testi_5.txt", "Testi_5.png");
+    ChatFolder.answerEmpty("Testi_5.txt");
+    out.append("log: ").append(e.labels.get(0)).append('\n');
+    ChatFolder.lastLog = null;
+    // A file found somewhere else: the batch log's hidden line says where now (no search next time).
+    File lf = new File(app.getFilesDir(), "relocate-log.txt");
+    java.nio.file.Files.write(lf.toPath(), ("Testi_9.png done\n" + BatchLog.FILE_MARK + "Testi_9.png\tcontent://media/external/downloads/1\n").getBytes("UTF-8"));
+    Logs.Entry le = new Logs.Entry(lf, BatchLog.TYPE, "t", 0);
+    LogsScreen.openEntry = le;
+    LogsScreen.media = new java.util.ArrayList<String[]>();
+    LogsScreen.media.add(new String[] {"Testi_9.png", "content://media/external/downloads/1"});
+    LogsScreen.relocate(le, "Testi_9.png", "/storage/emulated/0/.bck/img/Testi_9.png");
+    out.append("relocated: ").append(BatchLog.files(new String(java.nio.file.Files.readAllBytes(lf.toPath()), "UTF-8")).get("Testi_9.png")).append(" | ").append(LogsScreen.media.get(0)[1]).append('\n');
+    LogsScreen.openEntry = null;
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("cut: [] [] [A woman stands by a red car.] [The man cannot see the car.]\n") && t.contains("empty: true false\n")
+        && t.contains("relocated: /storage/emulated/0/.bck/img/Testi_9.png | /storage/emulated/0/.bck/img/Testi_9.png\n") && t.contains("log: Testi_5.png" + BatchLog.ARROW + "Testi_5.txt" + ChatFolder.EMPTY_MARK + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** The batch log's Browse: the Media browser (Choose file) without changing the Recent MB folder; the file tapped is where the log says it is. */
+  @Test
+  public void s289_browse_with_media_browser() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    MediaDir.remember("content://com.android.externalstorage.documents/tree/primary%3AInput", new java.util.ArrayList<String>());
+    MediaBrowser.save(app);
+    LogsScreen.pickFolder(app, "Gone_1.png", "content://media/external/downloads/1");
+    idle();
+    out.append("browser: ").append(MediaBrowser.last != null && MediaBrowser.last.chooser != null).append(' ').append(MediaBrowser.last != null && !MediaBrowser.last.remembers).append('\n');
+    if (MediaBrowser.last != null && MediaBrowser.last.dialog != null) MediaBrowser.last.dialog.dismiss();
+    idle();
+    out.append("recent kept: ").append(MediaDir.lastRoot.endsWith("primary%3AInput") ? "true" : MediaDir.lastRoot).append(" quiet after: ").append(MediaBrowser.quiet).append('\n');
+    // The file tapped: the log's line says where it is now.
+    File dir = new File(app.getFilesDir(), "browsed");
+    dir.mkdirs();
+    File pic = new File(dir, "Gone_1 (1).png");
+    java.nio.file.Files.write(pic.toPath(), plainPng(20, 20));
+    File lf = new File(app.getFilesDir(), "browse-log.txt");
+    java.nio.file.Files.write(lf.toPath(), ("Gone_1.png\n" + BatchLog.FILE_MARK + "Gone_1.png\tcontent://media/external/downloads/1\n").getBytes("UTF-8"));
+    Logs.Entry le = new Logs.Entry(lf, BatchLog.TYPE, "t", 0);
+    PictureOffer.last = null;
+    String said = LogsScreen.browsed(app, le, "Gone_1.png", "content://media/external/downloads/1", "Gone_1 (1).png", pic.getAbsolutePath(), new String[] {"dir", dir.getAbsolutePath()});
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("tapped: ").append(said.contains("the log keeps it")).append(' ').append(pic.getAbsolutePath().equals(BatchLog.files(new String(java.nio.file.Files.readAllBytes(lf.toPath()), "UTF-8")).get("Gone_1.png")))
+        .append(' ').append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    LogsScreen.hint = null;
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("browser: true true\nrecent kept: true quiet after: false\ntapped: true true true\n")) throw new AssertionError(t);
+  }
+
+  /** Image and Text preview's Go to: a number typed opens that file of the batch log (SogniPadd's Output name prefix for pictures, SogniChat's for texts). */
+  @Test
+  public void s290_go_to() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavParams.store(app, "SogniPadd.java" + ProgramParams.OUTPUT_KEY, "Testi_%n%");
+    PyJavParams.store(app, "SogniChat.java" + ProgramParams.OUTPUT_KEY, "answer_%g%.txt");
+    out.append("prefix: ").append(LogsScreen.goPrefix(app, false)).append(" | ").append(LogsScreen.goPrefix(app, true)).append('\n');
+    java.util.List<String> names = java.util.Arrays.asList("Testi_7.png", "Testi_76.png", "Testi_76_Avatar_img3.png", "Testi_76.txt", "Testi_76_Avatar3.txt", "answer_12.txt", "photo76.jpg");
+    out.append("find: ").append(LogsScreen.goFind(names, "76", "Testi_", false)).append(' ').append(LogsScreen.goFind(names, "76", "answer_", true)).append(' ')
+        .append(LogsScreen.goFind(names, "12", "answer_", true)).append(' ').append(LogsScreen.goFind(names, "Testi_7", "Testi_", false)).append(' ').append(LogsScreen.goFind(names, "99", "Testi_", false)).append('\n');
+    // OK in the popup: the picture opens in its preview.
+    File dir = new File(app.getFilesDir(), "goto");
+    dir.mkdirs();
+    File pic = new File(dir, "Testi_76.png");
+    java.nio.file.Files.write(pic.toPath(), plainPng(20, 20));
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    files.put("Testi_7.png", "/nowhere/Testi_7.png");
+    files.put("Testi_76.png", pic.getAbsolutePath());
+    LogsScreen.openFiles = files;
+    LogsScreen.entryFiles = files;
+    LogsScreen.media = LogsScreen.mediaOf(files);
+    LogsScreen.inputs = new java.util.HashSet<String>();
+    PictureOffer.last = null;
+    LogsScreen.goTo(app, false, "76", "Testi_", null);
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("opened: ").append(LogsScreen.goSaid).append(' ').append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    LogsScreen.goTo(app, false, "5", "Testi_", null);
+    out.append("missing: ").append(LogsScreen.goSaid).append('\n');
+    // Text preview's arrows: the log's texts before and after.
+    java.util.Map<String, String> texts = new java.util.LinkedHashMap<String, String>();
+    texts.put("Testi_1.txt", "a");
+    texts.put("Testi_1.png", "b");
+    texts.put("Testi_2.txt", "c");
+    texts.put("Testi_3.txt", "d");
+    LogsScreen.openFiles = texts;
+    out.append("around: ").append(java.util.Arrays.toString(LogsScreen.textsAround("Testi_2.txt"))).append(' ').append(java.util.Arrays.toString(LogsScreen.textsAround("Testi_1.txt"))).append('\n');
+    // Stop run asks first.
+    PictureOffer.askStop(app);
+    idle();
+    out.append("stop: ").append(org.robolectric.Shadows.shadowOf(PictureOffer.stopAsk).getTitle()).append(' ').append(PictureOffer.stopAsk.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()).append('\n');
+    PictureOffer.stopAsk.dismiss();
+    LogsScreen.openFiles = null;
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("prefix: Testi_ | answer_\nfind: Testi_76.png Testi_76.txt answer_12.txt Testi_7.png null\nopened: Go to Testi_76.png true\nmissing: No Testi_5 in this batch log\naround: [Testi_1.txt, Testi_3.txt] [null, Testi_2.txt]\nstop: Stop the run? Stop\n")) throw new AssertionError(t);
+  }
+
+  /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
+  @Test
+  public void s286_crop_add_to_avatars() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("face9.png", plainPng(60, 40)));
+    PictureOffer.offer(app, new JavaRun.Result("", one, 0));
+    idle();
+    PictureOffer.last.getWindow().getDecorView().findViewWithTag("picture-offer:face9.png").performLongClick();
+    idle();
+    java.util.List<String> menu = java.util.Arrays.asList(listItems(PictureOffer.menu).split(" \\| "));
+    out.append("menu: ").append(menu.contains(CollectionsScreen.ADD_AVATARS_ITEM)).append(' ').append(menu.contains(CollectionsScreen.CROP_ADD_AVATARS)).append('\n');
+    CropLayer.last = null;
+    org.robolectric.Shadows.shadowOf(PictureOffer.menu).clickOnItem(menu.indexOf(CollectionsScreen.CROP_ADD_AVATARS));
+    for (int i = 0; i < 30 && CropLayer.last == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    CropLayer layer = CropLayer.last;
+    out.append("crop: ").append(layer != null && layer.avatars).append(" | said ").append(CropLayer.lastSaid).append('\n');
+    // The crop's long press: Resize first?
+    CollectionsScreen.lastAsk = null;
+    layer.menu();
+    for (int i = 0; i < 100 && (CollectionsScreen.lastAsk == null || !CollectionsScreen.lastAsk.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("asked: ").append(org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).getTitle()).append(" | ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    AlertDialog resizeAsk = CollectionsScreen.lastAsk;
+    org.robolectric.Shadows.shadowOf(resizeAsk).clickOnItem(0);
+    for (int i = 0; i < 100 && CollectionsScreen.lastAsk == resizeAsk; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("no resize: ").append(org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).getTitle()).append('\n');
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    out.append("added: ").append(CollectionsScreen.lastSaid).append('\n');
+    // Resize first: ImageUpscaler run at once (no Params window) with the crop as its input.
+    CollectionsScreen.upscaleSilently(app, "face9-crop.png", plainPng(20, 20));
+    idle();
+    out.append("silent: ").append(app.pyName).append(' ').append(String.valueOf(app.pyJav.pkLastArgv).contains("face9-crop.png")).append(' ').append(PyJavParams.shown == null || !PyJavParams.shown.isShowing()).append('\n');
+    // Its picture on to Avatars once its run is over.
+    CollectionsScreen.afterUpscale = "face9-crop.png";
+    java.util.List<JavaRun.FileOut> up = new java.util.ArrayList<JavaRun.FileOut>();
+    up.add(new JavaRun.FileOut("face9-crop-x2.png", plainPng(20, 20)));
+    CollectionsScreen.upscaled(app, "ImageUpscaler.java", new JavaRun.Result("Succeeded", up, 0));
+    idle();
+    out.append("after upscale: ").append(org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).getTitle()).append(" | waiting ").append(CollectionsScreen.afterUpscale).append('\n');
+    CollectionsScreen.lastAsk.dismiss();
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("menu: true true\n") && t.contains("crop: true | said " + CollectionsScreen.CROP_AVATARS_HINT + "\n")
+        && t.contains("asked: " + CollectionsScreen.RESIZE_ASK + " | " + CollectionsScreen.NO_RESIZE + " | " + CollectionsScreen.RESIZE + "\n")
+        && t.matches("(?s).*no resize: Add \\S+\\.png to Avatars\n.*") && t.matches("(?s).*added: \\S+\\.png added to Avatars\n.*")
+        && t.contains("after upscale: Add face9-crop-x2.png to Avatars | waiting null\n") && t.contains("silent: ImageUpscaler.java true true\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** Avatar editor's Cut into model: a section picked from the list goes into Model › <section> as a text file. */
+  @Test
+  public void s285_cut_into_model() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    String avatar = "**Hair**\nShe has long red hair.\n\n**Clothing**\n* **Top:** A green dress.\n";
+    out.append("sections: ");
+    for (String[] sec : AnswerParts.sections(avatar)) out.append(sec[0]).append('=').append(sec[1].replace('\n', '|')).append(" ; ");
+    out.append('\n');
+    // The button in the Avatar editor; the dialog's list; OK on Clothing.
+    LogsScreen.partEditor(app, "photo5.txt", avatar, true);
+    idle();
+    View cut = LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("text-preview:cut-model");
+    out.append("button: ").append(cut != null).append('\n');
+    cut.performClick();
+    idle();
+    android.widget.Spinner pick = (android.widget.Spinner) LogsScreen.cutDialog.getWindow().getDecorView().findViewWithTag("cut-model-section");
+    out.append("list: ").append(pick.getAdapter().getCount()).append(' ').append(pick.getAdapter().getItem(0)).append(' ').append(pick.getAdapter().getItem(1)).append('\n');
+    pick.setSelection(1);
+    LogsScreen.cutDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("said: ").append(LogsScreen.cutSaid).append('\n');
+    // Again with Hair: the same Model collection, another subcollection; Clothing again: the same one.
+    out.append("hair: ").append(LogsScreen.cutSection(app, "photo5-avatar.txt", "Hair", "She has long red hair.")).append('\n');
+    out.append("again: ").append(LogsScreen.cutSection(app, "photo6-avatar.txt", "Clothing", "A blue coat.")).append('\n');
+    MediaCollections.Collection model = MediaCollections.named(AnswerParts.MODEL);
+    StringBuilder kids = new StringBuilder();
+    for (MediaCollections.Container k : model.top.kids) kids.append(k.name).append(':').append(k.entries.size()).append(' ');
+    File kept = new File(new File(new File(app.getFilesDir(), "model"), "Clothing"), "photo5 - Clothing.txt");
+    out.append("model: ").append(kids.toString().trim()).append(" | file ").append(kept.isFile() ? new String(java.nio.file.Files.readAllBytes(kept.toPath()), "UTF-8") : "none").append('\n');
+    LogsScreen.textPreview.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("sections: Hair=She has long red hair. ; Clothing=* **Top:** A green dress. ; \n") && t.contains("button: true\n") && t.contains("list: 2 Hair Clothing\n")
+        && t.contains("said: photo5 - Clothing.txt added to Model \u203a Clothing\n") && t.contains("hair: photo5 - Hair.txt added to Model \u203a Hair\n")
+        && t.contains("again: photo6 - Clothing.txt added to Model \u203a Clothing\n") && t.contains("model: Clothing:2 Hair:1 | file * **Top:** A green dress.\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Persona (Sogni_RTV): an Avatars subcollection's pictures as references after the run's own, its avatar text before the prompt. */
   @Test
   public void s284_persona() throws Exception {
@@ -17338,7 +17679,11 @@ public class BehaviorTest {
     String label = stop == null ? "none" : String.valueOf(stop.getText());
     if (stop != null) stop.performClick();
     idle();
-    out.append("picture ready in a batch: ").append(label).append(" | stopping ").append(q.stopping).append('\n');
+    // Asked first: not stopped until Stop is tapped in the question.
+    boolean before = q.stopping;
+    if (PictureOffer.stopAsk != null && PictureOffer.stopAsk.isShowing()) PictureOffer.stopAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("picture ready in a batch: ").append(label).append(" | stopping ").append(!before && q.stopping).append('\n');
     BatchQueue.stop();
     PictureOffer.offer(app, new JavaRun.Result("Succeeded: pic.png", files, 0));
     idle();

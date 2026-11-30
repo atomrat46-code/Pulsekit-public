@@ -1257,12 +1257,15 @@ final class PyJav {
     /** Every second while the run goes: "Running… 2:05 · Status: processing", while the text below Run is still that line. */
     void pkTickLive(final pulsekit.JavaRun.Live live, final String head) {
         // One tick a run (shown again after another program: the one going on carries on).
-        if (this.pkPyLog == null || this.pkTicking == live) return;
+        if (this.pkTicking == live) return;
         this.pkTicking = live;
-        this.pkPyLog.postDelayed(new Runnable() {
+        // Stop at once (not after the first tick), on the app's handler (not the log view's: a page built again
+        // while the run starts, SogniPadd's with its Chain and Input rows, took the tick with it, and Stop never showed).
+        if (this.pkStopBtn != null && !live.done && !live.aborted()) this.pkStopBtn.setVisibility(0);
+        app.handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (pkLive != live || pkPyLog == null || live.done || live.aborted()) {
+                if (pkLive != live || live.done || live.aborted()) {
                     if (pkTicking == live) pkTicking = null;
                     if (pkStopBtn != null && (pkLive == live || pkLive == null)) pkStopBtn.setVisibility(8);
                     return;
@@ -1284,7 +1287,7 @@ final class PyJav {
                         })
                         .setNegativeButton("Keep waiting", (d, w) -> live.askedAt = System.currentTimeMillis()).show();
                 }
-                if (pkLiveShown != null && pkLiveShown.equals(pkPyLog.getText().toString())) {
+                if (pkPyLog != null && pkLiveShown != null && pkLiveShown.equals(pkPyLog.getText().toString())) {
                     String line = head + pulsekit.JavaRun.runningLog(live, System.currentTimeMillis());
                     pkPyLog.setText(line);
                     pkLiveShown = line;
@@ -1299,7 +1302,7 @@ final class PyJav {
                     pkPyHint.setText(top);
                     pkHintShown = top;
                 }
-                pkPyLog.postDelayed(this, 1000);
+                app.handler.postDelayed(this, 1000);
             }
         }, 1000);
     }
@@ -2154,8 +2157,11 @@ final class PyJav {
         this.pkOffer("the sound", ok && !testing && !inBatch, () -> AudioOffer.offer(app, pulsekit.PyJavHints.madeAudio(madeLog), made));
         // VideoFrames --upscale: the first frame goes on to ImageUpscaler (its Params open) instead of being shown.
         final boolean upscaling = ok && "VideoFrames.java".equals(program) && argv != null && argv.contains("--upscale") && this.pkFrameToUpscaler(made);
+        // Crop & Add to Avatars, Resize first: ImageUpscaler's picture on to Avatars (its Picture ready not shown: it ran silently).
+        final boolean toAvatars = ok && CollectionsScreen.afterUpscale != null && "ImageUpscaler.java".equals(program);
+        if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
-        this.pkOffer("the pictures", ok && !upscaling && !inBatch, () -> PictureOffer.offer(app, made));
+        this.pkOffer("the pictures", ok && !upscaling && !inBatch && !toAvatars, () -> PictureOffer.offer(app, made));
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
         this.pkOffer("the video", ok && !inBatch, () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)

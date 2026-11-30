@@ -3364,13 +3364,10 @@ final class PyJav {
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
-            if (TextReady.result(TextReady.text(f.bytes), set).trim().isEmpty()) {
+            if (TextReady.result(TextReady.text(f.bytes), set).trim().isEmpty() || TextReady.emptyAnswer(TextReady.text(f.bytes), set)) {
                 empty++;
-                if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (not saved, sent or rendered)");
-                BatchLog.Entry e = ChatFolder.lastLog;
-                String source = ChatFolder.SOURCE_OF.get(f.name);
-                int at = e == null || source == null ? -1 : e.indexOf(source);
-                if (at >= 0) e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
+                if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
+                ChatFolder.answerEmpty(f.name);
                 continue;
             }
             if (preset != null) {
@@ -5138,6 +5135,25 @@ final class PyJav {
                 javax.swing.JCheckBox check = new javax.swing.JCheckBox("On", DrumMidiArgs.on(values[i]));
                 check.setName("params-check:" + p.token);
                 checks[i] = check;
+                if (p.more != null) {
+                    // The checkbox and its Word list button (a popup with the list, Close).
+                    JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+                    row.add(check);
+                    JButton more = new JButton(TextReady.WORD_LIST);
+                    more.setName("params-more:" + p.token);
+                    final String title = p.moreTitle, text = p.more;
+                    more.addActionListener(ev -> {
+                        javax.swing.JTextArea area = new javax.swing.JTextArea(text, 18, 48);
+                        area.setLineWrap(true);
+                        area.setWrapStyleWord(true);
+                        area.setEditable(false);
+                        area.setCaretPosition(0);
+                        JOptionPane.showOptionDialog(more, new javax.swing.JScrollPane(area), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, new Object[] {"Close"}, "Close");
+                    });
+                    row.add(more);
+                    form.add(row);
+                    continue;
+                }
                 form.add(check);
                 continue;
             }

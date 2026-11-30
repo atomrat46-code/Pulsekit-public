@@ -92,16 +92,34 @@ final class CropLayer extends View {
     }
 
     /** Crop image: the frame over the picture. */
+    /** Crop & Add to Avatars: the crop's long press asks Resize first? and the crop goes to the Avatars collection. */
+    boolean avatars;
+
     void start() {
         if (this.image.getDrawable() == null) return;
         this.box = new CropBox();
         last = this;
         this.setVisibility(View.VISIBLE);
         this.invalidate();
-        say(CropBox.HINT);
+        say(this.avatars ? CollectionsScreen.CROP_AVATARS_HINT : CropBox.HINT);
+    }
+
+    /** Crop & Add to Avatars: the frame put up (once the picture is drawn: a viewer just opened decodes it first). */
+    void startForAvatars() {
+        this.avatars = true;
+        final int[] tries = {0};
+        Runnable go = new Runnable() {
+            @Override
+            public void run() {
+                if (image.getDrawable() != null && image.getWidth() > 0) start();
+                else if (tries[0]++ < 50) postDelayed(this, 100);
+            }
+        };
+        go.run();
     }
 
     void stop() {
+        this.avatars = false;
         this.box = null;
         this.dragging = false;
         this.setVisibility(View.GONE);
@@ -183,6 +201,12 @@ final class CropLayer extends View {
 
     /** The crop's long press: (a Params row's) Use the crop in this row, Save as…, (Picture ready's) Process as a reference, Upscale, Cancel crop. */
     void menu() {
+        // Crop & Add to Avatars: the crop on to the Avatars collection (asked about resizing first).
+        if (this.avatars) {
+            final String named = CropBox.name(this.name);
+            this.made(png -> CollectionsScreen.cropToAvatars((MainActivity) this.activity, named, png, bytes -> this.actions.upscale(named, bytes)));
+            return;
+        }
         final boolean processes = this.actions instanceof Processes;
         final String[] items = this.actions instanceof Fills ? new String[] {CropBox.USE_IN_ROW, CropBox.SAVE, CropBox.UPSCALE, CropBox.CANCEL}
             : processes ? new String[] {CropBox.SAVE, CropBox.PROCESS, CropBox.UPSCALE, CropBox.CANCEL} : new String[] {CropBox.SAVE, CropBox.UPSCALE, CropBox.CANCEL};

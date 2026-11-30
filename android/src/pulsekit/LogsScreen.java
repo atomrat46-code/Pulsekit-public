@@ -233,34 +233,276 @@ final class LogsScreen {
         new Thread(() -> {
             byte[] data = null;
             String why = null;
-            // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path.
-            for (int k = 0; k < 5 && data == null; k++) {
+            // What each try found (said when none opens it).
+            final java.util.List<String> tried = new java.util.ArrayList<String>();
+            // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path,
+            // Download's newest file of that name, then the phone's pictures and videos of that name (moved out of Download).
+            // The folder this log's last file was found in, first (its other places only when it is not there).
+            final Logs.Entry log = openEntry;
+            near.set(log == null ? 0L : log.when);
+            // Where it was opened from when not its own address (said: it may be another file of that name).
+            String from = null;
+            String addr = null;
+            // An input picture is where the run read it: its own addresses only, no search.
+            final boolean input = inputs.contains(name);
+            for (int k = 0; k < TRIES.length && data == null; k++) {
+                if (input && k >= 4) break;
+                foundAddr.remove();
+                // After its own addresses: the folder this log's last file of the same kind was found in (its other places only when it is not there).
+                String[] h = hint;
+                if (k == 2 && !input && h != null && hintFor == log && hintKind == MediaDir.kind(name)) {
+                    try {
+                        java.io.InputStream in = openHinted(app, name, h);
+                        if (in != null) {
+                            data = readAll(in);
+                            addr = foundAddr.get();
+                            from = "the folder its log's last file was found in";
+                            break;
+                        }
+                    } catch (Exception ex) {
+                        // (Not there now: the other places.)
+                    }
+                }
+                found.remove();
+                // A text (an answer, its avatar and background) is where Output folder and Output name put it (Move does not move
+                // texts): its own address, the kept one and its path only, not looked for by its name (another batch's file).
+                boolean media = MediaDir.kind(name) == MediaDir.PICTURE || MediaDir.kind(name) == MediaDir.VIDEO || MediaDir.kind(name) == MediaDir.SOUND;
+                if (!media && k >= 4 && k < 10) continue;
                 try {
                     java.io.InputStream in = open(app, name, where, k);
-                    if (in == null) continue;
-                    try {
-                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                        byte[] buf = new byte[65536];
-                        int n;
-                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-                        data = bos.toByteArray();
-                    } finally {
-                        in.close();
+                    if (in == null) {
+                        tried.add(TRIES[k] + ": not there");
+                        continue;
+                    }
+                    data = readAll(in);
+                    if (k > 0) addr = foundAddr.get();
+                    if (k >= 4) from = TRIES[k].toLowerCase(java.util.Locale.ROOT);
+                    // Found by a folder search: that folder first for the log's next files of its kind.
+                    String[] at = found.get();
+                    if (at != null) {
+                        hint = at;
+                        hintFor = log;
+                        hintKind = MediaDir.kind(name);
                     }
                 } catch (Exception ex) {
                     if (why == null) why = ex.getMessage();
+                    tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : ex instanceof java.io.FileNotFoundException ? "not found (" + ex.getMessage() + ")" : ex.toString()));
                 }
             }
             final byte[] got = data;
             final String failed = why;
+            final String foundBy = from;
+            // Found somewhere else than its own address: the batch log's line for it says where now (opened there at once next time).
+            if (data != null && addr != null && !addr.equals(where) && log != null) relocate(log, name, addr);
+            final String now = addr != null ? addr : where;
             app.runOnUiThread(() -> {
+                if (got != null && name.equals(previewed)) previewedAt = now;
                 if (got == null) {
                     app.setNow("Could not open " + name + " (" + (failed == null ? "it is gone from " + where : failed) + ")");
+                    cannotOpen(app, name, where, tried);
                     return;
                 }
                 show(app, name, got);
+                if (foundBy != null) app.setNow("Its own address is gone: " + name + " opened from " + foundBy + " (by its name: if it does not match, it is another file of that name)");
             });
         }, "pulsekit-log-preview").start();
+    }
+
+    /**
+     * The folder the batch log's last file was found in by a folder search (Pick folder, the Move folders,
+     * Download's subfolders): the next file of that log (Next, Previous) looked for there first, the other places
+     * only when it is not there. {"tree", the picked folder, the folder's document} or {"dir", its path}.
+     */
+    static volatile String[] hint;
+    /** The log the hint is for, and the kind of file found there (a picture's folder not searched for a text). */
+    static volatile Object hintFor;
+    static volatile int hintKind;
+    /** Where this thread's search found its file (the hint after it opens). */
+    static final ThreadLocal<String[]> found = new ThreadLocal<String[]>();
+
+    /** Where this thread's lookup opened its file (an address or a path): the batch log's line for it updated, no search next time. */
+    static final ThreadLocal<String> foundAddr = new ThreadLocal<String>();
+
+    static java.io.InputStream in(MainActivity app, android.net.Uri u) throws Exception {
+        java.io.InputStream s = app.getContentResolver().openInputStream(u);
+        if (s != null) foundAddr.set(u.toString());
+        return s;
+    }
+
+    static java.io.InputStream in(java.io.File f) throws Exception {
+        java.io.InputStream s = new java.io.FileInputStream(f);
+        foundAddr.set(f.getAbsolutePath());
+        return s;
+    }
+
+    static java.io.InputStream fromTree(MainActivity app, android.net.Uri tree, String doc) throws Exception {
+        int slash = doc.lastIndexOf('/');
+        found.set(new String[] {"tree", tree.toString(), slash > 0 ? doc.substring(0, slash) : android.provider.DocumentsContract.getTreeDocumentId(tree)});
+        return in(app, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, doc));
+    }
+
+    static java.io.InputStream fromFile(java.io.File f) throws Exception {
+        found.set(new String[] {"dir", f.getParent()});
+        return in(f);
+    }
+
+    /** The file (or a copy of its name) in the hint's folder only (not its subfolders: fast), or null. */
+    static java.io.InputStream openHinted(MainActivity app, String name, String[] h) throws Exception {
+        for (int pass = 0; pass < 2; pass++) {
+            java.util.function.Predicate<String> takes = named(name, pass == 1);
+            if ("tree".equals(h[0])) {
+                android.net.Uri tree = android.net.Uri.parse(h[1]);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                MidiFolder.listKids(app, takes, tree, h[2], "", false, kids, 0);
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
+            } else {
+                java.io.File[] all = new java.io.File(h[1]).listFiles();
+                java.io.File best = null;
+                if (all != null) for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || closer(f.lastModified(), best.lastModified()))) best = f;
+                if (best != null) return fromFile(best);
+            }
+        }
+        return null;
+    }
+
+    static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        try {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            return bos.toByteArray();
+        } finally {
+            in.close();
+        }
+    }
+
+    /** The batch log `e`'s file `name` is at `addr` now: its hidden line rewritten, and the open log's lists (Next, Previous) too. */
+    static void relocate(Logs.Entry e, String name, String addr) {
+        synchronized (LogsScreen.class) {
+            try {
+                String text = new String(java.nio.file.Files.readAllBytes(e.file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                String mark = BatchLog.FILE_MARK + name + "\t";
+                StringBuilder out = new StringBuilder();
+                boolean changed = false;
+                for (String line : text.split("\n", -1)) {
+                    if (line.startsWith(mark)) {
+                        line = mark + addr;
+                        changed = true;
+                    }
+                    out.append(line).append('\n');
+                }
+                String t = out.substring(0, out.length() - 1);
+                if (changed) java.nio.file.Files.write(e.file.toPath(), t.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception ignored) {
+                // (searched again next time)
+            }
+            if (e == openEntry) {
+                if (openFiles != null) openFiles.put(name, addr);
+                if (entryFiles != null && entryFiles != openFiles) try {
+                    entryFiles.put(name, addr);
+                } catch (Exception ignored) {
+                    // (a fixed map)
+                }
+                for (String[] m : media) if (m[0].equals(name)) m[1] = addr;
+            }
+        }
+    }
+
+    /** The open batch log's files (name -> where): its names' taps read it, so an address found is used at once. */
+    static java.util.Map<String, String> openFiles;
+
+    /** The open batch log's texts before and after `name` ({previous, next}; null at the ends), or null when it has no other text. */
+    static String[] textsAround(String name) {
+        java.util.Map<String, String> files = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+        if (files == null || name == null) return null;
+        java.util.List<String> texts = new java.util.ArrayList<String>();
+        for (String n : files.keySet()) if (n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) texts.add(n);
+        int at = texts.indexOf(name);
+        if (at < 0 || texts.size() < 2) return null;
+        return new String[] {at > 0 ? texts.get(at - 1) : null, at + 1 < texts.size() ? texts.get(at + 1) : null};
+    }
+
+    /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
+    static final String GO_TO = "Go to";
+    static AlertDialog goAsk;
+
+    /**
+     * The prefix of a program's Output name ("Testi_%n%": "Testi_"): what a number typed in Go to is put after.
+     * Pictures: SogniPadd's; texts: SogniChat's.
+     */
+    static String goPrefix(MainActivity app, boolean text) {
+        String out = PyJavParams.load(app, (text ? "SogniChat.java" : "SogniPadd.java") + ProgramParams.OUTPUT_KEY);
+        if (out == null) return "";
+        out = out.trim();
+        int pc = out.indexOf('%');
+        String pre = pc >= 0 ? out.substring(0, pc) : out.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+        return pre.contains("/") ? pre.substring(pre.lastIndexOf('/') + 1) : pre;
+    }
+
+    /**
+     * The open log's file `typed` names (`text`: a text, else a picture or video): "76" is prefix + 76 ("Testi_76.png"), else
+     * a name of its own ("Testi_76"); a name whose last number is 76 when no name fits better. Null when there is none.
+     */
+    static String goFind(java.util.Collection<String> names, String typed, String prefix, boolean text) {
+        String want = typed == null ? "" : typed.trim();
+        if (want.isEmpty()) return null;
+        boolean number = want.matches("\\d+");
+        String exact = number ? prefix + want : want.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+        String startsPrefix = null, anyNumber = null;
+        boolean startsPart = false;
+        for (String n : names) {
+            int k = MediaDir.kind(n);
+            boolean isText = n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
+            if (text ? !isText : k != MediaDir.PICTURE && k != MediaDir.VIDEO) continue;
+            int dot = n.lastIndexOf('.');
+            String stem = dot > 0 ? n.substring(0, dot) : n;
+            if (stem.equalsIgnoreCase(exact)) return n;
+            if (!number) continue;
+            int[] num = numberIn(n);
+            if (num == null || !stem.substring(num[0], num[1]).replaceFirst("^0+(?=\\d)", "").equals(want.replaceFirst("^0+(?=\\d)", ""))) continue;
+            // (Not an avatar's or a background's file when a plain one is there.)
+            boolean part = n.matches("(?i).*_(Avatar|Background)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
+            if (!prefix.isEmpty() && stem.startsWith(prefix)) {
+                if (startsPrefix == null || !part && startsPart) {
+                    startsPrefix = n;
+                    startsPart = part;
+                }
+            } else if (anyNumber == null && !part) anyNumber = n;
+        }
+        return startsPrefix != null ? startsPrefix : anyNumber;
+    }
+
+    /** Go to's question: a number (or a name); OK opens that file of the batch log in its preview (`close`: the preview open now). */
+    static void askGoTo(final MainActivity app, final boolean text, final android.app.Dialog close) {
+        final String prefix = goPrefix(app, text);
+        final android.widget.EditText field = new android.widget.EditText(app);
+        field.setSingleLine(true);
+        field.setHint("e.g. 76 (" + (prefix.isEmpty() ? "" : prefix) + "76)");
+        field.setTag("go-to:field");
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(20), app.dp(8), app.dp(20), 0);
+        box.addView(field);
+        goAsk = new AlertDialog.Builder(app).setTitle(GO_TO).setView(box).setNegativeButton("Cancel", null)
+            .setPositiveButton("OK", (d, w) -> goTo(app, text, field.getText().toString(), prefix, close)).show();
+    }
+
+    /** What Go to found and opened (the tests), or why not. */
+    static String goSaid;
+
+    static void goTo(MainActivity app, boolean text, String typed, String prefix, android.app.Dialog close) {
+        java.util.Map<String, String> files = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+        String name = files == null ? null : goFind(files.keySet(), typed, prefix, text);
+        if (name == null) {
+            goSaid = "No " + (typed.trim().matches("\\d+") ? prefix + typed.trim() : typed.trim()) + " in this batch log";
+            app.setNow(goSaid);
+            return;
+        }
+        goSaid = "Go to " + name;
+        if (close != null) close.dismiss();
+        if (media == null || media.isEmpty()) media = mediaOf(files);
+        if (entryFiles == null || entryFiles.isEmpty()) entryFiles = files;
+        preview(app, name, files.get(name));
     }
 
     /** The Text preview shown last. */
@@ -303,29 +545,321 @@ final class LogsScreen {
     }
 
     /** The `k`th place to read a logged file from (null when that one does not apply). */
+    /** The places a preview looks for its file, in turn (named in the popup when none opens it). */
+    static final String[] TRIES = {"Its address", "The address this run kept for it", "Download, by its place", "Its path", "Download, by its name", "The phone's pictures and videos, by its name",
+        "File > Downloads (where Move put it)", "The Move folders (Downloads' Images, Videos, Music) and their subfolders, by its name",
+        "Download and its subfolders (a program's destination subfolder), by its name",
+        "Copies of its name (\"Testi_59 (1).png\": renamed when moved beside one of the same name), in all those places",
+        "The folders you picked for previews (Pick folder) and their subfolders, by its name or a copy's"};
+    /** The popup's button: Android's folder picker, the file looked for in the folder picked (kept for the next previews too). */
+    static final String PICK_FOLDER = "Browse";
+
+    /** Pick folder's request (MainActivity.onActivityResult hands the folder to folderPicked). */
+    static final int PICK_PREVIEW_FOLDER = 163;
+
+    /**
+     * Browse for a file a preview could not find: Pulsekit's Media browser (Choose file; the Recent MB folder left as it is,
+     * so Params that use it are not changed). The file tapped there (it, or a copy of its name) is where the log says it is
+     * from now on; another file tapped: its folder is searched for it, and kept for the next previews.
+     */
+    static void pickFolder(final MainActivity app, final String name, final String where) {
+        final Logs.Entry log = openEntry;
+        app.setNow("Open the folder " + name + " is in and tap it");
+        MediaBrowser.quiet = true;
+        // Other…: a folder the Media browser has no tab for, picked with the system's picker (kept for the next previews).
+        MediaBrowser.choose(app, (tapped, copy) -> browsed(app, log, name, where, tapped, MediaBrowser.chosenFrom, MediaBrowser.chosenDir), () -> pickSystemFolder(app, name, where));
+    }
+
+    /** Other…: the system's folder picker (its folder searched for the file, and kept). */
+    static void pickSystemFolder(MainActivity app, String name, String where) {
+        MediaBrowser.quiet = false;
+        try {
+            java.nio.file.Files.write(new java.io.File(app.getFilesDir(), "preview-pick.txt").toPath(), (name + "\n" + (where == null ? "" : where)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // (the folder is still kept; the file not opened after)
+        }
+        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            app.startActivityForResult(intent, PICK_PREVIEW_FOLDER);
+        } catch (Exception ex) {
+            app.setNow("No folder picker on this phone: " + ex.getMessage());
+        }
+    }
+
+    /** What Browse's Media browser gave: `tapped` at `from`, in the folder `dir`. What was said. */
+    static String browsed(MainActivity app, Logs.Entry log, String name, String where, String tapped, String from, String[] dir) {
+        MediaBrowser.quiet = false;
+        String said;
+        if (from != null && (tapped.equals(name) || ChatFolder.copyOf(name, tapped))) {
+            if (log != null) relocate(log, name, from);
+            said = name + " is at " + from + " now (the log keeps it)";
+            if (dir != null) {
+                hint = dir;
+                hintFor = log;
+                hintKind = MediaDir.kind(name);
+            }
+            app.setNow(said);
+            preview(app, name, from);
+            return said;
+        }
+        // Another file of the folder: the folder searched for it (and kept for the next previews).
+        if (dir != null) {
+            keepFolder(app, "tree".equals(dir[0]) ? dir[1] : dir[1]);
+            hint = dir;
+            hintFor = log;
+            hintKind = MediaDir.kind(name);
+        }
+        said = "Looking for " + name + " in the folder of " + tapped + "\u2026";
+        app.setNow(said);
+        preview(app, name, where);
+        return said;
+    }
+
+    /** The folder picked: kept for good (with Android's lasting permission to read it), and the file looked for in it. What was said. */
+    static String folderPicked(MainActivity app, android.net.Uri tree, int flags) {
+        java.io.File pick = new java.io.File(app.getFilesDir(), "preview-pick.txt");
+        String name = null, where = null;
+        try {
+            if (pick.isFile()) {
+                java.util.List<String> l = java.nio.file.Files.readAllLines(pick.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                name = l.isEmpty() || l.get(0).isEmpty() ? null : l.get(0);
+                where = l.size() > 1 && !l.get(1).isEmpty() ? l.get(1) : "";
+            }
+        } catch (Exception ignored) {
+            // (no file to open after)
+        }
+        pick.delete();
+        if (tree == null) return null;
+        String permission = "";
+        try {
+            app.getContentResolver().takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ex) {
+            permission = " (Android gave no lasting permission to read it: " + ex.getMessage() + ")";
+        }
+        keepFolder(app, tree.toString());
+        String said = "Kept " + PluginBrowser.shown(tree.toString()) + ": searched in every preview from now on" + permission;
+        app.setNow(said);
+        if (name != null) preview(app, name, where);
+        return said;
+    }
+
+    /** The folders picked with Pick folder (a tree's address each), kept in the app's files. */
+    static java.util.List<String> pickedFolders(MainActivity app) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            java.io.File f = new java.io.File(app.getFilesDir(), "preview-folders.txt");
+            if (f.isFile()) for (String l : java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) if (!l.trim().isEmpty()) out.add(l.trim());
+        } catch (Exception ignored) {
+            // (none kept)
+        }
+        return out;
+    }
+
+    /** A folder picked kept first (the newest searched first; at most 10). */
+    static void keepFolder(MainActivity app, String folder) {
+        java.util.List<String> all = pickedFolders(app);
+        all.remove(folder);
+        all.add(0, folder);
+        while (all.size() > 10) all.remove(all.size() - 1);
+        try {
+            java.nio.file.Files.write(new java.io.File(app.getFilesDir(), "preview-folders.txt").toPath(), String.join("\n", all).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // (searched this time only)
+        }
+    }
+
+    /** The folder `folder` (a tree's address or a path) and its subfolders searched for `name` or a copy of it. */
+    static java.io.InputStream openIn(MainActivity app, String folder, String name) throws Exception {
+        for (int pass = 0; pass < 2; pass++) {
+            java.util.function.Predicate<String> takes = named(name, pass == 1);
+            if (folder.startsWith("content:")) {
+                android.net.Uri tree = android.net.Uri.parse(folder);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
+            } else {
+                java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
+                if (hit != null) return fromFile(hit);
+            }
+        }
+        return null;
+    }
+    /** The popup shown last when a file could not be opened, and its text (the tests). */
+    static AlertDialog cannotDialog;
+    static String cannotSaid;
+
+    /** A preview that could not open its file: a popup saying where it was looked for, what each place said, and what may be wrong. */
+    static void cannotOpen(MainActivity app, String name, String where, java.util.List<String> tried) {
+        boolean permission = false, missing = true;
+        for (String t : tried) {
+            permission |= t.contains("no permission");
+            missing &= t.endsWith("not there") || t.contains("not found");
+        }
+        // Short: what to do, not where it was looked for.
+        cannotSaid = permission ? name + " cannot be read: Pulsekit lost its permission to read its folder. Browse for the folder it is in to give it again."
+            : missing ? name + " is not where the log says. Browse for the folder it is in (or one above it): it is looked for there and in its subfolders, and the log keeps where it is."
+            : name + " is there but could not be read.";
+        cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot find " + name).setMessage(cannotSaid).setNegativeButton("Cancel", null)
+            .setPositiveButton(PICK_FOLDER, (d, w) -> pickFolder(app, name, where)).show();
+    }
+
+    /** A file named `name` in `dir` or its subfolders (at most 6 deep), or null. */
+    static java.io.File findUnder(java.io.File dir, String name, int depth) {
+        return findUnder(dir, n -> n.equals(name), depth);
+    }
+
+    /** The batch log's time (ms; 0: none): a lookup by name takes the file of that name nearest to it, not the newest (another batch's file of the same name). */
+    static final ThreadLocal<Long> near = new ThreadLocal<Long>();
+
+    /** Whether a file of time `t` (ms) is a better pick than one of time `best`: nearer the log's time, else newer. */
+    static boolean closer(long t, long best) {
+        Long n = near.get();
+        if (n == null || n <= 0) return t > best;
+        return Math.abs(t - n) < Math.abs(best - n);
+    }
+
+    /** Of a MediaStore query's rows (_ID, DATE_MODIFIED in seconds, DISPLAY_NAME), the id of the one `takes` nearest the log's time; -1: none. */
+    static long nearest(android.database.Cursor c, java.util.function.Predicate<String> takes) {
+        long id = -1, at = 0;
+        while (c != null && c.moveToNext()) {
+            if (takes != null && !takes.test(c.getString(2))) continue;
+            long t = c.getLong(1) * 1000L;
+            if (id < 0 || closer(t, at)) {
+                id = c.getLong(0);
+                at = t;
+            }
+        }
+        return id;
+    }
+
+    static final String[] ID_DATE_NAME = {android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DATE_MODIFIED, android.provider.MediaStore.MediaColumns.DISPLAY_NAME};
+
+    /** A file whose name `takes` in `dir` or its subfolders (at most 6 deep; the nearest the log's time when several), or null. */
+    static java.io.File findUnder(java.io.File dir, java.util.function.Predicate<String> takes, int depth) {
+        java.io.File[] all = dir == null || depth > 6 ? null : dir.listFiles();
+        if (all == null) return null;
+        java.io.File best = null;
+        for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || closer(f.lastModified(), best.lastModified()))) best = f;
+        for (java.io.File f : all) if (f.isDirectory()) {
+            java.io.File hit = findUnder(f, takes, depth + 1);
+            if (hit != null && (best == null || closer(hit.lastModified(), best.lastModified()))) best = hit;
+        }
+        return best;
+    }
+
+    /** The name a lookup takes: the file's own (copies: false) or its copies too ("Testi_59 (1).png"). */
+    static java.util.function.Predicate<String> named(String name, boolean copies) {
+        return copies ? n -> ChatFolder.copyOf(name, n) : n -> n.equals(name);
+    }
+
+    /** The Move folders of the file's kind and Download, searched by name (copies too when `copies`). */
+    static java.io.InputStream openByName(MainActivity app, String name, boolean copies) throws Exception {
+        java.util.function.Predicate<String> takes = named(name, copies);
+        int kind = MediaDir.kind(name);
+        String folder = DownloadMove.folderOf(kind == MediaDir.PICTURE ? "picture" : kind == MediaDir.VIDEO ? "video" : kind == MediaDir.SOUND ? "audio" : "");
+        if (folder != null && !folder.isEmpty()) {
+            if (folder.startsWith("content:")) {
+                android.net.Uri tree = android.net.Uri.parse(folder.contains("|") ? folder.substring(0, folder.indexOf('|')) : folder);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                try {
+                    MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
+                } catch (Exception ex) {
+                    // (A folder no longer allowed: Download's turn below.)
+                }
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
+            } else {
+                java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
+                if (hit != null) return fromFile(hit);
+            }
+        }
+        if (!copies) return null;
+        // The phone's pictures and videos, and Download, by a copy's name (newest first).
+        int k2 = MediaDir.kind(name);
+        java.util.List<android.net.Uri> colls = new java.util.ArrayList<android.net.Uri>();
+        if (k2 == MediaDir.PICTURE) colls.add(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        if (k2 == MediaDir.VIDEO) colls.add(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+        if (android.os.Build.VERSION.SDK_INT >= 29) colls.add(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI);
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        for (android.net.Uri coll : colls) {
+            try (android.database.Cursor c = app.getContentResolver().query(coll, ID_DATE_NAME,
+                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?" /* (its _ and % match more: the names are checked here) */, new String[] {stem + "%"}, null)) {
+                long id = nearest(c, takes);
+                if (id >= 0) return in(app, android.content.ContentUris.withAppendedId(coll, id));
+            } catch (Exception ex) {
+                // (Not readable: the next.)
+            }
+        }
+        java.io.File hit = findUnder(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), takes, 0);
+        return hit == null ? null : fromFile(hit);
+    }
+
     static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
-        if (k == 0) return where.startsWith("content:") ? app.getContentResolver().openInputStream(android.net.Uri.parse(where)) : null;
+        if (k == 0) return where.startsWith("content:") ? in(app, android.net.Uri.parse(where)) : null;
         if (k == 1) {
             String saved = ArtJava.SAVED.get(where);
             if (saved == null) return null;
-            return saved.startsWith("content:") ? app.getContentResolver().openInputStream(android.net.Uri.parse(saved)) : new java.io.FileInputStream(saved);
+            return saved.startsWith("content:") ? in(app, android.net.Uri.parse(saved)) : in(new java.io.File(saved));
         }
         if (k == 2) {
             if (!where.startsWith("Download/")) return null;
             android.net.Uri uri = DownloadsScreen.uriFor(app, where);
-            return uri == null ? null : app.getContentResolver().openInputStream(uri);
+            return uri == null ? null : in(app, uri);
         }
         if (k == 3) {
             java.io.File f = where.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9)) : new java.io.File(where);
-            return f.isFile() ? new java.io.FileInputStream(f) : null;
+            return f.isFile() ? in(f) : null;
         }
-        // Download's newest file of that name, wherever in Download it is.
+        if (k == 6) {
+            // Where File > Downloads says it is now (Move downloaded media files to, a rename).
+            SogniDownloads.init(app.getFilesDir());
+            String now = SogniDownloads.whereNow(name);
+            if (now == null || now.equals(where)) return null;
+            if (now.startsWith("content:")) return in(app, android.net.Uri.parse(now));
+            if (now.startsWith("Download/")) {
+                android.net.Uri u = DownloadsScreen.uriFor(app, now);
+                if (u != null) return in(app, u);
+            }
+            java.io.File f = new java.io.File(now);
+            return f.isFile() ? in(f) : null;
+        }
+        if (k == 7) return openByName(app, name, false);
+        if (k == 8) {
+            // Download's folder and its subfolders read as files (Download/Testit/%g/...: a program's destination subfolder).
+            java.io.File hit = findUnder(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), name, 0);
+            return hit == null ? null : fromFile(hit);
+        }
+        if (k == 9) return openByName(app, name, true);
+        if (k == 10) {
+            for (String folder : pickedFolders(app)) {
+                try {
+                    java.io.InputStream in = openIn(app, folder, name);
+                    if (in != null) return in;
+                } catch (Exception ex) {
+                    // (That folder not readable now: the next.)
+                }
+            }
+            return null;
+        }
+        if (k == 5) {
+            // The phone's pictures (or videos) of that name: one moved out of Download (to Pictures, a folder Move put it in).
+            int kind = MediaDir.kind(name);
+            android.net.Uri coll = kind == MediaDir.PICTURE ? android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                : kind == MediaDir.VIDEO ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI : null;
+            if (coll == null) return null;
+            try (android.database.Cursor c = app.getContentResolver().query(coll, ID_DATE_NAME,
+                android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name}, null)) {
+                long id = nearest(c, null);
+                return id < 0 ? null : in(app, android.content.ContentUris.withAppendedId(coll, id));
+            }
+        }
+        // Download's file of that name nearest the log's time, wherever in Download it is.
         if (android.os.Build.VERSION.SDK_INT < 29) return null;
         try (android.database.Cursor c = app.getContentResolver().query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-            new String[] {android.provider.MediaStore.MediaColumns._ID}, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name},
-            android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
-            if (c == null || !c.moveToFirst()) return null;
-            return app.getContentResolver().openInputStream(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
+            ID_DATE_NAME, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {name}, null)) {
+            long id = nearest(c, null);
+            return id < 0 ? null : in(app, android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, id));
         }
     }
 
@@ -337,9 +871,14 @@ final class LogsScreen {
         if (kind == MediaDir.PICTURE) {
             PictureOffer.titleNext = "Image preview";
             PictureOffer.navNext = nav(app, name);
+            final String at = name.equals(previewed) ? previewedAt : null;
+            PictureOffer.deleteNext = openEntry == null ? null : () -> askDelete(app, name, at);
+            PictureOffer.goNext = openEntry == null ? null : close -> askGoTo(app, false, close);
             if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
+            PictureOffer.deleteNext = null;
+            PictureOffer.goNext = null;
         } else if (kind == MediaDir.VIDEO) {
             PictureOffer.titleNext = "Video preview";
             PictureOffer.navNext = nav(app, name);
@@ -408,6 +947,34 @@ final class LogsScreen {
         picture.setTag("text-preview:picture");
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
+        // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
+        if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
+            TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));
+            cut.setTag("text-preview:cut-model");
+            buttons.add(cut);
+        }
+        // ◀ ▶: the batch log's text before and after this one (in the log's order).
+        final String[] around = openEntry == null ? null : textsAround(name);
+        if (around != null) {
+            for (int k = 0; k < 2; k++) {
+                final String to = around[k];
+                TextView arrow = app.outline(k == 0 ? "\u25c0" : "\u25b6", false, v -> {
+                    if (to == null) return;
+                    if (self[0] != null) self[0].dismiss();
+                    java.util.Map<String, String> files = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+                    preview(app, to, files.get(to));
+                });
+                arrow.setTag(k == 0 ? "text-preview:previous" : "text-preview:next");
+                if (to == null) arrow.setAlpha(0.4f);
+                buttons.add(k, arrow);
+            }
+        }
+        // Go to: another text of the open batch log, by its number (76: Testi_76.txt).
+        if (openEntry != null) {
+            TextView go = app.outline(GO_TO, false, v -> askGoTo(app, true, self[0]));
+            go.setTag("text-preview:go");
+            buttons.add(go);
+        }
         // Add to Avatars: the text (an avatar file's, say) into the Avatars collection: a Persona's text.
         if (where != null && name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
             TextView avatars = app.outline("Add to Avatars", false, v -> CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, where, name, t.getText().length()));
@@ -471,6 +1038,63 @@ final class LogsScreen {
     }
 
     /** Avatar editor (`avatar`) or Background editor: that part of the text, in an editor of its own (Save asks where). */
+    /** Cut into model's dialog, shown last (the tests). */
+    static AlertDialog cutDialog;
+    static String cutSaid;
+
+    /**
+     * Cut into model: the avatar text's main sections in a list; the one picked (Hair, say) goes into the Model
+     * collection (made when missing), into its subcollection of that name (made when missing), as a text file.
+     */
+    static void cutIntoModel(final MainActivity app, final String name, final String text) {
+        final java.util.List<String[]> secs = AnswerParts.sections(text);
+        if (secs.isEmpty()) {
+            app.setNow("No sections (bold headings) in this text to cut");
+            return;
+        }
+        final android.widget.Spinner pick = new android.widget.Spinner(app);
+        pick.setTag("cut-model-section");
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (String[] s : secs) names.add(s[0]);
+        android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, names);
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        pick.setAdapter(ad);
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(20), app.dp(8), app.dp(20), 0);
+        box.addView(app.text("The section goes into the " + AnswerParts.MODEL + " collection, into a subcollection of its name.", 13, false));
+        box.addView(pick);
+        cutDialog = new AlertDialog.Builder(app).setTitle(AnswerParts.CUT_INTO_MODEL).setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                int at = pick.getSelectedItemPosition();
+                if (at < 0 || at >= secs.size()) return;
+                cutSaid = cutSection(app, name, secs.get(at)[0], secs.get(at)[1]);
+                app.setNow(cutSaid);
+                android.widget.Toast.makeText(app, cutSaid, android.widget.Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** The section's text kept as a file (the app's model folder) and linked into Model › <section>; what was done. */
+    static String cutSection(MainActivity app, String name, String section, String body) {
+        if (!CollectionsScreen.load(app)) return "Could not open the DB";
+        MediaCollections.Collection model = MediaCollections.named(AnswerParts.MODEL);
+        if (model == null) model = MediaCollections.add(AnswerParts.MODEL);
+        MediaCollections.Container k = MediaCollections.kid(model.top, section);
+        String stem = (name == null ? "avatar" : name).replaceAll("\\.[A-Za-z0-9]{1,5}$", "").replaceAll("-avatar$", "");
+        String fileName = (stem + " - " + k.name + ".txt").replaceAll("[\\\\/:*?\"<>|]", "_");
+        java.io.File dir = new java.io.File(new java.io.File(app.getFilesDir(), "model"), k.name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+        dir.mkdirs();
+        java.io.File f = new java.io.File(dir, fileName);
+        try {
+            java.nio.file.Files.write(f.toPath(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ex) {
+            return "Could not write " + fileName + ": " + ex.getMessage();
+        }
+        boolean added = MediaCollections.addEntry(k, MediaCollections.KIND_FILE, f.getAbsolutePath(), fileName, f.length());
+        CollectionsScreen.save(app);
+        return fileName + (added ? " added to " : " updated in ") + MediaCollections.path(model, k);
+    }
+
     static void partEditor(MainActivity app, String name, String text, boolean avatar) {
         String part = AnswerParts.part(text, avatar);
         if (part.isEmpty()) {
@@ -482,7 +1106,79 @@ final class LogsScreen {
     }
 
     /** One entry: its text (selectable), Copy, Export, Close; Delete above the text. */
+    /** The log entry open (Image preview's Delete writes it again), and what its own Delete does after. */
+    static Logs.Entry openEntry;
+    static Runnable openDeleted;
+    static AlertDialog deleteAsk;
+    public static final String IMG_REMOVED = "Img removed";
+    /** An empty answer's name (a refusal) in a batch log. */
+    static final int EMPTY_RED = 0xFFFF5252;
+
+    /** Image preview's Delete: asked; yes: the preview closed, the picture's file deleted, its name in the log made "Img removed". */
+    static void askDelete(final MainActivity app, final String name, final String where) {
+        deleteAsk = new AlertDialog.Builder(app).setTitle("Delete " + name + "?")
+            .setMessage("The picture's file is deleted, and its name in this batch log becomes \"" + IMG_REMOVED + "\".")
+            .setPositiveButton("Delete", (d, w) -> {
+                if (PictureOffer.last != null) PictureOffer.last.dismiss();
+                boolean gone = deleteFile(app, name, where);
+                Logs.Entry e = openEntry;
+                if (e != null) {
+                    removeFromLog(e, name);
+                    if (entry != null && entry.isShowing()) {
+                        entry.dismiss();
+                        open(app, e, openDeleted);
+                    }
+                }
+                app.setNow((gone ? "Deleted " : "Could not delete the file of ") + name + "; the log says " + IMG_REMOVED);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** The file at `where` (a content:// address, Download/..., a path) deleted; whether it went. */
+    static boolean deleteFile(MainActivity app, String name, String where) {
+        if (where == null) return false;
+        try {
+            if (where.startsWith("content:")) {
+                android.net.Uri u = android.net.Uri.parse(where);
+                if (android.provider.DocumentsContract.isDocumentUri(app, u)) return android.provider.DocumentsContract.deleteDocument(app.getContentResolver(), u);
+                return app.getContentResolver().delete(u, null, null) > 0;
+            }
+            if (where.startsWith("Download/")) {
+                java.io.File f = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), where.substring(9));
+                if (f.isFile()) return f.delete();
+                android.net.Uri u = DownloadsScreen.uriFor(app, where);
+                return u != null && app.getContentResolver().delete(u, null, null) > 0;
+            }
+            java.io.File f = new java.io.File(where);
+            return f.isFile() && f.delete();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    /** The entry's text with `name` (as a whole name) made "Img removed" and its hidden where-line left out. */
+    static void removeFromLog(Logs.Entry e, String name) {
+        try {
+            String text = new String(java.nio.file.Files.readAllBytes(e.file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            StringBuilder out = new StringBuilder();
+            for (String line : text.split("\n", -1)) {
+                if (line.startsWith(BatchLog.FILE_MARK + name + "\t")) continue;
+                if (!line.startsWith(BatchLog.FILE_MARK)) {
+                    for (int at = BatchLog.nameAt(line, name, 0); at >= 0; at = BatchLog.nameAt(line, name, 0)) line = line.substring(0, at) + IMG_REMOVED + line.substring(at + name.length());
+                }
+                out.append(line).append('\n');
+            }
+            String t = out.toString();
+            if (!text.endsWith("\n") && t.endsWith("\n")) t = t.substring(0, t.length() - 1);
+            java.nio.file.Files.write(e.file.toPath(), t.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // left as it was
+        }
+    }
+
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
+        openEntry = e;
+        openDeleted = deleted;
         final String text = Logs.text(e);
         // Batches: the hidden lines (where its files are) left out, and the files' names open their previews.
         final boolean batch = BatchLog.TYPE.equals(e.type);
@@ -490,9 +1186,16 @@ final class LogsScreen {
         TextView body = app.text(shown, 11, false);
         body.setTag("logs-text");
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
-        java.util.Map<String, String> files = batch ? BatchLog.files(text) : java.util.Collections.<String, String>emptyMap();
-        if (!files.isEmpty()) {
+        final java.util.Map<String, String> files = batch ? BatchLog.files(text) : new java.util.HashMap<String, String>();
+        openFiles = files;
+        if (!files.isEmpty() || batch && shown.contains(ChatFolder.EMPTY_MARK)) {
             android.text.SpannableString s = new android.text.SpannableString(shown);
+            // An answer empty once processed (a refusal): its name in red.
+            for (int at = shown.indexOf(ChatFolder.EMPTY_MARK); at >= 0; at = shown.indexOf(ChatFolder.EMPTY_MARK, at + 1)) {
+                int from = at;
+                while (from > 0 && !Character.isWhitespace(shown.charAt(from - 1))) from--;
+                if (from < at) s.setSpan(new android.text.style.ForegroundColorSpan(EMPTY_RED), from, at, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             for (final java.util.Map.Entry<String, String> f : files.entrySet()) {
                 for (int at = BatchLog.nameAt(shown, f.getKey(), 0); at >= 0; at = BatchLog.nameAt(shown, f.getKey(), at + f.getKey().length())) {
                     s.setSpan(new android.text.style.ClickableSpan() {
@@ -502,7 +1205,7 @@ final class LogsScreen {
                             entryFiles = files;
                             mates = matesOf(shown, files);
                             inputs = inputsOf(shown, files);
-                            preview(app, f.getKey(), f.getValue());
+                            preview(app, f.getKey(), files.containsKey(f.getKey()) ? files.get(f.getKey()) : f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     // The name's number (Testi_79's 79) in white and bold: a file found at a glance.

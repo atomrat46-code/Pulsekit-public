@@ -95,6 +95,18 @@ public final class ChatFolder {
   /** A copy's name: its stem ending in "(n)" groups ("Image1 (1)", "Image1(1)(1)"), the name before them in group 1. */
   static final java.util.regex.Pattern COPY = java.util.regex.Pattern.compile("^(.*?)\\s*((?:\\s*\\(\\d+\\))+)$");
 
+  /** Whether `have` is `name` or a copy of it ("Testi_59.png": "Testi_59 (1).png", "Testi_59(2)(1).png"): a moved file renamed beside one of the same name. */
+  public static boolean copyOf(String name, String have) {
+    if (name == null || have == null) return false;
+    if (have.equals(name)) return true;
+    int d1 = name.lastIndexOf('.'), d2 = have.lastIndexOf('.');
+    String s1 = d1 > 0 ? name.substring(0, d1) : name, e1 = d1 > 0 ? name.substring(d1) : "";
+    String s2 = d2 > 0 ? have.substring(0, d2) : have, e2 = d2 > 0 ? have.substring(d2) : "";
+    if (!e1.equalsIgnoreCase(e2)) return false;
+    java.util.regex.Matcher m = COPY.matcher(s2);
+    return m.matches() && m.group(1).trim().equals(s1.trim());
+  }
+
   /**
    * The names among `names` that are copies of another: "Image1 (1).png", "Image1(2).png" and "Image1(1)(1).png" when
    * "Image1.png" is there (same folder, same extension); with no original, the copies after the first one (by name).
@@ -321,6 +333,19 @@ public final class ChatFolder {
     ENTRY_OF.put(answer, e);
     e.file(name, at != null ? at : where);
     e.label(i, source + BatchLog.ARROW + name);
+  }
+
+  /** After an answer's name in a batch log: it was empty once processed (a refusal, all cut); the name shown red. */
+  public static final String EMPTY_MARK = " (empty: refused or all cut, not rendered)";
+
+  /** An answer empty once processed: its folder run's line "source --> answer (empty...)", the file done. */
+  public static void answerEmpty(String answer) {
+    BatchLog.Entry e = lastLog;
+    String source = answer == null ? null : SOURCE_OF.get(answer);
+    int at = e == null || source == null ? -1 : e.indexOf(source);
+    if (at < 0) return;
+    e.label(at, source + BatchLog.ARROW + answer + EMPTY_MARK);
+    e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
   }
 
   /** Auto render made pictures from `answer`: its folder run's line traced on ("source --> answer --> pictures"), the files named. */

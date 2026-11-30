@@ -114,7 +114,7 @@ public final class TextReady {
 
   /** Skip sentences with: the field's words and hint; Auto-exclude words: SogniChat's option. */
   public static final String SKIP_LABEL = "Skip sentences with", SKIP_HINT = "words; separated; by semicolons", AUTO_EXCLUDE = "--pk-auto-exclude",
-      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render (mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam, dewy, smeared, blur, noise, Note:, screenshot, drips, pooling, cast with forehead, smudge, sections, crinkled, flares, overexposure, sweat, bags, waxy, digitally painted, patches, sheen, down the bridge, wet or ribbed with texture, reflection with face, receding hairline, texture spray, painterly, flash, bright circular highlight, hair with texture, warping, unnatural, patch, reflections with forehead, forehead with reflective, horizontal lines, vertical lines with eyebrows, pigmentation, peach fuzz, short hairs, shaving, porous, textured, *Note, indentation with chin, bump, enhanced, high level of detail, heavy with eyelids, forehead lines, fuzzy, tooth jewel; puffiness, double chin, resemblance, visible texture, digital generation, vertical lip lines, shine of her skin, slight redness, spiky, rosy flush, light hitting the forehead, faint vertical lines, pinkish flush, pinkish-red flushing, specific anatomical rendering, physically inconsistent, yellow / distinct / stylized / white / specular highlights, highlight lines, phallic, reddish tint, swirling patterns, glossy texture, unusually shaped, pinkish-white substance, stark reflections, wet appearance, Avatarro, eternal-ai, image is titled, AI-generated, AI generation, skin texture, droplets, streaks, prominent stream, asymmetry, glabellar lines, filename, noticeable highlight with forehead, highlights the texture, fine lines, worry lines, expression lines, freckling; \"slightly uneven (...)\" cut out; the Rendering Details, Overall Quality, Overall Aesthetic, Overall Impression and Skin Texture sections; \"appears wet and\" and \"moist or\" cut out of their sentences...) and the \"AI artifacts\" section left out";
+      AUTO_LABEL = "Auto-exclude words in response text: sentences with words that spoil a render left out";
 
   /** SogniChat's run: its Auto-exclude words switch taken off the arguments and kept with its Document ready setting. */
   public static void takeAutoExclude(File dir, String program, List<String> argv) {
@@ -139,7 +139,7 @@ public final class TextReady {
   /** The words Auto-exclude leaves out (with their plurals), case aside. */
   static final java.util.regex.Pattern SPOILERS = java.util.regex.Pattern.compile(
       "\\b(marks?|specks?|spots?|scars?|liquids?|freckles?|moles?|wrinkles?|anomaly|anomalies|artifacts?|artefacts?|deformed|deformations?|deformity|deformities|tear\\s+ducts?"
-          + "|fringes?|watermarks?|water\\s+marks?|fly-?aways?|nasolabial|crow['’]?s|stray\\s+(?:hairs?|strands?)|strands?|creases?|creased|creasing|foams?|foamy|dewy|smears?|smeared|smearing|blurs?|blurred|blurry|blurring|noise|noisy|screenshots?|screen\\s+shots?|drips?|dripping|dripped|pooling|pooled|bags|waxy|warping|warped|unnatural|unnaturally|patch|horizontal\\s+lines?|forehead\\s+lines?|vertical\\s+lip\\s+lines?|puffy|puffiness|double\\s+chins?|resemblance|visible\\s+texture|digital\\s+generation|shine\\s+of\\s+(?:her|his|the)\\s+skin|slight\\s+redness|spiky|rosy\\s+flush|freckl(?:ing|ed|y)|faint\\s+vertical\\s+lines?|highlight(?:s|ing)?\\s+the\\s+texture|fine\\s+lines?|worry\\s+lines?|expression\\s+lines?|pinkish\\s+flush|pinkish-red\\s+flush(?:ing|ed)?|anatomical\\s+rendering|physically\\s+inconsistent|yellow\\s+highlights?|distinct\\s+highlights?|stylized\\s+highlights?|white\\s+highlights?|specular\\s+highlights?|highlight\\s+lines?|phallic|reddish\\s+tint|swirling\\s+patterns?|glossy\\s+texture|unusually\\s+shaped|pinkish-white\\s+substance|stark\\s+reflections?|wet\\s+appearance|avatarro|eternal-ai|image\\s+is\\s+titled|ai[-\\s]generated|ai\\s+generation|skin\\s+texture|droplets?|streaks?|streaked|streaky|streaking|prominent\\s+streams?|asymmetr(?:y|ies|ic|ical|ically)|glabellar|file\\s*names?|bumps?|enhanced|high\\s+level\\s+of\\s+detail|fuzzy|tooth\\s+jewels?|pigmentation|peach\\s+fuzz|short\\s+hairs|shaving|shaven|porous|pores|textured|sheens?|sheeny|down\\s+the\\s+bridge|receding\\s+hairlines?|texture\\s+sprays?|painterly|flash|flashes|bright\\s+circular\\s+highlights?|digitally\\s+painted|patches|patchy|smudges?|smudged|smudging|sections?|crinkles?|crinkled|crinkly|flares?|flaring|over-?exposure|over-?exposed|sweat|sweaty|sweating|pores?|cross-?hatch(?:ing|ed|es)?|brush-?strokes?|brush\\s+strokes?)\\b"
+          + "|fringes?|watermarks?|water\\s+marks?|fly-?aways?|nasolabial|crow['’]?s|stray\\s+(?:hairs?|strands?)|strands?|creases?|creased|creasing|foams?|foamy|dewy|smears?|smeared|smearing|blurs?|blurred|blurry|blurring|noise|noisy|screenshots?|screen\\s+shots?|drips?|dripping|dripped|pooling|pooled|bags|waxy|warping|warped|unnatural|unnaturally|patch|horizontal\\s+lines?|forehead\\s+lines?|vertical\\s+lip\\s+lines?|puffy|puffiness|double\\s+chins?|resemblance|visible\\s+texture|digital\\s+generation|shine\\s+of\\s+(?:her|his|the)\\s+skin|slight\\s+redness|spiky|rosy\\s+flush|freckl(?:ing|ed|y)|faint\\s+vertical\\s+lines?|highlight(?:s|ing)?\\s+the\\s+texture|fine\\s+lines?|worry\\s+lines?|expression\\s+lines?|pinkish\\s+flush|geographical\\s+inconsistenc(?:y|ies)|pixels?|pixelation|pixelated|white\\s+space|interspersed|pixelated\\s+squares?|significantly\\s+altered|visual\\s+inconsistenc(?:y|ies)|anatomical\\s+inconsistenc(?:y|ies)|glitch(?:-like|y|es)?|mashed\\s+together|visual\\s+merge|merg(?:e|es|ed|ing)|errors?|lacks\\s+anatomical\\s+coherence|blend(?:s|ed|ing)|surreal|grotesque|unrealistic(?:ally)?|distort(?:ed|ion|ions)|mass|masses|drastic(?:ally)?|anatomically\\s+incorrect|pinkish\\s+structure|dark\\s+dots?|unable\\s+to\\s+provide|interacting|indistinct\\s+shapes?|rectangular\\s+shapes?|pinkish-red\\s+flush(?:ing|ed)?|anatomical\\s+rendering|physically\\s+inconsistent|yellow\\s+highlights?|distinct\\s+highlights?|stylized\\s+highlights?|white\\s+highlights?|specular\\s+highlights?|highlight\\s+lines?|phallic|reddish\\s+tint|swirling\\s+patterns?|glossy\\s+texture|unusually\\s+shaped|pinkish-white\\s+substance|stark\\s+reflections?|wet\\s+appearance|avatarro|eternal-ai|image\\s+is\\s+titled|ai[-\\s]generated|ai\\s+generation|skin\\s+texture|droplets?|streaks?|streaked|streaky|streaking|prominent\\s+streams?|asymmetr(?:y|ies|ic|ical|ically)|glabellar|file\\s*names?|bumps?|enhanced|high\\s+level\\s+of\\s+detail|fuzzy|tooth\\s+jewels?|pigmentation|peach\\s+fuzz|short\\s+hairs|shaving|shaven|porous|pores|textured|sheens?|sheeny|down\\s+the\\s+bridge|receding\\s+hairlines?|texture\\s+sprays?|painterly|flash|flashes|bright\\s+circular\\s+highlights?|digitally\\s+painted|patches|patchy|smudges?|smudged|smudging|sections?|crinkles?|crinkled|crinkly|flares?|flaring|over-?exposure|over-?exposed|sweat|sweaty|sweating|pores?|cross-?hatch(?:ing|ed|es)?|brush-?strokes?|brush\\s+strokes?|white\\s+liquids?|xxx|external\\s+sites?|liquid-like\\s+substances?|fluids?|milky|serum-like\\s+substances?|wet\\s+or\\s+humid\\s+environments?|distressed\\s+borders?|artguru|nsfw|prominent\\s+waves?|red\\s+lines?|veins?|veiny|shows\\s+definition|rhinestones?|irregular\\s+stains?|artifact(?:ing|ed)|smudgy|background\\s+consists\\s+of\\s+a\\s+body\\s+of\\s+water)\\b"
           + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)" + "|\\bnote\\s*:|\\*\\s*note\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern CAST = java.util.regex.Pattern.compile("\\b(cast|casts|casting)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FOREHEAD = java.util.regex.Pattern.compile("\\bforeheads?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -165,15 +165,25 @@ public final class TextReady {
   static final java.util.regex.Pattern NOTE_SPAN = java.util.regex.Pattern.compile("(?i)[ \\t]*\\*\\s*note\\b(?!\\s*:)[^*\\n]*\\*?");
   /** Words cut out of a sentence that is otherwise kept ("hair that appears wet and is pulled back": "hair that is pulled back"). */
   static final java.util.regex.Pattern CUT_WORDS = java.util.regex.Pattern.compile("(?i)\\b(appears\\s+wet\\s+and|moist\\s+or)\\s+|"
+      // "... and are coated in a glossy, deep crimson red lipstick.": the lipstick's coat cut, the lips kept.
+      + ",?\\s+and\\s+(?:are\\s+|is\\s+)?coated\\s+in\\s+a\\s+glossy\\b[^.;!]*?\\blipstick(?=\\s*[.;!])|"
+      + ",?\\s+with\\s+soft,?\\s+voluminous\\s+waves\\b|"
+      + ",?\\s*such\\s+as\\s+shock,\\s*ecstasy,?\\s*or\\s+intense\\s+exertion\\b|"
       // "object that is highly phallic in shape": the object kept, the guess cut.
       + "\\s*,?\\s*(?:that|which)\\s+(?:is|are|looks|appears)\\s+(?:\\w+\\s+)?phallic(?:\\s+in\\s+shape)?(?=\\s*[.,;])|"
       // "eyes with dark pupils and white specular highlights.": the highlights at the sentence's end cut, the eyes kept.
       + ",?\\s+(?:and|with)\\s+(?:[\\w-]+\\s+){0,3}?(?:specular|white|distinct|stylized|yellow)\\s+highlights?(?=\\s*[.;!])|,\\s*unusual\\b(?=\\s)|\\bunusual\\s+(?=\\w)|,?\\s+with\\s+(?:(?:some|visible|faint|subtle|fine|small)\\s+)*vertical\\s+(?:lip\\s+)?lines?\\b(?=\\s*[.;!])|(?:,?\\s+(?:and|but)\\s+)?\\bslightly\\s+uneven\\b(?:\\s*\\([^)]*\\))?(?:\\s+and\\b)?");
   /** A bold heading line ("**Skin:**", "* **Specific Visual Anomalies (AI Artifacts):**"); the artifacts one starts a section left out. */
   static final java.util.regex.Pattern HEADING = java.util.regex.Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+:\\s*\\*\\*.*$|^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+\\*\\*:.*$|^\\s*\\*\\*[^*]+\\*\\*\\s*$");
-  static final java.util.regex.Pattern ARTIFACT_HEADING = java.util.regex.Pattern.compile("anomal|artifact|artefact|rendering\\s+details|overall\\s+(quality|aesthetic|impression)|skin\\s+(and\\s+)?texture|technical\\s+notes?|distinctive\\s+features?|\\*\\*\\s*text\\s*:?\\s*\\*\\*\\s*:?\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
+  static final java.util.regex.Pattern ARTIFACT_HEADING = java.util.regex.Pattern.compile("anomal|artifact|artefact|rendering\\s+details|overall\\s+(quality|aesthetic|impression)|skin\\s+(and\\s+)?texture|technical\\s+notes?|distinctive\\s+features?|glitch\\s+effects?|content\\s+warnings?|important\\s+note|watermarks?|avatarro|image\\s+metadata|^\\W*quality\\W*$|technical\\s*/\\s*stylistic\\s+notes?|anatomical\\s+(?:errors?|inconsistenc(?:y|ies))|\\*\\*\\s*text\\s*:?\\s*\\*\\*\\s*:?\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
   /** A Skin Texture field ("* **Skin Texture:** ...", "    *   Skin Texture: ..."): the line left out whole. */
+  static final java.util.regex.Pattern TEXT_FIELD = java.util.regex.Pattern.compile("(?i)^\\s*(?:[*\\-+]\\s+)?\\*\\*\\s*(?:text|avatarro)\\s*:?\\s*\\*\\*");
   static final java.util.regex.Pattern SKIN_TEXTURE_FIELD = java.util.regex.Pattern.compile("(?i)^\\s*(?:[*\\-+]\\s+)?(?:\\*\\*)?skin\\s+(?:and\\s+)?texture(?:\\*\\*)?\\s*:");
+
+  /** Auto-exclude's Word list button, and what its popup lists. */
+  public static final String WORD_LIST = "Word list";
+  public static final String AUTO_WORDS_TITLE = "Auto-exclude: words and sections left out";
+  public static final String AUTO_WORDS = "Sentences with these words are left out: mark, spot, scar, freckle, mole, wrinkle, anomaly, artifact, deformed, tear duct, facial lines, fringe, watermark, flyaway, nasolabial, crow's feet, stray hair, strand, pores, cross-hatching, brushstroke, crease, foam, dewy, smeared, blur, noise, Note:, screenshot, drips, pooling, cast with forehead, smudge, sections, crinkled, flares, overexposure, sweat, bags, waxy, digitally painted, patches, sheen, down the bridge, wet or ribbed with texture, reflection with face, receding hairline, texture spray, painterly, flash, bright circular highlight, hair with texture, warping, unnatural, patch, reflections with forehead, forehead with reflective, horizontal lines, vertical lines with eyebrows, pigmentation, peach fuzz, short hairs, shaving, porous, textured, *Note, indentation with chin, bump, enhanced, high level of detail, heavy with eyelids, forehead lines, fuzzy, tooth jewel; puffiness, double chin, resemblance, visible texture, digital generation, vertical lip lines, shine of her skin, slight redness, spiky, rosy flush, light hitting the forehead, faint vertical lines, pinkish flush, geographical inconsistencies, distressed border, artguru, NSFW, a prominent wave, red lines, veins, shows definition, rhinestone, irregular stain, the background consists of a body of water, **Text:** and **Avatarro** fields, white liquid, xxx, external site, liquid-like substance, fluids, fluid, milky, serum-like substance, wet or humid environment, pixels, pixelation, pixelated, white space, interspersed, pixelated squares, significantly altered, visual / anatomical inconsistencies, glitch-like, mashed together, visual merge, merging, error, lacks anatomical coherence, blending, surreal, grotesque, unrealistic, distorted, distortion, mass, masses, drastically, anatomically incorrect, pinkish structure, dark dot, unable to provide, interacting, indistinct shapes, rectangular shape, pinkish-red flushing, specific anatomical rendering, physically inconsistent, yellow / distinct / stylized / white / specular highlights, highlight lines, phallic, reddish tint, swirling patterns, glossy texture, unusually shaped, pinkish-white substance, stark reflections, wet appearance, Avatarro, eternal-ai, image is titled, AI-generated, AI generation, skin texture, droplets, streaks, prominent stream, asymmetry, glabellar lines, filename, noticeable highlight with forehead, highlights the texture, fine lines, worry lines, expression lines, freckling; \"slightly uneven (...)\" cut out; the Rendering Details, Overall Quality, Overall Aesthetic, Overall Impression, Skin Texture, Important Note on Content, Watermark, Text/Watermarks and Technical/Stylistic Notes, Text, Avatarro, Image Metadata and Style, and Quality sections; \"appears wet and\", \"moist or\", \"and are coated in a glossy ... lipstick\", \"with soft, voluminous waves\" and \", such as shock, ecstasy, or intense exertion\" cut out of their sentences.\n\nThe \"AI artifacts\" section is left out too.";
 
   /** A sentence Auto-exclude leaves out. */
   static boolean spoils(String sentence) {
@@ -204,13 +214,15 @@ public final class TextReady {
       }
       if (in) continue;
       if (SKIN_TEXTURE_FIELD.matcher(line).find()) continue;
+      // "**Text:** ..." and "**Avatarro** ..." (with their text on the line): out whole.
+      if (TEXT_FIELD.matcher(line).find()) continue;
       // A field named by a spoiling word ("*   **Warping:** ...", "*   **Unnatural Reflection:** ..."): out whole.
       java.util.regex.Matcher lab = FIELD_LABEL.matcher(line);
       if (lab.lookingAt() && spoils(lab.group().replace("*", " "))) continue;
       kept.append(line).append('\n');
     }
     String t = kept.length() > 0 ? kept.substring(0, kept.length() - 1) : "";
-    return sentencesOut(t, null);
+    return sentencesOut(t, (List<String>) null);
   }
 
   /** Skip sentences with: each sentence holding one of `needles` (case aside) left out. */
@@ -229,6 +241,35 @@ public final class TextReady {
   static final java.util.regex.Pattern FIELD_LABEL = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*");
 
   static String sentencesOut(String text, List<String> needles) {
+    final List<String> low = needles;
+    return sentencesOut(text, (java.util.function.Predicate<String>) sentence -> {
+      if (low == null) return spoils(sentence);
+      String sl = sentence.toLowerCase(java.util.Locale.ROOT);
+      for (String n : low) if (sl.contains(n)) return true;
+      return false;
+    });
+  }
+
+  /**
+   * The model's refusals ("I'm sorry, but I can't help with that.", "I am unable to provide a description of this
+   * image."): never wanted in a prompt, left out always (a text with only a refusal is empty: skipped, its name red in the batch log).
+   */
+  static final java.util.regex.Pattern REFUSAL = java.util.regex.Pattern.compile(
+      "\\b(?:i\\s*(?:'|\u2019)?\\s*m|i\\s+am)\\s+(?:so\\s+|very\\s+|truly\\s+)?sorry\\b|^\\W*sorry\\b"
+          + "|\\bi\\s+(?:can\\s*(?:'|\u2019)?\\s*t|cannot|can\\s+not|won\\s*(?:'|\u2019)?\\s*t|will\\s+not|am\\s+(?:unable|not\\s+able)|(?:'|\u2019)\\s*m\\s+(?:unable|not\\s+able)|must\\s+decline|have\\s+to\\s+decline|(?:'|\u2019)\\s*ll\\s+have\\s+to\\s+decline)\\b"
+          + "|\\b(?:unable|not\\s+able)\\s+to\\s+(?:provide|describe|assist|help|fulfil|fulfill|comply|process|analy[sz]e|create|generate|identify|discuss|view|see)\\b"
+          + "|\\bas\\s+an\\s+ai\\b|\\bagainst\\s+(?:my|the|our)\\s+(?:content\\s+)?(?:guidelines|polic(?:y|ies)|rules)\\b|\\bcontent\\s+polic(?:y|ies)\\b"
+          + "|\\bhelp\\s+(?:you\\s+)?with\\s+(?:something|anything)\\s+else\\b|\\bother\\s+(?:questions|requests)\\b",
+      java.util.regex.Pattern.CASE_INSENSITIVE);
+
+  /** The text without the model's refusal sentences. */
+  public static String withoutRefusals(String text) {
+    if (text == null || text.isEmpty()) return text == null ? "" : text;
+    if (!REFUSAL.matcher(text).find()) return text;
+    return sentencesOut(text, (java.util.function.Predicate<String>) sentence -> REFUSAL.matcher(sentence.trim()).find()).trim();
+  }
+
+  static String sentencesOut(String text, java.util.function.Predicate<String> drop) {
     StringBuilder out = new StringBuilder();
     // (A dot inside a name, "photo.png.jpg", does not end the sentence: only one followed by a space or the line's end.)
     java.util.regex.Pattern end = java.util.regex.Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
@@ -249,13 +290,7 @@ public final class TextReady {
           kept.append(sentence);
           continue;
         }
-        boolean out1;
-        if (needles == null) out1 = spoils(sentence);
-        else {
-          String sl = sentence.toLowerCase(java.util.Locale.ROOT);
-          out1 = false;
-          for (String n : needles) if (sl.contains(n)) out1 = true;
-        }
+        boolean out1 = drop.test(sentence);
         if (out1) dropped = true;
         else kept.append(sentence);
       }
@@ -558,10 +593,20 @@ public final class TextReady {
   public static final String ON = "on", OFF = "off", ADD_AFTER = "Add";
 
   /** The answer as shown and saved: cut at the delimiter, the text after added after it (on a line of its own) when Add is on. */
+  /** Whether the answer itself is empty once processed (a refusal, all cut): the text after it and Custom text not counted. */
+  public static boolean emptyAnswer(String text, String[] set) {
+    String[] bare = set.clone();
+    if (bare.length > 4) bare[4] = OFF;
+    else bare[2] = "";
+    if (bare.length > F_CUSTOM_ADD) bare[F_CUSTOM_ADD] = OFF;
+    if (bare.length > F_CUSTOM) bare[F_CUSTOM] = "";
+    return result(text, bare).trim().isEmpty();
+  }
+
   public static String result(String text, String[] set) {
     // Sogni cut first: SogniChat's "=== Sogni ===" blocks (the line, the lines after it, to a blank line) out of the text.
     if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(text);
-    String cut = cut(text, set[1], set[0]);
+    String cut = withoutRefusals(cut(text, set[1], set[0]));
     boolean add = set.length <= 4 || !OFF.equals(set[4]);
     String after = add && set.length > 2 && set[2] != null ? set[2].trim() : "";
     String all = after.isEmpty() ? cut : cut.isEmpty() ? after : cut + "\n" + after;

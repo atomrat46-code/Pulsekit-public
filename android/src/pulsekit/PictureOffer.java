@@ -87,6 +87,7 @@ final class PictureOffer {
                 if (crop[0] != null) base.add(CropBox.CROP);
                 base.add(UPSCALE);
                 base.add(CollectionsScreen.ADD_AVATARS_ITEM);
+                if (crop[0] != null) base.add(CollectionsScreen.CROP_ADD_AVATARS);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
                 menu = new AlertDialog.Builder(app)
                     .setTitle(pic.name)
@@ -94,6 +95,7 @@ final class PictureOffer {
                         String it = picItems[w];
                         if (it.equals(CropBox.CROP) && crop[0] != null) crop[0].start();
                         else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
+                        else if (it.equals(CollectionsScreen.CROP_ADD_AVATARS) && crop[0] != null) crop[0].startForAvatars();
                         else if (it.equals(CollectionsScreen.ADD_AVATARS_ITEM)) CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, addressOf(pic.name), pic.name, pic.bytes.length);
                         else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, pic.name, pic.bytes, null);
                         else if (w == 0) toggleFavourite(app, pic.name, pic.bytes.length);
@@ -123,13 +125,30 @@ final class PictureOffer {
             .setView(scroll)
             .setPositiveButton("Close", null);
         // Files made one after another (a batch, SogniChat's folder with Auto render): Stop run ends them.
-        if (app.pyJav != null && app.pyJav.pkMultiRunning()) b.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> app.pyJav.pkStopMulti());
+        if (app.pyJav != null && app.pyJav.pkMultiRunning()) b.setNegativeButton(BatchQueue.STOP_RUN, (d, w) -> askStop(app));
         // Made by a chain (Document ready's Auto render, SogniPadd's Chain): Back to the screen that chained it.
-        ReadyBack.addTo(b);
+        // The batch log's Image preview: Delete on the left (asked first).
+        final Runnable delete = deleteNext;
+        deleteNext = null;
+        if (delete != null) b.setNeutralButton(DELETE, null);
+        else ReadyBack.addTo(b);
         last = b.show();
         self[0] = last;
+        if (delete != null) last.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> delete.run());
         return true;
     }
+
+    /** Stop run's question (asked first: a tap by mistake ends a whole batch). */
+    static AlertDialog stopAsk;
+
+    static void askStop(MainActivity app) {
+        stopAsk = new AlertDialog.Builder(app).setTitle("Stop the run?").setMessage("The batch stops, and the run in progress too.")
+            .setPositiveButton("Stop", (d, w) -> app.pyJav.pkStopMulti()).setNegativeButton("Keep running", null).show();
+    }
+
+    /** The batch log's Delete for the next preview (consumed by it), or null. */
+    static Runnable deleteNext;
+    static final String DELETE = "Delete";
 
     /** Where the picture is (the batch log's preview: its address; else where this run saved it; else its name). */
     static String addressOf(String name) {
@@ -159,12 +178,17 @@ final class PictureOffer {
 
     /** The batch log's Previous and Next for the next preview (consumed by it), or null. */
     static Runnable[] navNext;
+    /** The batch log's Go to for the next preview (consumed by it; given the preview to close), or null. */
+    static java.util.function.Consumer<android.app.Dialog> goNext;
 
     /** Previous and Next above the preview (navNext's), closing it first; none when not given. */
     static void navRow(MainActivity app, LinearLayout col, final android.app.Dialog[] self) {
-        final Runnable[] nav = navNext;
+        final Runnable[] nav0 = navNext;
         navNext = null;
-        if (nav == null) return;
+        final java.util.function.Consumer<android.app.Dialog> go = goNext;
+        goNext = null;
+        if (nav0 == null && go == null) return;
+        final Runnable[] nav = nav0 != null ? nav0 : new Runnable[3];
         LinearLayout row = app.row();
         row.setPadding(0, 0, 0, app.dp(6));
         TextView prev = app.pill("\u25c0 Previous", false, v -> {
@@ -193,6 +217,12 @@ final class PictureOffer {
             shown.add(next);
         }
         if (nav.length > 2 && nav[2] != null) shown.add(text);
+        // Go to: another picture of the batch log by its number (76: Testi_76.png).
+        if (go != null) {
+            TextView goTo = app.pill(LogsScreen.GO_TO, false, v -> go.accept(self[0]));
+            goTo.setTag("preview:go");
+            shown.add(goTo);
+        }
         for (TextView b : shown) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(app.dp(3), 0, app.dp(3), 0);
