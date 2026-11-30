@@ -57,7 +57,9 @@ public final class AutoRender {
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>();
     for (String[] a : answers) {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
-      params.add(avatars ? paramsForAvatar(ps, saved, a[1], AnswerParts.avatarBackground) : paramsFor(ps, saved, a[1]));
+      // (A background text as it is: nothing added after it.)
+      boolean background = avatars && a.length > 3 && "background".equals(a[3]);
+      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? "" : AnswerParts.avatarBackground) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
     }
@@ -79,8 +81,14 @@ public final class AutoRender {
     if (q == null) return null;
     q.avatarRound = true;
     q.notes.clear();
-    q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"")
+    boolean avatars = false, backgrounds = false;
+    for (String[] a : round) {
+      if (a.length > 3 && "background".equals(a[3])) backgrounds = true;
+      else avatars = true;
+    }
+    if (avatars) q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"")
         + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Avatar_img<the avatar's number>");
+    if (backgrounds) q.notes.add("Auto render backgrounds: each answer's background text as it is as " + SogniSections.app(program) + "'s prompt (its Batch prompt and reference pictures left out), its pictures named <answer>_Background_img<the background's number>");
     return q;
   }
 

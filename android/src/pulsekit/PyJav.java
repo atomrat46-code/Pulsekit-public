@@ -2853,7 +2853,7 @@ final class PyJav {
         pulsekit.BatchQueue q = pulsekit.AutoRender.startAvatars(target, pulsekit.ProgramParams.parse(text), pulsekit.PyJavParams.load(app, target));
         if (q == null) return;
         ReadyBack.toProgram(app, target, "SogniChat.java");
-        String said = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + pulsekit.SogniSections.app(target) + " (pictures named <answer>_Avatar_img<the avatar's number>)";
+        String said = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + pulsekit.SogniSections.app(target) + " (pictures named <answer>_Avatar_img<n> or <answer>_Background_img<n>, as their text)";
         this.pkAddLogLine(said);
         this.pkNoteTop(said, null);
         this.pkBatchNext(q);

@@ -137,7 +137,7 @@ final class TextOffer {
                     made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
                     made[part * 2 + 1] = addr != null ? addr : at;
                     // Auto render avatars: rendered in a round of its own when everything else is finished.
-                    if (avatar) AnswerParts.forRound(f.name, made[0], made[1], piece);
+                    AnswerParts.forRound(f.name, made[part * 2], made[part * 2 + 1], piece, avatar);
                 }
                 if (made[0] != null || made[2] != null) {
                     AnswerParts.MADE_FOR.put(f.name, made);

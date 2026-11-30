@@ -19,7 +19,7 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars",
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
   public static final String AVATAR_BACKGROUND = "--avatar_background";
@@ -45,12 +45,13 @@ public final class AnswerParts {
     return t.isEmpty() ? b : t.replaceAll("[\\s.]+$", "") + ". " + b.substring(0, 1).toUpperCase(Locale.ROOT) + b.substring(1) + (b.endsWith(".") ? "" : ".");
   }
 
+  public static final String RENDER_BACKGROUNDS_LABEL = "Auto render backgrounds (with Create backgrounds and Auto render): each background text rendered as it is in the extra round too (the program's Batch prompt and reference pictures left out); its pictures named <answer>_Background_img<the background's number>";
   public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
   public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img<the avatar's number>";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
-  public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn;
+  public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn, renderBackgroundsOn;
   /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
   public static volatile boolean keepNudity;
 
@@ -69,11 +70,14 @@ public final class AnswerParts {
     }
     avatarBackground = backgroundOf(bg);
     while (argv.remove(RENDER_AVATARS)) r = true;
+    boolean rb = false;
+    while (argv.remove(RENDER_BACKGROUNDS)) rb = true;
     while (argv.remove(KEEP_NUDITY)) k = true;
     keepNudity = k;
     avatarsOn = a;
     backgroundsOn = b;
     renderAvatarsOn = r && a;
+    renderBackgroundsOn = rb && b;
     AVATAR_ROUND.clear();
     // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;
@@ -119,12 +123,18 @@ public final class AnswerParts {
 
   /** An avatar written for `answer` (the chat file's name): kept for the avatar round when Auto render avatars is on. */
   public static void forRound(String answer, String avatarName, String avatarAt, String text) {
-    if (!renderAvatarsOn || avatarName == null || text == null || text.trim().isEmpty()) return;
-    // The picture numbered as its avatar text ("x_Avatar12.txt": "x_Avatar_img12"), running on across runs like it;
-    // an avatar with no number: the next free one (%n).
-    java.util.regex.Matcher num = Pattern.compile("(?i)^(.*)_Avatar(\\d+)\\.txt$").matcher(avatarName);
-    String stem = avatarName.replaceAll("(?i)_Avatar\\d*\\.txt$", "");
-    String[] v = {avatarAt, text, num.matches() ? num.group(1) + "_Avatar_img" + num.group(2) : stem + "_Avatar_img%n"};
+    forRound(answer, avatarName, avatarAt, text, true);
+  }
+
+  /** As above for an avatar (`avatar`) or a background (Auto render backgrounds: rendered as it is). */
+  public static void forRound(String answer, String avatarName, String avatarAt, String text, boolean avatar) {
+    if (!(avatar ? renderAvatarsOn : renderBackgroundsOn) || avatarName == null || text == null || text.trim().isEmpty()) return;
+    // The picture numbered as its text ("x_Avatar12.txt": "x_Avatar_img12"), running on across runs like it;
+    // one with no number: the next free one (%n).
+    String part = avatar ? "_Avatar" : "_Background";
+    java.util.regex.Matcher num = Pattern.compile("(?i)^(.*)" + part + "(\\d+)\\.txt$").matcher(avatarName);
+    String stem = avatarName.replaceAll("(?i)" + part + "\\d*\\.txt$", "");
+    String[] v = {avatarAt, text, num.matches() ? num.group(1) + part + "_img" + num.group(2) : stem + part + "_img%n", avatar ? "avatar" : "background"};
     AVATAR_ROUND.put(avatarName, v);
     AVATAR_ROUND_ALL.put(avatarName, v);
   }
@@ -133,7 +143,7 @@ public final class AnswerParts {
   public static List<String[]> avatarRound() {
     List<String[]> out = new ArrayList<String[]>();
     synchronized (AVATAR_ROUND) {
-      for (java.util.Map.Entry<String, String[]> e : AVATAR_ROUND.entrySet()) out.add(new String[] {e.getKey(), e.getValue()[1], e.getValue()[2]});
+      for (java.util.Map.Entry<String, String[]> e : AVATAR_ROUND.entrySet()) out.add(new String[] {e.getKey(), e.getValue()[1], e.getValue()[2], e.getValue().length > 3 ? e.getValue()[3] : "avatar"});
       AVATAR_ROUND.clear();
     }
     return out;
@@ -141,7 +151,7 @@ public final class AnswerParts {
 
   /** Whether an avatar round waits (Auto render avatars, avatars written). */
   public static boolean roundWaiting() {
-    return renderAvatarsOn && !AVATAR_ROUND.isEmpty();
+    return (renderAvatarsOn || renderBackgroundsOn) && !AVATAR_ROUND.isEmpty();
   }
 
   /** The avatar round made `pictures` (name -> place) from the avatar `avatarName`: kept, and the blocks showing it written again. */
@@ -198,6 +208,14 @@ public final class AnswerParts {
       if (m[2] != null) {
         e.file(m[2], m[3]);
         sb.append(m[0] != null ? ", " : "").append(m[2]);
+        List<String[]> bpics = AVATAR_IMAGES.get(m[2]);
+        if (bpics != null && !bpics.isEmpty()) {
+          sb.append(BatchLog.ARROW);
+          for (int i = 0; i < bpics.size(); i++) {
+            e.file(bpics.get(i)[0], bpics.get(i)[1]);
+            sb.append(i == 0 ? "" : ", ").append(bpics.get(i)[0]);
+          }
+        }
       }
       lines.add(sb.toString());
     }
