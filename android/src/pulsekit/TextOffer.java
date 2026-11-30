@@ -99,14 +99,11 @@ final class TextOffer {
             k++;
             stage = "answer " + k + " of " + answers.size() + ": cleaning its text";
             String text = TextReady.result(TextReady.text(f.bytes), set);
-            // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
-            if (text.trim().isEmpty()) {
+            // Nothing left of the answer once processed (a refusal, the cuts took it all; Custom text not counted): passed by, the next one goes on.
+            if (text.trim().isEmpty() || TextReady.emptyAnswer(TextReady.text(f.bytes), set)) {
                 empty++;
-                if (log != null) log.accept("Skipped " + f.name + ": empty once processed (not saved, sent or rendered)");
-                BatchLog.Entry e = ChatFolder.lastLog;
-                String source = ChatFolder.SOURCE_OF.get(f.name);
-                int at = e == null || source == null ? -1 : e.indexOf(source);
-                if (at >= 0) e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
+                if (log != null) log.accept("Skipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
+                ChatFolder.answerEmpty(f.name);
                 continue;
             }
             if (vault != null) {

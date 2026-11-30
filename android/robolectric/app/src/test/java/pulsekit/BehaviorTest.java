@@ -16988,6 +16988,34 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** The model's refusals left out always; an answer that was only a refusal is empty (Custom text not counted): skipped, its name marked in the batch log. */
+  @Test
+  public void s288_refusals_out() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("cut: [").append(TextReady.withoutRefusals("I am unable to provide a description of this image.")).append("] [")
+        .append(TextReady.withoutRefusals("I'm sorry, but I can't help with that request.")).append("] [")
+        .append(TextReady.withoutRefusals("A woman stands by a red car. I'm unable to provide more detail.")).append("] [")
+        .append(TextReady.withoutRefusals("The man cannot see the car.")).append("]\n");
+    String[] set = TextReady.setting(app.getFilesDir(), "SogniChat.java").clone();
+    set[TextReady.F_MODE] = TextReady.NO_CUT;
+    set[TextReady.F_CUSTOM] = "cinematic light";
+    set[TextReady.F_CUSTOM_ADD] = TextReady.ON;
+    out.append("empty: ").append(TextReady.emptyAnswer("I'm sorry, I can't describe this image.", set)).append(' ').append(TextReady.emptyAnswer("A woman by a car.", set)).append('\n');
+    java.util.List<String> labels = new java.util.ArrayList<String>();
+    labels.add("Testi_5.png");
+    BatchLog.Entry e = BatchLog.begin("SogniChat: input folder t (1 files)", labels, new java.util.ArrayList<String>());
+    ChatFolder.lastLog = e;
+    ChatFolder.SOURCE_OF.put("Testi_5.txt", "Testi_5.png");
+    ChatFolder.answerEmpty("Testi_5.txt");
+    out.append("log: ").append(e.labels.get(0)).append('\n');
+    ChatFolder.lastLog = null;
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("cut: [] [] [A woman stands by a red car.] [The man cannot see the car.]\n") && t.contains("empty: true false\n")
+        && t.contains("log: Testi_5.png" + BatchLog.ARROW + "Testi_5.txt" + ChatFolder.EMPTY_MARK + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {

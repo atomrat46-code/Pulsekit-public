@@ -210,7 +210,7 @@ public final class TextReady {
       kept.append(line).append('\n');
     }
     String t = kept.length() > 0 ? kept.substring(0, kept.length() - 1) : "";
-    return sentencesOut(t, null);
+    return sentencesOut(t, (List<String>) null);
   }
 
   /** Skip sentences with: each sentence holding one of `needles` (case aside) left out. */
@@ -229,6 +229,35 @@ public final class TextReady {
   static final java.util.regex.Pattern FIELD_LABEL = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*");
 
   static String sentencesOut(String text, List<String> needles) {
+    final List<String> low = needles;
+    return sentencesOut(text, (java.util.function.Predicate<String>) sentence -> {
+      if (low == null) return spoils(sentence);
+      String sl = sentence.toLowerCase(java.util.Locale.ROOT);
+      for (String n : low) if (sl.contains(n)) return true;
+      return false;
+    });
+  }
+
+  /**
+   * The model's refusals ("I'm sorry, but I can't help with that.", "I am unable to provide a description of this
+   * image."): never wanted in a prompt, left out always (a text with only a refusal is empty: skipped, its name red in the batch log).
+   */
+  static final java.util.regex.Pattern REFUSAL = java.util.regex.Pattern.compile(
+      "\\b(?:i\\s*(?:'|\u2019)?\\s*m|i\\s+am)\\s+(?:so\\s+|very\\s+|truly\\s+)?sorry\\b|^\\W*sorry\\b"
+          + "|\\bi\\s+(?:can\\s*(?:'|\u2019)?\\s*t|cannot|can\\s+not|won\\s*(?:'|\u2019)?\\s*t|will\\s+not|am\\s+(?:unable|not\\s+able)|(?:'|\u2019)\\s*m\\s+(?:unable|not\\s+able)|must\\s+decline|have\\s+to\\s+decline|(?:'|\u2019)\\s*ll\\s+have\\s+to\\s+decline)\\b"
+          + "|\\b(?:unable|not\\s+able)\\s+to\\s+(?:provide|describe|assist|help|fulfil|fulfill|comply|process|analy[sz]e|create|generate|identify|discuss|view|see)\\b"
+          + "|\\bas\\s+an\\s+ai\\b|\\bagainst\\s+(?:my|the|our)\\s+(?:content\\s+)?(?:guidelines|polic(?:y|ies)|rules)\\b|\\bcontent\\s+polic(?:y|ies)\\b"
+          + "|\\bhelp\\s+(?:you\\s+)?with\\s+(?:something|anything)\\s+else\\b|\\bother\\s+(?:questions|requests)\\b",
+      java.util.regex.Pattern.CASE_INSENSITIVE);
+
+  /** The text without the model's refusal sentences. */
+  public static String withoutRefusals(String text) {
+    if (text == null || text.isEmpty()) return text == null ? "" : text;
+    if (!REFUSAL.matcher(text).find()) return text;
+    return sentencesOut(text, (java.util.function.Predicate<String>) sentence -> REFUSAL.matcher(sentence.trim()).find()).trim();
+  }
+
+  static String sentencesOut(String text, java.util.function.Predicate<String> drop) {
     StringBuilder out = new StringBuilder();
     // (A dot inside a name, "photo.png.jpg", does not end the sentence: only one followed by a space or the line's end.)
     java.util.regex.Pattern end = java.util.regex.Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
@@ -249,13 +278,7 @@ public final class TextReady {
           kept.append(sentence);
           continue;
         }
-        boolean out1;
-        if (needles == null) out1 = spoils(sentence);
-        else {
-          String sl = sentence.toLowerCase(java.util.Locale.ROOT);
-          out1 = false;
-          for (String n : needles) if (sl.contains(n)) out1 = true;
-        }
+        boolean out1 = drop.test(sentence);
         if (out1) dropped = true;
         else kept.append(sentence);
       }
@@ -558,10 +581,20 @@ public final class TextReady {
   public static final String ON = "on", OFF = "off", ADD_AFTER = "Add";
 
   /** The answer as shown and saved: cut at the delimiter, the text after added after it (on a line of its own) when Add is on. */
+  /** Whether the answer itself is empty once processed (a refusal, all cut): the text after it and Custom text not counted. */
+  public static boolean emptyAnswer(String text, String[] set) {
+    String[] bare = set.clone();
+    if (bare.length > 4) bare[4] = OFF;
+    else bare[2] = "";
+    if (bare.length > F_CUSTOM_ADD) bare[F_CUSTOM_ADD] = OFF;
+    if (bare.length > F_CUSTOM) bare[F_CUSTOM] = "";
+    return result(text, bare).trim().isEmpty();
+  }
+
   public static String result(String text, String[] set) {
     // Sogni cut first: SogniChat's "=== Sogni ===" blocks (the line, the lines after it, to a blank line) out of the text.
     if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(text);
-    String cut = cut(text, set[1], set[0]);
+    String cut = withoutRefusals(cut(text, set[1], set[0]));
     boolean add = set.length <= 4 || !OFF.equals(set[4]);
     String after = add && set.length > 2 && set[2] != null ? set[2].trim() : "";
     String all = after.isEmpty() ? cut : cut.isEmpty() ? after : cut + "\n" + after;

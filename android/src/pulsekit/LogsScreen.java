@@ -258,6 +258,10 @@ final class LogsScreen {
                     }
                 }
                 found.remove();
+                // A text (an answer, its avatar and background) is where Output folder and Output name put it (Move does not move
+                // texts): its own address, the kept one and its path only, not looked for by its name (another batch's file).
+                boolean media = MediaDir.kind(name) == MediaDir.PICTURE || MediaDir.kind(name) == MediaDir.VIDEO || MediaDir.kind(name) == MediaDir.SOUND;
+                if (!media && k >= 4 && k < 10) continue;
                 try {
                     java.io.InputStream in = open(app, name, where, k);
                     if (in == null) {
@@ -896,6 +900,8 @@ final class LogsScreen {
     static Runnable openDeleted;
     static AlertDialog deleteAsk;
     public static final String IMG_REMOVED = "Img removed";
+    /** An empty answer's name (a refusal) in a batch log. */
+    static final int EMPTY_RED = 0xFFFF5252;
 
     /** Image preview's Delete: asked; yes: the preview closed, the picture's file deleted, its name in the log made "Img removed". */
     static void askDelete(final MainActivity app, final String name, final String where) {
@@ -970,8 +976,14 @@ final class LogsScreen {
         body.setTag("logs-text");
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
         java.util.Map<String, String> files = batch ? BatchLog.files(text) : java.util.Collections.<String, String>emptyMap();
-        if (!files.isEmpty()) {
+        if (!files.isEmpty() || batch && shown.contains(ChatFolder.EMPTY_MARK)) {
             android.text.SpannableString s = new android.text.SpannableString(shown);
+            // An answer empty once processed (a refusal): its name in red.
+            for (int at = shown.indexOf(ChatFolder.EMPTY_MARK); at >= 0; at = shown.indexOf(ChatFolder.EMPTY_MARK, at + 1)) {
+                int from = at;
+                while (from > 0 && !Character.isWhitespace(shown.charAt(from - 1))) from--;
+                if (from < at) s.setSpan(new android.text.style.ForegroundColorSpan(EMPTY_RED), from, at, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             for (final java.util.Map.Entry<String, String> f : files.entrySet()) {
                 for (int at = BatchLog.nameAt(shown, f.getKey(), 0); at >= 0; at = BatchLog.nameAt(shown, f.getKey(), at + f.getKey().length())) {
                     s.setSpan(new android.text.style.ClickableSpan() {

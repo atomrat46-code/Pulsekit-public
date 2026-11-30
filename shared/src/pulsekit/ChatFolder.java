@@ -335,6 +335,19 @@ public final class ChatFolder {
     e.label(i, source + BatchLog.ARROW + name);
   }
 
+  /** After an answer's name in a batch log: it was empty once processed (a refusal, all cut); the name shown red. */
+  public static final String EMPTY_MARK = " (empty: refused or all cut, not rendered)";
+
+  /** An answer empty once processed: its folder run's line "source --> answer (empty...)", the file done. */
+  public static void answerEmpty(String answer) {
+    BatchLog.Entry e = lastLog;
+    String source = answer == null ? null : SOURCE_OF.get(answer);
+    int at = e == null || source == null ? -1 : e.indexOf(source);
+    if (at < 0) return;
+    e.label(at, source + BatchLog.ARROW + answer + EMPTY_MARK);
+    e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
+  }
+
   /** Auto render made pictures from `answer`: its folder run's line traced on ("source --> answer --> pictures"), the files named. */
   public static void answerTraced(String answer, String trace, java.util.Map<String, String> files, BatchLog.Entry not) {
     BatchLog.Entry e = answer == null ? null : ENTRY_OF.get(answer);
