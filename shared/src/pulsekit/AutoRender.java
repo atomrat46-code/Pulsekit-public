@@ -73,6 +73,18 @@ public final class AutoRender {
     return q;
   }
 
+  /** Render (an avatar text's Text preview): the text rendered once by `program` as the avatar round renders it; null when it is empty. */
+  public static BatchQueue startTest(String program, List<ProgramParams.Param> ps, String saved, String label, String text) {
+    List<String[]> one = new ArrayList<String[]>();
+    one.add(new String[] {label, text, null, "avatar"});
+    BatchQueue q = start(program, ps, saved, one, true);
+    if (q == null) return null;
+    q.chatAuto = false;
+    q.notes.clear();
+    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"") + " (its Batch prompt and reference pictures left out); its Params put back after");
+    return q;
+  }
+
   /** The avatar round (Auto render avatars): each avatar text rendered last, its pictures named "<answer>_Avatar_img<the avatar's number>"; null when there is none. */
   public static BatchQueue startAvatars(String program, List<ProgramParams.Param> ps, String saved) {
     List<String[]> round = AnswerParts.avatarRound();

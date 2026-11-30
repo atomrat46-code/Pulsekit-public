@@ -2859,6 +2859,32 @@ final class PyJav {
         this.pkBatchNext(q);
     }
 
+    /** Render (an avatar text's Text preview): SogniPadd renders it once, in the background; Picture ready shows it. */
+    void pkTestRender(String label, String text) {
+        String target = "SogniPadd.java";
+        if (pulsekit.BatchQueue.current() != null) {
+            app.setNow("A batch is running: Render waits until it is over");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            app.setNow("Render: " + target + " not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), label, text);
+        if (q == null) {
+            app.setNow("Render: nothing to render");
+            return;
+        }
+        testRenderSaid = "Rendering " + label + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        app.setNow(testRenderSaid);
+        this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** What Render said last (the tests). */
+    static volatile String testRenderSaid;
+
     void pkStartAutoRender(String target, java.util.List<String[]> answers) {
         autoRenderSaid = null;
         this.pkEndStaleBatch("SogniChat.java");

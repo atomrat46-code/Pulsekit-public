@@ -423,6 +423,87 @@ final class LogsScreen {
         return new String[] {at > 0 ? texts.get(at - 1) : null, at + 1 < texts.size() ? texts.get(at + 1) : null};
     }
 
+    /** Entity selector: an avatar text's sections and fields, each with a checkbox (unticked: out of the text). */
+    static final String ENTITY_SELECTOR = "Entity selector", RENDER = "Render";
+    static AlertDialog entityDialog;
+
+    /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
+    static java.util.List<int[]> entities(String[] lines, java.util.List<String> names) {
+        java.util.regex.Pattern heading = java.util.regex.Pattern.compile("^\\s*\\*\\*([^*]+?):?\\*\\*:?\\s*$");
+        java.util.regex.Pattern field = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?.*$");
+        java.util.List<int[]> out = new java.util.ArrayList<int[]>();
+        for (int i = 0; i < lines.length; i++) {
+            java.util.regex.Matcher h = heading.matcher(lines[i]), f = field.matcher(lines[i]);
+            if (h.matches()) {
+                out.add(new int[] {i, lines.length, 1});
+                names.add(h.group(1).trim());
+            } else if (f.matches()) {
+                out.add(new int[] {i, lines.length, 0});
+                names.add(f.group(1).trim());
+            }
+        }
+        // Each ends where the next one starts (a heading: at the next heading).
+        for (int k = 0; k < out.size(); k++) {
+            int[] e = out.get(k);
+            for (int j = k + 1; j < out.size(); j++) {
+                if (e[2] == 1 && out.get(j)[2] != 1) continue;
+                e[1] = out.get(j)[0];
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** `text` without the entities whose numbers are in `off`. */
+    static String withoutEntities(String text, java.util.Set<Integer> off) {
+        String[] lines = text.split("\n", -1);
+        java.util.List<int[]> es = entities(lines, new java.util.ArrayList<String>());
+        boolean[] cut = new boolean[lines.length];
+        for (int k : off) if (k < es.size()) for (int i = es.get(k)[0]; i < es.get(k)[1]; i++) cut[i] = true;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) if (!cut[i]) sb.append(lines[i]).append('\n');
+        return TextReady.emptyHeadingsOut(sb.toString()).replaceAll("\n{3,}", "\n\n").trim();
+    }
+
+    /** The Entity selector window: each section and field with a checkbox; a change puts the text in `t` at once. */
+    static void entitySelector(final MainActivity app, final String base, final java.util.Set<Integer> off, final android.widget.EditText t) {
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        java.util.List<int[]> es = entities(base.split("\n", -1), names);
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        if (es.isEmpty()) col.addView(app.text("No sections or fields in this text.", 13, false));
+        for (int k = 0; k < es.size(); k++) {
+            final int n = k;
+            android.widget.CheckBox c = new android.widget.CheckBox(app);
+            c.setText(names.get(k));
+            c.setTag("entity:" + names.get(k));
+            c.setChecked(!off.contains(k));
+            c.setTypeface(null, es.get(k)[2] == 1 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            c.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = es.get(k)[2] == 1 ? 0 : app.dp(20);
+            c.setOnCheckedChangeListener((b, on) -> {
+                if (on) off.remove(n);
+                else off.add(n);
+                t.setText(withoutEntities(base, off));
+            });
+            col.addView(c, lp);
+        }
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        entityDialog = new AlertDialog.Builder(app).setTitle(ENTITY_SELECTOR).setView(sv).setPositiveButton("Close", null).show();
+    }
+
+    /** Render: a test render of the avatar text by SogniPadd with its Params as they are (off the screen; Picture ready when it is made). */
+    static void testRender(MainActivity app, String name, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            app.setNow("Nothing to render: the text is empty");
+            return;
+        }
+        if (app.pyJav == null) return;
+        app.pyJav.pkTestRender(name == null ? "Avatar" : name, text);
+    }
+
     /** Where Refresh found the entry scrolled to (opened there again). */
     static int refreshY;
 
@@ -950,6 +1031,21 @@ final class LogsScreen {
         picture.setTag("text-preview:picture");
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
+        // Entity selector and Render (an avatar file's Text preview, the Avatar editor): its sections and fields ticked on and off; a test render of the text as it is now.
+        boolean avatarText = title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");
+        if (avatarText) {
+            final String[] base = {null};
+            final java.util.Set<Integer> off = new java.util.HashSet<Integer>();
+            TextView entities = app.outline(ENTITY_SELECTOR, false, v -> {
+                if (base[0] == null) base[0] = t.getText().toString();
+                entitySelector(app, base[0], off, t);
+            });
+            entities.setTag("text-preview:entities");
+            buttons.add(entities);
+            TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
+            render.setTag("text-preview:render");
+            buttons.add(render);
+        }
         // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
         if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
             TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));

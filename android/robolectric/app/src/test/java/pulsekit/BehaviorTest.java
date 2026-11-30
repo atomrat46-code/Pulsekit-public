@@ -17172,6 +17172,38 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(av + "\n---\n" + both[0] + "\n---\n" + both[1]);
   }
 
+  /** An avatar's Text preview: Entity selector (sections and fields ticked off and on again) and Render (SogniPadd once, as the avatar round). */
+  @Test
+  public void s293_entity_selector() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String text = "**The Subject**\n*   **Face:** Pale skin.\n*   **Hair:** Auburn bob.\n    *   **Earrings:** Gold drops.\n\n**Clothing**\nA white fur mantle.\n";
+    LogsScreen.textEditor(app, "Text preview: Testi_9_Avatar3.txt", "Testi_9_Avatar3.txt", text, "/x/Testi_9_Avatar3.txt", true);
+    idle();
+    android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("buttons: ").append(tv.findViewWithTag("text-preview:entities") != null).append(' ').append(tv.findViewWithTag("text-preview:render") != null).append('\n');
+    tv.findViewWithTag("text-preview:entities").performClick();
+    idle();
+    android.view.View ev = LogsScreen.entityDialog.getWindow().getDecorView();
+    out.append("entities: ").append(ev.findViewWithTag("entity:The Subject") != null).append(ev.findViewWithTag("entity:Face") != null).append(ev.findViewWithTag("entity:Earrings") != null).append(ev.findViewWithTag("entity:Clothing") != null).append('\n');
+    android.widget.EditText t = (android.widget.EditText) tv.findViewWithTag("logs-text-preview");
+    ((android.widget.CheckBox) ev.findViewWithTag("entity:Hair")).setChecked(false);
+    ((android.widget.CheckBox) ev.findViewWithTag("entity:Clothing")).setChecked(false);
+    out.append("off: ").append(t.getText().toString().replace("\n", " / ")).append('\n');
+    ((android.widget.CheckBox) ev.findViewWithTag("entity:Clothing")).setChecked(true);
+    out.append("on again: ").append(t.getText().toString().contains("A white fur mantle.")).append(' ').append(t.getText().toString().contains("Auburn")).append('\n');
+    LogsScreen.entityDialog.dismiss();
+    LogsScreen.textPreview.dismiss();
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--width N]");
+    BatchQueue q = AutoRender.startTest("SogniPadd.java", ps, "--prompt \"Original\" --width 640", "Testi_9_Avatar3.txt", "*   **Face:** Pale skin.");
+    out.append("render: ").append(q.runs.size()).append(' ').append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--prompt")).append(' ').append(q.chatAuto).append('\n');
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("buttons: true true\n") && r.contains("entities: truetruetruetrue\n") && r.contains("off: **The Subject** / *   **Face:** Pale skin. /     *   **Earrings:** Gold drops.\n")
+        && r.contains("on again: true false\n") && r.contains("render: 1 Face: Pale skin. Plain neutral light gray studio background, no scenery. false\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
