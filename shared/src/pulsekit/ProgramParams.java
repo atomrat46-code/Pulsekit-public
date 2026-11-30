@@ -377,6 +377,18 @@ public final class ProgramParams {
           : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
     }
+    // Avatar render background (the Avatars tab): what the avatar round's prompts end with.
+    if (chat && !has(out, AnswerParts.AVATAR_BACKGROUND)) {
+      Param bg = new Param();
+      bg.token = AnswerParts.AVATAR_BACKGROUND;
+      bg.flag = true;
+      bg.takesValue = true;
+      bg.optional = true;
+      bg.typed = true;
+      bg.label = AnswerParts.AVATAR_BACKGROUND_LABEL;
+      bg.hint = AnswerParts.AVATAR_BACKGROUND_HINT;
+      out.add(bg);
+    }
     // Persona (Sogni_RTV, SogniPedit): an Avatars subcollection's pictures as references, its avatar text before the prompt (Pulsekit's).
     if ((rtv || pic) && !has(out, Persona.TOKEN)) {
       Param pe = new Param();
@@ -1069,7 +1081,7 @@ public final class ProgramParams {
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY)) return AnswerParts.TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

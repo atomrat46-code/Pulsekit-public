@@ -33,10 +33,31 @@ public final class AutoRender {
 
   /** The batch: each answer ({its file's name, its text}) rendered by `program`; null when there is none. */
   public static BatchQueue start(String program, List<ProgramParams.Param> ps, String saved, List<String[]> answers) {
+    return start(program, ps, saved, answers, false);
+  }
+
+  /**
+   * An avatar text's Params: the program's with the text and the Avatar render background as the prompt; its Batch prompt
+   * and reference pictures left out (they brought scenes into the avatar's pictures).
+   */
+  public static String paramsForAvatar(List<ProgramParams.Param> ps, String saved, String text, String background) {
+    String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    for (int i = 0; i < ps.size() && i < values.length; i++) {
+      ProgramParams.Param p = ps.get(i);
+      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || REFERENCE.matcher(p.token).matches() || p.token.equals(Chain.BATCH_PROMPT) || p.token.equals(Chain.BATCH_TEXT)) values[i] = "";
+      else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(AnswerParts.avatarPrompt(text, background));
+    }
+    return ProgramParams.build(ps, values);
+  }
+
+  /** A reference picture's row (--ref1, --image2, --reference, --persona...). */
+  static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("--(?:ref|image|reference|refimage|ref_image|persona)\\w*");
+
+  static BatchQueue start(String program, List<ProgramParams.Param> ps, String saved, List<String[]> answers, boolean avatars) {
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>();
     for (String[] a : answers) {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
-      params.add(paramsFor(ps, saved, a[1]));
+      params.add(avatars ? paramsForAvatar(ps, saved, a[1], AnswerParts.avatarBackground) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
     }
@@ -54,11 +75,12 @@ public final class AutoRender {
   public static BatchQueue startAvatars(String program, List<ProgramParams.Param> ps, String saved) {
     List<String[]> round = AnswerParts.avatarRound();
     if (round.isEmpty()) return null;
-    BatchQueue q = start(program, ps, saved, round);
+    BatchQueue q = start(program, ps, saved, round, true);
     if (q == null) return null;
     q.avatarRound = true;
     q.notes.clear();
-    q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt, its pictures named <answer>_Avatar_img<the avatar's number>");
+    q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"")
+        + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Avatar_img<the avatar's number>");
     return q;
   }
 

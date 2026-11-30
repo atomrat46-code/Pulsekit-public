@@ -21,6 +21,30 @@ public final class AnswerParts {
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
   public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars",
       KEEP_NUDITY = "--keep_nudity";
+  /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
+  public static final String AVATAR_BACKGROUND = "--avatar_background";
+  public static final String AVATAR_BACKGROUND_DEFAULT = "plain neutral light gray studio background, no scenery";
+  public static final String AVATAR_BACKGROUND_LABEL = "Avatar render background: added to the end of each avatar text Auto render avatars renders (the program's Batch prompt and reference pictures are left out of those runs)";
+  public static final String AVATAR_BACKGROUND_HINT = "empty: " + AVATAR_BACKGROUND_DEFAULT + "; none: nothing added";
+  /** This run's Avatar render background (what the avatar round's prompts end with; "" none). */
+  public static volatile String avatarBackground = AVATAR_BACKGROUND_DEFAULT;
+
+  /** What an avatar prompt ends with for the field's value `given` (empty: the default; "none": nothing). */
+  public static String backgroundOf(String given) {
+    String g = given == null ? "" : given.trim();
+    if (g.isEmpty()) return AVATAR_BACKGROUND_DEFAULT;
+    return g.equalsIgnoreCase("none") ? "" : g;
+  }
+
+  /** An avatar text as the avatar round's prompt: the text, then the background asked for. */
+  public static String avatarPrompt(String text, String background) {
+    // (Its markdown out: heading lines, stars and bullets; the fields under them say what they are.)
+    String t = text == null ? "" : text.replaceAll("(?m)^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+\\*\\*\\s*:?\\s*$", "").replace("*", "").replaceAll("(?m)^\\s*[-+]\\s+", "").replaceAll("\\s+", " ").trim();
+    String b = background == null ? "" : background.trim();
+    if (b.isEmpty()) return t;
+    return t.isEmpty() ? b : t.replaceAll("[\\s.]+$", "") + ". " + b.substring(0, 1).toUpperCase(Locale.ROOT) + b.substring(1) + (b.endsWith(".") ? "" : ".");
+  }
+
   public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
   public static final String RENDER_AVATARS_LABEL = "Auto render avatars (with Create avatars and Auto render): when everything else is finished, each avatar text rendered too, in an extra round; its pictures named <answer>_Avatar_img<the avatar's number>";
   public static final String AVATARS_LABEL = "Create avatars automatically: each answer's avatar text (face, hair, clothing...), once processed, into <answer>_Avatar%n.txt in the output folder",
@@ -37,6 +61,13 @@ public final class AnswerParts {
     while (argv.remove(CREATE_AVATARS)) a = true;
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
     boolean r = false, k = false;
+    // Avatar render background (its value after it; a value starting "--" is the next switch).
+    String bg = null;
+    for (int at = argv.indexOf(AVATAR_BACKGROUND); at >= 0; at = argv.indexOf(AVATAR_BACKGROUND)) {
+      argv.remove(at);
+      bg = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
+    }
+    avatarBackground = backgroundOf(bg);
     while (argv.remove(RENDER_AVATARS)) r = true;
     while (argv.remove(KEEP_NUDITY)) k = true;
     keepNudity = k;

@@ -17113,6 +17113,29 @@ public class BehaviorTest {
     if (!t.equals("prefix: Testi_ | answer_\nfind: Testi_76.png Testi_76.txt answer_12.txt Testi_7.png null\nopened: Go to Testi_76.png true\nmissing: No Testi_5 in this batch log\naround: [Testi_1.txt, Testi_3.txt] [null, Testi_2.txt]\nstop: Stop the run? Stop\n")) throw new AssertionError(t);
   }
 
+  /** Auto render avatars: the avatar text, then Avatar render background, as the prompt; the Batch prompt and reference pictures left out. */
+  @Test
+  public void s291_avatar_render_background() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--create_avatars", AnswerParts.RENDER_AVATARS, AnswerParts.AVATAR_BACKGROUND, "white backdrop", "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("taken: ").append(AnswerParts.avatarBackground).append(" | ").append(argv).append('\n');
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.AVATAR_BACKGROUND, "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("empty: ").append(AnswerParts.avatarBackground).append('\n');
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.AVATAR_BACKGROUND, "none"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("none: [").append(AnswerParts.avatarBackground).append("]\n");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--ref1 picture.png] [--width N]");
+    String line = AutoRender.paramsForAvatar(ps, "--prompt \"Original\" --ref1 /x/ref.png --width 512 " + Chain.BATCH_PROMPT + " " + Chain.BATCH_TEXT + " \"in a jungle\"", "**Hair**\nRed hair.", AnswerParts.AVATAR_BACKGROUND_DEFAULT);
+    out.append("params: ").append(line).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("taken: white backdrop | [--prompt, x]\n") && t.contains("empty: " + AnswerParts.AVATAR_BACKGROUND_DEFAULT + "\n") && t.contains("none: []\n")
+        && t.contains("--prompt \"Red hair. Plain neutral light gray studio background, no scenery.\"") && !t.contains("ref.png") && !t.contains("jungle") && t.contains("512");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
