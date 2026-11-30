@@ -9365,7 +9365,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -15649,6 +15649,8 @@ public class BehaviorTest {
     b.dialog.getWindow().getDecorView().findViewWithTag("media-card:shot.png").performLongClick();
     idle();
     java.util.List<String> menu = java.util.Arrays.asList(listItems(MediaBrowser.lastMenu).split(" \\| "));
+    // A picture's menu: Add to Avatars Collection and Crop & Add to Avatars too.
+    org.junit.Assert.assertTrue("avatars items: " + menu, menu.contains(CollectionsScreen.ADD_AVATARS_ITEM) && menu.contains(CollectionsScreen.CROP_ADD_AVATARS));
     org.robolectric.Shadows.shadowOf(MediaBrowser.lastMenu).clickOnItem(menu.indexOf(MediaCollections.ADD));
     idle();
     String pick = listItems(CollectionsScreen.lastAsk);
@@ -16871,6 +16873,63 @@ public class BehaviorTest {
         "program: SogniVideoUpscale.java | input true | ready closed true | Return to Video ready", "returned: true"};
     boolean ok = true;
     for (String x : want) ok &= ("\n" + t).contains("\n" + x + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
+  @Test
+  public void s286_crop_add_to_avatars() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("face9.png", plainPng(60, 40)));
+    PictureOffer.offer(app, new JavaRun.Result("", one, 0));
+    idle();
+    PictureOffer.last.getWindow().getDecorView().findViewWithTag("picture-offer:face9.png").performLongClick();
+    idle();
+    java.util.List<String> menu = java.util.Arrays.asList(listItems(PictureOffer.menu).split(" \\| "));
+    out.append("menu: ").append(menu.contains(CollectionsScreen.ADD_AVATARS_ITEM)).append(' ').append(menu.contains(CollectionsScreen.CROP_ADD_AVATARS)).append('\n');
+    CropLayer.last = null;
+    org.robolectric.Shadows.shadowOf(PictureOffer.menu).clickOnItem(menu.indexOf(CollectionsScreen.CROP_ADD_AVATARS));
+    for (int i = 0; i < 30 && CropLayer.last == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    CropLayer layer = CropLayer.last;
+    out.append("crop: ").append(layer != null && layer.avatars).append(" | said ").append(CropLayer.lastSaid).append('\n');
+    // The crop's long press: Resize first?
+    CollectionsScreen.lastAsk = null;
+    layer.menu();
+    for (int i = 0; i < 100 && (CollectionsScreen.lastAsk == null || !CollectionsScreen.lastAsk.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("asked: ").append(org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).getTitle()).append(" | ").append(listItems(CollectionsScreen.lastAsk)).append('\n');
+    AlertDialog resizeAsk = CollectionsScreen.lastAsk;
+    org.robolectric.Shadows.shadowOf(resizeAsk).clickOnItem(0);
+    for (int i = 0; i < 100 && CollectionsScreen.lastAsk == resizeAsk; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("no resize: ").append(org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).getTitle()).append('\n');
+    org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).clickOnItem(0);
+    idle();
+    out.append("added: ").append(CollectionsScreen.lastSaid).append('\n');
+    // Resize first: ImageUpscaler's picture on to Avatars once its run is over.
+    CollectionsScreen.afterUpscale = "face9-crop.png";
+    java.util.List<JavaRun.FileOut> up = new java.util.ArrayList<JavaRun.FileOut>();
+    up.add(new JavaRun.FileOut("face9-crop-x2.png", plainPng(20, 20)));
+    CollectionsScreen.upscaled(app, "ImageUpscaler.java", new JavaRun.Result("Succeeded", up, 0));
+    idle();
+    out.append("after upscale: ").append(org.robolectric.Shadows.shadowOf(CollectionsScreen.lastAsk).getTitle()).append(" | waiting ").append(CollectionsScreen.afterUpscale).append('\n');
+    CollectionsScreen.lastAsk.dismiss();
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("menu: true true\n") && t.contains("crop: true | said " + CollectionsScreen.CROP_AVATARS_HINT + "\n")
+        && t.contains("asked: " + CollectionsScreen.RESIZE_ASK + " | " + CollectionsScreen.NO_RESIZE + " | " + CollectionsScreen.RESIZE + "\n")
+        && t.matches("(?s).*no resize: Add \\S+\\.png to Avatars\n.*") && t.matches("(?s).*added: \\S+\\.png added to Avatars\n.*")
+        && t.contains("after upscale: Add face9-crop-x2.png to Avatars | waiting null\n");
     if (!ok) throw new AssertionError(t);
   }
 

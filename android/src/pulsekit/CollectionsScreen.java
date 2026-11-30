@@ -453,6 +453,52 @@ final class CollectionsScreen {
         }).setNegativeButton("Cancel", null).show();
     }
 
+    static final String CROP_ADD_AVATARS = "Crop & Add to Avatars", CROP_AVATARS_HINT = "Crop & Add to Avatars: drag the frame's corners, then hold it",
+        RESIZE_ASK = "Resize the crop first?", NO_RESIZE = "No: add it to Avatars", RESIZE = "Resize first (ImageUpscaler), then add";
+    /** Resize first: the crop's name, added to Avatars when ImageUpscaler has made it (PyJav's result); null when none waits. */
+    static String afterUpscale;
+
+    /** Crop & Add to Avatars, the crop made: Resize first? No: saved (Download) and added; yes: `resize` (ImageUpscaler), added after it. */
+    static void cropToAvatars(final MainActivity app, final String name, final byte[] png, final CropLayer.Png resize) {
+        final String[] rows = {NO_RESIZE, RESIZE};
+        lastAsk = new AlertDialog.Builder(app).setTitle(RESIZE_ASK).setItems(rows, (d, w) -> {
+            if (w == 1) {
+                afterUpscale = name;
+                try {
+                    resize.use(png);
+                    app.setNow("ImageUpscaler with " + name + ": when it has made it, it goes on to Avatars");
+                } catch (Exception ex) {
+                    afterUpscale = null;
+                    app.setNow("Could not hand " + name + " to ImageUpscaler: " + ex.getMessage());
+                }
+                return;
+            }
+            new Thread(() -> {
+                String where = ArtJava.publish(app, name, png);
+                final String address = where == null ? null : ArtJava.SAVED.get(where) != null ? ArtJava.SAVED.get(where) : where;
+                app.runOnUiThread(() -> {
+                    if (address == null) app.setNow("Could not save " + name);
+                    else addToAvatars(app, MediaCollections.KIND_FILE, address, name, png.length);
+                });
+            }, "pulsekit-crop-avatars").start();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** ImageUpscaler's run over: its picture on to Avatars when Resize first waits for it. */
+    static void upscaled(MainActivity app, String program, JavaRun.Result made) {
+        if (afterUpscale == null || !"ImageUpscaler.java".equals(program) || made == null || made.files == null) return;
+        for (JavaRun.FileOut f : made.files) {
+            if (f == null || f.name == null || MediaDir.kind(f.name) != MediaDir.PICTURE) continue;
+            afterUpscale = null;
+            String address = f.name;
+            for (java.util.Map.Entry<String, String> s : ArtJava.SAVED.entrySet()) if (s.getKey().endsWith("/" + f.name)) address = s.getValue() != null ? s.getValue() : s.getKey();
+            final String at = address, n = f.name;
+            final long size = f.bytes == null ? 0 : f.bytes.length;
+            app.handler.post(() -> addToAvatars(app, MediaCollections.KIND_FILE, at, n, size));
+            return;
+        }
+    }
+
     /** What Add to Collection said last (for the tests). */
     static String lastSaid;
 

@@ -87,6 +87,7 @@ final class PictureOffer {
                 if (crop[0] != null) base.add(CropBox.CROP);
                 base.add(UPSCALE);
                 base.add(CollectionsScreen.ADD_AVATARS_ITEM);
+                if (crop[0] != null) base.add(CollectionsScreen.CROP_ADD_AVATARS);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
                 menu = new AlertDialog.Builder(app)
                     .setTitle(pic.name)
@@ -94,6 +95,7 @@ final class PictureOffer {
                         String it = picItems[w];
                         if (it.equals(CropBox.CROP) && crop[0] != null) crop[0].start();
                         else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
+                        else if (it.equals(CollectionsScreen.CROP_ADD_AVATARS) && crop[0] != null) crop[0].startForAvatars();
                         else if (it.equals(CollectionsScreen.ADD_AVATARS_ITEM)) CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, addressOf(pic.name), pic.name, pic.bytes.length);
                         else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, pic.name, pic.bytes, null);
                         else if (w == 0) toggleFavourite(app, pic.name, pic.bytes.length);

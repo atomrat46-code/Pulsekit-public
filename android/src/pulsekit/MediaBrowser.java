@@ -2703,6 +2703,12 @@ final class MediaBrowser {
             withPlaylist = java.util.Arrays.copyOf(withPlaylist, withPlaylist.length + 1);
             withPlaylist[withPlaylist.length - 1] = MediaCollections.ADD;
         }
+        // A picture: Add to Avatars Collection, and Crop & Add to Avatars (its viewer, the frame up).
+        if (e.dbId == 0 && e.kind == MediaDir.PICTURE) {
+            withPlaylist = java.util.Arrays.copyOf(withPlaylist, withPlaylist.length + 2);
+            withPlaylist[withPlaylist.length - 2] = CollectionsScreen.ADD_AVATARS_ITEM;
+            withPlaylist[withPlaylist.length - 1] = CollectionsScreen.CROP_ADD_AVATARS;
+        }
         // A made file carrying its Sogni job id: Sogni job id (and the workflow that made it).
         final String job = e.dbId == 0 ? SogniJobDialog.of(this.app, e.id, e.name) : null;
         if (job != null) {
@@ -2755,6 +2761,13 @@ final class MediaBrowser {
                 else if (MediaDir.FIRST_FRAME_REF.equals(items[which])) this.firstFrameChosen(e);
                 else if (MediaDir.FIRST_FRAME_AS_REF.equals(items[which]))
                     RefImages.firstFrameAsRef(this.app, e.name, this.onDisk(e) ? e.id : null, this.onDisk(e) ? null : this.uri(e), this.dialog, this.returner());
+                else if (CollectionsScreen.ADD_AVATARS_ITEM.equals(items[which])) CollectionsScreen.addToAvatars(this.app, MediaCollections.KIND_FILE, this.playlistAddress(e), e.name, e.size);
+                else if (CollectionsScreen.CROP_ADD_AVATARS.equals(items[which])) {
+                    java.util.List<MediaDir.Entry> one = new java.util.ArrayList<MediaDir.Entry>();
+                    one.add(e);
+                    this.picture(e, one);
+                    if (this.viewerCrop != null) this.viewerCrop.startForAvatars();
+                }
                 else if (MediaCollections.ADD.equals(items[which])) CollectionsScreen.addTo(this.app, MediaCollections.KIND_FILE, this.playlistAddress(e), e.name, e.size);
                 else if (Mp4Media.EXTRACT.equals(items[which])) AudioExtract.run(this.app, e.name, this.onDisk(e) ? e.id : null, this.onDisk(e) ? null : this.uri(e), null);
                 else if (VideoFit.RERENDER.equals(items[which])) VideoRender.ask(this.app, e.name, this.onDisk(e) ? e.id : null, this.onDisk(e) ? null : this.uri(e), null);
@@ -3811,6 +3824,7 @@ final class MediaBrowser {
             }
         });
         crop.setTag("media-full-crop-box");
+        this.viewerCrop = crop;
         frame.addView(crop, new FrameLayout.LayoutParams(-1, -1));
         final Runnable cropOff = crop::stop;
         final Runnable show = () -> {
@@ -3927,6 +3941,9 @@ final class MediaBrowser {
         d.show();
         show.run();
     }
+
+    /** The picture viewer's crop frame (Crop & Add to Avatars puts it up). */
+    CropLayer viewerCrop;
 
     /** The picture viewer's menu shown last (for the tests). */
     static AlertDialog lastPictureMenu;
