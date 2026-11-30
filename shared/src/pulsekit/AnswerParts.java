@@ -248,7 +248,7 @@ public final class AnswerParts {
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
-      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man"};
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "props", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
@@ -276,6 +276,8 @@ public final class AnswerParts {
     return out;
   }
 
+  /** "**Exposed Area:** Her shoulders are bare." (a heading with its text on the line, no bullet). */
+  static final Pattern INLINE_HEADING = Pattern.compile("(?m)^(\\s*\\*\\*[^*]+?:\\*\\*|\\s*\\*\\*[^*]+?\\*\\*:)[ \\t]+(\\S.*)$");
   /** "**Physical Features and Facial Details:**" (a heading line by itself). */
   static final Pattern HEADING = Pattern.compile("^\\s*\\*\\*([^*]+?):?\\*\\*:?\\s*$");
   /** "*   **Hair:** text" (a field), its name. */
@@ -309,11 +311,17 @@ public final class AnswerParts {
     // A Subject section's prose (not its fields): its sentences sorted into sections of their own (Pose, Clothing...), for the avatar.
     boolean subject = false;
     java.util.Map<String, StringBuilder> sorted = new java.util.LinkedHashMap<String, StringBuilder>();
-    for (String line : text.replace("\r", "").split("\n")) {
+    // An Action and Positioning section: only its sentences about the person (what they do, how they are placed, what they hold), not the camera's or the room's.
+    boolean personOnly = false;
+    // ("**Exposed Area:** text" on one line: its heading, then its text.)
+    text = INLINE_HEADING.matcher(text.replace("\r", "")).replaceAll("$1\n$2");
+    for (String line : text.split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
         flush(sorted, out);
-        subject = avatar && (" " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ").contains(" subject ");
+        String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
+        subject = avatar && words.contains(" subject ");
+        personOnly = avatar && words.contains(" action ") && (words.contains(" positioning ") || words.contains(" position "));
         heading = line;
         headingKind = kind(h.group(1));
         headingShown = false;
@@ -341,6 +349,16 @@ public final class AnswerParts {
       }
       // (Text under a field, a sub-bullet or a paragraph, goes with the field it follows.)
       if (fieldKind != want) continue;
+      if (personOnly) {
+        Matcher s = SENTENCE.matcher(line);
+        StringBuilder kept = new StringBuilder();
+        while (s.find()) {
+          String sentence = s.group();
+          if (sentence.trim().isEmpty() || sentenceSection(sentence.replaceAll("\\*\\*[^*]+\\*\\*:?", "")) != null) kept.append(sentence);
+        }
+        line = kept.toString();
+        if (line.replaceAll("[*\\-+:\\s]", "").isEmpty()) continue;
+      }
       if (heading != null && !headingShown) {
         if (out.length() > 0) out.append('\n');
         out.append(heading).append('\n');

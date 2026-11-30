@@ -16913,8 +16913,8 @@ public class BehaviorTest {
       idle();
     }
     out.append("gone: ").append(LogsScreen.cannotDialog == null ? null : org.robolectric.Shadows.shadowOf(LogsScreen.cannotDialog).getTitle()).append(" | ")
-        .append(LogsScreen.cannotSaid == null ? null : LogsScreen.cannotSaid.contains("Its path: not there") && LogsScreen.cannotSaid.contains("moved")).append('\n');
-    out.append("pick: ").append(LogsScreen.cannotDialog == null ? null : LogsScreen.cannotDialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).getText()).append('\n');
+        .append(LogsScreen.cannotSaid == null ? null : LogsScreen.cannotSaid.contains("is not where the log says") && LogsScreen.cannotSaid.contains("Browse")).append('\n');
+    out.append("pick: ").append(LogsScreen.cannotDialog == null ? null : LogsScreen.cannotDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()).append('\n');
     if (LogsScreen.cannotDialog != null) LogsScreen.cannotDialog.dismiss();
     // A folder picked with Pick folder: searched (its subfolders, copies of the name) in the next previews.
     File picked = new File(new File(app.getFilesDir(), "picked-for-preview"), "deep");
@@ -16984,7 +16984,7 @@ public class BehaviorTest {
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("hint: true true\n") && t.contains("pick: Pick folder\n") && t.contains("picked: true\n") && t.contains("kept: true true false\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("hint: true true\n") && t.contains("pick: Browse\n") && t.contains("picked: true\n") && t.contains("kept: true true false\n") && t.contains("gone: Cannot find Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17009,10 +17009,20 @@ public class BehaviorTest {
     ChatFolder.answerEmpty("Testi_5.txt");
     out.append("log: ").append(e.labels.get(0)).append('\n');
     ChatFolder.lastLog = null;
+    // A file found somewhere else: the batch log's hidden line says where now (no search next time).
+    File lf = new File(app.getFilesDir(), "relocate-log.txt");
+    java.nio.file.Files.write(lf.toPath(), ("Testi_9.png done\n" + BatchLog.FILE_MARK + "Testi_9.png\tcontent://media/external/downloads/1\n").getBytes("UTF-8"));
+    Logs.Entry le = new Logs.Entry(lf, BatchLog.TYPE, "t", 0);
+    LogsScreen.openEntry = le;
+    LogsScreen.media = new java.util.ArrayList<String[]>();
+    LogsScreen.media.add(new String[] {"Testi_9.png", "content://media/external/downloads/1"});
+    LogsScreen.relocate(le, "Testi_9.png", "/storage/emulated/0/.bck/img/Testi_9.png");
+    out.append("relocated: ").append(BatchLog.files(new String(java.nio.file.Files.readAllBytes(lf.toPath()), "UTF-8")).get("Testi_9.png")).append(" | ").append(LogsScreen.media.get(0)[1]).append('\n');
+    LogsScreen.openEntry = null;
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("cut: [] [] [A woman stands by a red car.] [The man cannot see the car.]\n") && t.contains("empty: true false\n")
-        && t.contains("log: Testi_5.png" + BatchLog.ARROW + "Testi_5.txt" + ChatFolder.EMPTY_MARK + "\n");
+        && t.contains("relocated: /storage/emulated/0/.bck/img/Testi_9.png | /storage/emulated/0/.bck/img/Testi_9.png\n") && t.contains("log: Testi_5.png" + BatchLog.ARROW + "Testi_5.txt" + ChatFolder.EMPTY_MARK + "\n");
     if (!ok) throw new AssertionError(t);
   }
 
