@@ -635,7 +635,7 @@ public final class AnswerParts {
   static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
   static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
   /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
-  static final Pattern HER_CLAUSE = Pattern.compile("(?i),\\s*(?:which|that|drawing|framing|highlighting|creating|making|emphasizing|focusing)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
+  static final Pattern HER_CLAUSE = Pattern.compile("(?i),\\s*(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
 
   /**
    * The background text: the place only. Where things are from her kept without her ("Behind her to the right is a
