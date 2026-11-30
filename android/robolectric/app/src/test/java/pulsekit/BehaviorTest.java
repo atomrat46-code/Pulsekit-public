@@ -16968,11 +16968,23 @@ public class BehaviorTest {
     out.append("copy: ").append(PictureOffer.last != null && PictureOffer.last.isShowing()).append(' ')
         .append(ChatFolder.copyOf("Testi_59.png", "Testi_59 (1).png")).append(ChatFolder.copyOf("Testi_59.png", "Testi_59(2)(1).png")).append(ChatFolder.copyOf("Testi_5.png", "Testi_59 (1).png")).append('\n');
     if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    // The folder it was found in is the log's first place now: found there with the Move folder no longer set.
+    out.append("hint: ").append(LogsScreen.hint == null ? null : LogsScreen.hint[1].equals(sub.getAbsolutePath()));
     DownloadMove.setFolder("picture", was, was);
+    java.nio.file.Files.write(new File(sub, "Moved_83.png").toPath(), plainPng(30, 20));
+    PictureOffer.last = null;
+    LogsScreen.preview(app, "Moved_83.png", "content://media/external/downloads/999996");
+    for (int i = 0; i < 100 && (PictureOffer.last == null || !PictureOffer.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append(' ').append(PictureOffer.last != null && PictureOffer.last.isShowing()).append('\n');
+    if (PictureOffer.last != null) PictureOffer.last.dismiss();
+    LogsScreen.hint = null;
     if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("pick: Pick folder\n") && t.contains("picked: true\n") && t.contains("kept: true true false\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
+    boolean ok = t.contains("moved: true\n") && t.contains("copy: true truetruefalse\n") && t.contains("hint: true true\n") && t.contains("pick: Pick folder\n") && t.contains("picked: true\n") && t.contains("kept: true true false\n") && t.contains("gone: Cannot show Gone_80.png | true\n") && t.contains("button: Delete\n") && t.contains("asked: Delete Testi_79.png?\n") && t.contains("after: preview open false | file there false | log true | name left false\n");
     if (!ok) throw new AssertionError(t);
   }
 

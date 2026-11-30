@@ -237,21 +237,31 @@ final class LogsScreen {
             final java.util.List<String> tried = new java.util.ArrayList<String>();
             // Tried in turn: its address, the address this run kept for it, Download's file of that name, the path,
             // Download's newest file of that name, then the phone's pictures and videos of that name (moved out of Download).
+            // The folder this log's last file was found in, first (its other places only when it is not there).
+            final Object log = openEntry;
+            String[] h = hint;
+            if (h != null && hintFor == log) {
+                try {
+                    java.io.InputStream in = openHinted(app, name, h);
+                    if (in != null) data = readAll(in);
+                } catch (Exception ex) {
+                    // (Not there now: the other places.)
+                }
+            }
             for (int k = 0; k < TRIES.length && data == null; k++) {
+                found.remove();
                 try {
                     java.io.InputStream in = open(app, name, where, k);
                     if (in == null) {
                         tried.add(TRIES[k] + ": not there");
                         continue;
                     }
-                    try {
-                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                        byte[] buf = new byte[65536];
-                        int n;
-                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-                        data = bos.toByteArray();
-                    } finally {
-                        in.close();
+                    data = readAll(in);
+                    // Found by a folder search: that folder first for the log's next files.
+                    String[] at = found.get();
+                    if (at != null) {
+                        hint = at;
+                        hintFor = log;
                     }
                 } catch (Exception ex) {
                     if (why == null) why = ex.getMessage();
@@ -269,6 +279,59 @@ final class LogsScreen {
                 show(app, name, got);
             });
         }, "pulsekit-log-preview").start();
+    }
+
+    /**
+     * The folder the batch log's last file was found in by a folder search (Pick folder, the Move folders,
+     * Download's subfolders): the next file of that log (Next, Previous) looked for there first, the other places
+     * only when it is not there. {"tree", the picked folder, the folder's document} or {"dir", its path}.
+     */
+    static volatile String[] hint;
+    /** The log the hint is for. */
+    static volatile Object hintFor;
+    /** Where this thread's search found its file (the hint after it opens). */
+    static final ThreadLocal<String[]> found = new ThreadLocal<String[]>();
+
+    static java.io.InputStream fromTree(MainActivity app, android.net.Uri tree, String doc) throws Exception {
+        int slash = doc.lastIndexOf('/');
+        found.set(new String[] {"tree", tree.toString(), slash > 0 ? doc.substring(0, slash) : android.provider.DocumentsContract.getTreeDocumentId(tree)});
+        return app.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, doc));
+    }
+
+    static java.io.InputStream fromFile(java.io.File f) throws Exception {
+        found.set(new String[] {"dir", f.getParent()});
+        return new java.io.FileInputStream(f);
+    }
+
+    /** The file (or a copy of its name) in the hint's folder only (not its subfolders: fast), or null. */
+    static java.io.InputStream openHinted(MainActivity app, String name, String[] h) throws Exception {
+        for (int pass = 0; pass < 2; pass++) {
+            java.util.function.Predicate<String> takes = named(name, pass == 1);
+            if ("tree".equals(h[0])) {
+                android.net.Uri tree = android.net.Uri.parse(h[1]);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                MidiFolder.listKids(app, takes, tree, h[2], "", false, kids, 0);
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
+            } else {
+                java.io.File[] all = new java.io.File(h[1]).listFiles();
+                java.io.File best = null;
+                if (all != null) for (java.io.File f : all) if (f.isFile() && takes.test(f.getName()) && (best == null || f.lastModified() > best.lastModified())) best = f;
+                if (best != null) return fromFile(best);
+            }
+        }
+        return null;
+    }
+
+    static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        try {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            return bos.toByteArray();
+        } finally {
+            in.close();
+        }
     }
 
     /** The Text preview shown last. */
@@ -400,10 +463,10 @@ final class LogsScreen {
                 android.net.Uri tree = android.net.Uri.parse(folder);
                 java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
                 MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
-                if (!kids.isEmpty()) return app.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, kids.get(kids.size() - 1)[0]));
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
             } else {
                 java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
-                if (hit != null) return new java.io.FileInputStream(hit);
+                if (hit != null) return fromFile(hit);
             }
         }
         return null;
@@ -474,10 +537,10 @@ final class LogsScreen {
                 } catch (Exception ex) {
                     // (A folder no longer allowed: Download's turn below.)
                 }
-                if (!kids.isEmpty()) return app.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, kids.get(kids.size() - 1)[0]));
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
             } else {
                 java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
-                if (hit != null) return new java.io.FileInputStream(hit);
+                if (hit != null) return fromFile(hit);
             }
         }
         if (!copies) return null;
@@ -498,7 +561,7 @@ final class LogsScreen {
             }
         }
         java.io.File hit = findUnder(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), takes, 0);
-        return hit == null ? null : new java.io.FileInputStream(hit);
+        return hit == null ? null : fromFile(hit);
     }
 
     static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
@@ -534,7 +597,7 @@ final class LogsScreen {
         if (k == 8) {
             // Download's folder and its subfolders read as files (Download/Testit/%g/...: a program's destination subfolder).
             java.io.File hit = findUnder(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), name, 0);
-            return hit == null ? null : new java.io.FileInputStream(hit);
+            return hit == null ? null : fromFile(hit);
         }
         if (k == 9) return openByName(app, name, true);
         if (k == 10) {
