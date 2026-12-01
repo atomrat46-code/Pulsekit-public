@@ -17367,6 +17367,34 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** DK_Tool: its kits read off its output and logged as a Batches entry; DrumMidi's jar handed to it; its Params rows. */
+  @Test
+  public void s303_dk_kits() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String log = "DK_Tool: 2 songs in /s, 1 kit (one per folder) into /s/DK kits\n== Kit 1 of 1: Album (2 songs)\nSong: a.mp3\n  Hits: 120\n"
+        + "DK kit: /s/DK kits/Album-DK.zip (kick x2, snare x2, closed hat x2)\nDK sf2: /s/DK kits/Album.sf2\nSucceeded: 1 kit in /s/DK kits\n";
+    java.util.List<String[]> kits = DkKits.kits(log);
+    out.append("kits: ").append(kits.size()).append(' ').append(java.util.Arrays.toString(kits.get(0))).append('\n');
+    BatchLog.Entry e = DkKits.log(log, "/s");
+    Logs.Entry le = Logs.entries(BatchLog.TYPE).get(0);
+    String text = Logs.text(le);
+    out.append("entry: ").append(le.title.replaceAll("Batch \\d+", "Batch N")).append(" | ").append(BatchLog.files(text).keySet()).append(" | kit ").append(DkKits.isKit("Album-DK.zip")).append(DkKits.isKit("Album.sf2")).append(DkKits.isKit("a.zip")).append('\n');
+    java.util.List<String> with = JavaRun.withDrumMidi(DkKits.PROGRAM, new java.util.ArrayList<String>(java.util.Arrays.asList("--songs", "/s")), new File(app.getCacheDir(), "dm.jar"), new byte[] {1});
+    out.append("jar: ").append(with.contains("--drummidi")).append('\n');
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java DK_Tool --songs <folder> [--out <folder>] [--subfolders] [--several] [--sf2] [--hits N] [--keep_work]");
+    StringBuilder rows = new StringBuilder();
+    for (ProgramParams.Param p : ps) rows.append(p.token).append(p.dir ? "(dir)" : "").append(p.label != null && p.label.startsWith("Several samples") ? "(several)" : "").append(' ');
+    out.append("rows: ").append(rows.toString().trim()).append('\n');
+    String sum = Logs.summary(log);
+    out.append("summary: ").append(sum.contains("DK kit: /s/DK kits/Album-DK.zip")).append(sum.contains("== Kit 1 of 1")).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("kits: 1 [Album, /s/DK kits/Album-DK.zip, /s/DK kits/Album.sf2, kick x2, snare x2, closed hat x2]\n")
+        && t.contains("entry: Batch N: DK_Tool: 1 drum kit from songs | [Album-DK.zip, Album.sf2] | kit truetruefalse\n") && t.contains("jar: true\n")
+        && t.contains("rows: --songs(dir) --out(dir) --subfolders --several(several) --sf2 --hits --keep_work") && t.contains("summary: truetrue\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Action editor: an answer's or avatar's Text preview opens its action text; the action text's Avatar editor and Background editor open theirs. Avatar and Background folders; vst_render's log a summary. */
   @Test
   public void s302_action_editor_folders_summary() throws Exception {

@@ -124,7 +124,7 @@ public final class SongDrumSet {
 
   /** A combined set's name from its zip's ("Doom drum sets.zip" is "Doom"): the songs it came from. */
   public static String zipName(String zip) {
-    String n = (zip == null ? "" : zip).replaceAll("(?i)\\.zip$", "").replaceAll("(?i)[ _-]*(drum[ _-]*sets?|sets?|combined)$", "").trim();
+    String n = (zip == null ? "" : zip).replaceAll("(?i)\\.zip$", "").replaceAll("(?i)[ _-]*(drum[ _-]*sets?|sets?|combined|dk)$", "").trim();
     return n.isEmpty() ? "Song" : n;
   }
 

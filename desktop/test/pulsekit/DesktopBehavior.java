@@ -14194,6 +14194,29 @@ public final class DesktopBehavior {
     if (!t.contains("avatar: action true\n") || !t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true\n")) throw new AssertionError(t);
   }
 
+  /** DK_Tool's kit in File > Logs: its zip (a real one, made by DK_Tool from two songs) clicked, Load onto the pads: a new drum set. */
+  void s302_dk_kit_pads() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File home = new File(System.getProperty("user.home"));
+    File dir = new File(System.getProperty("pulsekit.test.dir", "."));
+    final File zip = new File(home, "Album-DK.zip");
+    Files.copy(new File(dir, "Album-DK.zip").toPath(), zip.toPath());
+    String log = "DK kit: " + zip.getAbsolutePath() + " (kick x2, snare x2, closed hat x2)\nSucceeded: 1 kit in " + home + "\n";
+    DkKits.log(log, home.getAbsolutePath());
+    LogsScreen.shownFiles = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    out.append("logged: ").append(LogsScreen.shownFiles.keySet()).append('\n');
+    int before = app.drumSets.size();
+    PadKits.lastSongSet = null;
+    LogsScreen.kitAnswer = 1;
+    edt(() -> LogsScreen.preview(app, zip.getName(), zip));
+    for (int i = 0; i < 100 && PadKits.lastSongSet == null; i++) Thread.sleep(100);
+    idle();
+    LogsScreen.kitAnswer = null;
+    out.append("pads: ").append(app.drumSets.size() - before).append(" | ").append(PadKits.lastSongSet).append('\n');
+    String t = out.toString();
+    if (!t.contains("logged: [Album-DK.zip]\n") || !t.contains("pads: 1 | New drum set on the Pads page: Album drums (Kick, Snare, Closed hat")) throw new AssertionError(t);
+  }
+
   void s228_zip_outdir_field() throws Exception {
     File home = new File(System.getProperty("user.home"));
     File pickup = new File(home, "pickup");
