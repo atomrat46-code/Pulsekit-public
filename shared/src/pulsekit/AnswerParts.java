@@ -438,6 +438,18 @@ public final class AnswerParts {
     return act > 0 && act >= other;
   }
 
+  static final Pattern HOLDING = Pattern.compile("(?i)\\b(?:fingers?|hands?|palms?|grip\\w*|grasp\\w*|wrap\\w*|support\\w*|hold\\w*|cradl\\w*|clutch\\w*|cups?|saucers?|glass(?:es)?|mugs?|bottles?)\\b");
+  static final Pattern NAILS = Pattern.compile("(?i)\\b(?:nails?|fingernails?|manicured?|manicure)\\b");
+
+  /** A sentence about her look alone (her nails, makeup, clothes, jewellery), nothing she does or holds in it. */
+  static boolean lookSentence(String sentence) {
+    if (OBJECT_SENTENCE.matcher(sentence).find() || actionSentence(sentence, false)) return false;
+    // Her hands on what she holds ("Her fingers wrap around the cup"): what she does, not her look (her nails aside).
+    if (HOLDING.matcher(sentence).find() && !NAILS.matcher(sentence).find()) return false;
+    String s = sentenceSection(sentence);
+    return s != null && !s.equals("Pose") && !s.equals("Action");
+  }
+
   /**
    * Create actions: the avatar text ({avatar, action}) split: an action heading's section ("Pose", "Action", "Body Position")
    * and the sentences about what she does elsewhere (her pose, the other people) into the action text; the rest stays hers.
@@ -448,12 +460,14 @@ public final class AnswerParts {
     StringBuilder av = new StringBuilder(), ac = new StringBuilder();
     Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*([^*]+)\\*\\*:?\\s*)(.*)$");
     String heading = null;
-    boolean sectionAction = false;
+    boolean sectionAction = false, sectionActs = false;
     for (String line : full.split("\n", -1)) {
       Matcher hm = HEADING.matcher(line);
       if (hm.matches()) {
         heading = line;
         sectionAction = actionHeading(hm.group(1)) || otherHeading(hm.group(1)) || kind(hm.group(1)) == 0 && !mixed(hm.group(1));
+        // (What she does, Props and Action: its sentences about her look alone, her painted nails, stay hers.)
+        sectionActs = actionHeading(hm.group(1)) && !otherHeading(hm.group(1));
         av.append('\n').append(line).append('\n');
         ac.append('\n').append(line).append('\n');
         continue;
@@ -461,7 +475,7 @@ public final class AnswerParts {
       if (line.trim().isEmpty()) continue;
       Matcher lm = label.matcher(line);
       boolean fieldAction = lm.matches() && (actionHeading(lm.group(2)) || twoPeople && OTHER_PERSON.matcher(lm.group(2)).find() && !HER.matcher(lm.group(2)).find());
-      if (sectionAction || fieldAction) {
+      if (sectionAction && !sectionActs || fieldAction) {
         ac.append(line).append('\n');
         continue;
       }
@@ -472,7 +486,7 @@ public final class AnswerParts {
       while (sm.find()) {
         String sentence = sm.group().trim();
         if (sentence.isEmpty()) continue;
-        StringBuilder to = actionSentence(sentence, twoPeople) ? b : a;
+        StringBuilder to = (sectionActs ? !lookSentence(sentence) : actionSentence(sentence, twoPeople)) ? b : a;
         to.append(to.length() == 0 ? "" : " ").append(sentence);
       }
       if (a.length() > 0) av.append(head).append(a).append('\n');
@@ -689,7 +703,7 @@ public final class AnswerParts {
   /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
   /** A Subject sentence's sections, by its words (the section with the most of them wins; on a tie the first here). */
   static final String[][] SENTENCE_SECTIONS = {
-      {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles)\\b"},
+      {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles|nails?|fingernails?|manicured?|manicure|nail\\s+polish)\\b"},
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
       {"Clothing", "\\b(wear|wears|wearing|worn|dressed|costume|gown|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
       {"Pose", "\\b(positioned|position|reclining|reclines|reclined|perched|crouch|crouches|crouching|squat|squats|squatting|bending|bends|bent|straddling|stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
@@ -763,6 +777,10 @@ public final class AnswerParts {
       + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies|blonde?|brunette|redhead|auburn|ginger)\\b");
   /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
   static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
+  /** The photo's blur in a sentence of the place ("completely out of focus", "blurred"): cut, the place kept. */
+  static final Pattern BLUR_WORDS = Pattern.compile("(?i)\\s*\\b(?:completely|slightly|heavily|softly|very|mostly|entirely)?\\s*(?:out\\s+of\\s+focus|blurr?(?:ed|y)|soft-focus|in\\s+soft\\s+focus)(?:\\s+\\(bokeh\\))?\\b");
+  static final String BLUR_REPLACE = "";
+
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
   static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model)(?:['\u2019]s\\s+(?:head|shoulders?|back|body|neck|hair|face|feet|legs?))?)\\b");
   static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
@@ -799,6 +817,9 @@ public final class AnswerParts {
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
         sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
+        // "The background is completely out of focus, consisting of a park": the photo's words cut, the place kept.
+        sentence = BLUR_WORDS.matcher(sentence).replaceAll(BLUR_REPLACE).replaceAll("\\b(?:is|are)\\s*,\\s*consisting\\s+of\\b", "consists of")
+            .replaceAll("\\b(?:is|are)\\s*,\\s*", "").replaceAll("\\s+,", ",").replaceAll(" {2,}", " ").trim();
         if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
         if (PERSON.matcher(sentence).find() || PHOTO_ONLY.matcher(sentence).find()) {

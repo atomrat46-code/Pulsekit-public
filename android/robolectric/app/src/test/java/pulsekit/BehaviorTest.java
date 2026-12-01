@@ -17522,6 +17522,11 @@ public class BehaviorTest {
     // Create actions: a Props and Action section to the action text; Props alone stays hers.
     String[] props = AnswerParts.withActions("**Hair**\nRed hair.\n\n**Props**\n*   **Umbrella:** A red umbrella.\n\n**Props and Action**\n*   **Basket:** A wicker basket.");
     if (!props[0].equals("**Hair**\nRed hair.\n\n**Props**\n*   **Umbrella:** A red umbrella.") || !props[1].equals("**Props and Action**\n*   **Basket:** A wicker basket.")) throw new AssertionError(props[0] + "|" + props[1]);
+    // Props and Action: her nails stay hers, the cup she holds goes; a blurred background keeps its place.
+    String[] cup = AnswerParts.withActions("**Props and Action**\n*   She is holding a coffee cup. Her fingers wrap around the cup.\n*   Her fingernails are manicured and painted pink.");
+    String park = AnswerParts.part("**Setting and Lighting**\n*   The background is completely out of focus, consisting of green tones, suggesting a park.", false);
+    if (!cup[0].equals("**Props and Action**\n*   Her fingernails are manicured and painted pink.") || !cup[1].equals("**Props and Action**\n*   She is holding a coffee cup. Her fingers wrap around the cup.")
+        || !park.equals("**Setting and Lighting**\n*   The background consists of green tones, suggesting a park.")) throw new AssertionError(cup[0] + "|" + cup[1] + "|" + park);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
