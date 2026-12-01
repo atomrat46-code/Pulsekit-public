@@ -17481,6 +17481,16 @@ public class BehaviorTest {
     java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.AVATAR_OUTDIR, "avatars%ddmmyy", AnswerParts.BACKGROUND_OUTDIR, "/x/bg", "--prompt", "x"));
     AnswerParts.take("SogniChat.java", argv);
     out.append("folders: ").append(rows).append("| ").append(AnswerParts.outFor(true)).append(' ').append(AnswerParts.outFor(false)).append(' ').append(argv).append('\n');
+    // The avatar round: an avatar's render in the Avatar folder, a background's in the Background folder (the run in progress's own).
+    java.util.List<String[]> round = new java.util.ArrayList<String[]>();
+    round.add(new String[] {"T_Avatar1.txt", "Red hair.", null, "avatar"});
+    round.add(new String[] {"T_Background1.txt", "A park.", null, "background"});
+    BatchQueue rq = AutoRender.start("SogniPadd.java", ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text]"), "--prompt x", round, true);
+    rq.next = 1;
+    String first = rq.runOutDir();
+    rq.next = 2;
+    out.append("round dirs: ").append(rq.outDirs).append(' ').append(first).append(' ').append(rq.runOutDir()).append('\n');
+    BatchQueue.stop();
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     out.append("cleared: '").append(AnswerParts.outFor(true)).append("'\n");
     // Picture ready's Stop run, the run over: hidden (nothing is left to stop).
@@ -17499,7 +17509,7 @@ public class BehaviorTest {
     System.out.println(t);
     boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
         && t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true action false\n")
-        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue Avatars; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n")
+        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue Avatars; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
         && t.contains("summary: true true false true\n") && t.contains("stop run: true\n");
     if (!ok) throw new AssertionError(t);
   }

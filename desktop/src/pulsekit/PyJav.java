@@ -1003,6 +1003,8 @@ final class PyJav {
             // SogniMusic --outdir: the run's tracks, WAVs and zip kept in that folder (% codes filled in, made when missing).
             String outdirArg = ProgramFolder.outdirArg(name, argv);
             this.runOutDir = outdirArg == null ? null : ProgramFolder.outdir(outdirArg, this.programFolder());
+            // The batch run's own folder (the avatar round's Avatar folder, Background folder) before the batch's.
+            if (this.runOutDir == null && inBatchQ != null && inBatchQ.runOutDir().length() > 0) this.runOutDir = ProgramFolder.outdir(DownloadMove.sizeCodes(inBatchQ.runOutDir(), argv), this.programFolder());
             if (this.runOutDir == null && inBatchQ != null && inBatchQ.outFolder != null && batchPattern.length() > 0) this.runOutDir = new File(inBatchQ.outFolder);
             if (this.runOutDir != null && !this.runOutDir.isDirectory()) this.runOutDir.mkdirs();
             // Where the run's files are kept: an output name's %n counts the files there too.
@@ -3415,11 +3417,7 @@ final class PyJav {
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
                     String piece = AnswerParts.part(text, avatar);
                     if (piece.trim().isEmpty()) continue;
-                    // Avatar folder / Background folder: its own folder when one is given, else beside the answer.
-                    String own = AnswerParts.outFor(avatar);
-                    File partDir = own.isEmpty() ? dir : ProgramFolder.outdir(TextReady.outDir(own, group), this.programFolder());
-                    partDir.mkdirs();
-                    File pf = new File(partDir, AnswerParts.fileName(to.getName(), avatar));
+                    File pf = new File(dir, AnswerParts.fileName(to.getName(), avatar));
                     Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();

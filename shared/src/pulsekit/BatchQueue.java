@@ -90,6 +90,14 @@ public final class BatchQueue {
   public boolean chatAuto, avatarRound;
   /** Each run's own output name (null: the line's as it is). */
   public final List<String> outNames = new ArrayList<String>();
+  /** Each run's own folder for its files (the avatar round's Avatar folder, Background folder), null or "": the batch's. */
+  public final List<String> outDirs = new ArrayList<String>();
+
+  /** The folder the run in progress keeps its files in, as given ("" when it has none of its own). */
+  public String runOutDir() {
+    String d = this.next >= 1 && this.next <= this.outDirs.size() ? this.outDirs.get(this.next - 1) : null;
+    return d == null ? "" : d.trim();
+  }
 
   /** An input folder's run: the argument line with %f (in its output name) the file's name, for the run in progress. */
   public String withFile(String line) {

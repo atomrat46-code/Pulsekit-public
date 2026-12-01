@@ -131,9 +131,7 @@ final class TextOffer {
                     if (piece.trim().isEmpty()) continue;
                     stage = "answer " + k + " of " + answers.size() + ": writing its " + (avatar ? "avatar" : "background");
                     String name = AnswerParts.fileName(answerName, avatar);
-                    // Avatar folder / Background folder: its own folder when one is given, else beside the answer.
-                    String own = AnswerParts.outFor(avatar);
-                    String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), own.isEmpty() ? sub : ArtJava.subOf(TextReady.outDir(own, group)));
+                    String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
                     if (at == null) continue;
                     String addr = ArtJava.SAVED.get(at);
                     made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;

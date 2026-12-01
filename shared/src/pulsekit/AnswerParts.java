@@ -46,9 +46,9 @@ public final class AnswerParts {
 
   /** Avatar folder and Background folder (the Avatars tab): where those files go instead of beside the answer ("": beside it). */
   public static final String AVATAR_OUTDIR = "--avatar_outdir", BACKGROUND_OUTDIR = "--background_outdir";
-  public static final String AVATAR_OUTDIR_LABEL = "Avatar folder: the avatar texts go here instead of beside their answer (a name: a folder in Download, made when missing)";
-  public static final String BACKGROUND_OUTDIR_LABEL = "Background folder: the background texts go here instead of beside their answer (a name: a folder in Download, made when missing)";
-  public static final String PART_OUTDIR_HINT = "empty: beside the answer (the Output folder); % codes: avatars%ddmmyy, %g the group";
+  public static final String AVATAR_OUTDIR_LABEL = "Avatar folder: the avatar renders' pictures (Auto render avatars) go here (a name: a folder in Download, made when missing)";
+  public static final String BACKGROUND_OUTDIR_LABEL = "Background folder: the background renders' pictures (Auto render backgrounds) go here (a name: a folder in Download, made when missing)";
+  public static final String PART_OUTDIR_HINT = "empty: where the renderer puts its pictures (its Batch folder, or Download); % codes: avatars%ddmmyy";
   public static volatile String avatarOut = "", backgroundOut = "";
 
   /** This run's folder for avatar (`avatar`) or background texts, as given ("" beside the answer). */

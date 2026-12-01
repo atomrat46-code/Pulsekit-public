@@ -1579,6 +1579,8 @@ final class PyJav {
             if (inBatchQ.outFolder == null) inBatchQ.outFolder = ArtJava.subOf(pulsekit.DownloadMove.sizeCodes(batchPattern, argv));
             ArtJava.batchSub = inBatchQ.outFolder;
         }
+        // The batch run's own folder (the avatar round's Avatar folder, Background folder) before the batch's.
+        if (inBatchQ != null && inBatchQ.runOutDir().length() > 0) ArtJava.batchSub = ArtJava.subOf(pulsekit.DownloadMove.sizeCodes(inBatchQ.runOutDir(), argv));
         // A prompt sheet's run: its mode, reference files and output name (as on the desktop, only for a
         // .prompt: ImageUpscaler opened after one was given the sheet's files too).
         if (name.toLowerCase().endsWith(".prompt")) {

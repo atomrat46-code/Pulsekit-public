@@ -78,7 +78,7 @@ public final class AutoRender {
   static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("--(?:ref|image|reference|refimage|ref_image|persona)\\w*");
 
   static BatchQueue start(String program, List<ProgramParams.Param> ps, String saved, List<String[]> answers, boolean avatars) {
-    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>();
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>(), dirs = new ArrayList<String>();
     for (String[] a : answers) {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
       // (A background text as it is: only the Background render ending after it, when ticked.)
@@ -86,11 +86,14 @@ public final class AutoRender {
       params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? AnswerParts.backgroundEnd : avatarEnd()) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
+      // Avatar folder / Background folder (the Avatars tab): the render's picture there.
+      dirs.add(avatars ? AnswerParts.outFor(!background) : "");
     }
     if (params.isEmpty()) return null;
     BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
     if (q != null) {
       q.outNames.addAll(outs);
+      q.outDirs.addAll(dirs);
       q.chatAuto = true;
       q.notes.add("Auto render: SogniChat's answer" + (labels.size() == 1 ? "" : "s") + " as " + SogniSections.app(program) + "'s prompt; its Params put back after each run");
     }
