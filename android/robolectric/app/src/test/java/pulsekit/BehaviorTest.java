@@ -17367,6 +17367,21 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Image and Text preview's mates on a SogniChat line: a background picture's Text is its background text (not the answer), a background text's Picture its own picture, the answer's Picture its own. */
+  @Test
+  public void s304_part_mates() throws Exception {
+    String a = "answer_Chat nassut-1770872121824 - Testi_104.txt", av = "answer_Chat nassut-1770872121824_Avatar1314.txt", avi = "answer_Chat nassut-1770872121824_Avatar_img1314.png",
+        bg = "answer_Chat nassut-1770872121824_Background302.txt", bgi = "answer_Chat nassut-1770872121824_Background_img302.png", ac = "answer_Chat nassut-1770872121824_Action135.txt";
+    String shown = " 1  done    18:10:08  1770872121824.jpg --> " + a + " --> Testi_104.png\n  " + a + " --> " + av + " --> " + avi + ", " + bg + " --> " + bgi + ", " + ac + "\n";
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"1770872121824.jpg", a, "Testi_104.png", av, avi, bg, bgi, ac}) files.put(n, "/x/" + n);
+    LogsScreen.mates = LogsScreen.matesOf(shown, files);
+    LogsScreen.inputs = LogsScreen.inputsOf(shown, files);
+    String t = LogsScreen.mate(bgi, true) + " | " + LogsScreen.mate(avi, true) + " | " + LogsScreen.mate(bg, false) + " | " + LogsScreen.mate(av, false) + " | " + LogsScreen.mate(a, false) + " | " + LogsScreen.mate("Testi_104.png", true);
+    System.out.println(t);
+    if (!t.equals(bg + " | " + av + " | " + bgi + " | " + avi + " | Testi_104.png | " + a)) throw new AssertionError(t);
+  }
+
   /** DK_Tool: its kits read off its output and logged as a Batches entry; DrumMidi's jar handed to it; its Params rows. */
   @Test
   public void s303_dk_kits() throws Exception {

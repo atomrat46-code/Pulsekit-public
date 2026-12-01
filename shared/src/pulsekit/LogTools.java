@@ -97,6 +97,25 @@ public final class LogTools {
     return null;
   }
 
+  /**
+   * A picture's or text's own mate among `names` by its name: "X_Background_img302.png" and "X_Background302.txt" (an avatar's
+   * the same); null when it is not a part's, or its mate is not there.
+   */
+  public static String partMate(String name, java.util.Collection<String> names) {
+    if (name == null || names == null) return null;
+    java.util.regex.Matcher pic = java.util.regex.Pattern.compile("(?i)^(.*)_(Avatar|Background)_img(\\d+)\\.[A-Za-z0-9]+$").matcher(name);
+    java.util.regex.Matcher txt = java.util.regex.Pattern.compile("(?i)^(.*)_(Avatar|Background)(\\d+)\\.txt$").matcher(name);
+    String want = pic.matches() ? pic.group(1) + "_" + pic.group(2) + pic.group(3) + ".txt" : txt.matches() ? txt.group(1) + "_" + txt.group(2) + "_img" + txt.group(3) + "." : null;
+    if (want == null) return null;
+    for (String n : names) if (pic.matches() ? n.equalsIgnoreCase(want) : n.toLowerCase(java.util.Locale.ROOT).startsWith(want.toLowerCase(java.util.Locale.ROOT))) return n;
+    return null;
+  }
+
+  /** Whether a picture was made from an avatar or background text ("X_Avatar_img12.png"). */
+  public static boolean partPicture(String name) {
+    return name != null && name.matches("(?i).*_(?:Avatar|Background)_img\\d+\\.[A-Za-z0-9]+$");
+  }
+
   /** Whether a file is an avatar text (Entity selector and Render offered). */
   public static boolean avatarText(String name) {
     return name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");

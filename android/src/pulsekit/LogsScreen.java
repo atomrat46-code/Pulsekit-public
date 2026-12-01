@@ -182,10 +182,17 @@ final class LogsScreen {
     static String mate(String name, boolean text) {
         java.util.List<String> m = mates.get(name);
         if (m == null) return null;
+        // An avatar's or background's picture and its text, by their names (the answer and the other parts are on its line too).
+        String own = LogTools.partMate(name, m);
+        if (own != null) return own;
+        boolean answer = text ? false : LogTools.partOf(name) == null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
         String any = null;
         for (String o : m) {
             int k = MediaDir.kind(o);
             boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
+            // (An answer's picture: its own, not its avatar's or background's; a picture's text: not another part's.)
+            if (answer && LogTools.partPicture(o)) continue;
+            if (text && LogTools.partPicture(name) && LogTools.partOf(o) != null) continue;
             if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) {
                 // A text's picture: the output made from it (not the input it was asked about).
                 if (text || !inputs.contains(o)) return o;
