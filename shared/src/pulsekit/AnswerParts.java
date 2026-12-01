@@ -872,7 +872,8 @@ public final class AnswerParts {
         String sentence = sm.group().trim();
         // ("on the left side of the image" and the like cut first: the sentence about her stays.)
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
-        if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
+        // (Any blur in the avatar text: a render takes it as blur.)
+        if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find() || TextReady.BLUR.matcher(sentence).find()) continue;
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;

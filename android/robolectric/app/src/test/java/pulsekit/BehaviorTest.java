@@ -17527,6 +17527,11 @@ public class BehaviorTest {
     String park = AnswerParts.part("**Setting and Lighting**\n*   The background is completely out of focus, consisting of green tones, suggesting a park.", false);
     if (!cup[0].equals("**Props and Action**\n*   Her fingernails are manicured and painted pink.") || !cup[1].equals("**Props and Action**\n*   She is holding a coffee cup. Her fingers wrap around the cup.")
         || !park.equals("**Setting and Lighting**\n*   The background consists of green tones, suggesting a park.")) throw new AssertionError(cup[0] + "|" + cup[1] + "|" + park);
+    // Blur: about her, the sentence out; in a background, the word cut and the place kept; none in the avatar.
+    String blurred = TextReady.autoExclude("**Face**\nShe has blue eyes. Her face is slightly blurred. The edges are blurry.\n\n**Setting**\n*   There are blurred vertical shapes that indicate tree trunks.");
+    String blurBg = AnswerParts.part(blurred, false), blurAv = AnswerParts.part(blurred, true);
+    if (blurred.contains("face is slightly") || !blurBg.contains("There are vertical shapes that indicate tree trunks.") || blurAv.contains("blur") || !blurAv.contains("She has blue eyes."))
+      throw new AssertionError(blurred + "|" + blurBg + "|" + blurAv);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
