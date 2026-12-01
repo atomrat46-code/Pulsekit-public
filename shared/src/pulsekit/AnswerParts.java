@@ -418,7 +418,7 @@ public final class AnswerParts {
       Matcher hm = HEADING.matcher(line);
       if (hm.matches()) {
         heading = line;
-        sectionAction = actionHeading(hm.group(1)) || OTHER_HEADING.matcher(hm.group(1)).find() || kind(hm.group(1)) == 0 && !mixed(hm.group(1));
+        sectionAction = actionHeading(hm.group(1)) || otherHeading(hm.group(1)) || kind(hm.group(1)) == 0 && !mixed(hm.group(1));
         av.append('\n').append(line).append('\n');
         ac.append('\n').append(line).append('\n');
         continue;
@@ -544,7 +544,7 @@ public final class AnswerParts {
         flush(sorted, out);
         String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
         subject = avatar && words.contains(" subject ");
-        otherSection = avatar && OTHER_HEADING.matcher(h.group(1)).find();
+        otherSection = avatar && otherHeading(h.group(1));
         if (otherSection && !keepOthers) {
           heading = null;
           headingKind = 0;
@@ -611,7 +611,27 @@ public final class AnswerParts {
       out.append(line).append('\n');
     }
     flush(sorted, out);
-    return avatar ? avatarOnly(out.toString(), keepOthers).trim() : backgroundOnly(out.toString()).trim();
+    if (avatar) return avatarOnly(out.toString(), keepOthers).trim();
+    String bg = backgroundOnly(out.toString()).trim();
+    // A plain backdrop and its light only ("a solid, neutral beige background, a subtle vignette"): nothing to render, no background.
+    return plainOnly(bg) ? "" : bg;
+  }
+
+  /** Words of a plain backdrop: its colour, its light, its softness. */
+  static final Pattern PLAIN_WORD = Pattern.compile("(?i)\\b(?:solid|plain|neutral|seamless|studio|simple|blank|uniform|gradient|vignett\\w*)\\b");
+  static final Pattern FILLER = Pattern.compile("(?i)\\b(?:the|a|an|is|are|of|or|and|with|there|it|its|this|that|in|to|which|very|slightly|subtle|subtly|soft|softly|even|evenly|smooth|solid|plain|neutral|seamless|simple|blank|uniform|muted|pale|light|dark|deep|warm|cool|bright|dim|diffused|diffuse|gentle|flat|clean|minimal|minimalist|studio|background|backdrop|wall|color|colour|colored|coloured|tone|toned|tones|shade|hue|effect|vignette|vignetting|gradient|lighting|lit|illumination|illuminated|appears|gr[ae]y|grayish|greyish|beige|white|off-white|black|cream|creamy|ivory|tan|taupe|brown|blue|pink|red|green|yellow|orange|purple|lavender|teal|silver|gold|golden|peach|charcoal|edges|corners|darker|lighter|toward|towards)\\b");
+
+  /** Whether a background text is only a plain backdrop and its light (every sentence of filler words, one of them plain). */
+  static boolean plainOnly(String bg) {
+    if (bg.isEmpty()) return false;
+    boolean plain = false;
+    for (String line : bg.split("\n")) {
+      if (HEADING.matcher(line).matches() || line.trim().isEmpty()) continue;
+      String body = line.replaceAll("^\\s*(?:[*\\-+]\\s+)?(?:\\*\\*[^*]+\\*\\*:?)?", "");
+      if (PLAIN_WORD.matcher(body).find()) plain = true;
+      if (!FILLER.matcher(body).replaceAll(" ").replaceAll("[^A-Za-z]+", "").isEmpty()) return false;
+    }
+    return plain;
   }
 
   /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
@@ -668,6 +688,15 @@ public final class AnswerParts {
       + "|\\b(?:another|a\\s+second|the\\s+second|the\\s+other|other|second|third)\\s+(?:woman|women|girl|man|men|person|people|figure|figures|individual|character)\\b|\\b(?:people|persons|figures)\\s+in\\s+the\\s+background\\b");
   /** A heading about someone else ("The Attendant", "Second Figure", "The Man", "Other People"). */
   static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b");
+  /** A heading about a creature or a thing in the picture, not her ("The Bird", "The Object", "Eagle", "The Rooster"). */
+  static final Pattern THING_HEADING = Pattern.compile("(?i)\\b(?:objects?|items?|toys?|birds?|eagles?|owls?|hawks?|falcons?|parrots?|roosters?|chickens?|hens?|ducks?|swans?|dogs?|pupp(?:y|ies)|cats?|kittens?|horses?|ponies|pony|unicorns?|dragons?|animals?|creatures?|pets?|wolf|wolves|foxes|fox|bears?|rabbits?|bunn(?:y|ies)|deer|snakes?|fish|butterfl(?:y|ies)|monsters?|beasts?|vehicles?|cars?)\\b");
+  static final Pattern HER_HEADING = Pattern.compile("(?i)\\b(?:woman|women|girl|lady|subject|fairy|figure|model|person|character|avatar|she|her|heroine|princess|mermaid|elf|witch|angel|goddess|nymph|queen|bride|dancer|rider|holding|holds|hands?|props?|accessor(?:y|ies)|clothing|attire|outfit)\\b");
+
+  /** A heading about someone or something other than her: another person ("The Man") or a creature or thing ("The Bird", "The Object"). */
+  static boolean otherHeading(String name) {
+    return OTHER_HEADING.matcher(name).find() || THING_HEADING.matcher(name).find() && !HER_HEADING.matcher(name).find();
+  }
+
   /** A sentence about him ("He is positioned behind her..."). */
   static final Pattern HIS_SENTENCE = Pattern.compile("(?i)^\\W*(?:he|his|him|the\\s+man|the\\s+man's|a\\s+man)\\b");
   static final Pattern OTHER_PERSON = Pattern.compile("(?i)\\b(?:he|his|him|himself|man|man's|male|boy|boyfriend|husband|partner)\\b");
@@ -682,7 +711,7 @@ public final class AnswerParts {
   /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
   static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
-  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model))\\b");
+  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model)(?:['\u2019]s\\s+(?:head|shoulders?|back|body|neck|hair|face|feet|legs?))?)\\b");
   static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
   /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
   static final Pattern HER_CLAUSE = Pattern.compile("(?i)(?:,\\s*|\\s+(?=(?:that|which)\\s))(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
@@ -711,12 +740,12 @@ public final class AnswerParts {
         boolean wasFirst = first;
         first = false;
         sentence = HER_CLAUSE.matcher(sentence).replaceAll("");
-        sentence = NEXT_TO_HER.matcher(sentence).replaceAll("");
+        // (Where things are from her first: "around the woman's head" keeps "around".)
         Matcher f = FROM_HER.matcher(sentence);
         StringBuffer sb = new StringBuffer();
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
-        sentence = sb.toString().replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
+        sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
         if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
         if (PERSON.matcher(sentence).find() || PHOTO_ONLY.matcher(sentence).find()) {

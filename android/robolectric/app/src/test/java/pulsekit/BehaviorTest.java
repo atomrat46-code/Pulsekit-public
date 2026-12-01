@@ -17379,8 +17379,12 @@ public class BehaviorTest {
       out.append(argv).append(" | ").append(q.params.get(0)).append(" | ").append(q.params.get(1).contains("people")).append('\n');
       BatchQueue.stop();
     }
+    // Background texts: "around the woman's head" keeps "around"; a plain backdrop alone makes none. Avatar texts: a creature's or a thing's section is not hers.
+    String parts = AnswerParts.part("**Background:**\n*   Scattered around the woman's head are several light blue hearts.", false) + "\n#" + AnswerParts.part("**Background**\nThe background is a solid, soft, neutral beige or light gray color. There is a subtle vignette effect. The lighting is soft and even.", false)
+        + "#\n" + AnswerParts.part("**The Bird**\n*   **Head:** It has a sharp, hooked beak.\n\n**The Woman**\n*   **Appearance:** She has blue eyes.\n\n**The Object**\nIt is a large pink tube.", true);
     String t = out.toString();
-    System.out.println(t);
+    System.out.println(t + parts);
+    if (!parts.equals("**Background:**\n*   Scattered around are several light blue hearts.\n##\n**The Woman**\n*   **Appearance:** She has blue eyes.")) throw new AssertionError(parts);
     String[] lines = t.split("\n");
     boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. No people, no animals.") && lines[2].contains("A sunny garden. Empty street.")
         && !lines[3].contains("Empty street") && t.contains("[--prompt, x] |") && !t.contains("| true\n") && !t.contains("--background_ending");
@@ -17688,7 +17692,7 @@ public class BehaviorTest {
         && t.contains("strict: off 4 files | taken [--prompt, x] true\n") && t.contains("row: true\n")
         && t.contains("folder: [Image1.png, Other.png] | [Note: 2 copies left out (\"name (1)\", \"name (2)\"... of a file there)]\n")
         && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
-        && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")
+        && t.contains("action: **Action**|She is biting a churro.\n")
         && t.contains("sorted: **Appearance**|She is wearing a warm smile showing white teeth.||**Clothing**|Draped around her shoulders and upper arms is a fur stole.||**Accessories**|She is wearing simple silver hoop earrings.\n")
         && t.contains("nudity off: **Torso**|* **Top:** It has long sleeves. | on: **Torso**|* **Anatomy:** She is depicted topless.|* **Top:** A black top with cutouts, leaving her breasts exposed. It has long sleeves.\n")
         && t.contains("avatar only: **The Woman**|* **Clothing:** A black turtleneck collar.|* **Action:** Her mouth is open.\n");
