@@ -610,7 +610,7 @@ public final class AnswerParts {
       + "|\\b(?:penetrat\\w*|cowgirl|fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
   /** Sentences about nudity (left out of the avatar text unless Keep nudity descriptions is ticked). */
   static final Pattern NUDITY = Pattern.compile("(?i)\\b(?:topless|bottomless|nude|nudity|naked|breasts?|nipples?|areolas?|areolae|bare\\s+chest(?:ed)?|buttocks|pubic|undressed)\\b");
-  static final Pattern FRAME_WORDS = Pattern.compile("(?i)\\s*\\([^()]*\\b(?:image|viewer|viewer's|frame|picture|photo)\\b[^()]*\\)|,?\\s*(?:visible\\s+)?(?:on|at|in)\\s+the\\s+(?:far\\s+|lower\\s+|upper\\s+|bottom\\s+|top\\s+)?(?:left|right|bottom|top)(?:\\s+(?:side|edge|corner|half))?\\s+of\\s+the\\s+(?:image|frame|picture|photo)\\b|,?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
+  static final Pattern FRAME_WORDS = Pattern.compile("(?i)\\s+(?:centrally|centered)\\s+framed\\b|,?\\s+in\\s+the\\s+(?:center\\s+|lower\\s+|upper\\s+|left\\s+|right\\s+)?foreground\\b|\\s*\\([^()]*\\b(?:image|viewer|viewer's|frame|picture|photo)\\b[^()]*\\)|,?\\s*(?:visible\\s+)?(?:on|at|in)\\s+the\\s+(?:far\\s+|lower\\s+|upper\\s+|bottom\\s+|top\\s+)?(?:left|right|bottom|top)(?:\\s+(?:side|edge|corner|half))?\\s+of\\s+the\\s+(?:image|frame|picture|photo)\\b|,?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
       + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
       + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
 
@@ -654,9 +654,12 @@ public final class AnswerParts {
       String body = lm.matches() ? lm.group(2) : line.substring(head.length());
       StringBuilder kept = new StringBuilder();
       Matcher sm = SENTENCE.matcher(body);
+      boolean first = true;
       while (sm.find()) {
         String sentence = sm.group().trim();
         if (sentence.isEmpty()) continue;
+        boolean wasFirst = first;
+        first = false;
         sentence = HER_CLAUSE.matcher(sentence).replaceAll("");
         sentence = NEXT_TO_HER.matcher(sentence).replaceAll("");
         Matcher f = FROM_HER.matcher(sentence);
@@ -664,7 +667,14 @@ public final class AnswerParts {
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
         sentence = sb.toString().replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
-        if (PERSON.matcher(sentence).find()) continue;
+        if (PERSON.matcher(sentence).find()) {
+          // A field whose first sentence is about her (her handbag): the rest of it is too ("It features a gold clasp").
+          if (wasFirst && lm.matches()) {
+            kept.setLength(0);
+            break;
+          }
+          continue;
+        }
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);
       }
       if (kept.length() == 0) continue;
