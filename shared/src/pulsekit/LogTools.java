@@ -53,6 +53,50 @@ public final class LogTools {
     return TextReady.emptyHeadingsOut(sb.toString()).replaceAll("\n{3,}", "\n\n").trim();
   }
 
+  /** The answer a text belongs to ("X_Avatar12.txt", "X_Action3.txt" and "X.txt": "X"). */
+  public static String stemOf(String name) {
+    return name == null ? "" : name.replaceAll("(?i)_(?:Avatar|Background|Action)\\d*\\.txt$", "").replaceAll("(?i)\\.txt$", "");
+  }
+
+  /** Which part a text is: "Avatar", "Background", "Action", or null (an answer). */
+  public static String partOf(String name) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)_(Avatar|Background|Action)\\d*\\.txt$").matcher(name == null ? "" : name);
+    if (!m.find()) return null;
+    String p = m.group(1).toLowerCase(java.util.Locale.ROOT);
+    return Character.toUpperCase(p.charAt(0)) + p.substring(1);
+  }
+
+  /** Among `files`, the `part` text ("Action") of the answer `name` belongs to, the latest (highest number); null when none. */
+  public static String sibling(String name, String part, java.util.Collection<String> files) {
+    String stem = stemOf(name);
+    if (stem.isEmpty() || files == null) return null;
+    java.util.regex.Pattern p = java.util.regex.Pattern.compile("(?i)" + java.util.regex.Pattern.quote(stem) + "_" + part + "(\\d*)\\.txt");
+    String best = null;
+    long most = -1;
+    for (String n : files) {
+      java.util.regex.Matcher m = p.matcher(n);
+      if (!m.matches() || n.equalsIgnoreCase(name)) continue;
+      long k = m.group(1).isEmpty() ? 0 : Long.parseLong(m.group(1));
+      if (k > most) {
+        most = k;
+        best = n;
+      }
+    }
+    return best;
+  }
+
+  /** The `part` text of `name`'s answer and where it is ({name, where}): in `files` (the batch open), else in the batch logs (the newest first); null when none. */
+  public static String[] siblingAnywhere(String name, String part, Map<String, String> files) {
+    String got = sibling(name, part, files == null ? null : files.keySet());
+    if (got != null) return new String[] {got, files.get(got)};
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+      Map<String, String> fs = BatchLog.files(Logs.text(e));
+      got = sibling(name, part, fs.keySet());
+      if (got != null) return new String[] {got, fs.get(got)};
+    }
+    return null;
+  }
+
   /** Whether a file is an avatar text (Entity selector and Render offered). */
   public static boolean avatarText(String name) {
     return name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");

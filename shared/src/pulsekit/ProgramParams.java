@@ -193,6 +193,8 @@ public final class ProgramParams {
     boolean midiBatch = has(out, "--combine") && has(out, "--cut") && has(out, "--list");
     // SogniMusic: music on Sogni, compared between models or made in random styles.
     boolean sogniMusic = has(out, "--compare_models") && has(out, "--random");
+    // DK_Tool: drum kits from a folder of songs (--songs, --several).
+    boolean dkTool = has(out, "--songs") && has(out, "--several");
     // setup_demucs.py: Demucs and Beat This! in a Python of their own (--gpu, --dir).
     boolean setupDemucs = has(out, "--gpu") && has(out, "--dir") && out.size() == 2;
     // vst_render's --scan (list the installed plugins): the Plugins tab's Plugins list and Scan do it.
@@ -207,6 +209,7 @@ public final class ProgramParams {
     }
     for (Param p : out) {
       known(p, drumMidi, chat);
+      if (dkTool) knownDk(p);
       // SogniPedit's and SogniPadd's Input folder (FolderRuns): the program run once for each file.
       // (SogniVideo's folder: pictures too; SogniTextVideo's: text files, as SogniPadd's.)
       boolean pics = pic || video, texts = padd || textVideo;
@@ -400,6 +403,20 @@ public final class ProgramParams {
       bg.label = AnswerParts.AVATAR_BACKGROUND_LABEL;
       bg.hint = AnswerParts.AVATAR_BACKGROUND_HINT;
       out.add(bg);
+    }
+    // Avatar folder and Background folder (the Avatars tab): those texts in folders of their own.
+    for (String t : new String[] {AnswerParts.AVATAR_OUTDIR, AnswerParts.BACKGROUND_OUTDIR}) {
+      if (!chat || has(out, t)) continue;
+      Param fo = new Param();
+      fo.token = t;
+      fo.flag = true;
+      fo.takesValue = true;
+      fo.optional = true;
+      fo.dir = true;
+      fo.typed = true;
+      fo.label = t.equals(AnswerParts.AVATAR_OUTDIR) ? AnswerParts.AVATAR_OUTDIR_LABEL : AnswerParts.BACKGROUND_OUTDIR_LABEL;
+      fo.hint = AnswerParts.PART_OUTDIR_HINT;
+      out.add(fo);
     }
     // Background render ending (the Avatars tab): what the background renders' prompts end with, when its checkbox is ticked.
     if (chat && !has(out, AnswerParts.BACKGROUND_END)) {
@@ -1133,7 +1150,7 @@ public final class ProgramParams {
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)) return AnswerParts.TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY) || t.equals(AnswerParts.AVATAR_OUTDIR) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.TAB;
     return SETTINGS;
   }
 
@@ -1570,6 +1587,32 @@ public final class ProgramParams {
     } else if (p.token.equals("--album")) {
       p.label = "Album (ID3 tag)";
       p.hint = "optional";
+    }
+  }
+
+  /** DK_Tool's rows: the songs' folder, the kits' folder, Include subdirectories, Several samples, sf2, hits. */
+  private static void knownDk(Param p) {
+    if (p.token.equals("--songs")) {
+      p.dir = true;
+      p.typed = true;
+      p.label = "Input folder: every MP3 in it (Include subdirectories: its subfolders' too); Demucs separates the drums (setup_demucs.py in the Python menu)";
+      p.hint = "the songs' folder";
+    } else if (p.token.equals("--out")) {
+      p.dir = true;
+      p.typed = true;
+      p.label = "Output folder: each kit's zip (an SFZ kit: its WAVs, kit.sfz, set.txt) and, with sf2, its .sf2";
+      p.hint = "empty: <input folder>/DK kits";
+    } else if (p.token.equals("--subfolders")) {
+      p.label = "Include subdirectories";
+    } else if (p.token.equals("--several")) {
+      p.label = "Several samples: the songs of a folder share their drums (an album): one kit per folder, each drum from the song where it is clearest; unticked: a kit per MP3";
+    } else if (p.token.equals("--sf2")) {
+      p.label = "sf2: each kit also as a SoundFont (.sf2) beside its zip";
+    } else if (p.token.equals("--hits")) {
+      p.label = "Hits of each drum (1-8): several play as velocity layers";
+      p.hint = "3";
+    } else if (p.token.equals("--keep_work")) {
+      p.label = "Keep the working folder (DrumMidi's MIDI files and sets, <output>/.dk-work)";
     }
   }
 

@@ -210,9 +210,38 @@ public final class Logs {
     sb.append('\n');
     sb.append("Exit code: ").append(code).append('\n');
     sb.append("Took: ").append(took / 1000.0).append(" s\n");
-    sb.append("Started: ").append(time(started)).append("\n\nOutput:\n").append(log == null ? "" : log);
+    // vst_render (thousands of files a run) and DK_Tool (DrumMidi on every song): its outcome, files written, failures and the bench and model lines kept, not every line.
+    boolean brief = "vst_render.py".equals(name) || DkKits.PROGRAM.equals(name);
+    sb.append("Started: ").append(time(started)).append(brief ? "\n\n" : "\n\nOutput:\n").append(brief ? summary(log) : log == null ? "" : log);
     String title = name + (code == 0 ? " finished" : " failed (exit code " + code + ")");
     return failed ? put(RUNS, title, sb.toString()) : write(RUNS, title, sb.toString());
+  }
+
+  /** The lines of a long run's output kept in its summary: its outcome, its zips, its bench's and models' steps, what failed. */
+  static final java.util.regex.Pattern SUMMARY_KEEP = java.util.regex.Pattern.compile("^\\s*(?:Failed|Succeeded|Runs:|Plugins:|Zip|Zipped|vst_render:|Kits?\\b|Hit model|Cymbal|Leave one out|Learning|==|Stopped|Results zip|Unzip folder|Skipped|Error|Traceback|Wrote .*test beat|Not a number|DK |Note:|Song:)");
+  static final int KEEP_MAX = 200, TAIL = 15;
+
+  /** A long run's output as a summary: how many lines, files written and failures, the lines SUMMARY_KEEP names (at most KEEP_MAX), its last lines. */
+  public static String summary(String log) {
+    String[] lines = log == null ? new String[0] : log.split("\n");
+    int wrote = 0, failed = 0;
+    List<String> kept = new java.util.ArrayList<String>();
+    int more = 0;
+    for (String l : lines) {
+      String t = l.trim();
+      if (t.startsWith("Wrote ") && t.matches("(?i)Wrote .*\\.(?:wav|mp3|flac|ogg)\\b.*")) wrote++;
+      if (t.startsWith("Failed")) failed++;
+      if (!SUMMARY_KEEP.matcher(l).find()) continue;
+      if (kept.size() < KEEP_MAX) kept.add(l);
+      else more++;
+    }
+    StringBuilder sb = new StringBuilder("Summary (the whole output, " + lines.length + " lines, is not kept for this program):\n");
+    sb.append("Files written: ").append(wrote).append('\n').append("Failed: ").append(failed).append("\n\nKey lines:\n");
+    for (String l : kept) sb.append(l).append('\n');
+    if (more > 0) sb.append("\u2026 and ").append(more).append(" more\n");
+    sb.append("\nLast lines:\n");
+    for (int i = Math.max(0, lines.length - TAIL); i < lines.length; i++) sb.append(lines[i]).append('\n');
+    return sb.toString();
   }
 
   /** An error with its stack trace. */

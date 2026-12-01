@@ -14163,6 +14163,60 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Text preview's Action editor (an avatar text's action text) and the action text's Avatar editor and Background editor. */
+  void s301_action_mates() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File dir = new File(System.getProperty("user.home"), "mates");
+    dir.mkdirs();
+    String[] names = {"Testi_5.txt", "Testi_5_Avatar7.txt", "Testi_5_Background8.txt", "Testi_5_Action9.txt"};
+    BatchLog.Entry b = BatchLog.begin("SogniChat: mates", java.util.Arrays.asList(names), null);
+    for (String n : names) {
+      File f = new File(dir, n);
+      java.nio.file.Files.write(f.toPath(), ("**Text**\n" + n).getBytes("UTF-8"));
+      b.file(n, f.getAbsolutePath());
+    }
+    b.state("finished", true);
+    LogsScreen.shownFiles = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    LogsScreen.modal = false;
+    final File av = new File(dir, "Testi_5_Avatar7.txt");
+    edt(() -> LogsScreen.preview(app, av.getName(), av));
+    idle();
+    JDialog tp = LogsScreen.textDialog;
+    java.awt.Component act = component(tp, "text-mate:" + AnswerParts.ACTION);
+    out.append("avatar: action ").append(act != null).append('\n');
+    edt(() -> ((javax.swing.JButton) act).doClick());
+    idle();
+    JDialog ad = LogsScreen.textDialog;
+    out.append("opened: ").append(ad.getTitle()).append(" | avatar ").append(component(ad, "text-mate:" + AnswerParts.AVATAR) != null).append(" background ").append(component(ad, "text-mate:" + AnswerParts.BACKGROUND) != null).append('\n');
+    edt(() -> ad.dispose());
+    LogsScreen.modal = true;
+    String t = out.toString();
+    if (!t.contains("avatar: action true\n") || !t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true\n")) throw new AssertionError(t);
+  }
+
+  /** DK_Tool's kit in File > Logs: its zip (a real one, made by DK_Tool from two songs) clicked, Load onto the pads: a new drum set. */
+  void s302_dk_kit_pads() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File home = new File(System.getProperty("user.home"));
+    File dir = new File(System.getProperty("pulsekit.test.dir", "."));
+    final File zip = new File(home, "Album-DK.zip");
+    Files.copy(new File(dir, "Album-DK.zip").toPath(), zip.toPath());
+    String log = "DK kit: " + zip.getAbsolutePath() + " (kick x2, snare x2, closed hat x2)\nSucceeded: 1 kit in " + home + "\n";
+    DkKits.log(log, home.getAbsolutePath());
+    LogsScreen.shownFiles = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    out.append("logged: ").append(LogsScreen.shownFiles.keySet()).append('\n');
+    int before = app.drumSets.size();
+    PadKits.lastSongSet = null;
+    LogsScreen.kitAnswer = 1;
+    edt(() -> LogsScreen.preview(app, zip.getName(), zip));
+    for (int i = 0; i < 100 && PadKits.lastSongSet == null; i++) Thread.sleep(100);
+    idle();
+    LogsScreen.kitAnswer = null;
+    out.append("pads: ").append(app.drumSets.size() - before).append(" | ").append(PadKits.lastSongSet).append('\n');
+    String t = out.toString();
+    if (!t.contains("logged: [Album-DK.zip]\n") || !t.contains("pads: 1 | New drum set on the Pads page: Album drums (Kick, Snare, Closed hat")) throw new AssertionError(t);
+  }
+
   void s228_zip_outdir_field() throws Exception {
     File home = new File(System.getProperty("user.home"));
     File pickup = new File(home, "pickup");

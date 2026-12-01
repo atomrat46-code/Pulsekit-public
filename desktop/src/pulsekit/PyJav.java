@@ -810,7 +810,7 @@ final class PyJav {
         // vst_render.py --padset: the Pads tab's drum set picked, written as a SoundFont for it.
         runArgs = JavaRun.withPadSet(name, runArgs, new File(new File(PromptDb.dir(), "pyjav-in"), "padsets"));
         // vst_render.py --test, --mp3 (Wav2Mp3 being in it) and the cymbal model bench: Pulsekit's DrumMidi_CRT.jar and this Java for it.
-        if ("vst_render.py".equals(name) && JavaRun.needsDrumMidi(runArgs)) {
+        if ("vst_render.py".equals(name) && JavaRun.needsDrumMidi(runArgs) || DkKits.PROGRAM.equals(name)) {
             try {
                 runArgs = JavaRun.withDrumMidi(name, runArgs, new File(new File(PromptDb.dir(), "pyjav-in"), "DrumMidi_CRT.jar"), ProgramFiles.read("Java", "DrumMidi_CRT.jar"));
             } catch (Exception ex) {
@@ -1016,6 +1016,11 @@ final class PyJav {
             Logs.run(name, promptProg ? runArgv : argv, result.code, result.log, runStarted);
             // vst_render's test: its test beat's hits into the drum sound library.
             if ("vst_render.py".equals(name)) DrumLibraryWindow.fromRun(app, result.log);
+            // DK_Tool: its kits into File > Logs, Batches (a kit's zip or .sf2 there: its test beat, or onto the pads).
+            if (DkKits.PROGRAM.equals(name)) {
+                int at = argv.indexOf("--songs");
+                DkKits.log(result.log, at >= 0 && at + 1 < argv.size() ? argv.get(at + 1) : null);
+            }
             // DrumMidi --make-set: the song's own drums as a new drum set on the Pads page.
             PadKits.fromSong(app, result.log);
             javax.swing.SwingUtilities.invokeLater(() -> {
@@ -3403,7 +3408,11 @@ final class PyJav {
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
                     String piece = AnswerParts.part(text, avatar);
                     if (piece.trim().isEmpty()) continue;
-                    File pf = new File(dir, AnswerParts.fileName(to.getName(), avatar));
+                    // Avatar folder / Background folder: its own folder when one is given, else beside the answer.
+                    String own = AnswerParts.outFor(avatar);
+                    File partDir = own.isEmpty() ? dir : ProgramFolder.outdir(TextReady.outDir(own, group), this.programFolder());
+                    partDir.mkdirs();
+                    File pf = new File(partDir, AnswerParts.fileName(to.getName(), avatar));
                     Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();

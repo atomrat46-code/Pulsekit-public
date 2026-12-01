@@ -17,6 +17,7 @@ cp ../shared/src/pulsekit/midiutil.py "$OUT/assets/"
 # DrumMidi_CRT.jar (DrumMidi_CRT with an MP3 decoder) follows DrumMidi_CRT.java.
 python3 ../tools/make_drummidi_jar.py
 cp -r ../Programs "$OUT/assets/Programs"   # PyJav's Java / Python / Code menus
+rm -f "$OUT/assets/Programs/Java/DK_Tool.java"   # DK_Tool needs Demucs: a computer only
 cp -r ../Prompts "$OUT/assets/Programs/Scripts"   # PyJav's Scripts menu (the repo's Prompts folder)
 # SogniMusic, SogniChat, SogniVideo, SogniPedit, SogniPadd, SogniTextVideo, ImageUpscaler, Sogni_RTV and SogniVideoUpscale carry a copy of shared SogniApi (programs see only rt.jar); keep them the same.
 sogni_body() { sed -n '/--- SogniApi begin ---/,/--- SogniApi end ---/p' "$1" | sed 's/^ *//'; }

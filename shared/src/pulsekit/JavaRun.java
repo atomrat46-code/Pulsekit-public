@@ -921,7 +921,7 @@ public final class JavaRun {
   }
 
   public static List<String> withDrumMidi(String program, List<String> argv, File jar, byte[] jarBytes) {
-    if (!"vst_render.py".equals(program) || argv == null || !needsDrumMidi(argv) || argv.contains("--drummidi") || jarBytes == null) return argv;
+    if (!("vst_render.py".equals(program) && needsDrumMidi(argv) || DkKits.PROGRAM.equals(program)) || argv == null || argv.contains("--drummidi") || jarBytes == null) return argv;
     List<String> out = new ArrayList<String>(argv);
     try {
       jar.getParentFile().mkdirs();

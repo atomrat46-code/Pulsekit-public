@@ -52,11 +52,42 @@ final class LogsScreen {
             PyJav.titleNext = null;
         } else if (kind == MediaDir.SOUND) {
             app.pyJav.offerAudio(f);
+        } else if (DkKits.isKit(name)) {
+            kitPreview(app, name, f);
         } else {
             try {
                 textEditor(app, name, f, new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8));
             } catch (Exception ex) {
                 app.setNow("Could not read " + name);
+            }
+        }
+    }
+
+    /** What a kit's preview did last (the tests); the tests' answer (null: asked). */
+    static String kitSaid;
+    static Integer kitAnswer;
+
+    /** A DK_Tool kit (its zip or .sf2): Play test beat (vst_render's test beat through it, then WAV ready) or Load onto the pads (a new drum set). */
+    static void kitPreview(final Pulsekit app, final String name, final File f) {
+        Object[] opts = {DkKits.TEST_BEAT, DkKits.TO_PADS, "Close"};
+        int a = kitAnswer != null ? kitAnswer.intValue() : javax.swing.JOptionPane.showOptionDialog(app, name + "\n\n" + DkKits.TEST_BEAT + ": a short beat through the kit (vst_render's test beat).\n"
+            + DkKits.TO_PADS + ": the kit as a new drum set on the Pads page.", "Drum kit: " + name, javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (a == 0) {
+            kitSaid = "Testing " + name + "\u2026";
+            app.setNow(kitSaid);
+            PluginsList.test(app.pyJav, f, false, log -> {
+                kitSaid = PluginsList.verdict(name, log).split("\n")[0];
+                app.setNow(kitSaid);
+            });
+        } else if (a == 1) {
+            kitSaid = "Loading " + name + " onto the pads\u2026";
+            app.setNow(kitSaid);
+            if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+                PadKits.zipFile = f;
+                app.playback.kits.addZip();
+            } else {
+                PadKits.addFile = f;
+                app.playback.kits.add();
             }
         }
     }
@@ -130,6 +161,24 @@ final class LogsScreen {
             render.setToolTipText("A test render of the text as it is now by SogniPadd (its Batch prompt and reference pictures left out)");
             render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
             top.add(render);
+        }
+        // Action editor: the answer's action text (Create actions was on for it); an action text's Avatar editor and Background
+        // editor: its answer's avatar and background texts (each only when there is one).
+        String part = LogTools.partOf(name);
+        String[][] mates = "Action".equals(part) ? new String[][] {LogTools.siblingAnywhere(name, "Avatar", shownFiles), LogTools.siblingAnywhere(name, "Background", shownFiles)}
+            : new String[][] {LogTools.siblingAnywhere(name, "Action", shownFiles)};
+        String[] labels = "Action".equals(part) ? new String[] {AnswerParts.AVATAR, AnswerParts.BACKGROUND} : new String[] {AnswerParts.ACTION};
+        for (int i = 0; i < mates.length; i++) {
+            final String[] m = mates[i];
+            if (m == null) continue;
+            JButton b = new JButton(labels[i]);
+            b.setName("text-mate:" + labels[i]);
+            b.setToolTipText(m[0]);
+            b.addActionListener(e -> {
+                d.dispose();
+                preview(app, m[0], new File(m[1]));
+            });
+            top.add(b);
         }
         JButton save = new JButton("Save");
         save.setName("text-save");
