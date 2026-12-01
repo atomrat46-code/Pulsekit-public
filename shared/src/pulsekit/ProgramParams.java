@@ -1149,7 +1149,7 @@ public final class ProgramParams {
   public static final String HITS = "Hit model";
   /** The Sogni programs' Batch tab (Batch folder, group, usage warning, Chain, Batch prompt, Auto render). */
   public static final String BATCH = "Batch";
-  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, SETTINGS, FILES, MODEL, HITS};
+  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
 
   /** A Sogni program's row's tab: Input (what it starts from), Output (where its files go), Batch, else Settings. */
   static String sogniTab(Param p) {
@@ -1161,7 +1161,10 @@ public final class ProgramParams {
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY) || t.equals(AnswerParts.AVATAR_OUTDIR) || t.equals(AnswerParts.BACKGROUND_OUTDIR) || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING)) return AnswerParts.TAB;
+    // The bg tab: the backgrounds' texts and renders.
+    if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
+        || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.AVATAR_OUTDIR)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

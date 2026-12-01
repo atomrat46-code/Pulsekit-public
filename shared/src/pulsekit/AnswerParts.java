@@ -19,6 +19,8 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor", ACTION = "Action editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
+  /** SogniChat's bg tab: the background texts' and renders' settings. */
+  public static final String BG_TAB = "bg";
   public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras", AVATAR_MODEL = "--avatar_model", CLEAN_SKIN = "--avatar_clean_skin",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */

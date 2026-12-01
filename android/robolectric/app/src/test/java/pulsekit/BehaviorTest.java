@@ -17509,7 +17509,7 @@ public class BehaviorTest {
     System.out.println(t);
     boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
         && t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true action false\n")
-        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue Avatars; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
+        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue bg; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
         && t.contains("summary: true true false true\n") && t.contains("stop run: true\n");
     if (!ok) throw new AssertionError(t);
   }
@@ -17953,8 +17953,10 @@ public class BehaviorTest {
   public void s281_avatar_files() throws Exception {
     StringBuilder out = new StringBuilder();
     java.util.List<ProgramParams.Param> chat = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
-    String onTab = "";
+    String onTab = "", onBg = "";
     for (ProgramParams.Param p : chat) if (AnswerParts.TAB.equals(p.tab)) onTab += p.token + " ";
+    for (ProgramParams.Param p : chat) if (AnswerParts.BG_TAB.equals(p.tab)) onBg += p.token + " ";
+    out.append("bg tab: ").append(ProgramParams.tabs(chat).indexOf(AnswerParts.BG_TAB) == ProgramParams.tabs(chat).indexOf(AnswerParts.TAB) + 1).append(" | ").append(onBg.trim()).append('\n');
     out.append("tab: ").append(ProgramParams.tabs(chat).contains(AnswerParts.TAB)).append(" | ").append(onTab.trim()).append('\n');
     java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
     AnswerParts.take("SogniChat.java", argv);
@@ -18039,7 +18041,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --background_outdir --background_ending_text --interesting_words --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
@@ -19376,7 +19378,7 @@ public class BehaviorTest {
     LogsScreen.entry = null;
     write("s199_clear_logs_tabs", out.toString());
     boolean ok = hiddenEmpty && shownFull && cleared && noTmp && menu.equals("Open,Delete") && afterDelete == before - 1 && asked.equals(Logs.clearAllAsk(Logs.RUNS, before - 1))
-        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
+        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - - - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
         && model.equals("A 5 DrumMidi's own model (built-in) shown false | ticked: shown true, N shown false | first N kits: N shown true, value kits | Settings tab: N shown false");
     if (!ok) throw new AssertionError(out.toString());
   }
