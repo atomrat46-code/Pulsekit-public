@@ -3388,7 +3388,7 @@ final class PyJav {
                 n++;
                 // Kept for Auto render: the answer renamed with the pictures made from it.
                 AnswerNames.saved(f.name, to.getAbsolutePath());
-                String[] made = new String[4];
+                String[] made = new String[6];
                 for (int part = 0; part < 2; part++) {
                     boolean avatar = part == 0;
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
@@ -3399,10 +3399,20 @@ final class PyJav {
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();
                     // Auto render avatars: rendered in a round of its own when everything else is finished.
-                    if (avatar) AnswerParts.forRound(f.name, made[0], made[1], piece);
+                    AnswerParts.forRound(f.name, made[part * 2], made[part * 2 + 1], piece, avatar);
                 }
-                if (made[0] != null || made[2] != null) AnswerParts.MADE_FOR.put(f.name, made);
-                if (made[0] != null || made[2] != null) madeParts.add(f.name, to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3]);
+                // Create actions: what she does, her pose and the other people (not rendered).
+                if (AnswerParts.actionsOn) {
+                    String piece = AnswerParts.actionPart(text);
+                    if (!piece.trim().isEmpty()) {
+                        File pf = new File(dir, AnswerParts.fileName(to.getName(), "Action"));
+                        Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
+                        made[4] = pf.getName();
+                        made[5] = pf.getAbsolutePath();
+                    }
+                }
+                if (made[0] != null || made[2] != null || made[4] != null) AnswerParts.MADE_FOR.put(f.name, made);
+                if (made[0] != null || made[2] != null || made[4] != null) madeParts.add(f.name, to.getName(), to.getAbsolutePath(), made[0], made[1], made[2], made[3], made[4], made[5]);
             } catch (Exception ex) {
                 if (app.pyLog != null) app.pyLog.append("\nCould not save " + name + ": " + ex.getMessage());
             }
@@ -3573,7 +3583,7 @@ final class PyJav {
         BatchQueue q = AutoRender.startAvatars(target, ProgramParams.parse(text), this.loadParams(target));
         if (q == null) return;
         this.readyBackToProgram(target, "SogniChat.java");
-        avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img<the avatar's number>)";
+        avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img<n> or <answer>_Background_img<n>, as their text)";
         this.testNote(avatarRoundSaid);
         this.batchNext(q);
     }

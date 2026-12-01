@@ -266,7 +266,13 @@ public final class BatchLog {
       }
     }
     if (q.avatarRound) {
-      e.title = SogniSections.app(q.program) + ": Auto render of the avatars (" + q.runs.size() + (q.runs.size() == 1 ? " run)" : " runs)");
+      boolean av = false, bg = false;
+      for (String l : q.labels) {
+        String[] r = AnswerParts.AVATAR_ROUND_ALL.get(l);
+        if (r != null && r.length > 3 && "background".equals(r[3])) bg = true;
+        else av = true;
+      }
+      e.title = SogniSections.app(q.program) + ": Auto render of the " + (av && bg ? "avatars and backgrounds" : bg ? "backgrounds" : "avatars") + " (" + q.runs.size() + (q.runs.size() == 1 ? " run)" : " runs)");
       for (String l : q.labels) if (AnswerParts.AVATAR_ROUND_ALL.get(l) != null) e.file(l, AnswerParts.AVATAR_ROUND_ALL.get(l)[0]);
       e.write();
       return e;

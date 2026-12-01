@@ -96,6 +96,12 @@ final class LogsScreen {
         });
         all.setTag("logs-export-all");
         buttons.addView(all);
+        // Zip all (Batches): every batch's log and files in one zip, a folder each.
+        if (BatchLog.TYPE.equals(type)) {
+            TextView zipAll = app.outline(BatchZip.ZIP_ALL, false, v -> BatchZip.ask(app, entries, "Batches.zip"));
+            zipAll.setTag("logs-zip-all");
+            buttons.addView(zipAll);
+        }
         TextView refresh = app.outline("Refresh", false, v -> fill(app, col));
         refresh.setTag("logs-refresh");
         buttons.addView(refresh);
@@ -423,6 +429,176 @@ final class LogsScreen {
         return new String[] {at > 0 ? texts.get(at - 1) : null, at + 1 < texts.size() ? texts.get(at + 1) : null};
     }
 
+    /** Entity selector: an avatar text's sections and fields, each with a checkbox (unticked: out of the text). */
+    static final String ENTITY_SELECTOR = "Entity selector", RENDER = "Render";
+    static AlertDialog entityDialog;
+
+    /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
+    static java.util.List<int[]> entities(String[] lines, java.util.List<String> names) {
+        java.util.regex.Pattern heading = java.util.regex.Pattern.compile("^\\s*\\*\\*([^*]+?):?\\*\\*:?\\s*$");
+        java.util.regex.Pattern field = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?.*$");
+        java.util.List<int[]> out = new java.util.ArrayList<int[]>();
+        for (int i = 0; i < lines.length; i++) {
+            java.util.regex.Matcher h = heading.matcher(lines[i]), f = field.matcher(lines[i]);
+            if (h.matches()) {
+                out.add(new int[] {i, lines.length, 1});
+                names.add(h.group(1).trim());
+            } else if (f.matches()) {
+                out.add(new int[] {i, lines.length, 0});
+                names.add(f.group(1).trim());
+            }
+        }
+        // Each ends where the next one starts (a heading: at the next heading).
+        for (int k = 0; k < out.size(); k++) {
+            int[] e = out.get(k);
+            for (int j = k + 1; j < out.size(); j++) {
+                if (e[2] == 1 && out.get(j)[2] != 1) continue;
+                e[1] = out.get(j)[0];
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** `text` without the entities whose numbers are in `off`. */
+    static String withoutEntities(String text, java.util.Set<Integer> off) {
+        String[] lines = text.split("\n", -1);
+        java.util.List<int[]> es = entities(lines, new java.util.ArrayList<String>());
+        boolean[] cut = new boolean[lines.length];
+        for (int k : off) if (k < es.size()) for (int i = es.get(k)[0]; i < es.get(k)[1]; i++) cut[i] = true;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) if (!cut[i]) sb.append(lines[i]).append('\n');
+        return TextReady.emptyHeadingsOut(sb.toString()).replaceAll("\n{3,}", "\n\n").trim();
+    }
+
+    /** The Entity selector window: each section and field with a checkbox; a change puts the text in `t` at once. */
+    static void entitySelector(final MainActivity app, final String base, final java.util.Set<Integer> off, final android.widget.EditText t) {
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        java.util.List<int[]> es = entities(base.split("\n", -1), names);
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        if (es.isEmpty()) col.addView(app.text("No sections or fields in this text.", 13, false));
+        for (int k = 0; k < es.size(); k++) {
+            final int n = k;
+            android.widget.CheckBox c = new android.widget.CheckBox(app);
+            c.setText(names.get(k));
+            c.setTag("entity:" + names.get(k));
+            c.setChecked(!off.contains(k));
+            c.setTypeface(null, es.get(k)[2] == 1 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            c.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = es.get(k)[2] == 1 ? 0 : app.dp(20);
+            c.setOnCheckedChangeListener((b, on) -> {
+                if (on) off.remove(n);
+                else off.add(n);
+                t.setText(withoutEntities(base, off));
+            });
+            col.addView(c, lp);
+        }
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        entityDialog = new AlertDialog.Builder(app).setTitle(ENTITY_SELECTOR).setView(sv).setPositiveButton("Close", null).show();
+    }
+
+    /** Render: a test render of the avatar text by SogniPadd with its Params as they are (off the screen; Picture ready when it is made). */
+    static void testRender(MainActivity app, String name, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            app.setNow("Nothing to render: the text is empty");
+            return;
+        }
+        if (app.pyJav == null) return;
+        app.pyJav.pkTestRender(name == null ? "Avatar" : name, text);
+    }
+
+    /** Randomize's window shown last, the texts it drew from, and what Create made (the tests). */
+    static AlertDialog randomDialog;
+    static java.util.List<java.util.Map<String, String>> randomTexts;
+    static String randomMade;
+
+    /**
+     * Randomize: random texts of the batch (its avatar files, else its answers' avatar parts) read off the screen's thread; a window
+     * of their properties (Skin, Eyes, Hair...) with checkboxes; Create: a character of the ticked ones, each from a random text,
+     * saved as Random_Avatar<n>.txt and opened in Text preview.
+     */
+    static void randomize(final MainActivity app, final java.util.Map<String, String> files) {
+        final java.util.List<String> avatars = new java.util.ArrayList<String>(), answers = new java.util.ArrayList<String>();
+        for (String n : files.keySet()) {
+            if (!n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+            if (n.matches("(?i).*_Avatar\\d*\\.txt$")) avatars.add(n);
+            else if (!n.matches("(?i).*_(Background|Action)\\d*\\.txt$")) answers.add(n);
+        }
+        final boolean fromAvatars = !avatars.isEmpty();
+        final java.util.List<String> pool = fromAvatars ? avatars : answers;
+        if (pool.isEmpty()) {
+            app.setNow("Randomize: no texts in this batch");
+            return;
+        }
+        java.util.Collections.shuffle(pool);
+        app.setNow("Randomize: reading " + Math.min(RandomTraits.DRAWN, pool.size()) + " random texts\u2026");
+        new Thread(() -> {
+            final java.util.List<java.util.Map<String, String>> texts = new java.util.ArrayList<java.util.Map<String, String>>();
+            for (String n : pool) {
+                if (texts.size() >= RandomTraits.DRAWN) break;
+                byte[] b = BatchZip.read(app, n, files.get(n));
+                if (b == null) continue;
+                String t = new String(b, java.nio.charset.StandardCharsets.UTF_8);
+                java.util.Map<String, String> props = RandomTraits.properties(fromAvatars ? t : AnswerParts.part(t, true));
+                if (!props.isEmpty()) texts.add(props);
+            }
+            app.runOnUiThread(() -> randomWindow(app, texts));
+        }, "pulsekit-randomize").start();
+    }
+
+    /** Randomize's window: each property (how many texts have it) with a checkbox; Create makes the character. */
+    static void randomWindow(final MainActivity app, final java.util.List<java.util.Map<String, String>> texts) {
+        randomTexts = texts;
+        if (texts.isEmpty()) {
+            app.setNow("Randomize: none of the batch's texts could be read");
+            return;
+        }
+        final java.util.List<Object[]> choices = RandomTraits.choices(texts);
+        final java.util.List<android.widget.CheckBox> boxes = new java.util.ArrayList<android.widget.CheckBox>();
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        col.addView(app.text("From " + texts.size() + " random text" + (texts.size() == 1 ? "" : "s") + " of this batch: each ticked property from one of them, picked at random.", 12, false));
+        for (Object[] c : choices) {
+            android.widget.CheckBox box = new android.widget.CheckBox(app);
+            box.setText(c[0] + "  (" + c[1] + ")");
+            box.setTag("random:" + c[0]);
+            box.setChecked(true);
+            boxes.add(box);
+            col.addView(box);
+        }
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        randomDialog = new AlertDialog.Builder(app).setTitle(RandomTraits.BUTTON).setView(sv).setNegativeButton("Close", null)
+            .setPositiveButton(RandomTraits.CREATE, (d, w) -> {
+                java.util.List<String> chosen = new java.util.ArrayList<String>();
+                for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add((String) choices.get(i)[0]);
+                randomCreate(app, texts, chosen);
+            }).show();
+    }
+
+    /** Create: the character saved (Random_Avatar<n>.txt in Download) and opened in Text preview, as an avatar file is. */
+    static void randomCreate(MainActivity app, java.util.List<java.util.Map<String, String>> texts, java.util.List<String> chosen) {
+        if (chosen.isEmpty()) {
+            app.setNow("Randomize: no property ticked");
+            return;
+        }
+        String made = RandomTraits.create(texts, chosen, new java.util.Random());
+        randomMade = made;
+        String name = AnswerParts.fileName("Random", "Avatar");
+        String got = ArtJava.publish(app, name, made.getBytes(java.nio.charset.StandardCharsets.UTF_8), null);
+        String where = got == null ? null : ArtJava.SAVED.get(got) != null ? ArtJava.SAVED.get(got) : got;
+        app.setNow(got == null ? "Randomize: made, but could not be saved (Save as)" : "Randomize: " + name + " saved in " + (got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download"));
+        previewed = name;
+        previewedAt = where;
+        textEditor(app, "Text preview: " + name, name, made, where, true);
+    }
+
+    /** Where Refresh found the entry scrolled to (opened there again). */
+    static int refreshY;
+
     /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
     static final String GO_TO = "Go to";
     static AlertDialog goAsk;
@@ -462,7 +638,7 @@ final class LogsScreen {
             int[] num = numberIn(n);
             if (num == null || !stem.substring(num[0], num[1]).replaceFirst("^0+(?=\\d)", "").equals(want.replaceFirst("^0+(?=\\d)", ""))) continue;
             // (Not an avatar's or a background's file when a plain one is there.)
-            boolean part = n.matches("(?i).*_(Avatar|Background)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
+            boolean part = n.matches("(?i).*_(Avatar|Background|Action)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
             if (!prefix.isEmpty() && stem.startsWith(prefix)) {
                 if (startsPrefix == null || !part && startsPart) {
                     startsPrefix = n;
@@ -947,6 +1123,21 @@ final class LogsScreen {
         picture.setTag("text-preview:picture");
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
+        // Entity selector and Render (an avatar file's Text preview, the Avatar editor): its sections and fields ticked on and off; a test render of the text as it is now.
+        boolean avatarText = title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");
+        if (avatarText) {
+            final String[] base = {null};
+            final java.util.Set<Integer> off = new java.util.HashSet<Integer>();
+            TextView entities = app.outline(ENTITY_SELECTOR, false, v -> {
+                if (base[0] == null) base[0] = t.getText().toString();
+                entitySelector(app, base[0], off, t);
+            });
+            entities.setTag("text-preview:entities");
+            buttons.add(entities);
+            TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
+            render.setTag("text-preview:render");
+            buttons.add(render);
+        }
         // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
         if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
             TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));
@@ -990,7 +1181,8 @@ final class LogsScreen {
         rowScroll.addView(row);
         col.addView(rowScroll);
         // (An avatar file has no Avatar editor, a background file no Background editor: they are that part already.)
-        boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$"), isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$");
+        boolean isAction = name != null && name.matches("(?i).*_Action\\d*\\.txt$");
+        boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$") || isAction, isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$") || isAction;
         if (parts && !(isAvatar && isBackground)) {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();
@@ -1247,15 +1439,43 @@ final class LogsScreen {
         nextE.setTag("logs-next");
         if (older == null) prevE.setAlpha(0.4f);
         if (newer == null) nextE.setAlpha(0.4f);
-        for (TextView b : new TextView[] {prevE, nextE}) {
+        // Refresh: the entry read again (a batch going on writes to it), where it was scrolled to.
+        final ScrollView[] scrolled = {null};
+        TextView refresh = app.outline("Refresh", false, v -> {
+            refreshY = scrolled[0] == null ? 0 : scrolled[0].getScrollY();
+            open(app, e, deleted);
+        });
+        refresh.setTag("logs-refresh");
+        for (TextView b : new TextView[] {prevE, nextE, refresh}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.leftMargin = app.dp(8);
             top.addView(b, lp);
         }
         col.addView(top);
+        // A batch: Zip (its log and files, to send as samples) and Randomize (a character from its texts' properties).
+        if (batch) {
+            LinearLayout row2 = app.row();
+            row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
+            TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
+            zip.setTag("logs-zip");
+            TextView random = app.outline(RandomTraits.BUTTON, false, v -> randomize(app, BatchLog.files(text)));
+            random.setTag("logs-randomize");
+            for (TextView b : new TextView[] {zip, random}) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.rightMargin = app.dp(8);
+                row2.addView(b, lp);
+            }
+            col.addView(row2);
+        }
         col.addView(body);
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
+        scrolled[0] = scroll;
+        if (refreshY > 0) {
+            final int y = refreshY;
+            scroll.post(() -> scroll.scrollTo(0, y));
+        }
+        refreshY = 0;
         if (entry != null && entry.isShowing()) entry.dismiss();
         entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(scroll)
             .setPositiveButton("Copy", (d, w) -> {
