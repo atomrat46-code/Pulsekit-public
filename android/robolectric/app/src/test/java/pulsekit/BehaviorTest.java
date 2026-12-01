@@ -17532,6 +17532,18 @@ public class BehaviorTest {
     String blurBg = AnswerParts.part(blurred, false), blurAv = AnswerParts.part(blurred, true);
     if (blurred.contains("face is slightly") || !blurBg.contains("There are vertical shapes that indicate tree trunks.") || blurAv.contains("blur") || !blurAv.contains("She has blue eyes."))
       throw new AssertionError(blurred + "|" + blurBg + "|" + blurAv);
+    // Leave out plain indoor backgrounds: a plain room makes none; an Interesting word, or the outdoors, keeps it; a word of one's own too.
+    String room = "**Background**\n*   An empty room with white walls, brown curtains over a tall window and a chandelier above a wooden floor.";
+    String lib = "**Background**\n*   A cozy library room with bookshelves and a fireplace.";
+    java.util.List<String> ia = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.NO_INDOOR, "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", ia);
+    String indoor = AnswerParts.part(room, false).isEmpty() + " " + AnswerParts.part(lib, false).isEmpty();
+    ia = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.NO_INDOOR, AnswerParts.INTERESTING, "chandelier", "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", ia);
+    indoor += " " + AnswerParts.part(room, false).isEmpty() + " " + AnswerParts.part(lib, false).isEmpty();
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
+    indoor += " " + AnswerParts.part(room, false).isEmpty();
+    if (!indoor.equals("true false false true false")) throw new AssertionError(indoor);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
@@ -17943,7 +17955,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --background_outdir --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --background_outdir --background_ending_text --interesting_words --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

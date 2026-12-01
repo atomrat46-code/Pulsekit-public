@@ -35,6 +35,15 @@ public final class AnswerParts {
   public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
   public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
   public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
+  /** Leave out plain indoor backgrounds (the Avatars tab): a room with nothing in it of note makes no background; Interesting words keep one. */
+  public static final String NO_INDOOR = "--background_no_indoor", INTERESTING = "--interesting_words";
+  public static final String INTERESTING_DEFAULT = "library, castle, palace, ballroom, cathedral, church, temple, cafe, café, restaurant, bar, pub, nightclub, tavern, neon, stained glass, fireplace, greenhouse, conservatory, aquarium, museum, gallery, theater, theatre, stage, pool, spa, sauna, mansion, gothic, baroque, art deco, candlelit, lanterns, fairy lights, laboratory, dungeon, spaceship, train, cabin";
+  public static final String NO_INDOOR_LABEL = "Leave out plain indoor backgrounds: a room (walls, curtains, a window, a floor, a chandelier) with nothing outdoors in it makes no background, unless it has one of the Interesting words";
+  public static final String INTERESTING_LABEL = "Interesting words: an indoor background with one of these is kept (with Leave out plain indoor backgrounds), separated by commas";
+  public static final String INTERESTING_HINT = "empty: " + INTERESTING_DEFAULT;
+  public static volatile boolean noIndoor;
+  public static volatile String interesting = INTERESTING_DEFAULT;
+
   /** Avatar folder and Background folder (the Avatars tab): where those files go instead of beside the answer ("": beside it). */
   public static final String AVATAR_OUTDIR = "--avatar_outdir", BACKGROUND_OUTDIR = "--background_outdir";
   public static final String AVATAR_OUTDIR_LABEL = "Avatar folder: the avatar texts go here instead of beside their answer (a name: a folder in Download, made when missing)";
@@ -117,6 +126,11 @@ public final class AnswerParts {
     avatarBackground = backgroundOf(bg);
     avatarOut = valueOf(argv, AVATAR_OUTDIR);
     backgroundOut = valueOf(argv, BACKGROUND_OUTDIR);
+    boolean ni = false;
+    while (argv.remove(NO_INDOOR)) ni = true;
+    noIndoor = ni;
+    String iw = valueOf(argv, INTERESTING);
+    interesting = iw.isEmpty() ? INTERESTING_DEFAULT : iw;
     boolean po = false;
     while (argv.remove(PLACE_ONLY)) po = true;
     placeOnly = po;
@@ -663,7 +677,24 @@ public final class AnswerParts {
     if (avatar) return avatarOnly(out.toString(), keepOthers).trim();
     String bg = backgroundOnly(out.toString()).trim();
     // A plain backdrop and its light only ("a solid, neutral beige background, a subtle vignette"): nothing to render, no background.
-    return plainOnly(bg) || placeOnly && lightOnly(bg) ? "" : bg;
+    return plainOnly(bg) || placeOnly && lightOnly(bg) || noIndoor && plainIndoor(bg, interesting) ? "" : bg;
+  }
+
+  /** A room's words, and the outdoors' (a room with a view of a street is not a plain one). */
+  static final Pattern INDOOR = Pattern.compile("(?i)\\b(?:room|rooms|walls?|ceilings?|curtains?|drapes|windows?|floors?|flooring|carpet(?:ed)?|rugs?|doors?|doorways?|chandeliers?|radiators?|hallways?|corridors?|bedrooms?|interior|indoors?|wallpaper|moldings?|mouldings?|skirting|baseboards?|parquet|floorboards|mirrors?|sofas?|couch|beds?|headboard|wardrobe|dresser|lamps?|sconces?|outlets?|air\\s+conditioner|apartment|staircase)\\b");
+  static final Pattern OUTDOOR = Pattern.compile("(?i)\\b(?:sky|skies|clouds?|trees?|forest|woods|street|road|park|garden|beach|sea|ocean|lake|river|mountains?|hills?|field|meadow|outdoors?|outside|city|skyline|desert|snow|waterfall)\\b");
+
+  /** Whether a background is a plain room: its words a room's, none of the outdoors' and none of `words` (Interesting words, comma-separated). */
+  static boolean plainIndoor(String bg, String words) {
+    if (bg.isEmpty() || !INDOOR.matcher(bg).find()) return false;
+    // (A window's view counts as a room's: "a window looking out onto trees" is outdoors.)
+    if (OUTDOOR.matcher(bg).find()) return false;
+    String low = bg.toLowerCase(Locale.ROOT);
+    for (String w : (words == null ? "" : words).split(",")) {
+      String t = w.trim().toLowerCase(Locale.ROOT);
+      if (!t.isEmpty() && Pattern.compile("(?i)(?<![a-z])" + Pattern.quote(t) + "(?![a-z])").matcher(low).find()) return false;
+    }
+    return true;
   }
 
   /** Words of light, time of day and mood: no place in them. */
