@@ -19,15 +19,33 @@ final class BatchZip {
     static final int SAVE_ZIP = 165;
     /** The entries the next save zips. */
     static List<Logs.Entry> pending;
+    /** Whether the next zip takes the texts only (no pictures, videos or sounds: small enough to send). */
+    static boolean textsOnly = true;
+    static final String TEXTS_ONLY = "Texts only", ALL_FILES = "All files";
+    static AlertDialog kindAsk;
     /** What the last zip said (the tests). */
     static volatile String said;
 
     /** Where to save the zip of `entries` (Android's save dialog), named `name`. */
-    static void ask(MainActivity app, List<Logs.Entry> entries, String name) {
+    static void ask(final MainActivity app, final List<Logs.Entry> entries, final String name) {
         if (entries == null || entries.isEmpty()) {
             app.setNow("No batches to zip");
             return;
         }
+        // Texts only (the logs and the texts: small) or all files (the pictures too: hundreds of megabytes).
+        kindAsk = new AlertDialog.Builder(app).setTitle(ZIP).setMessage("Texts only: the batch logs and their text files (small, easy to send). All files: the pictures and videos too (can be hundreds of megabytes).")
+            .setPositiveButton(TEXTS_ONLY, (d, w) -> {
+                textsOnly = true;
+                save(app, entries, name);
+            })
+            .setNeutralButton(ALL_FILES, (d, w) -> {
+                textsOnly = false;
+                save(app, entries, name);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    static void save(MainActivity app, List<Logs.Entry> entries, String name) {
         pending = new ArrayList<Logs.Entry>(entries);
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -73,6 +91,10 @@ final class BatchZip {
 
     /** The zip of `entries` into `out` (closed after). What it says. */
     static String write(MainActivity app, List<Logs.Entry> entries, java.io.OutputStream out) throws java.io.IOException {
+        return write(app, entries, out, textsOnly);
+    }
+
+    static String write(MainActivity app, List<Logs.Entry> entries, java.io.OutputStream out, boolean texts) throws java.io.IOException {
         int files = 0, missed = 0;
         java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out);
         try {
@@ -85,6 +107,7 @@ final class BatchZip {
                 put(zip, used, dir + "batch-log.txt", BatchLog.shown(text).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 StringBuilder missing = new StringBuilder();
                 for (Map.Entry<String, String> f : BatchLog.files(text).entrySet()) {
+                    if (texts && !f.getKey().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
                     final int at = i, n = files;
                     app.runOnUiThread(() -> app.setNow("Zipping batch " + (at + 1) + " of " + entries.size() + ": " + n + " files…"));
                     byte[] data = read(app, f.getKey(), f.getValue());

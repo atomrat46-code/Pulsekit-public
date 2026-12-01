@@ -17233,7 +17233,10 @@ public class BehaviorTest {
     b.state("finished", true);
     Logs.Entry e = Logs.entries(BatchLog.TYPE).get(0);
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-    String said = BatchZip.write(app, java.util.Collections.singletonList(e), bytes);
+    String said = BatchZip.write(app, java.util.Collections.singletonList(e), bytes, false);
+    java.io.ByteArrayOutputStream small = new java.io.ByteArrayOutputStream();
+    String saidTexts = BatchZip.write(app, java.util.Collections.singletonList(e), small, true);
+    out.append("texts only: ").append(saidTexts).append('\n');
     java.util.List<String> names = new java.util.ArrayList<String>();
     java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()));
     for (java.util.zip.ZipEntry z; (z = zin.getNextEntry()) != null; ) names.add(z.getName());
@@ -17265,7 +17268,7 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("zip: [Testi_1.png, Testi_1_Avatar1.txt, Testi_2_Avatar2.txt, batch-log.txt, missing.txt] | Zipped 1 batch: 3 files, 1 not found (listed in missing.txt)")
-        && t.contains("buttons: true true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
     if (!ok) throw new AssertionError(t);
   }
 
