@@ -2882,6 +2882,29 @@ final class PyJav {
         this.pkBatchNext(q);
     }
 
+    /** Clean up skin: SogniPedit run once on the picture with the cleanup prompt, in the background; Picture ready shows it. */
+    void pkCleanUp(String name, String path, boolean people) {
+        String target = "SogniPedit.java";
+        if (pulsekit.BatchQueue.current() != null) {
+            app.setNow("A batch is running: Clean up waits until it is over");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            app.setNow("Clean up: " + target + " not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startCleanUp(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, people);
+        if (q == null) {
+            app.setNow("Clean up: SogniPedit takes no picture here");
+            return;
+        }
+        testRenderSaid = (people ? "Removing people from " : "Cleaning up ") + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
+        app.setNow(testRenderSaid);
+        this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
     /** What Render said last (the tests). */
     static volatile String testRenderSaid;
 

@@ -54,6 +54,29 @@ public final class SogniPadd {
 
   /** The model: Dark Beast Krea 2, as Sogni's hosted tools name it. */
   static final String MODEL = "dark-beast-krea2";
+  /** The models --model takes (Sogni's hosted generate_image keys), with the names Sogni's app shows; LoRAs only with the Krea 2 ones. */
+  static final String[][] MODELS = {{"dark-beast-krea2", "Dark Beast Krea 2"}, {"krea-2-turbo", "Krea 2 Turbo"}, {"moss-image", "MOSS-Image"}, {"qwen-2512", "Qwen Image"}};
+
+  /** The model key for a --model value: a key, or a name ("Krea 2 Turbo", "qwen image"); another key as it is. */
+  static String modelKey(String given) {
+    if (given == null || given.trim().isEmpty()) return MODEL;
+    String g = given.trim().toLowerCase().replaceAll("[^a-z0-9]+", "");
+    for (String[] m : MODELS) if (m[0].replaceAll("[^a-z0-9]+", "").equals(g) || m[1].toLowerCase().replaceAll("[^a-z0-9]+", "").equals(g)) return m[0];
+    if (g.equals("darkbeast")) return MODEL;
+    if (g.equals("qwen")) return "qwen-2512";
+    if (g.equals("moss")) return "moss-image";
+    return given.trim();
+  }
+
+  static String modelName(String key) {
+    for (String[] m : MODELS) if (m[0].equals(key)) return m[1];
+    return key;
+  }
+
+  /** Whether the model takes Krea 2 LoRAs (Sogni's hosted tool drops them for the others). */
+  static boolean takesLoras(String key) {
+    return key.equals("dark-beast-krea2") || key.equals("krea-2-turbo");
+  }
 
   /** The LoRAs without --loras. */
   static final String DEFAULT_LORAS = "krea2-mystic-x:1,krea2-realism-engine:0.8,krea2-breast:0.5,krea2-weight:-1,krea2-filter-bypass-2:1";
@@ -165,6 +188,8 @@ public final class SogniPadd {
     String out = null;
     String prompt = null;
     String loraText = null;
+    String model = MODEL;
+    String loraOff = null;
     String aspect = null;
     String keyFile = null;
     String apiBase = null;
@@ -185,6 +210,8 @@ public final class SogniPadd {
       String a = args[i];
       if (a.equals("--prompt") && i + 1 < args.length) prompt = args[++i];
       else if (a.equals("--loras") && i + 1 < args.length) loraText = args[++i].trim();
+      else if (a.equals("--model") && i + 1 < args.length) model = modelKey(args[++i]);
+      else if (a.equals("--lora_off") && i + 1 < args.length) loraOff = args[++i].trim();
       else if (a.equals("--aspect") && i + 1 < args.length) aspect = args[++i].trim();
       else if (a.equals("--width") && i + 1 < args.length) width = number(a, args[++i]);
       else if (a.equals("--height") && i + 1 < args.length) height = number(a, args[++i]);
@@ -259,6 +286,11 @@ public final class SogniPadd {
     List<String> loras = new ArrayList<String>();
     List<Double> strengths = new ArrayList<Double>();
     String given = loraText == null || loraText.length() == 0 ? DEFAULT_LORAS : loraText;
+    // Only the Krea 2 models take LoRAs: the others' runs go without them.
+    if (!takesLoras(model) && !given.equalsIgnoreCase("none")) {
+      say("Note: " + modelName(model) + " takes no LoRAs: left out");
+      given = "none";
+    }
     if (!given.equalsIgnoreCase("none")) {
       // Ids with strengths (krea2-warm-light:0.6) or the names Sogni's app shows (Warm Light 0.6).
       for (String[] pair : SogniApi.loraList(given, SogniApi.KREA2_LORAS)) {
@@ -276,6 +308,17 @@ public final class SogniPadd {
         strengths.add(Double.valueOf(strength));
       }
     }
+    // --lora_off (a test): one of the LoRAs left out of this run, by its id or its name.
+    if (loraOff != null && loraOff.length() > 0 && !loraOff.equalsIgnoreCase("none")) {
+      List<String[]> off = SogniApi.loraList(loraOff, SogniApi.KREA2_LORAS);
+      String offId = off.isEmpty() ? loraOff : off.get(0)[0];
+      int at = loras.indexOf(offId);
+      if (at >= 0) {
+        loras.remove(at);
+        strengths.remove(at);
+        say("Test: " + offId + " left out of this run (--lora_off)");
+      } else say("Note: --lora_off " + loraOff + " is not among this run's LoRAs");
+    }
     if (loras.size() > MAX_LORAS) {
       say("Failed: " + loras.size() + " LoRAs; one render takes " + MAX_LORAS + " at most");
       return 2;
@@ -291,7 +334,7 @@ public final class SogniPadd {
     if (savePrompt && workflowId == null) {
       // The prompt's title is the output's file name, not its folder.
       String sheetName = out != null ? new File(out.trim()).getName().replaceAll("\\.[A-Za-z0-9]{1,5}$", "") : paddName(prompt, "");
-      File sheet = savePrompt(sheetName, "Sogni Dark Beast Krea 2", prompt.trim() + "\n\nLoRAs: " + (loras.isEmpty() ? "none" : loraLine(loras, strengths))
+      File sheet = savePrompt(sheetName, "Sogni " + modelName(model), prompt.trim() + "\n\nLoRAs: " + (loras.isEmpty() ? "none" : loraLine(loras, strengths))
           + ". Size: " + size + "." + (seed >= 0 ? " Seed: " + (long) seed + "." : ""));
       say(sheet == null ? "Could not save the prompt" : "Saved prompt " + sheet.getName());
     }
@@ -306,7 +349,7 @@ public final class SogniPadd {
       say("Fetching the picture of workflow " + workflowId);
     } else {
       say("Picture: " + prompt.trim());
-      say("Model Dark Beast Krea 2 (" + MODEL + "), 1 picture, " + size + (seed >= 0 ? ", seed " + (long) seed : ""));
+      say("Model " + modelName(model) + " (" + model + "), 1 picture, " + size + (seed >= 0 ? ", seed " + (long) seed : ""));
       say(loras.isEmpty() ? "LoRAs: none" : "LoRAs: " + loraLine(loras, strengths));
       say("Content filter: off (Sogni's Safe Content Filter does not check SogniPadd runs)");
       if (unlimited) say("Unlimited Plan: the subscription pays; Sogni's daily and monthly fair use limits apply");
@@ -314,7 +357,7 @@ public final class SogniPadd {
     try {
       String id = workflowId;
       if (id == null) {
-        String input = SogniApi.imageInput("Pulsekit picture", prompt.trim(), MODEL, (int) width, (int) height, aspect, (long) seed, loras, strengths);
+        String input = SogniApi.imageInput("Pulsekit picture", prompt.trim(), model, (int) width, (int) height, aspect, (long) seed, loras, strengths);
         id = api.start(input, confirm || unlimited, unlimited ? 0 : maxCost, null, unlimited ? "subscription" : null);
       }
       say("Workflow: " + id);
@@ -373,7 +416,7 @@ public final class SogniPadd {
   }
 
   static void usage() {
-    say("Usage: java SogniPadd [output.png] [--prompt text] [--loras id:strength,...] [--aspect 16:9|9:16|4:5|1:1] [--aspect2 16:9|9:16|4:5|1:1] [--width N] [--height N] "
+    say("Usage: java SogniPadd [output.png] [--prompt text] [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512] [--loras id:strength,...] [--lora_off id] [--aspect 16:9|9:16|4:5|1:1] [--aspect2 16:9|9:16|4:5|1:1] [--width N] [--height N] "
         + "[--seed N] [--saveprompt] [--unlimited] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--variations N] [--workflow id] [--delete_from_sogni] [--input_dir folder] [--max_files N] [--skip_done] [--subfolders] [--section name]");
   }
 

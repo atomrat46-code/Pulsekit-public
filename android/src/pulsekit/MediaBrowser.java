@@ -145,7 +145,7 @@ final class MediaBrowser {
             Uri tree = Uri.parse(d);
             String doc;
             try {
-                doc = DocumentsContract.getTreeDocumentId(tree);
+                doc = MidiFolder.startDoc(tree);
             } catch (Exception ex) {
                 app.setNow("Not a folder: pick it again with Browse");
                 return null;
@@ -211,6 +211,7 @@ final class MediaBrowser {
      */
     static MediaBrowser choose(MainActivity app, RefBrowser.Picked picked, Runnable other) {
         rowPictures = false;
+        folderChoose = null;
         load(app);
         // The tab used last (a favourite, say), else the Recent MB folder.
         return chooseTab(app, MediaDir.openTab(MediaDir.lastRoot.length() > 0), picked, other);
@@ -271,6 +272,29 @@ final class MediaBrowser {
 
     /** The folder the file Choose file handed on last came from ("root\tfolder..." or "download"). */
     static String chosenPlace;
+    /** Choose folder (a Params row's Browse): what Use this folder hands the folder open to; null when choosing files. */
+    static java.util.function.Consumer<String> folderChoose;
+    static final String USE_FOLDER = "Use this folder";
+
+    /** Choose folder: the Media browser on its tabs (the Recent MB folder left as it is); Use this folder hands the folder open to `got`. */
+    static MediaBrowser chooseFolder(final MainActivity app, java.util.function.Consumer<String> got, Runnable other) {
+        rowPictures = false;
+        load(app);
+        quiet = true;
+        folderChoose = got;
+        return chooseTab(app, MediaDir.openTab(MediaDir.lastRoot.length() > 0), (name, file) -> app.setNow("Choosing a folder: open it and tap " + USE_FOLDER), () -> {
+            folderChoose = null;
+            if (other != null) other.run();
+        });
+    }
+
+    /** The folder this browser has open, as a Params row takes it: a path, Download, the picked folder, or a folder in it (its document's address). */
+    String folderValue() {
+        String at = here();
+        if (this.tree == null) return at;
+        String top = DocumentsContract.getTreeDocumentId(this.tree);
+        return at.equals(top) ? this.tree.toString() : DocumentsContract.buildDocumentUriUsingTree(this.tree, at).toString();
+    }
     /** Choose file's last file: its own address (a picked folder's document, a Download item, or its path), and its folder ({"tree", tree, folder document} or {"dir", path}). */
     static String chosenFrom;
     static String[] chosenDir;
@@ -838,6 +862,20 @@ final class MediaBrowser {
     /** Choose file's tabs: Recent MB folder, Download, the favourites (a long press takes one out), Other…. */
     void tabs() {
         LinearLayout row = this.app.row();
+        // Choose folder: the folder open now goes to the row that asked.
+        if (folderChoose != null) {
+            TextView use = this.app.pill(USE_FOLDER, true, v -> {
+                java.util.function.Consumer<String> got = folderChoose;
+                folderChoose = null;
+                String value = this.folderValue();
+                if (this.dialog != null) this.dialog.dismiss();
+                if (got != null) got.accept(value);
+            });
+            use.setTag("media-use-folder");
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
+            ulp.rightMargin = this.app.dp(10);
+            row.addView(use, ulp);
+        }
         java.util.List<String[]> all = new ArrayList<String[]>();
         if (MediaDir.lastRoot.length() > 0) all.add(new String[] {"recent", "Recent MB folder"});
         all.add(new String[] {"download", "Download"});

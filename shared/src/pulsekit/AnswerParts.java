@@ -19,7 +19,7 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions",
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras", AVATAR_MODEL = "--avatar_model", CLEAN_SKIN = "--avatar_clean_skin",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
   public static final String AVATAR_BACKGROUND = "--avatar_background";
@@ -28,6 +28,19 @@ public final class AnswerParts {
   public static final String AVATAR_BACKGROUND_HINT = "empty: " + AVATAR_BACKGROUND_DEFAULT + "; none: nothing added";
   /** This run's Avatar render background (what the avatar round's prompts end with; "" none). */
   public static volatile String avatarBackground = AVATAR_BACKGROUND_DEFAULT;
+
+  /** Background render ending (the Avatars tab): its checkbox, and the field with what background renders' prompts end with. */
+  public static final String BACKGROUND_END_ON = "--background_ending", BACKGROUND_END = "--background_ending_text";
+  public static final String BACKGROUND_END_DEFAULT = "unoccupied, well-kept, tidy place";
+  public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
+  public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
+  public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
+  /** Only backgrounds with a place (the Avatars tab): a background text of light, time of day or mood only makes no background. */
+  public static final String PLACE_ONLY = "--background_place_only";
+  public static final String PLACE_ONLY_LABEL = "Only backgrounds with a place: a background text of light, time of day or mood only (\"The lighting suggests it is daytime\") makes no background; the model would make up a place, often with people in it";
+  public static volatile boolean placeOnly;
+  /** This run's Background render ending ("" when its checkbox is off). */
+  public static volatile String backgroundEnd = "";
 
   /** What an avatar prompt ends with for the field's value `given` (empty: the default; "none": nothing). */
   public static String backgroundOf(String given) {
@@ -45,6 +58,16 @@ public final class AnswerParts {
     return t.isEmpty() ? b : t.replaceAll("[\\s.]+$", "") + ". " + b.substring(0, 1).toUpperCase(Locale.ROOT) + b.substring(1) + (b.endsWith(".") ? "" : ".");
   }
 
+  public static final String NO_LORAS_LABEL = "No LoRAs in avatar and background renders: their runs leave out the program's LoRAs (--loras none); a LoRA made for people can draw one into an empty scene";
+  public static final String CLEAN_SKIN_TEXT = "clean dry skin, matte natural complexion";
+  public static final String CLEAN_SKIN_LABEL = "Clean dry skin: avatar renders' prompts end with \"" + CLEAN_SKIN_TEXT + "\" (before the Avatar render background): a model that adds wet or shiny skin by itself is told otherwise";
+  /** This run's Clean dry skin (avatar renders, Render). */
+  public static volatile boolean cleanSkin;
+  public static final String AVATAR_MODEL_LABEL = "Model for avatar and background renders (SogniPadd's --model; LoRAs only with the Krea 2 ones)";
+  /** This run's model for the avatar and background renders ("": the program's own). */
+  public static volatile String avatarModel = "";
+  /** This run's No LoRAs (avatar and background renders, Render). */
+  public static volatile boolean noLoras;
   public static final String ACTIONS_LABEL = "Create actions: each answer's action text too (<answer>_Action<n>.txt; not rendered): what she does, her pose and the other people, taken out of the avatar text";
   public static final String RENDER_BACKGROUNDS_LABEL = "Auto render backgrounds (with Create backgrounds and Auto render): each background text rendered as it is in the extra round too (the program's Batch prompt and reference pictures left out); its pictures named <answer>_Background_img<the background's number>";
   public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
@@ -64,6 +87,13 @@ public final class AnswerParts {
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
     boolean ac = false;
     while (argv.remove(CREATE_ACTIONS)) ac = true;
+    AutoRender.takeUseLoraOff(argv);
+    boolean cs = false;
+    while (argv.remove(CLEAN_SKIN)) cs = true;
+    cleanSkin = cs;
+    boolean nl = false;
+    while (argv.remove(NO_LORAS)) nl = true;
+    noLoras = nl;
     actionsOn = ac;
     boolean r = false, k = false;
     // Avatar render background (its value after it; a value starting "--" is the next switch).
@@ -73,6 +103,23 @@ public final class AnswerParts {
       bg = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
     }
     avatarBackground = backgroundOf(bg);
+    boolean po = false;
+    while (argv.remove(PLACE_ONLY)) po = true;
+    placeOnly = po;
+    boolean beOn = false;
+    while (argv.remove(BACKGROUND_END_ON)) beOn = true;
+    String be = null;
+    for (int at = argv.indexOf(BACKGROUND_END); at >= 0; at = argv.indexOf(BACKGROUND_END)) {
+      argv.remove(at);
+      be = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
+    }
+    backgroundEnd = !beOn ? "" : be == null || be.trim().isEmpty() ? BACKGROUND_END_DEFAULT : be.trim();
+    String am = "";
+    for (int at = argv.indexOf(AVATAR_MODEL); at >= 0; at = argv.indexOf(AVATAR_MODEL)) {
+      argv.remove(at);
+      am = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at).trim() : "";
+    }
+    avatarModel = am;
     while (argv.remove(RENDER_AVATARS)) r = true;
     boolean rb = false;
     while (argv.remove(RENDER_BACKGROUNDS)) rb = true;
@@ -322,7 +369,9 @@ public final class AnswerParts {
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
-      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe", "armor", "armour", "accents", "figure", "props", "styling"};
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe", "armor", "armour", "accents", "figure", "props", "styling",
+      // (Her, by what she is in the picture: "The Rider" on the rooster, "The Princess".)
+      "rider", "lady", "heroine", "princess", "queen", "bride", "dancer", "mermaid", "elf", "witch", "angel", "goddess", "nymph", "warrior", "knight", "character"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
@@ -346,6 +395,7 @@ public final class AnswerParts {
 
   /** Whether a sentence is about what she does: her pose or action, or the other person with her. */
   static boolean actionSentence(String sentence, boolean twoPeople) {
+    if (OBJECT_SENTENCE.matcher(sentence).find()) return true;
     if (twoPeople && (OTHER_PERSON.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) return true;
     if (THIRD.matcher(sentence).find()) return true;
     if (ABOUT_PICTURE.matcher(sentence).find()) return false;
@@ -378,7 +428,7 @@ public final class AnswerParts {
       Matcher hm = HEADING.matcher(line);
       if (hm.matches()) {
         heading = line;
-        sectionAction = actionHeading(hm.group(1)) || OTHER_HEADING.matcher(hm.group(1)).find();
+        sectionAction = actionHeading(hm.group(1)) || otherHeading(hm.group(1)) || kind(hm.group(1)) == 0 && !mixed(hm.group(1));
         av.append('\n').append(line).append('\n');
         ac.append('\n').append(line).append('\n');
         continue;
@@ -441,6 +491,11 @@ public final class AnswerParts {
   /** A section about the picture itself (its overview, composition, framing): in neither part. */
   static final String[] PICTURE_WORDS = {"overview", "composition", "framing", "camera", "style", "quality", "summary", "impression", "aesthetic"};
 
+  /** A field named only by a general word ("Color", "Colour", "Palette", "Tone"): it belongs to its section. */
+  static boolean general(String name) {
+    return name.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z ]+", " ").trim().matches("(?:colou?rs?|palette|tones?|shades?|light|lights|mood|texture|finish|style|details?|pattern)");
+  }
+
   /** Whether a heading names the room, the light or the scenery ("Background and Composition"). */
   static boolean namesRoom(String name) {
     String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
@@ -499,7 +554,7 @@ public final class AnswerParts {
         flush(sorted, out);
         String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
         subject = avatar && words.contains(" subject ");
-        otherSection = avatar && OTHER_HEADING.matcher(h.group(1)).find();
+        otherSection = avatar && otherHeading(h.group(1));
         if (otherSection && !keepOthers) {
           heading = null;
           headingKind = 0;
@@ -511,6 +566,8 @@ public final class AnswerParts {
         boolean overview = avatar && kind(h.group(1)) == 0 && !namesRoom(h.group(1)) && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
         heading = line;
         headingKind = overview ? 1 : kind(h.group(1));
+        // Create actions: a section of something else in the picture ("The Rooster" she rides) kept for the action text.
+        if (avatar && keepOthers && headingKind == 0 && !overview && !mixed(h.group(1))) headingKind = 1;
         if (overview) personOnly = true;
         // A heading of the person and of the room or the picture ("Pose and Setting", "Clothing and Lighting"): only its sentences about her.
         if (avatar && headingKind == 1 && mixed(h.group(1))) personOnly = true;
@@ -522,8 +579,8 @@ public final class AnswerParts {
       Matcher f = FIELD.matcher(line);
       if (f.matches()) {
         int k = kind(f.group(1));
-        // A field of no clear kind takes its section's.
-        fieldKind = k != 0 ? k : headingKind;
+        // A field of no clear kind takes its section's; so does one named only by a general word ("Color" under Hair).
+        fieldKind = k != 0 && !(headingKind != 0 && general(f.group(1))) ? k : headingKind;
       } else if (line.trim().isEmpty()) {
         continue;
       } else if (subject && fieldKind == headingKind) {
@@ -564,7 +621,42 @@ public final class AnswerParts {
       out.append(line).append('\n');
     }
     flush(sorted, out);
-    return avatar ? avatarOnly(out.toString(), keepOthers).trim() : backgroundOnly(out.toString()).trim();
+    if (avatar) return avatarOnly(out.toString(), keepOthers).trim();
+    String bg = backgroundOnly(out.toString()).trim();
+    // A plain backdrop and its light only ("a solid, neutral beige background, a subtle vignette"): nothing to render, no background.
+    return plainOnly(bg) || placeOnly && lightOnly(bg) ? "" : bg;
+  }
+
+  /** Words of light, time of day and mood: no place in them. */
+  static final Pattern LIGHT_WORD = Pattern.compile("(?i)\\b(?:day|daytime|night|nighttime|morning|evening|afternoon|midday|noon|dusk|dawn|twilight|sunset|sunrise|golden|hour|glow|glows|glowing|sunny|sun|sunlight|sunshine|moonlight|light|lights|lighting|natural|ambient|harsh|direct|indirect|overhead|coming|comes|come|falls|falling|from|upper|lower|left|right|front|side|sides|top|bottom|above|seemingly|suggests|suggesting|suggest|appears|appear|seems|seem|be|across|scene|setting|atmosphere|mood|feel|feeling|calm|serene|peaceful|cozy|cosy|romantic|dreamy|moody|overall|creating|creates|create|casting|casts|cast|gentle|high|key|low|contrast|exposure|highlights|shadows?|hazy|haze|glare|bathed|bathes|filled|fills|tone|atmospheric|cinematic|dramatic|vibrant|airy|hint|hints|indicating|indicates|time|be|by|as|at|on|for|has|have|had|been|being|was|were|generally|mostly|primarily|mainly|likely|probably|somewhat|quite|fairly|rather|bit|more|less|most|much)\\b");
+
+  /** Whether a background text is only light, time of day or mood (no place, no thing in it). */
+  static boolean lightOnly(String bg) {
+    if (bg.isEmpty()) return false;
+    for (String line : bg.split("\n")) {
+      if (HEADING.matcher(line).matches() || line.trim().isEmpty()) continue;
+      String body = line.replaceAll("^\\s*(?:[*\\-+]\\s+)?(?:\\*\\*[^*]+\\*\\*:?)?", "");
+      body = LIGHT_WORD.matcher(FILLER.matcher(body).replaceAll(" ")).replaceAll(" ");
+      if (!body.replaceAll("[^A-Za-z]+", "").isEmpty()) return false;
+    }
+    return true;
+  }
+
+  /** Words of a plain backdrop: its colour, its light, its softness. */
+  static final Pattern PLAIN_WORD = Pattern.compile("(?i)\\b(?:solid|plain|neutral|seamless|studio|simple|blank|uniform|gradient|vignett\\w*)\\b");
+  static final Pattern FILLER = Pattern.compile("(?i)\\b(?:the|a|an|is|are|of|or|and|with|there|it|its|this|that|in|to|which|very|slightly|subtle|subtly|soft|softly|even|evenly|smooth|solid|plain|neutral|seamless|simple|blank|uniform|muted|pale|light|dark|deep|warm|cool|bright|dim|diffused|diffuse|gentle|flat|clean|minimal|minimalist|studio|background|backdrop|wall|color|colour|colored|coloured|tone|toned|tones|shade|hue|effect|vignette|vignetting|gradient|lighting|lit|illumination|illuminated|appears|gr[ae]y|grayish|greyish|beige|white|off-white|black|cream|creamy|ivory|tan|taupe|brown|blue|pink|red|green|yellow|orange|purple|lavender|teal|silver|gold|golden|peach|charcoal|edges|corners|darker|lighter|toward|towards)\\b");
+
+  /** Whether a background text is only a plain backdrop and its light (every sentence of filler words, one of them plain). */
+  static boolean plainOnly(String bg) {
+    if (bg.isEmpty()) return false;
+    boolean plain = false;
+    for (String line : bg.split("\n")) {
+      if (HEADING.matcher(line).matches() || line.trim().isEmpty()) continue;
+      String body = line.replaceAll("^\\s*(?:[*\\-+]\\s+)?(?:\\*\\*[^*]+\\*\\*:?)?", "");
+      if (PLAIN_WORD.matcher(body).find()) plain = true;
+      if (!FILLER.matcher(body).replaceAll(" ").replaceAll("[^A-Za-z]+", "").isEmpty()) return false;
+    }
+    return plain;
   }
 
   /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
@@ -576,7 +668,7 @@ public final class AnswerParts {
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
       {"Clothing", "\\b(wear|wears|wearing|worn|dressed|costume|gown|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
       {"Pose", "\\b(positioned|position|reclining|reclines|reclined|perched|crouch|crouches|crouching|squat|squats|squatting|bending|bends|bent|straddling|stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
-      {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
+      {"Action", "\\b(holding|holds|biting|bites|bite|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
       {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
   /** The sections as written: the person first, then how they stand, what they wear. */
   static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Action", "Clothing", "Accessories", "Body"};
@@ -614,6 +706,9 @@ public final class AnswerParts {
       + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
       + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
 
+  /** A sentence about an object (the thing in her mouth or hands, "The object—which appears to be a thick stick"): not her look; the action text's with Create actions. */
+  static final Pattern OBJECT_SENTENCE = Pattern.compile("(?i)^\\W*(?:the|this|that|an?)\\s+(?:[\\w-]+\\s+)?object\\b|\\bobject\\b[^.]*\\b(?:mouth|lips|inside|between)\\b|\\b(?:mouth|lips)\\b[^.]*\\bobject\\b");
+
   /** He and she both in a text: two people (the avatar is hers; his sentences left out). */
   static final Pattern HER = Pattern.compile("(?i)\\b(?:she|her|hers|herself)\\b");
   /** Someone else in the picture: an attendant, a bystander, another woman, a second figure. */
@@ -621,6 +716,15 @@ public final class AnswerParts {
       + "|\\b(?:another|a\\s+second|the\\s+second|the\\s+other|other|second|third)\\s+(?:woman|women|girl|man|men|person|people|figure|figures|individual|character)\\b|\\b(?:people|persons|figures)\\s+in\\s+the\\s+background\\b");
   /** A heading about someone else ("The Attendant", "Second Figure", "The Man", "Other People"). */
   static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b");
+  /** A heading about a creature or a thing in the picture, not her ("The Bird", "The Object", "Eagle", "The Rooster"). */
+  static final Pattern THING_HEADING = Pattern.compile("(?i)\\b(?:objects?|items?|toys?|birds?|eagles?|owls?|hawks?|falcons?|parrots?|roosters?|chickens?|hens?|ducks?|swans?|dogs?|pupp(?:y|ies)|cats?|kittens?|horses?|ponies|pony|unicorns?|dragons?|animals?|creatures?|pets?|wolf|wolves|foxes|fox|bears?|rabbits?|bunn(?:y|ies)|deer|snakes?|fish|butterfl(?:y|ies)|monsters?|beasts?|vehicles?|cars?)\\b");
+  static final Pattern HER_HEADING = Pattern.compile("(?i)\\b(?:woman|women|girl|lady|subject|fairy|figure|model|person|character|avatar|she|her|heroine|princess|mermaid|elf|witch|angel|goddess|nymph|queen|bride|dancer|rider|holding|holds|hands?|props?|accessor(?:y|ies)|clothing|attire|outfit)\\b");
+
+  /** A heading about someone or something other than her: another person ("The Man") or a creature or thing ("The Bird", "The Object"). */
+  static boolean otherHeading(String name) {
+    return OTHER_HEADING.matcher(name).find() || THING_HEADING.matcher(name).find() && !HER_HEADING.matcher(name).find();
+  }
+
   /** A sentence about him ("He is positioned behind her..."). */
   static final Pattern HIS_SENTENCE = Pattern.compile("(?i)^\\W*(?:he|his|him|the\\s+man|the\\s+man's|a\\s+man)\\b");
   static final Pattern OTHER_PERSON = Pattern.compile("(?i)\\b(?:he|his|him|himself|man|man's|male|boy|boyfriend|husband|partner)\\b");
@@ -630,12 +734,15 @@ public final class AnswerParts {
   }
 
   /** Someone in a background sentence (the person the picture is of, or anyone). */
-  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's)\\b");
+  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's"
+      + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies|blonde?|brunette|redhead|auburn|ginger)\\b");
+  /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
+  static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
-  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
+  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model)(?:['\u2019]s\\s+(?:head|shoulders?|back|body|neck|hair|face|feet|legs?))?)\\b");
   static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
   /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
-  static final Pattern HER_CLAUSE = Pattern.compile("(?i),\\s*(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
+  static final Pattern HER_CLAUSE = Pattern.compile("(?i)(?:,\\s*|\\s+(?=(?:that|which)\\s))(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
 
   /**
    * The background text: the place only. Where things are from her kept without her ("Behind her to the right is a
@@ -661,13 +768,15 @@ public final class AnswerParts {
         boolean wasFirst = first;
         first = false;
         sentence = HER_CLAUSE.matcher(sentence).replaceAll("");
-        sentence = NEXT_TO_HER.matcher(sentence).replaceAll("");
+        // (Where things are from her first: "around the woman's head" keeps "around".)
         Matcher f = FROM_HER.matcher(sentence);
         StringBuffer sb = new StringBuffer();
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
-        sentence = sb.toString().replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
-        if (PERSON.matcher(sentence).find()) {
+        sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
+        if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
+        if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
+        if (PERSON.matcher(sentence).find() || PHOTO_ONLY.matcher(sentence).find()) {
           // A field whose first sentence is about her (her handbag): the rest of it is too ("It features a gold clasp").
           if (wasFirst && lm.matches()) {
             kept.setLength(0);
@@ -720,7 +829,7 @@ public final class AnswerParts {
         if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
-        if (!keepOthers && THIRD.matcher(sentence).find()) continue;
+        if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);

@@ -6720,6 +6720,9 @@ public class BehaviorTest {
     out.append("row: ").append(browse == null ? "no Browse" : browse.getText()).append(", ").append(chosen == null ? "no label" : chosen.getText()).append('\n');
     browse.performClick();
     idle();
+    // Browse: the Media browser (Use this folder); Other…: the system's picker.
+    MediaBrowser.last.dialog.getWindow().getDecorView().findViewWithTag("media-tab:other").performClick();
+    idle();
     org.robolectric.shadows.ShadowActivity.IntentForResult picker = org.robolectric.Shadows.shadowOf(app).getNextStartedActivityForResult();
     out.append("picker: ").append(picker.intent.getAction()).append('\n');
     app.onActivityResult(picker.requestCode, -1, new android.content.Intent().setData(android.net.Uri.fromFile(media)));
@@ -9365,7 +9368,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + AutoRender.CLEAN_UP + " | " + AutoRender.REMOVE_PEOPLE) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -17129,18 +17132,34 @@ public class BehaviorTest {
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--ref1 picture.png] [--width N]");
     String line = AutoRender.paramsForAvatar(ps, "--prompt \"Original\" --ref1 /x/ref.png --width 512 " + Chain.BATCH_PROMPT + " " + Chain.BATCH_TEXT + " \"in a jungle\"", "**Hair**\nRed hair.", AnswerParts.AVATAR_BACKGROUND_DEFAULT);
     out.append("params: ").append(line).append('\n');
+    // No LoRAs in avatar and background renders: --loras none.
+    java.util.List<ProgramParams.Param> pl = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--loras id:strength]");
+    AnswerParts.noLoras = true;
+    String noLoras = AutoRender.paramsForAvatar(pl, "--prompt x --loras mystic:1", "Red hair.", "");
+    AnswerParts.noLoras = false;
+    String withLoras = AutoRender.paramsForAvatar(pl, "--prompt x --loras mystic:1", "Red hair.", "");
+    java.util.List<ProgramParams.Param> pm = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512] [--loras id:strength]");
+    AnswerParts.avatarModel = "krea-2-turbo";
+    String modelled = AutoRender.paramsForAvatar(pm, "--prompt x", "Red hair.", "");
+    AnswerParts.avatarModel = "";
+    out.append("model: ").append(modelled.contains("--model krea-2-turbo")).append(' ').append(ProgramParams.parse("Usage: java SogniPadd [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512]").get(0).choices.length).append('\n');
+    out.append("loras: ").append(noLoras.contains("--loras none")).append(' ').append(withLoras.contains("mystic:1")).append('\n');
     // Auto render backgrounds: a background text rendered as it is (nothing after it), named <answer>_Background_img<n>.
     argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--create_backgrounds", AnswerParts.RENDER_BACKGROUNDS, "--create_avatars", AnswerParts.RENDER_AVATARS));
     AnswerParts.take("SogniChat.java", argv);
     AnswerParts.forRound("a.txt", "Testi_9_Background4.txt", "/x/Testi_9_Background4.txt", "**Setting**\nA forest.", false);
     AnswerParts.forRound("a.txt", "Testi_9_Avatar4.txt", "/x/Testi_9_Avatar4.txt", "Red hair.", true);
     out.append("waiting: ").append(AnswerParts.roundWaiting()).append('\n');
+    // Clean dry skin: its words before the Avatar render background.
+    AnswerParts.cleanSkin = true;
+    out.append("clean: ").append(AutoRender.avatarEnd()).append('\n');
+    AnswerParts.cleanSkin = false;
     BatchQueue q = AutoRender.startAvatars("SogniPadd.java", ps, "--prompt \"Original\" " + Chain.BATCH_PROMPT + " " + Chain.BATCH_TEXT + " \"in a jungle\"");
     for (int i = 0; q != null && i < q.runs.size(); i++) out.append("run: ").append(q.labels.get(i)).append(" | ").append(ChatFolder.arg(JavaRun.split(q.params.get(i)), "--prompt")).append(" | ").append(q.params.get(i).contains("jungle")).append(" | ").append(q.outNames.get(i)).append('\n');
     BatchQueue.stop();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
+    boolean ok = t.contains("clean: clean dry skin, matte natural complexion, plain neutral light gray studio background, no scenery\n") && t.contains("model: true 4\n") && t.contains("loras: true true\n") && t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
     ok &= t.contains("taken: white backdrop | [--prompt, x]\n") && t.contains("empty: " + AnswerParts.AVATAR_BACKGROUND_DEFAULT + "\n") && t.contains("none: []\n")
         && t.contains("--prompt \"Red hair. Plain neutral light gray studio background, no scenery.\"") && !t.contains("ref.png") && !t.contains("jungle") && t.contains("512");
     if (!ok) throw new AssertionError(t);
@@ -17207,10 +17226,10 @@ public class BehaviorTest {
   /** A background text: the place only (behind her: behind; a clause or a sentence about her out; her handbag not in it). */
   @Test
   public void s294_background_only_place() throws Exception {
-    String bg = AnswerParts.part("**Props**\n*   **Handbag:** In her hands, she is holding a clutch.\n\n**Setting and Background**\n*   **Staircase:** Behind her to the right is a curved staircase.\n*   **Lighting:** Directly above and slightly behind her hangs a chandelier.\n*   **Architecture:** There are marble pillars. The background is out of focus, which draws the viewer's eye to the woman in the foreground.\n*   **People:** A woman walks by the door.\n*   **Light:** The lighting is soft and even, with no harsh shadows on her face.\n", false);
+    String bg = AnswerParts.part("**Props**\n*   **Handbag:** In her hands, she is holding a clutch.\n\n**Setting and Background**\n*   **Staircase:** Behind her to the right is a curved staircase.\n*   **Lighting:** Directly above and slightly behind her hangs a chandelier.\n*   **Architecture:** There are marble pillars. The background is out of focus, which draws the viewer's eye to the woman in the foreground.\n*   **People:** A woman walks by the door.\n*   **Style:** The visual style is a digitally illustrated, anime-inspired aesthetic with pronounced muscle definition.\n*   **Light:** The lighting is soft and even, with no harsh shadows on her face.\n", false);
     System.out.println(bg);
     boolean ok = !bg.contains("clutch") && !java.util.regex.Pattern.compile("\\bher\\b").matcher(bg).find() && !bg.contains("woman") && bg.contains("Behind, to the right is a curved staircase.") && bg.contains("Directly above and slightly behind hangs a chandelier.")
-        && bg.contains("The background is out of focus.") && !bg.contains("People") && bg.contains("The lighting is soft and even.");
+        && !bg.contains("out of focus") && bg.contains("There are marble pillars.") && !bg.contains("People") && bg.contains("The lighting is soft and even.") && !bg.contains("anime") && !bg.contains("muscle");
     if (!ok) throw new AssertionError(bg);
   }
 
@@ -17247,6 +17266,15 @@ public class BehaviorTest {
     idle();
     android.view.View ev = LogsScreen.entry.getWindow().getDecorView();
     out.append("buttons: ").append(ev.findViewWithTag("logs-zip") != null).append(' ').append(ev.findViewWithTag("logs-randomize") != null).append('\n');
+    // 🔍: a text found in the entry, how many, the next one.
+    ev.findViewWithTag("logs-find").performClick();
+    idle();
+    ((android.widget.EditText) LogsScreen.findDialog.getWindow().getDecorView().findViewWithTag("logs-find-field")).setText("batch");
+    LogsScreen.findDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    String first = LogsScreen.findSaid;
+    LogsScreen.findDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    out.append("find: ").append(first).append(" | ").append(LogsScreen.findSaid).append(" | refresh in row 2: ").append(ev.findViewWithTag("logs-refresh") != null).append('\n');
+    LogsScreen.findDialog.dismiss();
     // Randomize: the properties of the avatar texts; Create: one of each ticked one.
     LogsScreen.randomTexts = null;
     ev.findViewWithTag("logs-randomize").performClick();
@@ -17268,7 +17296,119 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("zip: [Testi_1.png, Testi_1_Avatar1.txt, Testi_2_Avatar2.txt, batch-log.txt, missing.txt] | Zipped 1 batch: 3 files, 1 not found (listed in missing.txt)")
-        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("find: \"batch\": 1 of ") && t.contains(" | \"batch\": 2 of ") && t.contains("refresh in row 2: true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** A Params row's Browse: the Media browser, Use this folder gives the folder open in it; a folder in a picked one is read from there. */
+  @Test
+  public void s296_browse_folder_media_browser() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "cartoon");
+    dir.mkdirs();
+    MediaDir.remember(dir.getAbsolutePath(), new java.util.ArrayList<String>());
+    MediaDir.usedTab("recent");
+    MediaBrowser.save(app);
+    final String[] got = {null};
+    MediaBrowser.chooseFolder(app, v -> got[0] = v, null);
+    idle();
+    android.view.View use = MediaBrowser.last.dialog.getWindow().getDecorView().findViewWithTag("media-use-folder");
+    out.append("button: ").append(use != null).append(' ').append(MediaBrowser.last.remembers).append('\n');
+    use.performClick();
+    idle();
+    out.append("chosen: ").append(dir.getAbsolutePath().equals(got[0])).append(' ').append(MediaBrowser.folderChoose == null).append('\n');
+    android.net.Uri sub = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"), "primary:.bck/kv/ai/cartoon");
+    out.append("start: ").append(MidiFolder.startDoc(sub)).append(" | ").append(MidiFolder.startDoc(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"))).append(" | ").append(MediaDir.label(sub.toString())).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("button: true false\nchosen: true true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
+  }
+
+  /** SogniPadd's Leave one LoRA out: its choices from the LoRAs row (its default set when empty); SogniChat's Auto render uses it only when asked. */
+  @Test
+  public void s298_lora_off() throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (String[] c : ProgramParams.loraOffChoices("krea2-mystic-x 0.5,\nrealism-engine-v3 0.5", "")) out.append(c[0]).append('=').append(c[1]).append("; ");
+    out.append('\n');
+    for (String[] c : ProgramParams.loraOffChoices("", "empty: Mystic X 1, Weight -1; none for no LoRAs")) out.append(c[0]).append('=').append(c[1]).append("; ");
+    out.append('\n');
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--loras id:strength,...] [--lora_off id]");
+    ProgramParams.Param off = null;
+    for (ProgramParams.Param q : ps) if (q.token.equals("--lora_off")) off = q;
+    out.append("row: ").append(off.token).append(' ').append(off.loraOff).append('\n');
+    // The Params window: the row's choices follow the LoRAs field.
+    String[] values = ProgramParams.values(ps, "--loras \"krea2-mystic-x 0.5, krea2-weight -1\"", "");
+    out.append("values: ").append(values.length).append('\n');
+    // Auto render: the drop-out only with Use the renderer's LoRA drop-out.
+    String saved = "--prompt x --loras \"krea2-mystic-x 0.5\" --lora_off krea2-mystic-x";
+    AutoRender.useLoraOff = false;
+    String without = AutoRender.paramsFor(ps, saved, "A cat.");
+    AutoRender.useLoraOff = true;
+    String with = AutoRender.paramsFor(ps, saved, "A cat.");
+    // Clean up skin: SogniPedit on the picture with the cleanup prompt, no LoRAs, named <name>_clean.
+    java.util.List<ProgramParams.Param> pe = ProgramParams.parse("Usage: java SogniPedit [output.png] [--prompt text] [--image picture.png] [--image2 reference.png] [--loras id:strength,...]");
+    BatchQueue cq = AutoRender.startCleanUp("SogniPedit.java", pe, "--prompt \"old\" --image2 /x/ref.png --loras mystic:1", "/x/Testi_5_Avatar_img9.png", "Testi_5_Avatar_img9.png");
+    String cp = cq.params.get(0);
+    out.append("clean: ").append(cp.contains("--image /x/Testi_5_Avatar_img9.png")).append(' ').append(cp.contains("Remove all liquid")).append(' ').append(cp.contains("ref.png")).append(' ').append(cp.contains("--loras none")).append(' ').append(cq.outNames.get(0)).append('\n');
+    BatchQueue.stop();
+    // Remove people: the same with its own prompt, named <name>_empty.
+    BatchQueue rq = AutoRender.startCleanUp("SogniPedit.java", pe, "--prompt \"old\"", "/x/Testi_5_Background_img2.png", "Testi_5_Background_img2.png", true);
+    out.append("empty: ").append(rq.params.get(0).contains("Remove every person")).append(' ').append(rq.outNames.get(0)).append('\n');
+    BatchQueue.stop();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AutoRender.USE_LORA_OFF, "--prompt", "x"));
+    AutoRender.takeUseLoraOff(argv);
+    out.append("auto: ").append(without.contains("--lora_off")).append(' ').append(with.contains("--lora_off krea2-mystic-x")).append(' ').append(AutoRender.useLoraOff).append(' ').append(argv).append('\n');
+    AutoRender.useLoraOff = false;
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("clean: true true false true Testi_5_Avatar_img9_clean\n") && t.contains("(none)=; krea2-mystic-x 0.5=krea2-mystic-x; realism-engine-v3 0.5=realism-engine-v3; \n") && t.contains("(none)=; Mystic X 1=Mystic X; Weight -1=Weight; \n")
+        && t.contains("row: --lora_off true\n") && t.contains("empty: true Testi_5_Background_img2_empty\n") && t.contains("auto: false true true [--prompt, x]\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
+  /** Background render ending: ticked, background renders end with "unoccupied, well-kept, tidy place" (or the field's words); unticked, nothing; avatars unchanged. */
+  @Test
+  public void s299_background_ending() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text]");
+    String[][] runs = {{"--prompt", "x"}, {AnswerParts.BACKGROUND_END_ON, "--prompt", "x"}, {AnswerParts.BACKGROUND_END_ON, AnswerParts.BACKGROUND_END, "empty street", "--prompt", "x"}, {AnswerParts.BACKGROUND_END, "empty street", "--prompt", "x"}};
+    for (String[] r : runs) {
+      java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(r));
+      AnswerParts.take("SogniChat.java", argv);
+      java.util.List<String[]> one = new java.util.ArrayList<String[]>();
+      one.add(new String[] {"Testi_1_Background1.txt", "A sunny garden.", null, "background"});
+      one.add(new String[] {"Testi_1_Avatar1.txt", "Red hair.", null, "avatar"});
+      BatchQueue q = AutoRender.start("SogniPadd.java", ps, "--prompt x", one, true);
+      out.append(argv).append(" | ").append(q.params.get(0)).append(" | ").append(q.params.get(1).contains("people")).append('\n');
+      BatchQueue.stop();
+    }
+    // Background texts: "around the woman's head" keeps "around"; a plain backdrop alone makes none. Avatar texts: a creature's or a thing's section is not hers.
+    String parts = AnswerParts.part("**Background:**\n*   Scattered around the woman's head are several light blue hearts.", false) + "\n#" + AnswerParts.part("**Background**\nThe background is a solid, soft, neutral beige or light gray color. There is a subtle vignette effect. The lighting is soft and even.", false)
+        + "#\n" + AnswerParts.part("**The Bird**\n*   **Head:** It has a sharp, hooked beak.\n\n**The Woman**\n*   **Appearance:** She has blue eyes.\n\n**The Object**\nIt is a large pink tube.", true);
+    // Only backgrounds with a place: light-only texts make none (ticked), a place stays; unticked, light-only stays.
+    String light = "**Background:**\nThe lighting suggests it is daytime, with a soft, diffused glow across the scene.";
+    String sunny = "**Background**\n*   **Lighting:** The lighting is bright and sunny, seemingly coming from the upper left.";
+    String trees = "**Background**\nThe lighting is soft. Tall trees with orange leaves.";
+    boolean before = !AnswerParts.part(light, false).isEmpty();
+    AnswerParts.placeOnly = true;
+    String placed = AnswerParts.part(light, false) + "|" + AnswerParts.part(sunny, false) + "|" + AnswerParts.part(trees, false);
+    AnswerParts.placeOnly = false;
+    if (!before || !placed.equals("||**Background**\nThe lighting is soft. Tall trees with orange leaves.")) throw new AssertionError(before + " " + placed);
+    // The object in her mouth: not her look (the action text's with Create actions); "she maintains the bite" is action; stray stars go; Artistic Details left out.
+    String obj = AnswerParts.part(TextReady.autoExclude("**Expression and Action**\nHer eyes are narrowed. The object is partially inside her mouth.\n\n**Artistic Details**\n*   **Texture:** The brown object has a ridged texture.\n\n**Background**\n* **Background:** The setting is an autumn park. **"), true);
+    String objBg = AnswerParts.part(TextReady.autoExclude("**Artistic Details**\n*   **Texture:** The brown object has a ridged texture.\n\n**Background**\n* **Background:** The setting is an autumn park. **"), false);
+    String[] bite = AnswerParts.withActions("**Expression and Action**\nShe maintains the bite. The object is partially inside her mouth.");
+    if (!obj.equals("**Expression and Action**\nHer eyes are narrowed.") || !objBg.equals("**Background**\n* **Background:** The setting is an autumn park.") || !bite[0].isEmpty() || !bite[1].contains("The object is partially")) throw new AssertionError(obj + "|" + objBg + "|" + bite[0] + "|" + bite[1]);
+    // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
+    String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
+    if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
+    String t = out.toString();
+    System.out.println(t + parts);
+    if (!parts.equals("**Background:**\n*   Scattered around are several light blue hearts.\n##\n**The Woman**\n*   **Appearance:** She has blue eyes.")) throw new AssertionError(parts);
+    String[] lines = t.split("\n");
+    boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. Unoccupied, well-kept, tidy place.") && lines[2].contains("A sunny garden. Empty street.")
+        && !lines[3].contains("Empty street") && t.contains("[--prompt, x] |") && !t.contains("| true\n") && !t.contains("--background_ending");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17573,7 +17713,7 @@ public class BehaviorTest {
         && t.contains("strict: off 4 files | taken [--prompt, x] true\n") && t.contains("row: true\n")
         && t.contains("folder: [Image1.png, Other.png] | [Note: 2 copies left out (\"name (1)\", \"name (2)\"... of a file there)]\n")
         && t.contains("exclude: **The Object:**|She sits on a bright pink object. A large toy.||**Eyes**|She has blue eyes with dark pupils.\n")
-        && t.contains("action: **Action**|She is biting a churro.||**The Object:**|A pink pig.\n")
+        && t.contains("action: **Action**|She is biting a churro.\n")
         && t.contains("sorted: **Appearance**|She is wearing a warm smile showing white teeth.||**Clothing**|Draped around her shoulders and upper arms is a fur stole.||**Accessories**|She is wearing simple silver hoop earrings.\n")
         && t.contains("nudity off: **Torso**|* **Top:** It has long sleeves. | on: **Torso**|* **Anatomy:** She is depicted topless.|* **Top:** A black top with cutouts, leaving her breasts exposed. It has long sleeves.\n")
         && t.contains("avatar only: **The Woman**|* **Clothing:** A black turtleneck collar.|* **Action:** Her mouth is open.\n");
@@ -17671,7 +17811,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --create_actions --avatar_background\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

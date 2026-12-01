@@ -1405,6 +1405,15 @@ final class PyJav {
                 crop.setName("picture-crop:" + pic.getName());
                 crop.addActionListener(e -> this.cropReady(pic, view));
                 m.add(crop);
+                // Clean up skin and Remove people: SogniPedit on the picture with a prompt of its own (a new picture, the original kept).
+                javax.swing.JMenuItem clean = new javax.swing.JMenuItem(AutoRender.CLEAN_UP);
+                clean.setName("picture-clean:" + pic.getName());
+                clean.addActionListener(e -> this.cleanUp(pic, false));
+                m.add(clean);
+                javax.swing.JMenuItem people = new javax.swing.JMenuItem(AutoRender.REMOVE_PEOPLE);
+                people.setName("picture-people:" + pic.getName());
+                people.addActionListener(e -> this.cleanUp(pic, true));
+                m.add(people);
                 this.lastReadyMenu = m;
                 m.show(view, 20, 20);
             });
@@ -3588,6 +3597,62 @@ final class PyJav {
         this.batchNext(q);
     }
 
+    /** What Clean up, Remove people or Render said last (the tests). */
+    static volatile String cleanUpSaid;
+
+    /** Clean up skin (`people` false) or Remove people: SogniPedit run once on the picture; Picture ready shows what it made. */
+    void cleanUp(File pic, boolean people) {
+        String target = "SogniPedit.java";
+        if (BatchQueue.current() != null) {
+            cleanUpSaid = "A batch is running: " + (people ? "Remove people" : "Clean up") + " waits until it is over";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        String text = programTextOf(target);
+        if (text == null) {
+            cleanUpSaid = (people ? "Remove people: " : "Clean up: ") + target + " not found";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        BatchQueue q = AutoRender.startCleanUp(target, ProgramParams.parse(text), this.loadParams(target), pic.getAbsolutePath(), pic.getName(), people);
+        if (q == null) {
+            cleanUpSaid = (people ? "Remove people" : "Clean up") + ": SogniPedit takes no picture here";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        cleanUpSaid = (people ? "Removing people from " : "Cleaning up ") + pic.getName() + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
+        app.setNow(cleanUpSaid);
+        this.testNote(cleanUpSaid);
+        this.batchNext(q);
+    }
+
+    /** Render (an avatar text's Text preview): the text rendered once by SogniPadd as the avatar round renders it. */
+    void testRender(String name, String text) {
+        String target = "SogniPadd.java";
+        if (text == null || text.trim().isEmpty()) {
+            cleanUpSaid = "Nothing to render: the text is empty";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        if (BatchQueue.current() != null) {
+            cleanUpSaid = "A batch is running: Render waits until it is over";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        String program = programTextOf(target);
+        if (program == null) {
+            cleanUpSaid = "Render: " + target + " not found";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        BatchQueue q = AutoRender.startTest(target, ProgramParams.parse(program), this.loadParams(target), name == null ? "Avatar" : name, text);
+        if (q == null) return;
+        cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        app.setNow(cleanUpSaid);
+        this.testNote(cleanUpSaid);
+        this.batchNext(q);
+    }
+
     /** The avatar round's line said last (the tests). */
     static volatile String avatarRoundSaid;
 
@@ -5167,6 +5232,10 @@ final class PyJav {
                 form.add(check);
                 continue;
             }
+            if (p.loraOff) {
+                form.add(this.loraOffBox(p, ps, values, fields, areas, i));
+                continue;
+            }
             if (p.dropdown && p.choices != null && p.choices.length > 0) {
                 form.add(this.dropdown(p, values[i], fields, i));
                 continue;
@@ -5208,15 +5277,20 @@ final class PyJav {
                 browse.setName("params-dir:" + p.token);
                 browse.addActionListener(e -> {
                     String[] had = path.getText().trim().isEmpty() ? new String[0] : path.getText().trim().split("\\s*;\\s*");
-                    JFileChooser chooser = new JFileChooser(startFolder(had.length > 0 ? had[had.length - 1] : path.getText()));
-                    chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-                    chooser.setDialogTitle("Directory");
-                    if (chooser.showOpenDialog(app) != JFileChooser.APPROVE_OPTION) return;
-                    String picked = chooser.getSelectedFile().getAbsolutePath();
-                    // Several folders (the benches' input folders): the one picked added to them, once.
-                    String v = p.several ? ParamsFolders.add(path.getText(), picked) : picked;
-                    if (used != null) used.setSelectedItem(v);
-                    path.setText(v);
+                    // The folder picked (the Media browser's Use this folder, or Other…: the system's chooser) into the field.
+                    java.util.function.Consumer<File> put = f -> {
+                        String picked = f.getAbsolutePath();
+                        // Several folders (the benches' input folders): the one picked added to them, once.
+                        String v = p.several ? ParamsFolders.add(path.getText(), picked) : picked;
+                        if (used != null) used.setSelectedItem(v);
+                        path.setText(v);
+                    };
+                    app.mediaBrowser.chooseFolder(put, () -> {
+                        JFileChooser chooser = new JFileChooser(startFolder(had.length > 0 ? had[had.length - 1] : path.getText()));
+                        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+                        chooser.setDialogTitle("Directory");
+                        if (chooser.showOpenDialog(app) == JFileChooser.APPROVE_OPTION) put.accept(chooser.getSelectedFile());
+                    });
                 });
                 row.add(browse, BorderLayout.WEST);
                 row.add(used != null ? used : path, BorderLayout.CENTER);
@@ -5285,14 +5359,18 @@ final class PyJav {
                 JButton browse = new JButton("Browse");
                 browse.setName("params-dir:" + p.token);
                 browse.addActionListener(e -> {
-                    JFileChooser chooser = new JFileChooser(startFolder(values[index]));
-                    chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-                    chooser.setDialogTitle("Directory");
-                    if (chooser.showOpenDialog(app) != JFileChooser.APPROVE_OPTION) return;
-                    File picked = chooser.getSelectedFile();
-                    values[index] = picked.getAbsolutePath();
-                    chosen.setText(MediaDir.label(values[index]));
-                    if (!p.flag) app.mediaBrowser.open(picked);
+                    // The folder picked (the Media browser's Use this folder, or Other…: the system's chooser).
+                    java.util.function.Consumer<File> put = picked -> {
+                        values[index] = picked.getAbsolutePath();
+                        chosen.setText(MediaDir.label(values[index]));
+                        if (!p.flag) app.mediaBrowser.open(picked);
+                    };
+                    app.mediaBrowser.chooseFolder(put, () -> {
+                        JFileChooser chooser = new JFileChooser(startFolder(values[index]));
+                        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+                        chooser.setDialogTitle("Directory");
+                        if (chooser.showOpenDialog(app) == JFileChooser.APPROVE_OPTION) put.accept(chooser.getSelectedFile());
+                    });
                 });
                 if (p.pls) {
                     // A playlist (.pls) in place of the folder: one of Pulsekit's playlists.
@@ -6440,6 +6518,51 @@ final class PyJav {
      * A drop-down row (vst_render's Model A, Model B...): its list picks the row's value, kept in a field
      * that is not shown (fields[i], as the typed rows' are); the field set (Suggested, Defaults) moves the list.
      */
+    /** Leave one LoRA out (SogniPadd's --lora_off): "(none)" and the LoRAs row's LoRAs, made again from that row's text each time it opens. */
+    javax.swing.JComboBox<String> loraOffBox(final ProgramParams.Param p, final java.util.List<ProgramParams.Param> ps, final String[] values, final JTextField[] fields, final javax.swing.JTextArea[] areas, int i) {
+        final JTextField field = new JTextField(values[i] == null ? "" : values[i].trim(), 10);
+        field.setName("params-field:" + p.token);
+        fields[i] = field;
+        int lorasAt = -1;
+        for (int k = 0; k < ps.size(); k++) if (ps.get(k).token.equals("--loras")) lorasAt = k;
+        final int at = lorasAt;
+        final String hint = at >= 0 ? ps.get(at).hint : "";
+        final javax.swing.JComboBox<String> list = new javax.swing.JComboBox<String>();
+        list.setName("params-dropdown:" + p.token);
+        final java.util.List<String[]> shown = new java.util.ArrayList<String[]>();
+        final boolean[] filling = {false};
+        final Runnable refill = () -> {
+            String loras = at < 0 ? "" : fields[at] != null ? fields[at].getText() : areas[at] != null ? areas[at].getText() : values[at];
+            shown.clear();
+            shown.addAll(ProgramParams.loraOffChoices(loras, hint));
+            filling[0] = true;
+            list.removeAllItems();
+            int sel = 0;
+            for (int k = 0; k < shown.size(); k++) {
+                list.addItem(shown.get(k)[0]);
+                if (shown.get(k)[1].equalsIgnoreCase(field.getText().trim())) sel = k;
+            }
+            list.setSelectedIndex(sel);
+            filling[0] = false;
+        };
+        refill.run();
+        list.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                refill.run();
+            }
+
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {}
+
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {}
+        });
+        list.addActionListener(e -> {
+            if (filling[0]) return;
+            int k = list.getSelectedIndex();
+            if (k >= 0 && k < shown.size()) field.setText(shown.get(k)[1]);
+        });
+        return list;
+    }
+
     javax.swing.JComboBox<String> dropdown(final ProgramParams.Param p, String value, JTextField[] fields, int i) {
         final JTextField field = new JTextField(value == null ? "" : value.trim(), 10);
         field.setName("params-field:" + p.token);

@@ -1,0 +1,228 @@
+package pulsekit;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The batch log's tools both apps share: an avatar text's entities (Entity selector), Go to's file by number, the texts
+ * before and after one (◀ ▶), 🔍's counts, Randomize's texts, and Zip's zip of batches.
+ */
+public final class LogTools {
+  private LogTools() {}
+
+  public static final String ENTITY_SELECTOR = "Entity selector", RENDER = "Render", GO_TO = "Go to", FIND_NEXT = "Next";
+  public static final String ZIP = "Zip", ZIP_ALL = "Zip all", TEXTS_ONLY = "Texts only", ALL_FILES = "All files";
+  public static final String ZIP_ASK = "Texts only: the batch logs and their text files (small, easy to send). All files: the pictures and videos too (can be hundreds of megabytes).";
+
+  /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
+  public static List<int[]> entities(String[] lines, List<String> names) {
+    java.util.regex.Pattern heading = java.util.regex.Pattern.compile("^\\s*\\*\\*([^*]+?):?\\*\\*:?\\s*$");
+    java.util.regex.Pattern field = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?.*$");
+    List<int[]> out = new ArrayList<int[]>();
+    for (int i = 0; i < lines.length; i++) {
+      java.util.regex.Matcher h = heading.matcher(lines[i]), f = field.matcher(lines[i]);
+      if (h.matches()) {
+        out.add(new int[] {i, lines.length, 1});
+        names.add(h.group(1).trim());
+      } else if (f.matches()) {
+        out.add(new int[] {i, lines.length, 0});
+        names.add(f.group(1).trim());
+      }
+    }
+    // Each ends where the next one starts (a heading: at the next heading).
+    for (int k = 0; k < out.size(); k++) {
+      int[] e = out.get(k);
+      for (int j = k + 1; j < out.size(); j++) {
+        if (e[2] == 1 && out.get(j)[2] != 1) continue;
+        e[1] = out.get(j)[0];
+        break;
+      }
+    }
+    return out;
+  }
+
+  /** `text` without the entities whose numbers are in `off`. */
+  public static String withoutEntities(String text, java.util.Set<Integer> off) {
+    String[] lines = text.split("\n", -1);
+    List<int[]> es = entities(lines, new ArrayList<String>());
+    boolean[] cut = new boolean[lines.length];
+    for (int k : off) if (k < es.size()) for (int i = es.get(k)[0]; i < es.get(k)[1]; i++) cut[i] = true;
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < lines.length; i++) if (!cut[i]) sb.append(lines[i]).append('\n');
+    return TextReady.emptyHeadingsOut(sb.toString()).replaceAll("\n{3,}", "\n\n").trim();
+  }
+
+  /** Whether a file is an avatar text (Entity selector and Render offered). */
+  public static boolean avatarText(String name) {
+    return name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");
+  }
+
+  /** Where the last number in a name's stem is ({start, end}), or null. */
+  public static int[] numberIn(String name) {
+    if (name == null) return null;
+    int dot = name.lastIndexOf('.');
+    String stem = dot > 0 ? name.substring(0, dot) : name;
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(stem);
+    int[] last = null;
+    while (m.find()) last = new int[] {m.start(), m.end()};
+    return last;
+  }
+
+  /** The prefix of an Output name ("Testi_%n%": "Testi_"): what a number typed in Go to is put after. */
+  public static String prefixOf(String out) {
+    if (out == null) return "";
+    out = out.trim();
+    int pc = out.indexOf('%');
+    String pre = pc >= 0 ? out.substring(0, pc) : out.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+    return pre.contains("/") ? pre.substring(pre.lastIndexOf('/') + 1) : pre;
+  }
+
+  /**
+   * The log's file `typed` names (`text`: a text, else a picture or video): "76" is prefix + 76 ("Testi_76.png"), else
+   * a name of its own ("Testi_76"); a name whose last number is 76 when no name fits better. Null when there is none.
+   */
+  public static String goFind(java.util.Collection<String> names, String typed, String prefix, boolean text) {
+    String want = typed == null ? "" : typed.trim();
+    if (want.isEmpty()) return null;
+    boolean number = want.matches("\\d+");
+    String exact = number ? prefix + want : want.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+    String startsPrefix = null, anyNumber = null;
+    boolean startsPart = false;
+    for (String n : names) {
+      int k = MediaDir.kind(n);
+      boolean isText = n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
+      if (text ? !isText : k != MediaDir.PICTURE && k != MediaDir.VIDEO) continue;
+      int dot = n.lastIndexOf('.');
+      String stem = dot > 0 ? n.substring(0, dot) : n;
+      if (stem.equalsIgnoreCase(exact)) return n;
+      if (!number) continue;
+      int[] num = numberIn(n);
+      if (num == null || !stem.substring(num[0], num[1]).replaceFirst("^0+(?=\\d)", "").equals(want.replaceFirst("^0+(?=\\d)", ""))) continue;
+      // (Not an avatar's or a background's file when a plain one is there.)
+      boolean part = n.matches("(?i).*_(Avatar|Background|Action)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
+      if (!prefix.isEmpty() && stem.startsWith(prefix)) {
+        if (startsPrefix == null || !part && startsPart) {
+          startsPrefix = n;
+          startsPart = part;
+        }
+      } else if (anyNumber == null && !part) anyNumber = n;
+    }
+    return startsPrefix != null ? startsPrefix : anyNumber;
+  }
+
+  /** The log's texts before and after `name` ({previous, next}; null at the ends), or null when it has no other text. */
+  public static String[] textsAround(Map<String, String> files, String name) {
+    if (files == null || name == null) return null;
+    List<String> texts = new ArrayList<String>();
+    for (String n : files.keySet()) if (n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) texts.add(n);
+    int at = texts.indexOf(name);
+    if (at < 0 || texts.size() < 2) return null;
+    return new String[] {at > 0 ? texts.get(at - 1) : null, at + 1 < texts.size() ? texts.get(at + 1) : null};
+  }
+
+  /** How many times `want` is in `text` (case aside). */
+  public static int count(String text, String want) {
+    String low = text.toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+    int n = 0;
+    for (int i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) n++;
+    return n;
+  }
+
+  /** Which find (from 0) starts at `at`. */
+  public static int index(String text, String want, int at) {
+    String low = text.toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+    int n = 0;
+    for (int i = low.indexOf(w); i >= 0 && i < at; i = low.indexOf(w, i + 1)) n++;
+    return n;
+  }
+
+  /** The find of `want` after `after` (from the start again past the last), or -1. */
+  public static int next(String text, String want, int after) {
+    if (want == null || want.isEmpty()) return -1;
+    String low = text.toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+    int n = low.indexOf(w, after + 1);
+    return n >= 0 ? n : low.indexOf(w);
+  }
+
+  /** Randomize's texts, shuffled: the batch's avatar files ({..., "avatar"} last), else its answers. */
+  public static List<String> randomPool(Map<String, String> files, boolean[] fromAvatars) {
+    List<String> avatars = new ArrayList<String>(), answers = new ArrayList<String>();
+    for (String n : files.keySet()) {
+      if (!n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+      if (n.matches("(?i).*_Avatar\\d*\\.txt$")) avatars.add(n);
+      else if (!n.matches("(?i).*_(Background|Action)\\d*\\.txt$")) answers.add(n);
+    }
+    fromAvatars[0] = !avatars.isEmpty();
+    List<String> pool = fromAvatars[0] ? avatars : answers;
+    java.util.Collections.shuffle(pool);
+    return pool;
+  }
+
+  /** Randomize's properties of the texts read (`read`: a name's text, null when it cannot be read), up to DRAWN texts. */
+  public static List<Map<String, String>> randomTexts(List<String> pool, boolean fromAvatars, java.util.function.Function<String, String> read) {
+    List<Map<String, String>> texts = new ArrayList<Map<String, String>>();
+    for (String n : pool) {
+      if (texts.size() >= RandomTraits.DRAWN) break;
+      String t = read.apply(n);
+      if (t == null) continue;
+      Map<String, String> props = RandomTraits.properties(fromAvatars ? t : AnswerParts.part(t, true));
+      if (!props.isEmpty()) texts.add(props);
+    }
+    return texts;
+  }
+
+  /** A batch's zip's name: "Batch 86 - SogniPadd Auto render of the backgrounds.zip". */
+  public static String zipName(Logs.Entry e) {
+    return safe(e.title).replaceAll("\\s*\\(\\d+ (?:runs?|files?)\\)\\s*$", "") + ".zip";
+  }
+
+  public static String safe(String s) {
+    String t = (s == null ? "batch" : s).replace(": ", " - ").replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("\\s+", " ").trim();
+    return t.length() > 80 ? t.substring(0, 80).trim() : t;
+  }
+
+  /**
+   * The zip of `entries` into `out` (closed after): each batch's log and the files it names (`texts`: the text files only), a
+   * folder a batch when there are several; `read` a file's bytes (null: not found, listed in missing.txt). What it says.
+   */
+  public static String writeZip(List<Logs.Entry> entries, java.io.OutputStream out, boolean texts, java.util.function.BiFunction<String, String, byte[]> read,
+      java.util.function.Consumer<String> progress) throws java.io.IOException {
+    int files = 0, missed = 0;
+    java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out);
+    try {
+      java.util.Set<String> used = new java.util.HashSet<String>();
+      for (int i = 0; i < entries.size(); i++) {
+        Logs.Entry e = entries.get(i);
+        String text = Logs.text(e);
+        String dir = entries.size() == 1 ? "" : safe(e.title) + "/";
+        put(zip, used, dir + "batch-log.txt", BatchLog.shown(text).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        StringBuilder missing = new StringBuilder();
+        for (Map.Entry<String, String> f : BatchLog.files(text).entrySet()) {
+          if (texts && !f.getKey().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+          if (progress != null) progress.accept("Zipping batch " + (i + 1) + " of " + entries.size() + ": " + files + " files…");
+          byte[] data = read.apply(f.getKey(), f.getValue());
+          if (data == null) {
+            missing.append(f.getKey()).append('\n');
+            missed++;
+            continue;
+          }
+          put(zip, used, dir + f.getKey(), data);
+          files++;
+        }
+        if (missing.length() > 0) put(zip, used, dir + "missing.txt", ("Not found when zipped:\n" + missing).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      }
+    } finally {
+      zip.close();
+    }
+    return "Zipped " + entries.size() + " batch" + (entries.size() == 1 ? "" : "es") + ": " + files + " file" + (files == 1 ? "" : "s") + (missed > 0 ? ", " + missed + " not found (listed in missing.txt)" : "");
+  }
+
+  static void put(java.util.zip.ZipOutputStream zip, java.util.Set<String> used, String name, byte[] data) throws java.io.IOException {
+    String n = name;
+    for (int k = 2; !used.add(n); k++) n = name.replaceAll("(\\.[^./]+)?$", " (" + k + ")$1");
+    zip.putNextEntry(new java.util.zip.ZipEntry(n));
+    zip.write(data);
+    zip.closeEntry();
+  }
+}

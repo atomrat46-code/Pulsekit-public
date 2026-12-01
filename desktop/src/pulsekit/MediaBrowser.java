@@ -84,6 +84,23 @@ final class MediaBrowser {
      * goes to `picked`. "Other…" opens the system's file chooser (`other`).
      */
     void choose(java.util.function.Consumer<File> picked, Runnable other) {
+        this.folderGot = null;
+        this.chooseTabs(picked, other);
+    }
+
+    /** Choose folder (a Params row's Browse): Use this folder hands the folder open to `got`; the Recent MB folder left as it is. */
+    java.util.function.Consumer<File> folderGot;
+    static final String USE_FOLDER = "Use this folder";
+
+    void chooseFolder(java.util.function.Consumer<File> got, Runnable other) {
+        this.folderGot = got;
+        this.chooseTabs(f -> app.setNow("Choosing a folder: open it and click " + USE_FOLDER), () -> {
+            this.folderGot = null;
+            if (other != null) other.run();
+        });
+    }
+
+    private void chooseTabs(java.util.function.Consumer<File> picked, Runnable other) {
         loadLoop();
         this.chooser = picked;
         this.other = other;
@@ -110,6 +127,7 @@ final class MediaBrowser {
 
     void chooseFor(final String key, final java.util.function.Consumer<File> picked, Runnable other, boolean picture) {
         this.pictureRow = picture;
+        this.folderGot = null;
         loadLoop();
         java.util.function.Consumer<File> keep = f -> {
             // The folder it came from: this row's next Choose file opens there.
@@ -238,7 +256,7 @@ final class MediaBrowser {
         final List<String> under = new ArrayList<String>();
         for (File f = dir; f != null && !f.equals(root); f = f.getParentFile()) under.add(0, f.getPath());
         // Choose file's Download tab does not change the Recent MB folder; a favourite opened does (it is the folder in use).
-        if (this.chooser == null || "recent".equals(this.tab) || this.tab.startsWith("fav")) MediaDir.remember(root.getPath(), under);
+        if (this.folderGot == null && (this.chooser == null || "recent".equals(this.tab) || this.tab.startsWith("fav"))) MediaDir.remember(root.getPath(), under);
         saveLoop();
         final AtomicBoolean gone = new AtomicBoolean();
         List<MediaDir.Entry> read = list(dir, this.chooser != null);
@@ -668,6 +686,19 @@ final class MediaBrowser {
     /** Choose file's tabs: Recent MB folder, Download, the favourites (a right click takes one out), Other…. */
     private JPanel tabs(final JDialog dialog, final AtomicBoolean gone) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        // Choose folder: the folder open now goes to the row that asked.
+        if (this.folderGot != null) {
+            JButton use = new JButton(USE_FOLDER);
+            use.setName("media-use-folder");
+            use.addActionListener(e -> {
+                java.util.function.Consumer<File> got = this.folderGot;
+                this.folderGot = null;
+                File at = this.shown;
+                dialog.dispose();
+                if (got != null && at != null) got.accept(at.getAbsoluteFile());
+            });
+            row.add(use);
+        }
         java.util.List<String[]> all = new ArrayList<String[]>();
         if (MediaDir.lastRoot.length() > 0 && new File(MediaDir.lastRoot).isDirectory()) all.add(new String[] {"recent", "Recent MB folder"});
         all.add(new String[] {"download", "Download"});

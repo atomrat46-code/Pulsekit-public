@@ -430,45 +430,17 @@ final class LogsScreen {
     }
 
     /** Entity selector: an avatar text's sections and fields, each with a checkbox (unticked: out of the text). */
-    static final String ENTITY_SELECTOR = "Entity selector", RENDER = "Render";
+    static final String ENTITY_SELECTOR = LogTools.ENTITY_SELECTOR, RENDER = LogTools.RENDER;
     static AlertDialog entityDialog;
 
     /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
     static java.util.List<int[]> entities(String[] lines, java.util.List<String> names) {
-        java.util.regex.Pattern heading = java.util.regex.Pattern.compile("^\\s*\\*\\*([^*]+?):?\\*\\*:?\\s*$");
-        java.util.regex.Pattern field = java.util.regex.Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?.*$");
-        java.util.List<int[]> out = new java.util.ArrayList<int[]>();
-        for (int i = 0; i < lines.length; i++) {
-            java.util.regex.Matcher h = heading.matcher(lines[i]), f = field.matcher(lines[i]);
-            if (h.matches()) {
-                out.add(new int[] {i, lines.length, 1});
-                names.add(h.group(1).trim());
-            } else if (f.matches()) {
-                out.add(new int[] {i, lines.length, 0});
-                names.add(f.group(1).trim());
-            }
-        }
-        // Each ends where the next one starts (a heading: at the next heading).
-        for (int k = 0; k < out.size(); k++) {
-            int[] e = out.get(k);
-            for (int j = k + 1; j < out.size(); j++) {
-                if (e[2] == 1 && out.get(j)[2] != 1) continue;
-                e[1] = out.get(j)[0];
-                break;
-            }
-        }
-        return out;
+        return LogTools.entities(lines, names);
     }
 
     /** `text` without the entities whose numbers are in `off`. */
     static String withoutEntities(String text, java.util.Set<Integer> off) {
-        String[] lines = text.split("\n", -1);
-        java.util.List<int[]> es = entities(lines, new java.util.ArrayList<String>());
-        boolean[] cut = new boolean[lines.length];
-        for (int k : off) if (k < es.size()) for (int i = es.get(k)[0]; i < es.get(k)[1]; i++) cut[i] = true;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < lines.length; i++) if (!cut[i]) sb.append(lines[i]).append('\n');
-        return TextReady.emptyHeadingsOut(sb.toString()).replaceAll("\n{3,}", "\n\n").trim();
+        return LogTools.withoutEntities(text, off);
     }
 
     /** The Entity selector window: each section and field with a checkbox; a change puts the text in `t` at once. */
@@ -596,11 +568,82 @@ final class LogsScreen {
         textEditor(app, "Text preview: " + name, name, made, where, true);
     }
 
+    /** 🔍's window shown last, and what it found (the tests). */
+    static AlertDialog findDialog;
+    static String findSaid;
+    static final String FIND_NEXT = LogTools.FIND_NEXT;
+
+    /**
+     * 🔍: a text looked for in the entry (case aside): each find marked, the first (then Next: the next one) scrolled to,
+     * how many there are said.
+     */
+    static void findIn(final MainActivity app, final TextView body, final ScrollView scroll) {
+        final android.widget.EditText field = new android.widget.EditText(app);
+        field.setSingleLine(true);
+        field.setHint("Text to find (e.g. Testi_76, Avatar, failed)");
+        field.setTag("logs-find-field");
+        if (lastFind != null) field.setText(lastFind);
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(20), app.dp(8), app.dp(20), 0);
+        box.addView(field);
+        final int[] at = {-1};
+        findDialog = new AlertDialog.Builder(app).setTitle("Find").setView(box).setNegativeButton("Close", null)
+            .setPositiveButton(FIND_NEXT, null).create();
+        findDialog.show();
+        // Next: the next find, the window kept open.
+        findDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String want = field.getText().toString().trim();
+            lastFind = want;
+            at[0] = mark(body, want, at[0]);
+            if (at[0] < 0) {
+                findSaid = want.isEmpty() ? "Type the text to find" : "No \"" + want + "\" in this entry";
+                app.setNow(findSaid);
+                return;
+            }
+            int count = count(body.getText().toString(), want);
+            findSaid = "\"" + want + "\": " + (index(body.getText().toString(), want, at[0]) + 1) + " of " + count;
+            app.setNow(findSaid);
+            if (scroll != null && body.getLayout() != null) {
+                int line = body.getLayout().getLineForOffset(at[0]);
+                final int y = body.getTop() + body.getLayout().getLineTop(line) - app.dp(40);
+                scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, y)));
+            }
+        });
+    }
+
+    static String lastFind;
+
+    /** The finds of `want` in `body` marked (the one after `after` marked brighter); where that one starts, or -1 when there is none. */
+    static int mark(TextView body, String want, int after) {
+        CharSequence cs = body.getText();
+        if (!(cs instanceof android.text.Spannable)) {
+            body.setText(cs, TextView.BufferType.SPANNABLE);
+            cs = body.getText();
+        }
+        android.text.Spannable sp = (android.text.Spannable) cs;
+        for (android.text.style.BackgroundColorSpan old : sp.getSpans(0, sp.length(), android.text.style.BackgroundColorSpan.class)) sp.removeSpan(old);
+        if (want == null || want.isEmpty()) return -1;
+        String low = sp.toString().toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+        int next = low.indexOf(w, after + 1);
+        if (next < 0) next = low.indexOf(w);
+        for (int i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1))
+            sp.setSpan(new android.text.style.BackgroundColorSpan(i == next ? 0xFFB8860B : 0x66B8860B), i, i + w.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return next;
+    }
+
+    static int count(String text, String want) {
+        return LogTools.count(text, want);
+    }
+
+    static int index(String text, String want, int at) {
+        return LogTools.index(text, want, at);
+    }
+
     /** Where Refresh found the entry scrolled to (opened there again). */
     static int refreshY;
 
     /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
-    static final String GO_TO = "Go to";
+    static final String GO_TO = LogTools.GO_TO;
     static AlertDialog goAsk;
 
     /**
@@ -608,12 +651,7 @@ final class LogsScreen {
      * Pictures: SogniPadd's; texts: SogniChat's.
      */
     static String goPrefix(MainActivity app, boolean text) {
-        String out = PyJavParams.load(app, (text ? "SogniChat.java" : "SogniPadd.java") + ProgramParams.OUTPUT_KEY);
-        if (out == null) return "";
-        out = out.trim();
-        int pc = out.indexOf('%');
-        String pre = pc >= 0 ? out.substring(0, pc) : out.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
-        return pre.contains("/") ? pre.substring(pre.lastIndexOf('/') + 1) : pre;
+        return LogTools.prefixOf(PyJavParams.load(app, (text ? "SogniChat.java" : "SogniPadd.java") + ProgramParams.OUTPUT_KEY));
     }
 
     /**
@@ -621,32 +659,7 @@ final class LogsScreen {
      * a name of its own ("Testi_76"); a name whose last number is 76 when no name fits better. Null when there is none.
      */
     static String goFind(java.util.Collection<String> names, String typed, String prefix, boolean text) {
-        String want = typed == null ? "" : typed.trim();
-        if (want.isEmpty()) return null;
-        boolean number = want.matches("\\d+");
-        String exact = number ? prefix + want : want.replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
-        String startsPrefix = null, anyNumber = null;
-        boolean startsPart = false;
-        for (String n : names) {
-            int k = MediaDir.kind(n);
-            boolean isText = n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
-            if (text ? !isText : k != MediaDir.PICTURE && k != MediaDir.VIDEO) continue;
-            int dot = n.lastIndexOf('.');
-            String stem = dot > 0 ? n.substring(0, dot) : n;
-            if (stem.equalsIgnoreCase(exact)) return n;
-            if (!number) continue;
-            int[] num = numberIn(n);
-            if (num == null || !stem.substring(num[0], num[1]).replaceFirst("^0+(?=\\d)", "").equals(want.replaceFirst("^0+(?=\\d)", ""))) continue;
-            // (Not an avatar's or a background's file when a plain one is there.)
-            boolean part = n.matches("(?i).*_(Avatar|Background|Action)\\d*\\.txt$") || n.matches("(?i).*_Avatar_img\\d+\\..*");
-            if (!prefix.isEmpty() && stem.startsWith(prefix)) {
-                if (startsPrefix == null || !part && startsPart) {
-                    startsPrefix = n;
-                    startsPart = part;
-                }
-            } else if (anyNumber == null && !part) anyNumber = n;
-        }
-        return startsPrefix != null ? startsPrefix : anyNumber;
+        return LogTools.goFind(names, typed, prefix, text);
     }
 
     /** Go to's question: a number (or a name); OK opens that file of the batch log in its preview (`close`: the preview open now). */
@@ -1076,13 +1089,7 @@ final class LogsScreen {
      */
     /** Where a file name's last number is ({start, end}; "Testi_79.png": 79), before its extension; null when it has none. */
     static int[] numberIn(String name) {
-        if (name == null) return null;
-        int dot = name.lastIndexOf('.');
-        String stem = dot > 0 ? name.substring(0, dot) : name;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(stem);
-        int[] last = null;
-        while (m.find()) last = new int[] {m.start(), m.end()};
-        return last;
+        return LogTools.numberIn(name);
     }
 
     static AlertDialog textEditor(final MainActivity app, String title, final String name, String content, final String where, boolean parts) {
@@ -1446,27 +1453,37 @@ final class LogsScreen {
             open(app, e, deleted);
         });
         refresh.setTag("logs-refresh");
-        for (TextView b : new TextView[] {prevE, nextE, refresh}) {
+        for (TextView b : new TextView[] {prevE, nextE}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.leftMargin = app.dp(8);
             top.addView(b, lp);
         }
         col.addView(top);
-        // A batch: Zip (its log and files, to send as samples) and Randomize (a character from its texts' properties).
+        // The second row: Refresh, a batch's Zip (its log and files, to send as samples) and Randomize (a character from its
+        // texts' properties), and 🔍 (a text looked for in the entry).
+        LinearLayout row2 = app.row();
+        row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
+        java.util.List<TextView> second = new java.util.ArrayList<TextView>();
+        second.add(refresh);
         if (batch) {
-            LinearLayout row2 = app.row();
-            row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");
             TextView random = app.outline(RandomTraits.BUTTON, false, v -> randomize(app, BatchLog.files(text)));
             random.setTag("logs-randomize");
-            for (TextView b : new TextView[] {zip, random}) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-                lp.rightMargin = app.dp(8);
-                row2.addView(b, lp);
-            }
-            col.addView(row2);
+            second.add(zip);
+            second.add(random);
         }
+        final ScrollView[] scrolledFind = scrolled;
+        TextView find = app.outline("\uD83D\uDD0D", false, v -> findIn(app, body, scrolledFind[0]));
+        find.setTag("logs-find");
+        find.setContentDescription("Find in this entry");
+        second.add(find);
+        for (TextView b : second) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(8);
+            row2.addView(b, lp);
+        }
+        col.addView(row2);
         col.addView(body);
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);

@@ -12,6 +12,18 @@ import java.util.List;
 public final class AutoRender {
   private AutoRender() {}
 
+  /** SogniChat's Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA its program's Leave one LoRA out picked (off: all). */
+  public static final String USE_LORA_OFF = "--use_lora_off";
+  public static final String USE_LORA_OFF_LABEL = "Use the renderer's LoRA drop-out: Auto render leaves out the LoRA picked in the program's Leave one LoRA out (unticked: all its LoRAs)";
+  public static volatile boolean useLoraOff;
+
+  /** The run's Use the renderer's LoRA drop-out taken off its arguments. */
+  public static void takeUseLoraOff(List<String> argv) {
+    boolean on = false;
+    if (argv != null) while (argv.remove(USE_LORA_OFF)) on = true;
+    useLoraOff = on;
+  }
+
   /** The program Auto render renders with ("SogniPadd.java"), or null (not ticked, or no Send to program). */
   public static String target(List<String> argv) {
     if (argv == null || !argv.contains("--auto_render")) return null;
@@ -26,6 +38,7 @@ public final class AutoRender {
       ProgramParams.Param p = ps.get(i);
       if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
       else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(text);
+      else if (p.token.equals("--lora_off") && !useLoraOff) values[i] = "";
     }
     // The program's Batch prompt after the answer (SogniChat's) it was given.
     return Chain.addBatch(ps, ProgramParams.build(ps, values));
@@ -44,10 +57,21 @@ public final class AutoRender {
     String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
     for (int i = 0; i < ps.size() && i < values.length; i++) {
       ProgramParams.Param p = ps.get(i);
-      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || REFERENCE.matcher(p.token).matches() || p.token.equals(Chain.BATCH_PROMPT) || p.token.equals(Chain.BATCH_TEXT)) values[i] = "";
+      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || p.token.equals("--lora_off") && (!useLoraOff || AnswerParts.noLoras) || REFERENCE.matcher(p.token).matches() || p.token.equals(Chain.BATCH_PROMPT) || p.token.equals(Chain.BATCH_TEXT)) values[i] = "";
       else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(AnswerParts.avatarPrompt(text, background));
+      // No LoRAs in avatar and background renders: none of the program's.
+      else if (AnswerParts.noLoras && p.flag && p.token.equals("--loras")) values[i] = "none";
+      // Model for avatar and background renders: that one, not the program's.
+      else if (!AnswerParts.avatarModel.isEmpty() && p.flag && p.token.equals("--model")) values[i] = AnswerParts.avatarModel;
     }
     return ProgramParams.build(ps, values);
+  }
+
+  /** What an avatar render's prompt ends with: Clean dry skin's words (when ticked), then the Avatar render background. */
+  public static String avatarEnd() {
+    String bg = AnswerParts.avatarBackground;
+    if (!AnswerParts.cleanSkin) return bg;
+    return bg == null || bg.isEmpty() ? AnswerParts.CLEAN_SKIN_TEXT : AnswerParts.CLEAN_SKIN_TEXT + ", " + bg;
   }
 
   /** A reference picture's row (--ref1, --image2, --reference, --persona...). */
@@ -57,9 +81,9 @@ public final class AutoRender {
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>();
     for (String[] a : answers) {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
-      // (A background text as it is: nothing added after it.)
+      // (A background text as it is: only the Background render ending after it, when ticked.)
       boolean background = avatars && a.length > 3 && "background".equals(a[3]);
-      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? "" : AnswerParts.avatarBackground) : paramsFor(ps, saved, a[1]));
+      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? AnswerParts.backgroundEnd : avatarEnd()) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
     }
@@ -81,7 +105,52 @@ public final class AutoRender {
     if (q == null) return null;
     q.chatAuto = false;
     q.notes.clear();
-    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"") + " (its Batch prompt and reference pictures left out); its Params put back after");
+    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"") + " (its Batch prompt and reference pictures left out); its Params put back after");
+    return q;
+  }
+
+  /** Clean up skin: SogniPedit's prompt for a picture with liquid, paint or stains on the skin. */
+  public static final String CLEAN_UP = "Clean up skin (SogniPedit)";
+  public static final String CLEAN_UP_PROMPT = "Remove all liquid, fluid, drips, splashes, paint, ink and stains from the skin, face, hair and neck; the skin clean, dry and matte. Keep the person, the face, the expression, the hair, the clothing, the jewellery, the pose, the lighting and the background exactly the same.";
+
+  /** Remove people: SogniPedit's prompt for a background picture with someone in it. */
+  public static final String REMOVE_PEOPLE = "Remove people (SogniPedit)";
+  public static final String REMOVE_PEOPLE_PROMPT = "Remove every person, figure, face, body part and animal from the picture, filling their place with the scenery that would be behind them. Keep the place, the objects, the colours, the lighting and the composition exactly the same.";
+
+  public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name) {
+    return startCleanUp(program, ps, saved, picture, name, false);
+  }
+
+  /** Remove people (`people`): as Clean up skin, with its own prompt; the picture made named "<name>_empty". */
+  public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, boolean people) {
+    BatchQueue q = cleanUpRun(program, ps, saved, picture, name, people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT, people ? "_empty" : "_clean");
+    if (q != null) q.notes.add((people ? REMOVE_PEOPLE : CLEAN_UP) + ": " + name + " with the prompt \"" + (people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT) + "\"; its Params put back after");
+    return q;
+  }
+
+  /**
+   * Clean up skin: SogniPedit run once on `picture` (its path) with the cleanup prompt, its other Params as they are (its input
+   * folder rows, second picture and LoRAs left out); the picture made named "<name>_clean". Null when SogniPedit has no --image row.
+   */
+  static BatchQueue cleanUpRun(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt, String suffix) {
+    String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    boolean image = false;
+    for (int i = 0; i < ps.size() && i < values.length; i++) {
+      ProgramParams.Param p = ps.get(i);
+      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || p.token.equals("--image2") || p.token.equals(Persona.TOKEN)) values[i] = "";
+      else if (p.flag && p.token.equals("--image")) {
+        values[i] = picture;
+        image = true;
+      } else if (p.flag && p.token.equals("--prompt")) values[i] = prompt;
+      else if (p.flag && p.token.equals("--loras")) values[i] = "none";
+    }
+    if (!image) return null;
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>();
+    params.add(ProgramParams.build(ps, values));
+    labels.add(name);
+    BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
+    if (q == null) return null;
+    q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + suffix);
     return q;
   }
 
@@ -98,9 +167,9 @@ public final class AutoRender {
       if (a.length > 3 && "background".equals(a[3])) backgrounds = true;
       else avatars = true;
     }
-    if (avatars) q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"")
+    if (avatars) q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"")
         + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Avatar_img<the avatar's number>");
-    if (backgrounds) q.notes.add("Auto render backgrounds: each answer's background text as it is as " + SogniSections.app(program) + "'s prompt (its Batch prompt and reference pictures left out), its pictures named <answer>_Background_img<the background's number>");
+    if (backgrounds) q.notes.add("Auto render backgrounds: each answer's background text as it is as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.backgroundEnd.isEmpty() ? "" : ", ending \"" + AnswerParts.backgroundEnd + "\"") + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Background_img<the background's number>");
     return q;
   }
 

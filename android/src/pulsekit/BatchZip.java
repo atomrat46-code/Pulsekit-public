@@ -15,13 +15,13 @@ import java.util.Map;
 final class BatchZip {
     private BatchZip() {}
 
-    static final String ZIP = "Zip", ZIP_ALL = "Zip all";
+    static final String ZIP = LogTools.ZIP, ZIP_ALL = LogTools.ZIP_ALL;
     static final int SAVE_ZIP = 165;
     /** The entries the next save zips. */
     static List<Logs.Entry> pending;
     /** Whether the next zip takes the texts only (no pictures, videos or sounds: small enough to send). */
     static boolean textsOnly = true;
-    static final String TEXTS_ONLY = "Texts only", ALL_FILES = "All files";
+    static final String TEXTS_ONLY = LogTools.TEXTS_ONLY, ALL_FILES = LogTools.ALL_FILES;
     static AlertDialog kindAsk;
     /** What the last zip said (the tests). */
     static volatile String said;
@@ -33,7 +33,7 @@ final class BatchZip {
             return;
         }
         // Texts only (the logs and the texts: small) or all files (the pictures too: hundreds of megabytes).
-        kindAsk = new AlertDialog.Builder(app).setTitle(ZIP).setMessage("Texts only: the batch logs and their text files (small, easy to send). All files: the pictures and videos too (can be hundreds of megabytes).")
+        kindAsk = new AlertDialog.Builder(app).setTitle(ZIP).setMessage(LogTools.ZIP_ASK)
             .setPositiveButton(TEXTS_ONLY, (d, w) -> {
                 textsOnly = true;
                 save(app, entries, name);
@@ -60,12 +60,11 @@ final class BatchZip {
 
     /** A batch's zip's name: "Batch 86 - SogniPadd Auto render of the backgrounds.zip". */
     static String nameOf(Logs.Entry e) {
-        return safe(e.title).replaceAll("\\s*\\(\\d+ (?:runs?|files?)\\)\\s*$", "") + ".zip";
+        return LogTools.zipName(e);
     }
 
     static String safe(String s) {
-        String t = (s == null ? "batch" : s).replace(": ", " - ").replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("\\s+", " ").trim();
-        return t.length() > 80 ? t.substring(0, 80).trim() : t;
+        return LogTools.safe(s);
     }
 
     /** The place picked: the zip written there. */
@@ -94,46 +93,11 @@ final class BatchZip {
         return write(app, entries, out, textsOnly);
     }
 
-    static String write(MainActivity app, List<Logs.Entry> entries, java.io.OutputStream out, boolean texts) throws java.io.IOException {
-        int files = 0, missed = 0;
-        java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out);
-        try {
-            java.util.Set<String> used = new java.util.HashSet<String>();
-            for (int i = 0; i < entries.size(); i++) {
-                Logs.Entry e = entries.get(i);
-                String text = Logs.text(e);
-                // One batch: its files at the zip's top; several: a folder each.
-                String dir = entries.size() == 1 ? "" : safe(e.title) + "/";
-                put(zip, used, dir + "batch-log.txt", BatchLog.shown(text).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                StringBuilder missing = new StringBuilder();
-                for (Map.Entry<String, String> f : BatchLog.files(text).entrySet()) {
-                    if (texts && !f.getKey().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
-                    final int at = i, n = files;
-                    app.runOnUiThread(() -> app.setNow("Zipping batch " + (at + 1) + " of " + entries.size() + ": " + n + " files…"));
-                    byte[] data = read(app, f.getKey(), f.getValue());
-                    if (data == null) {
-                        missing.append(f.getKey()).append('\n');
-                        missed++;
-                        continue;
-                    }
-                    put(zip, used, dir + f.getKey(), data);
-                    files++;
-                }
-                if (missing.length() > 0) put(zip, used, dir + "missing.txt", ("Not found when zipped:\n" + missing).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-        } finally {
-            zip.close();
-        }
-        return "Zipped " + entries.size() + " batch" + (entries.size() == 1 ? "" : "es") + ": " + files + " file" + (files == 1 ? "" : "s") + (missed > 0 ? ", " + missed + " not found (listed in missing.txt)" : "");
+    static String write(final MainActivity app, final List<Logs.Entry> entries, java.io.OutputStream out, boolean texts) throws java.io.IOException {
+        return LogTools.writeZip(entries, out, texts, (name, where) -> read(app, name, where), line -> app.runOnUiThread(() -> app.setNow(line)));
     }
 
-    static void put(java.util.zip.ZipOutputStream zip, java.util.Set<String> used, String name, byte[] data) throws java.io.IOException {
-        String n = name;
-        for (int k = 2; !used.add(n); k++) n = name.replaceAll("(\\.[^./]+)?$", " (" + k + ")$1");
-        zip.putNextEntry(new java.util.zip.ZipEntry(n));
-        zip.write(data);
-        zip.closeEntry();
-    }
+    
 
     /** A logged file's bytes: where the log says, or where the preview finds it (not the slow folder searches); null when not found. */
     static byte[] read(MainActivity app, String name, String where) {
