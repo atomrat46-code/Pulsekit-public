@@ -17397,6 +17397,29 @@ public class BehaviorTest {
     if (!t.equals("plus: +\nmade: true | listed true | Folder Kits 2026 added\n")) throw new AssertionError(t);
   }
 
+  /** SogniChat's Params tabs (Input to Settings, bg among them) on one row, each name on one line. */
+  @Test
+  @org.robolectric.annotation.Config(qualifiers = "w411dp-h891dp")
+  public void s306_params_tabs_fit() throws Exception {
+    app.programMenus.selectProgram("Java", "SogniChat.java");
+    idle();
+    app.pyJav.pkOpenParams();
+    idle();
+    AlertDialog params = (AlertDialog) ShadowDialog.getLatestDialog();
+    View pv = params.getWindow().getDecorView();
+    pv.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST));
+    pv.layout(0, 0, 1000, pv.getMeasuredHeight());
+    StringBuilder out = new StringBuilder();
+    for (String t : ProgramParams.tabs(ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java")))) {
+      android.widget.Button b = (android.widget.Button) pv.findViewWithTag("params-tab:" + t);
+      out.append(t).append('=').append(b != null && b.getLineCount() <= 1).append(' ');
+    }
+    params.dismiss();
+    String r = out.toString().trim();
+    System.out.println(r);
+    if (r.contains("=false") || !r.contains("bg=true")) throw new AssertionError(r);
+  }
+
   /** Image and Text preview's mates on a SogniChat line: a background picture's Text is its background text (not the answer), a background text's Picture its own picture, the answer's Picture its own. */
   @Test
   public void s304_part_mates() throws Exception {

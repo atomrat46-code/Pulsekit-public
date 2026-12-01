@@ -2330,13 +2330,23 @@ public final class PyJavParams {
       for (java.util.Map.Entry<android.view.View, String> e : on.entrySet()) e.getKey().setVisibility(t.equals(e.getValue()) && rowShown.test(e.getKey()) ? android.view.View.VISIBLE : android.view.View.GONE);
       for (android.widget.Button b : buttons) b.setAlpha(("params-tab:" + t).equals(b.getTag()) ? 1f : 0.55f);
     };
+    // Each tab as wide as its name (a short one, bg, takes little room), one line each, little padding: they fit one row.
+    float dp = activity.getResources().getDisplayMetrics().density;
+    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    slp.leftMargin = -Math.round(10 * dp);
+    strip.setLayoutParams(slp);
     for (final String t : names) {
       android.widget.Button b = new android.widget.Button(activity);
       b.setText(t);
       b.setTag("params-tab:" + t);
       b.setOnClickListener(v -> show.accept(t));
+      b.setSingleLine(true);
+      b.setAllCaps(false);
+      b.setMinWidth(0);
+      b.setMinimumWidth(0);
+      b.setPadding(Math.round(4 * dp), b.getPaddingTop(), Math.round(4 * dp), b.getPaddingBottom());
       buttons.add(b);
-      strip.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      strip.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, Math.max(2, t.length())));
     }
     box.addView(strip, rowStarts.length > 0 ? rowStarts[0] : box.getChildCount());
     show.accept(paramsTab != null && names.contains(paramsTab) ? paramsTab : names.get(0));
