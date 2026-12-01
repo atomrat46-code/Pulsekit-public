@@ -404,7 +404,7 @@ public final class AnswerParts {
   public static final String CUT_INTO_MODEL = "Cut into model", MODEL = "Model";
 
   /** The words of an action heading ("Action", "Pose", "Body Position", "Interaction"). */
-  static final String[] ACTION_WORDS = {"action", "actions", "activity", "pose", "posing", "posture", "position", "positions", "positioning", "interaction", "movement", "gesture", "stance", "props", "prop"};
+  static final String[] ACTION_WORDS = {"action", "actions", "activity", "pose", "posing", "posture", "position", "positions", "positioning", "interaction", "movement", "gesture", "stance"};
 
   /** Whether a heading is about what she does (an action word, and no other part of her: "Pose", not "Pose and Attire"). */
   static boolean actionHeading(String name) {
@@ -413,7 +413,8 @@ public final class AnswerParts {
     for (String w : ACTION_WORDS) action |= low.contains(" " + w + " ");
     if (!action) return false;
     java.util.Set<String> acts = new java.util.HashSet<String>(java.util.Arrays.asList(ACTION_WORDS));
-    for (String w : AVATAR_WORDS) if (!acts.contains(w) && !w.equals("body") && low.contains(" " + w + " ")) return false;
+    // (What she holds goes with what she does: "Props and Action" is an action heading; "Props" alone stays hers.)
+    for (String w : AVATAR_WORDS) if (!acts.contains(w) && !w.equals("body") && !w.equals("props") && low.contains(" " + w + " ")) return false;
     return true;
   }
 
