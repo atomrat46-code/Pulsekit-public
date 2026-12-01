@@ -404,7 +404,7 @@ public final class AnswerParts {
   public static final String CUT_INTO_MODEL = "Cut into model", MODEL = "Model";
 
   /** The words of an action heading ("Action", "Pose", "Body Position", "Interaction"). */
-  static final String[] ACTION_WORDS = {"action", "actions", "activity", "pose", "posing", "posture", "position", "positions", "positioning", "interaction", "movement", "gesture", "stance"};
+  static final String[] ACTION_WORDS = {"action", "actions", "activity", "pose", "posing", "posture", "position", "positions", "positioning", "interaction", "movement", "gesture", "stance", "props", "prop"};
 
   /** Whether a heading is about what she does (an action word, and no other part of her: "Pose", not "Pose and Attire"). */
   static boolean actionHeading(String name) {
