@@ -17367,6 +17367,36 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** The Media browser's + (Add folder): a name asked, the folder made in the folder open, the list shown again with it. */
+  @Test
+  public void s305_media_add_folder() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    File media = new File(app.getCacheDir(), "addfolder");
+    media.mkdirs();
+    MediaBrowser b = MediaBrowser.open(app, media.getAbsolutePath());
+    for (int i = 0; i < 100 && b.loading; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    idle();
+    View bv = b.dialog.getWindow().getDecorView();
+    View add = bv.findViewWithTag("media-new-folder");
+    StringBuilder out = new StringBuilder("plus: " + (add != null ? ((TextView) add).getText() : "none") + "\n");
+    add.performClick();
+    idle();
+    ((android.widget.EditText) MediaBrowser.lastAsk.getWindow().getDecorView().findViewWithTag("media-add-folder-field")).setText("Kits 2026");
+    MediaBrowser.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 100 && (b.loading || b.dialog.getWindow().getDecorView().findViewWithTag("media-folder:Kits 2026") == null); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("made: ").append(new File(media, "Kits 2026").isDirectory()).append(" | listed ").append(b.dialog.getWindow().getDecorView().findViewWithTag("media-folder:Kits 2026") != null).append(" | ").append(MediaBrowser.newFolderSaid).append('\n');
+    b.dialog.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("plus: +\nmade: true | listed true | Folder Kits 2026 added\n")) throw new AssertionError(t);
+  }
+
   /** Image and Text preview's mates on a SogniChat line: a background picture's Text is its background text (not the answer), a background text's Picture its own picture, the answer's Picture its own. */
   @Test
   public void s304_part_mates() throws Exception {

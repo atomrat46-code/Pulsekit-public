@@ -2426,6 +2426,15 @@ final class MediaBrowser {
             lp.rightMargin = this.app.dp(6);
             tools.addView(up, lp);
         }
+        // +: a new folder here (when choosing a folder too: one to put a run's files in), opened in the list at once.
+        if (!DOWNLOADS.equals(this.path.get(0))) {
+            TextView add = this.app.pill("+", false, v -> this.askNewFolder());
+            add.setTag("media-new-folder");
+            add.setContentDescription("Add folder");
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+            alp.rightMargin = this.app.dp(6);
+            tools.addView(add, alp);
+        }
         // Add to favourites: this folder, as a tab in Choose file (★ In favourites when it is one).
         if (this.base != null && !DOWNLOADS.equals(here())) {
             final boolean already = MediaDir.isFavourite(this.base, this.path.subList(1, this.path.size()));
@@ -3439,6 +3448,28 @@ final class MediaBrowser {
     }
 
     /** A folder made here; its id (a path, or a document id), or null. */
+    /** What + (Add folder) said last (the tests). */
+    static volatile String newFolderSaid;
+
+    /** +: a name asked; the folder made here and the list shown again. */
+    void askNewFolder() {
+        final android.widget.EditText field = new android.widget.EditText(this.app);
+        field.setSingleLine(true);
+        field.setHint("Folder name");
+        field.setTag("media-add-folder-field");
+        LinearLayout box = this.app.col();
+        box.setPadding(this.app.dp(20), this.app.dp(8), this.app.dp(20), 0);
+        box.addView(field);
+        lastAsk = new AlertDialog.Builder(this.app).setTitle("Add folder").setView(box)
+            .setPositiveButton("Add", (d, w) -> {
+                String typed = field.getText().toString().trim();
+                String made = typed.isEmpty() ? null : this.makeFolder(typed);
+                newFolderSaid = made == null ? "Could not make the folder" + (typed.isEmpty() ? ": no name given" : " " + typed) : "Folder " + MediaDir.cleanName(typed) + " added";
+                this.done(newFolderSaid);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
     String makeFolder(String typed) {
         String name = MediaDir.cleanName(typed);
         if (name == null) return null;

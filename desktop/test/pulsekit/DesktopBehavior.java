@@ -14259,6 +14259,32 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** The Media browser's + (Add folder): the folder made in the folder open (choosing a folder too) and listed. */
+  void s304_media_add_folder() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    final File dir = new File(new File(System.getProperty("user.home")), "addhere");
+    dir.mkdirs();
+    MediaDir.remember(dir.getAbsolutePath(), new ArrayList<String>());
+    MediaDir.usedTab("recent");
+    MediaBrowser.saveLoop();
+    final JDialog[] browser = {null};
+    inspectNext = w -> browser[0] = w;
+    SwingUtilities.invokeLater(() -> app.mediaBrowser.chooseFolder(f -> {}, null));
+    for (int i = 0; i < 100 && browser[0] == null; i++) Thread.sleep(100);
+    Thread.sleep(500);
+    java.awt.Component add = browser[0] == null ? null : component(browser[0], "media-new-folder");
+    out.append("plus: ").append(add == null ? "none" : ((javax.swing.JButton) add).getText()).append('\n');
+    MediaBrowser.newFolderAnswer = "Kits 2026";
+    if (add != null) edt(() -> ((javax.swing.JButton) add).doClick());
+    idle();
+    Thread.sleep(300);
+    MediaBrowser.newFolderAnswer = null;
+    out.append("made: ").append(new File(dir, "Kits 2026").isDirectory()).append('\n');
+    if (browser[0] != null) edt(() -> browser[0].dispose());
+    String t = out.toString();
+    if (!t.contains("plus: +\n") || !t.contains("made: true\n")) throw new AssertionError(t);
+  }
+
   void s228_zip_outdir_field() throws Exception {
     File home = new File(System.getProperty("user.home"));
     File pickup = new File(home, "pickup");

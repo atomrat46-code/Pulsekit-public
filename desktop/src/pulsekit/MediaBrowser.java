@@ -91,6 +91,8 @@ final class MediaBrowser {
     /** Choose folder (a Params row's Browse): Use this folder hands the folder open to `got`; the Recent MB folder left as it is. */
     java.util.function.Consumer<File> folderGot;
     static final String USE_FOLDER = "Use this folder";
+    /** The tests: + (Add folder)'s name (null: asked). */
+    static String newFolderAnswer;
 
     void chooseFolder(java.util.function.Consumer<File> got, Runnable other) {
         this.folderGot = got;
@@ -334,6 +336,26 @@ final class MediaBrowser {
             }
         });
         loopRow.add(fav, 0);
+        // +: a new folder here (when choosing a folder too), shown in the list at once.
+        if (dir.canWrite()) {
+            JButton add = new JButton("+");
+            add.setName("media-new-folder");
+            add.setToolTipText("Add folder");
+            add.addActionListener(e -> {
+                String typed = newFolderAnswer != null ? newFolderAnswer : javax.swing.JOptionPane.showInputDialog(dialog, "Folder name", "Add folder", javax.swing.JOptionPane.PLAIN_MESSAGE);
+                if (typed == null) return;
+                String name = MediaDir.cleanName(typed.trim());
+                File made = name == null ? null : new File(dir, name);
+                boolean ok = made != null && (made.isDirectory() || made.mkdirs());
+                lastSaid = ok ? "Folder " + name + " added" : "Could not make the folder" + (name == null ? ": not a name" : " " + name);
+                app.setNow(lastSaid);
+                if (ok) {
+                    gone.set(true);
+                    this.fill(dialog, root, dir);
+                }
+            });
+            loopRow.add(add, 0);
+        }
         // File: Import file…, Import folder…, Import files from zip…, Send folder contents to zip, Copy
         // folder from…, and Move defined media types.
         if (this.chooser == null) {
