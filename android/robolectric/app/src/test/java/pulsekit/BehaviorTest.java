@@ -6720,6 +6720,9 @@ public class BehaviorTest {
     out.append("row: ").append(browse == null ? "no Browse" : browse.getText()).append(", ").append(chosen == null ? "no label" : chosen.getText()).append('\n');
     browse.performClick();
     idle();
+    // Browse: the Media browser (Use this folder); Other…: the system's picker.
+    MediaBrowser.last.dialog.getWindow().getDecorView().findViewWithTag("media-tab:other").performClick();
+    idle();
     org.robolectric.shadows.ShadowActivity.IntentForResult picker = org.robolectric.Shadows.shadowOf(app).getNextStartedActivityForResult();
     out.append("picker: ").append(picker.intent.getAction()).append('\n');
     app.onActivityResult(picker.requestCode, -1, new android.content.Intent().setData(android.net.Uri.fromFile(media)));
