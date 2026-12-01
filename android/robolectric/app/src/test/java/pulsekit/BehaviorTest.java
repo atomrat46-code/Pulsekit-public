@@ -17382,6 +17382,9 @@ public class BehaviorTest {
     // Background texts: "around the woman's head" keeps "around"; a plain backdrop alone makes none. Avatar texts: a creature's or a thing's section is not hers.
     String parts = AnswerParts.part("**Background:**\n*   Scattered around the woman's head are several light blue hearts.", false) + "\n#" + AnswerParts.part("**Background**\nThe background is a solid, soft, neutral beige or light gray color. There is a subtle vignette effect. The lighting is soft and even.", false)
         + "#\n" + AnswerParts.part("**The Bird**\n*   **Head:** It has a sharp, hooked beak.\n\n**The Woman**\n*   **Appearance:** She has blue eyes.\n\n**The Object**\nIt is a large pink tube.", true);
+    // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
+    String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
+    if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
     String t = out.toString();
     System.out.println(t + parts);
     if (!parts.equals("**Background:**\n*   Scattered around are several light blue hearts.\n##\n**The Woman**\n*   **Appearance:** She has blue eyes.")) throw new AssertionError(parts);

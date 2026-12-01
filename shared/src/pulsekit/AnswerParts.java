@@ -362,7 +362,9 @@ public final class AnswerParts {
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
-      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe", "armor", "armour", "accents", "figure", "props", "styling"};
+      "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe", "armor", "armour", "accents", "figure", "props", "styling",
+      // (Her, by what she is in the picture: "The Rider" on the rooster, "The Princess".)
+      "rider", "lady", "heroine", "princess", "queen", "bride", "dancer", "mermaid", "elf", "witch", "angel", "goddess", "nymph", "warrior", "knight", "character"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
