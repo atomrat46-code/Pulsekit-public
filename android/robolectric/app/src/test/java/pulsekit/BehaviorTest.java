@@ -17129,6 +17129,13 @@ public class BehaviorTest {
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--ref1 picture.png] [--width N]");
     String line = AutoRender.paramsForAvatar(ps, "--prompt \"Original\" --ref1 /x/ref.png --width 512 " + Chain.BATCH_PROMPT + " " + Chain.BATCH_TEXT + " \"in a jungle\"", "**Hair**\nRed hair.", AnswerParts.AVATAR_BACKGROUND_DEFAULT);
     out.append("params: ").append(line).append('\n');
+    // No LoRAs in avatar and background renders: --loras none.
+    java.util.List<ProgramParams.Param> pl = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--loras id:strength]");
+    AnswerParts.noLoras = true;
+    String noLoras = AutoRender.paramsForAvatar(pl, "--prompt x --loras mystic:1", "Red hair.", "");
+    AnswerParts.noLoras = false;
+    String withLoras = AutoRender.paramsForAvatar(pl, "--prompt x --loras mystic:1", "Red hair.", "");
+    out.append("loras: ").append(noLoras.contains("--loras none")).append(' ').append(withLoras.contains("mystic:1")).append('\n');
     // Auto render backgrounds: a background text rendered as it is (nothing after it), named <answer>_Background_img<n>.
     argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--create_backgrounds", AnswerParts.RENDER_BACKGROUNDS, "--create_avatars", AnswerParts.RENDER_AVATARS));
     AnswerParts.take("SogniChat.java", argv);
@@ -17140,7 +17147,7 @@ public class BehaviorTest {
     BatchQueue.stop();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
+    boolean ok = t.contains("loras: true true\n") && t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
     ok &= t.contains("taken: white backdrop | [--prompt, x]\n") && t.contains("empty: " + AnswerParts.AVATAR_BACKGROUND_DEFAULT + "\n") && t.contains("none: []\n")
         && t.contains("--prompt \"Red hair. Plain neutral light gray studio background, no scenery.\"") && !t.contains("ref.png") && !t.contains("jungle") && t.contains("512");
     if (!ok) throw new AssertionError(t);
@@ -17210,7 +17217,7 @@ public class BehaviorTest {
     String bg = AnswerParts.part("**Props**\n*   **Handbag:** In her hands, she is holding a clutch.\n\n**Setting and Background**\n*   **Staircase:** Behind her to the right is a curved staircase.\n*   **Lighting:** Directly above and slightly behind her hangs a chandelier.\n*   **Architecture:** There are marble pillars. The background is out of focus, which draws the viewer's eye to the woman in the foreground.\n*   **People:** A woman walks by the door.\n*   **Light:** The lighting is soft and even, with no harsh shadows on her face.\n", false);
     System.out.println(bg);
     boolean ok = !bg.contains("clutch") && !java.util.regex.Pattern.compile("\\bher\\b").matcher(bg).find() && !bg.contains("woman") && bg.contains("Behind, to the right is a curved staircase.") && bg.contains("Directly above and slightly behind hangs a chandelier.")
-        && bg.contains("The background is out of focus.") && !bg.contains("People") && bg.contains("The lighting is soft and even.");
+        && !bg.contains("out of focus") && bg.contains("There are marble pillars.") && !bg.contains("People") && bg.contains("The lighting is soft and even.");
     if (!ok) throw new AssertionError(bg);
   }
 
@@ -17671,7 +17678,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --create_actions --avatar_background\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_no_loras --create_actions --avatar_background\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

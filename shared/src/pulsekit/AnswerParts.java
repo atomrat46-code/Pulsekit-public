@@ -19,7 +19,7 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions",
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
   public static final String AVATAR_BACKGROUND = "--avatar_background";
@@ -45,6 +45,9 @@ public final class AnswerParts {
     return t.isEmpty() ? b : t.replaceAll("[\\s.]+$", "") + ". " + b.substring(0, 1).toUpperCase(Locale.ROOT) + b.substring(1) + (b.endsWith(".") ? "" : ".");
   }
 
+  public static final String NO_LORAS_LABEL = "No LoRAs in avatar and background renders: their runs leave out the program's LoRAs (--loras none); a LoRA made for people can draw one into an empty scene";
+  /** This run's No LoRAs (avatar and background renders, Render). */
+  public static volatile boolean noLoras;
   public static final String ACTIONS_LABEL = "Create actions: each answer's action text too (<answer>_Action<n>.txt; not rendered): what she does, her pose and the other people, taken out of the avatar text";
   public static final String RENDER_BACKGROUNDS_LABEL = "Auto render backgrounds (with Create backgrounds and Auto render): each background text rendered as it is in the extra round too (the program's Batch prompt and reference pictures left out); its pictures named <answer>_Background_img<the background's number>";
   public static final String KEEP_NUDITY_LABEL = "Keep nudity descriptions: avatar texts keep the sentences about nudity (topless, bare breasts...); unticked they are left out";
@@ -64,6 +67,9 @@ public final class AnswerParts {
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
     boolean ac = false;
     while (argv.remove(CREATE_ACTIONS)) ac = true;
+    boolean nl = false;
+    while (argv.remove(NO_LORAS)) nl = true;
+    noLoras = nl;
     actionsOn = ac;
     boolean r = false, k = false;
     // Avatar render background (its value after it; a value starting "--" is the next switch).
@@ -630,12 +636,15 @@ public final class AnswerParts {
   }
 
   /** Someone in a background sentence (the person the picture is of, or anyone). */
-  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's)\\b");
+  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's"
+      + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette)\\b");
+  /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
+  static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
-  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
+  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model))\\b");
   static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
   /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
-  static final Pattern HER_CLAUSE = Pattern.compile("(?i),\\s*(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
+  static final Pattern HER_CLAUSE = Pattern.compile("(?i)(?:,\\s*|\\s+(?=(?:that|which)\\s))(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
 
   /**
    * The background text: the place only. Where things are from her kept without her ("Behind her to the right is a
@@ -666,8 +675,10 @@ public final class AnswerParts {
         StringBuffer sb = new StringBuffer();
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
-        sentence = sb.toString().replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
-        if (PERSON.matcher(sentence).find()) {
+        sentence = sb.toString().replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
+        if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
+        if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
+        if (PERSON.matcher(sentence).find() || PHOTO_ONLY.matcher(sentence).find()) {
           // A field whose first sentence is about her (her handbag): the rest of it is too ("It features a gold clasp").
           if (wasFirst && lm.matches()) {
             kept.setLength(0);

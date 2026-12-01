@@ -46,6 +46,8 @@ public final class AutoRender {
       ProgramParams.Param p = ps.get(i);
       if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || REFERENCE.matcher(p.token).matches() || p.token.equals(Chain.BATCH_PROMPT) || p.token.equals(Chain.BATCH_TEXT)) values[i] = "";
       else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(AnswerParts.avatarPrompt(text, background));
+      // No LoRAs in avatar and background renders: none of the program's.
+      else if (AnswerParts.noLoras && p.flag && p.token.equals("--loras")) values[i] = "none";
     }
     return ProgramParams.build(ps, values);
   }
