@@ -17363,6 +17363,30 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Background render ending: ticked, background renders end with "no people, no animals" (or the field's words); unticked, nothing; avatars unchanged. */
+  @Test
+  public void s299_background_ending() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text]");
+    String[][] runs = {{"--prompt", "x"}, {AnswerParts.BACKGROUND_END_ON, "--prompt", "x"}, {AnswerParts.BACKGROUND_END_ON, AnswerParts.BACKGROUND_END, "empty street", "--prompt", "x"}, {AnswerParts.BACKGROUND_END, "empty street", "--prompt", "x"}};
+    for (String[] r : runs) {
+      java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(r));
+      AnswerParts.take("SogniChat.java", argv);
+      java.util.List<String[]> one = new java.util.ArrayList<String[]>();
+      one.add(new String[] {"Testi_1_Background1.txt", "A sunny garden.", null, "background"});
+      one.add(new String[] {"Testi_1_Avatar1.txt", "Red hair.", null, "avatar"});
+      BatchQueue q = AutoRender.start("SogniPadd.java", ps, "--prompt x", one, true);
+      out.append(argv).append(" | ").append(q.params.get(0)).append(" | ").append(q.params.get(1).contains("people")).append('\n');
+      BatchQueue.stop();
+    }
+    String t = out.toString();
+    System.out.println(t);
+    String[] lines = t.split("\n");
+    boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. No people, no animals.") && lines[2].contains("A sunny garden. Empty street.")
+        && !lines[3].contains("Empty street") && t.contains("[--prompt, x] |") && !t.contains("| true\n") && !t.contains("--background_ending");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
@@ -17762,7 +17786,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

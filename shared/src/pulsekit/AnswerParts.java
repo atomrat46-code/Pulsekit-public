@@ -29,6 +29,15 @@ public final class AnswerParts {
   /** This run's Avatar render background (what the avatar round's prompts end with; "" none). */
   public static volatile String avatarBackground = AVATAR_BACKGROUND_DEFAULT;
 
+  /** Background render ending (the Avatars tab): its checkbox, and the field with what background renders' prompts end with. */
+  public static final String BACKGROUND_END_ON = "--background_ending", BACKGROUND_END = "--background_ending_text";
+  public static final String BACKGROUND_END_DEFAULT = "no people, no animals";
+  public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
+  public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
+  public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
+  /** This run's Background render ending ("" when its checkbox is off). */
+  public static volatile String backgroundEnd = "";
+
   /** What an avatar prompt ends with for the field's value `given` (empty: the default; "none": nothing). */
   public static String backgroundOf(String given) {
     String g = given == null ? "" : given.trim();
@@ -90,6 +99,14 @@ public final class AnswerParts {
       bg = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
     }
     avatarBackground = backgroundOf(bg);
+    boolean beOn = false;
+    while (argv.remove(BACKGROUND_END_ON)) beOn = true;
+    String be = null;
+    for (int at = argv.indexOf(BACKGROUND_END); at >= 0; at = argv.indexOf(BACKGROUND_END)) {
+      argv.remove(at);
+      be = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
+    }
+    backgroundEnd = !beOn ? "" : be == null || be.trim().isEmpty() ? BACKGROUND_END_DEFAULT : be.trim();
     String am = "";
     for (int at = argv.indexOf(AVATAR_MODEL); at >= 0; at = argv.indexOf(AVATAR_MODEL)) {
       argv.remove(at);
