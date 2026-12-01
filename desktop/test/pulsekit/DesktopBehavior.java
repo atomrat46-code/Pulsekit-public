@@ -14071,6 +14071,98 @@ public final class DesktopBehavior {
     if (!out.toString().contains("use button: true\n") || !out.toString().contains("chosen: true | recent: true\n")) throw new AssertionError(out.toString());
   }
 
+  /** The batch log's desktop tools: Text preview (◀ ▶, Go to, Entity selector), Zip, Randomize and 🔍 Find. */
+  void s300_batch_tools() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File dir = new File(System.getProperty("user.home"), "batchtools");
+    dir.mkdirs();
+    File a1 = new File(dir, "Testi_76_Avatar1.txt"), a2 = new File(dir, "Testi_77_Avatar2.txt"), t3 = new File(dir, "Testi_78.txt"), pic = new File(dir, "Testi_76.png");
+    java.nio.file.Files.write(a1.toPath(), "**Face**\n*   **Skin:** Pale skin.\n*   **Eyes:** Green eyes.\n\n**Hair**\nShort red hair.\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(a2.toPath(), "**Face**\n*   **Skin:** Tanned skin.\n*   **Eyes:** Brown eyes.\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(t3.toPath(), "An answer about a woman. Avatar and Avatar.".getBytes("UTF-8"));
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2, 3});
+    BatchLog.Entry b = BatchLog.begin("SogniPadd: tools test", java.util.Arrays.asList("Testi_76.png"), null);
+    b.file(a1.getName(), a1.getAbsolutePath());
+    b.file(a2.getName(), a2.getAbsolutePath());
+    b.file(t3.getName(), t3.getAbsolutePath());
+    b.file(pic.getName(), pic.getAbsolutePath());
+    b.state("finished", true);
+    Logs.Entry e = Logs.entries(BatchLog.TYPE).get(0);
+    LogsScreen.shownFiles = BatchLog.files(Logs.text(e));
+    LogsScreen.modal = false;
+    // Text preview of an avatar file: its buttons; the Entity selector takes Hair out.
+    edt(() -> LogsScreen.preview(app, a1.getName(), a1));
+    idle();
+    JDialog tp = LogsScreen.textDialog;
+    out.append("preview: ").append(tp.getTitle()).append(" | ");
+    for (String n : new String[] {"text-prev", "text-next", "text-go-to", "text-entities", "text-render", "text-save"}) {
+      java.awt.Component c = component(tp, n);
+      out.append(n).append(c == null ? "=none " : "=" + c.isEnabled() + " ");
+    }
+    out.append('\n');
+    edt(() -> ((javax.swing.JButton) component(tp, "text-entities")).doClick());
+    idle();
+    javax.swing.JCheckBox hair = (javax.swing.JCheckBox) component(LogsScreen.entityDialog, "entity:Hair");
+    edt(() -> hair.doClick());
+    idle();
+    out.append("entities: ").append(LogsScreen.textArea.getText().replace('\n', '|')).append('\n');
+    edt(() -> LogsScreen.entityDialog.dispose());
+    // ▶: the next text; Go to 78.
+    edt(() -> ((javax.swing.JButton) component(tp, "text-next")).doClick());
+    idle();
+    out.append("next: ").append(LogsScreen.textDialog.getTitle()).append(" open ").append(tp.isShowing()).append('\n');
+    LogsScreen.goAnswer = "78";
+    edt(() -> ((javax.swing.JButton) component(LogsScreen.textDialog, "text-go-to")).doClick());
+    idle();
+    LogsScreen.goAnswer = null;
+    out.append("go: ").append(LogsScreen.goSaid).append(" | ").append(LogsScreen.textDialog.getTitle()).append('\n');
+    edt(() -> LogsScreen.textDialog.dispose());
+    // Zip: texts only (no picture), then all files.
+    File z1 = new File(dir, "texts.zip"), z2 = new File(dir, "all.zip");
+    LogsScreen.zipTexts = Boolean.TRUE;
+    LogsScreen.zipTo = n -> z1;
+    LogsScreen.zip(app, null, java.util.Collections.singletonList(e), LogTools.zipName(e));
+    String zt = LogsScreen.zipSaid;
+    LogsScreen.zipTexts = Boolean.FALSE;
+    LogsScreen.zipTo = n -> z2;
+    LogsScreen.zip(app, null, java.util.Collections.singletonList(e), LogTools.zipName(e));
+    String za = LogsScreen.zipSaid;
+    LogsScreen.zipTexts = null;
+    LogsScreen.zipTo = null;
+    java.util.List<String> names = new java.util.ArrayList<String>();
+    try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.FileInputStream(z1))) {
+      for (java.util.zip.ZipEntry z; (z = zin.getNextEntry()) != null; ) names.add(z.getName());
+    }
+    java.util.Collections.sort(names);
+    out.append("zip: ").append(names).append(" | ").append(zt.replaceAll(" into .*", "")).append(" | ").append(za.replaceAll(" into .*", "")).append('\n');
+    // Randomize: from the two avatar files, Skin only.
+    LogsScreen.randomPick = choices -> java.util.Arrays.asList("Skin");
+    edt(() -> LogsScreen.randomize(app, null));
+    idle();
+    LogsScreen.randomPick = null;
+    out.append("random: ").append(LogsScreen.randomTexts.size()).append(" texts | ").append(LogsScreen.randomMade.replace('\n', '|')).append(" | ").append(LogsScreen.textDialog.getTitle().replaceAll("\\d+", "N")).append('\n');
+    edt(() -> LogsScreen.textDialog.dispose());
+    // 🔍 in a text area: Avatar found twice, Next goes to the second.
+    final javax.swing.JTextArea area = new javax.swing.JTextArea("Avatar one. avatar two. Nothing.");
+    edt(() -> LogsScreen.findIn(app, app, area));
+    idle();
+    javax.swing.JTextField field = (javax.swing.JTextField) component(LogsScreen.findDialog, "logs-find-field");
+    javax.swing.JButton next = (javax.swing.JButton) component(LogsScreen.findDialog, "logs-find-next");
+    edt(() -> field.setText("Avatar"));
+    edt(() -> next.doClick());
+    String f1 = LogsScreen.findSaid;
+    edt(() -> next.doClick());
+    out.append("find: ").append(f1).append(" | ").append(LogsScreen.findSaid).append('\n');
+    edt(() -> LogsScreen.findDialog.dispose());
+    LogsScreen.modal = true;
+    String t = out.toString();
+    boolean ok = t.contains("preview: Text preview: Testi_76_Avatar1.txt | text-prev=false text-next=true text-go-to=true text-entities=true text-render=true text-save=true \n")
+        && t.contains("entities: **Face**|*   **Skin:** Pale skin.|*   **Eyes:** Green eyes.\n") && t.contains("next: Text preview: Testi_77_Avatar2.txt open false\n")
+        && t.contains("go: Go to Testi_78.txt | Text preview: Testi_78.txt\n") && t.contains("zip: [Testi_76_Avatar1.txt, Testi_77_Avatar2.txt, Testi_78.txt, batch-log.txt] | Zipped 1 batch: 3 files | Zipped 1 batch: 4 files\n")
+        && t.contains("random: 2 texts | ") && t.contains("Text preview: Random_AvatarN.txt\n") && t.contains("find: \"Avatar\": 1 of 2 | \"Avatar\": 2 of 2\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   void s228_zip_outdir_field() throws Exception {
     File home = new File(System.getProperty("user.home"));
     File pickup = new File(home, "pickup");

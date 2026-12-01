@@ -1405,6 +1405,15 @@ final class PyJav {
                 crop.setName("picture-crop:" + pic.getName());
                 crop.addActionListener(e -> this.cropReady(pic, view));
                 m.add(crop);
+                // Clean up skin and Remove people: SogniPedit on the picture with a prompt of its own (a new picture, the original kept).
+                javax.swing.JMenuItem clean = new javax.swing.JMenuItem(AutoRender.CLEAN_UP);
+                clean.setName("picture-clean:" + pic.getName());
+                clean.addActionListener(e -> this.cleanUp(pic, false));
+                m.add(clean);
+                javax.swing.JMenuItem people = new javax.swing.JMenuItem(AutoRender.REMOVE_PEOPLE);
+                people.setName("picture-people:" + pic.getName());
+                people.addActionListener(e -> this.cleanUp(pic, true));
+                m.add(people);
                 this.lastReadyMenu = m;
                 m.show(view, 20, 20);
             });
@@ -3585,6 +3594,62 @@ final class PyJav {
         this.readyBackToProgram(target, "SogniChat.java");
         avatarRoundSaid = "Auto render avatars: " + q.runs.size() + " run" + (q.runs.size() == 1 ? "" : "s") + " of " + SogniSections.app(target) + " (pictures named <answer>_Avatar_img<n> or <answer>_Background_img<n>, as their text)";
         this.testNote(avatarRoundSaid);
+        this.batchNext(q);
+    }
+
+    /** What Clean up, Remove people or Render said last (the tests). */
+    static volatile String cleanUpSaid;
+
+    /** Clean up skin (`people` false) or Remove people: SogniPedit run once on the picture; Picture ready shows what it made. */
+    void cleanUp(File pic, boolean people) {
+        String target = "SogniPedit.java";
+        if (BatchQueue.current() != null) {
+            cleanUpSaid = "A batch is running: " + (people ? "Remove people" : "Clean up") + " waits until it is over";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        String text = programTextOf(target);
+        if (text == null) {
+            cleanUpSaid = (people ? "Remove people: " : "Clean up: ") + target + " not found";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        BatchQueue q = AutoRender.startCleanUp(target, ProgramParams.parse(text), this.loadParams(target), pic.getAbsolutePath(), pic.getName(), people);
+        if (q == null) {
+            cleanUpSaid = (people ? "Remove people" : "Clean up") + ": SogniPedit takes no picture here";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        cleanUpSaid = (people ? "Removing people from " : "Cleaning up ") + pic.getName() + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
+        app.setNow(cleanUpSaid);
+        this.testNote(cleanUpSaid);
+        this.batchNext(q);
+    }
+
+    /** Render (an avatar text's Text preview): the text rendered once by SogniPadd as the avatar round renders it. */
+    void testRender(String name, String text) {
+        String target = "SogniPadd.java";
+        if (text == null || text.trim().isEmpty()) {
+            cleanUpSaid = "Nothing to render: the text is empty";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        if (BatchQueue.current() != null) {
+            cleanUpSaid = "A batch is running: Render waits until it is over";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        String program = programTextOf(target);
+        if (program == null) {
+            cleanUpSaid = "Render: " + target + " not found";
+            app.setNow(cleanUpSaid);
+            return;
+        }
+        BatchQueue q = AutoRender.startTest(target, ProgramParams.parse(program), this.loadParams(target), name == null ? "Avatar" : name, text);
+        if (q == null) return;
+        cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        app.setNow(cleanUpSaid);
+        this.testNote(cleanUpSaid);
         this.batchNext(q);
     }
 

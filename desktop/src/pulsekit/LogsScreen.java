@@ -54,17 +54,352 @@ final class LogsScreen {
             app.pyJav.offerAudio(f);
         } else {
             try {
-                javax.swing.JTextArea t = new javax.swing.JTextArea(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8), 20, 60);
-                t.setEditable(false);
-                t.setLineWrap(true);
-                t.setWrapStyleWord(true);
-                t.setName("logs-text-preview");
-                javax.swing.JOptionPane.showMessageDialog(app, new javax.swing.JScrollPane(t), "Text preview: " + name, javax.swing.JOptionPane.PLAIN_MESSAGE);
+                textEditor(app, name, f, new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8));
             } catch (Exception ex) {
                 app.setNow("Could not read " + name);
             }
         }
     }
+
+    /** The Text preview shown last, and its text (the tests). */
+    static JDialog textDialog;
+    static JTextArea textArea;
+    /** The tests: windows shown without waiting (not modal). */
+    static boolean modal = true;
+
+    /**
+     * Text preview: the text, editable; ◀ ▶ the batch log's text before and after it, Go to a text by its number, Copy, Save,
+     * Save as…; an avatar text's Entity selector (its sections and fields ticked on and off) and Render (a test render).
+     */
+    static void textEditor(final Pulsekit app, final String name, final File f, String content) {
+        final JDialog d = new JDialog(app, "Text preview: " + name, modal);
+        d.setName("text-preview");
+        final JTextArea t = new JTextArea(content, 24, 70);
+        t.setName("logs-text-preview");
+        t.setLineWrap(true);
+        t.setWrapStyleWord(true);
+        t.setCaretPosition(0);
+        textDialog = d;
+        textArea = t;
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        final String[] around = LogTools.textsAround(shownFiles, name);
+        JButton prev = new JButton("\u25c0"), next = new JButton("\u25b6");
+        prev.setName("text-prev");
+        next.setName("text-next");
+        prev.setToolTipText("The batch log's text before this one");
+        next.setToolTipText("The batch log's text after this one");
+        prev.setEnabled(around != null && around[0] != null);
+        next.setEnabled(around != null && around[1] != null);
+        prev.addActionListener(e -> {
+            d.dispose();
+            preview(app, around[0], new File(shownFiles.get(around[0])));
+        });
+        next.addActionListener(e -> {
+            d.dispose();
+            preview(app, around[1], new File(shownFiles.get(around[1])));
+        });
+        top.add(prev);
+        top.add(next);
+        if (!shownFiles.isEmpty()) {
+            JButton go = new JButton(LogTools.GO_TO);
+            go.setName("text-go-to");
+            go.addActionListener(e -> askGoTo(app, d));
+            top.add(go);
+        }
+        JButton copy = new JButton("Copy");
+        copy.setName("text-copy");
+        copy.addActionListener(e -> {
+            try {
+                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(t.getText()), null);
+                app.setNow("Copied " + name);
+            } catch (Exception ex) {
+                app.setNow("Cannot copy: " + ex.getMessage());
+            }
+        });
+        top.add(copy);
+        if (LogTools.avatarText(name)) {
+            // Entity selector: the text as it opened, its sections and fields ticked on and off (the text changed at once).
+            final String base = content;
+            final java.util.Set<Integer> off = new java.util.TreeSet<Integer>();
+            JButton entities = new JButton(LogTools.ENTITY_SELECTOR);
+            entities.setName("text-entities");
+            entities.addActionListener(e -> entitySelector(d, base, off, t));
+            top.add(entities);
+            JButton render = new JButton(LogTools.RENDER);
+            render.setName("text-render");
+            render.setToolTipText("A test render of the text as it is now by SogniPadd (its Batch prompt and reference pictures left out)");
+            render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
+            top.add(render);
+        }
+        JButton save = new JButton("Save");
+        save.setName("text-save");
+        save.addActionListener(e -> saveText(app, f, t.getText()));
+        JButton saveAs = new JButton("Save as\u2026");
+        saveAs.setName("text-save-as");
+        saveAs.addActionListener(e -> {
+            JFileChooser fc = new JFileChooser(f.getParentFile());
+            fc.setSelectedFile(f);
+            if (fc.showSaveDialog(d) == JFileChooser.APPROVE_OPTION) saveText(app, fc.getSelectedFile(), t.getText());
+        });
+        JButton close = new JButton("Close");
+        close.addActionListener(e -> d.dispose());
+        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
+        south.add(save);
+        south.add(saveAs);
+        south.add(close);
+        JPanel content2 = new JPanel(new BorderLayout(0, 4));
+        content2.setBorder(BorderFactory.createEmptyBorder(6, 8, 4, 8));
+        content2.add(top, BorderLayout.NORTH);
+        content2.add(new JScrollPane(t), BorderLayout.CENTER);
+        content2.add(south, BorderLayout.SOUTH);
+        d.setContentPane(content2);
+        d.pack();
+        d.setLocationRelativeTo(app);
+        d.setVisible(true);
+    }
+
+    static void saveText(Pulsekit app, File to, String text) {
+        try {
+            java.nio.file.Files.write(to.toPath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            app.setNow("Saved " + to.getName() + " in " + to.getParent());
+        } catch (Exception ex) {
+            app.setNow("Could not save " + to.getName() + ": " + ex.getMessage());
+        }
+    }
+
+    /** The Entity selector shown last (the tests). */
+    static JDialog entityDialog;
+
+    /** Entity selector: each section and field of `base` with a checkbox (unticked: out of the text in `t`, at once). */
+    static void entitySelector(java.awt.Window owner, final String base, final java.util.Set<Integer> off, final JTextArea t) {
+        List<String> names = new ArrayList<String>();
+        List<int[]> es = LogTools.entities(base.split("\n", -1), names);
+        JPanel col = new JPanel();
+        col.setLayout(new javax.swing.BoxLayout(col, javax.swing.BoxLayout.Y_AXIS));
+        col.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        if (es.isEmpty()) col.add(new JLabel("No sections or fields in this text."));
+        for (int k = 0; k < es.size(); k++) {
+            final int n = k;
+            javax.swing.JCheckBox c = new javax.swing.JCheckBox(names.get(k), !off.contains(k));
+            c.setName("entity:" + names.get(k));
+            if (es.get(k)[2] == 1) c.setFont(c.getFont().deriveFont(java.awt.Font.BOLD));
+            else c.setBorder(BorderFactory.createEmptyBorder(0, 22, 0, 0));
+            c.addActionListener(e -> {
+                if (c.isSelected()) off.remove(n);
+                else off.add(n);
+                t.setText(LogTools.withoutEntities(base, off));
+                t.setCaretPosition(0);
+            });
+            col.add(c);
+        }
+        final JDialog d = new JDialog(owner, LogTools.ENTITY_SELECTOR, java.awt.Dialog.ModalityType.MODELESS);
+        d.setName("entity-selector");
+        entityDialog = d;
+        JButton close = new JButton("Close");
+        close.addActionListener(e -> d.dispose());
+        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        south.add(close);
+        JScrollPane sp = new JScrollPane(col);
+        sp.setPreferredSize(new Dimension(320, Math.min(520, col.getPreferredSize().height + 12)));
+        JPanel content = new JPanel(new BorderLayout());
+        content.add(sp, BorderLayout.CENTER);
+        content.add(south, BorderLayout.SOUTH);
+        d.setContentPane(content);
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        d.setVisible(true);
+    }
+
+    /** What Go to found (the tests), or why not; the tests' answer (null: asked). */
+    static String goSaid, goAnswer;
+
+    /** Go to: a number (SogniChat's Output name's prefix before it) or a name; the batch log's text by it opened. */
+    static void askGoTo(Pulsekit app, java.awt.Window close) {
+        String prefix = LogTools.prefixOf(app.pyJav.loadParams("SogniChat.java" + ProgramParams.OUTPUT_KEY));
+        String typed = goAnswer != null ? goAnswer : javax.swing.JOptionPane.showInputDialog(close, "Number or name (e.g. 76: " + prefix + "76)", LogTools.GO_TO, javax.swing.JOptionPane.PLAIN_MESSAGE);
+        if (typed == null) return;
+        String found = LogTools.goFind(shownFiles.keySet(), typed, prefix, true);
+        if (found == null) {
+            goSaid = "No " + (typed.trim().matches("\\d+") ? prefix + typed.trim() : typed.trim()) + " in this batch log";
+            app.setNow(goSaid);
+            return;
+        }
+        goSaid = "Go to " + found;
+        if (close != null) close.dispose();
+        preview(app, found, new File(shownFiles.get(found)));
+    }
+
+    /** Zip's choice and where (the tests: null asks). */
+    static Boolean zipTexts;
+    static java.util.function.Function<String, File> zipTo;
+    static volatile String zipSaid;
+
+    /** Zip / Zip all: the batches' logs and their files (Texts only, or All files) into a zip saved where it is asked. */
+    static void zip(final Pulsekit app, java.awt.Component parent, final List<Logs.Entry> entries, String name) {
+        List<Logs.Entry> batches = new ArrayList<Logs.Entry>();
+        for (Logs.Entry e : entries) if (BatchLog.TYPE.equals(e.type)) batches.add(e);
+        if (batches.isEmpty()) {
+            app.setNow("No batches to zip");
+            return;
+        }
+        boolean texts;
+        if (zipTexts != null) texts = zipTexts.booleanValue();
+        else {
+            Object[] opts = {LogTools.TEXTS_ONLY, LogTools.ALL_FILES, "Cancel"};
+            int a = javax.swing.JOptionPane.showOptionDialog(parent, LogTools.ZIP_ASK, LogTools.ZIP, javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+            if (a != 0 && a != 1) return;
+            texts = a == 0;
+        }
+        final File to = zipTo != null ? zipTo.apply(name) : ask(parent, name);
+        if (to == null) return;
+        final boolean onlyTexts = texts;
+        final List<Logs.Entry> chosen = batches;
+        app.setNow("Zipping " + chosen.size() + " batch" + (chosen.size() == 1 ? "" : "es") + "\u2026");
+        Thread th = new Thread(() -> {
+            String done;
+            try (java.io.OutputStream out = new java.io.FileOutputStream(to)) {
+                done = LogTools.writeZip(chosen, out, onlyTexts, (n, where) -> {
+                    try {
+                        File f = new File(where == null ? "" : where);
+                        return f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
+                    } catch (Exception ex) {
+                        return null;
+                    }
+                }, line -> javax.swing.SwingUtilities.invokeLater(() -> app.setNow(line)));
+                done += " into " + to;
+            } catch (Exception ex) {
+                done = "Could not zip: " + ex.getMessage();
+            }
+            zipSaid = done;
+            final String line = done;
+            javax.swing.SwingUtilities.invokeLater(() -> app.setNow(line));
+        }, "pulsekit-batch-zip");
+        th.start();
+        if (zipTo != null) try {
+            th.join();
+        } catch (InterruptedException ignored) {
+            // the tests wait
+        }
+    }
+
+    /** Randomize's texts and what Create made (the tests); the tests' ticks (null: the window asks). */
+    static List<java.util.Map<String, String>> randomTexts;
+    static String randomMade;
+    static java.util.function.Function<List<Object[]>, List<String>> randomPick;
+
+    /**
+     * Randomize: random texts of the batch (its avatar files, else its answers' avatar parts); a window of their properties with
+     * checkboxes; Create: a character of the ticked ones, each from a random text, saved as Random_Avatar<n>.txt in Downloads.
+     */
+    static void randomize(Pulsekit app, java.awt.Component parent) {
+        boolean[] fromAvatars = {false};
+        List<String> pool = LogTools.randomPool(shownFiles, fromAvatars);
+        if (pool.isEmpty()) {
+            app.setNow("Randomize: no texts in this batch log");
+            return;
+        }
+        List<java.util.Map<String, String>> texts = LogTools.randomTexts(pool, fromAvatars[0], n -> {
+            try {
+                return new String(java.nio.file.Files.readAllBytes(new File(shownFiles.get(n)).toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception ex) {
+                return null;
+            }
+        });
+        randomTexts = texts;
+        if (texts.isEmpty()) {
+            app.setNow("Randomize: none of the batch's texts could be read");
+            return;
+        }
+        List<Object[]> choices = RandomTraits.choices(texts);
+        List<String> chosen = new ArrayList<String>();
+        if (randomPick != null) chosen = randomPick.apply(choices);
+        else {
+            JPanel col = new JPanel();
+            col.setLayout(new javax.swing.BoxLayout(col, javax.swing.BoxLayout.Y_AXIS));
+            col.add(new JLabel("From " + texts.size() + " random text" + (texts.size() == 1 ? "" : "s") + " of this batch: each ticked property from one of them, picked at random."));
+            List<javax.swing.JCheckBox> boxes = new ArrayList<javax.swing.JCheckBox>();
+            for (Object[] c : choices) {
+                javax.swing.JCheckBox b = new javax.swing.JCheckBox(c[0] + "  (" + c[1] + ")", true);
+                b.setName("random:" + c[0]);
+                boxes.add(b);
+                col.add(b);
+            }
+            Object[] opts = {RandomTraits.CREATE, "Close"};
+            int a = javax.swing.JOptionPane.showOptionDialog(parent, new JScrollPane(col), RandomTraits.BUTTON, javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+            if (a != 0) return;
+            for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isSelected()) chosen.add((String) choices.get(i)[0]);
+        }
+        if (chosen.isEmpty()) {
+            app.setNow("Randomize: no property ticked");
+            return;
+        }
+        String made = RandomTraits.create(texts, chosen, new java.util.Random());
+        randomMade = made;
+        File dir = new File(System.getProperty("user.home", "."), "Downloads");
+        dir.mkdirs();
+        File out = new File(dir, AnswerParts.fileName("Random", "Avatar"));
+        saveText(app, out, made);
+        textEditor(app, out.getName(), out, made);
+    }
+
+    /** 🔍's window shown last and what it said (the tests). */
+    static JDialog findDialog;
+    static String findSaid;
+
+    /** 🔍: a text looked for in the entry (case aside): each find marked, Next scrolls to the next one, how many there are said. */
+    static void findIn(final Pulsekit app, java.awt.Window owner, final JTextArea text) {
+        final JDialog d = new JDialog(owner, "Find", java.awt.Dialog.ModalityType.MODELESS);
+        d.setName("logs-find");
+        findDialog = d;
+        final javax.swing.JTextField field = new javax.swing.JTextField(lastFind == null ? "" : lastFind, 24);
+        field.setName("logs-find-field");
+        field.setToolTipText("Text to find (e.g. Testi_76, Avatar, failed)");
+        final int[] at = {-1};
+        JButton next = new JButton(LogTools.FIND_NEXT);
+        next.setName("logs-find-next");
+        Runnable find = () -> {
+            String want = field.getText().trim();
+            lastFind = want;
+            String all = text.getText();
+            javax.swing.text.Highlighter h = text.getHighlighter();
+            h.removeAllHighlights();
+            at[0] = LogTools.next(all, want, at[0]);
+            if (at[0] < 0) {
+                findSaid = want.isEmpty() ? "Type the text to find" : "No \"" + want + "\" in this entry";
+                app.setNow(findSaid);
+                return;
+            }
+            String low = all.toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+            try {
+                for (int i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1))
+                    h.addHighlight(i, i + w.length(), new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(i == at[0] ? new java.awt.Color(0xB8860B) : new java.awt.Color(0x66, 0x5a, 0x2a)));
+                text.setCaretPosition(at[0]);
+                @SuppressWarnings("deprecation") java.awt.Rectangle r = text.modelToView(at[0]);
+                if (r != null) text.scrollRectToVisible(r);
+            } catch (Exception ignored) {
+                // the marks are a help only
+            }
+            findSaid = "\"" + want + "\": " + (LogTools.index(all, want, at[0]) + 1) + " of " + LogTools.count(all, want);
+            app.setNow(findSaid);
+        };
+        next.addActionListener(e -> find.run());
+        field.addActionListener(e -> find.run());
+        JButton close = new JButton("Close");
+        close.addActionListener(e -> {
+            text.getHighlighter().removeAllHighlights();
+            d.dispose();
+        });
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
+        p.add(field);
+        p.add(next);
+        p.add(close);
+        d.setContentPane(p);
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        d.setVisible(true);
+    }
+
+    static String lastFind;
 
     private LogsScreen() {}
 
@@ -218,11 +553,44 @@ final class LogsScreen {
         });
         JButton close = new JButton("Close");
         close.addActionListener(e -> dialog.dispose());
-        JPanel north = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        north.add(new JLabel("Type"));
-        north.add(pick);
-        north.add(refresh);
-        north.add(state);
+        // The batch tools: Zip (the batch picked), Zip all (every batch in the list), Randomize (a character from its texts), 🔍 Find.
+        JButton zip = new JButton(LogTools.ZIP);
+        zip.setName("logs-zip");
+        zip.setToolTipText("The batch picked: its log and files into a zip (Texts only or All files)");
+        zip.addActionListener(e -> {
+            Logs.Entry at = list.getSelectedValue();
+            if (at == null) return;
+            zip(app, dialog, java.util.Collections.singletonList(at), LogTools.zipName(at));
+        });
+        JButton zipAll = new JButton(LogTools.ZIP_ALL);
+        zipAll.setName("logs-zip-all");
+        zipAll.setToolTipText("Every batch in the list: a folder each in one zip");
+        zipAll.addActionListener(e -> {
+            List<Logs.Entry> all = new ArrayList<Logs.Entry>();
+            for (int i = 0; i < model.size(); i++) all.add(model.get(i));
+            zip(app, dialog, all, "Batches.zip");
+        });
+        JButton random = new JButton(RandomTraits.BUTTON);
+        random.setName("logs-randomize");
+        random.setToolTipText("A character from the batch's texts: each property ticked from a random text");
+        random.addActionListener(e -> randomize(app, dialog));
+        JButton find = new JButton("\uD83D\uDD0D Find");
+        find.setName("logs-find-button");
+        find.addActionListener(e -> findIn(app, dialog, text));
+        JPanel north = new JPanel();
+        north.setLayout(new javax.swing.BoxLayout(north, javax.swing.BoxLayout.Y_AXIS));
+        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        row1.add(new JLabel("Type"));
+        row1.add(pick);
+        row1.add(state);
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        row2.add(refresh);
+        row2.add(zip);
+        row2.add(zipAll);
+        row2.add(random);
+        row2.add(find);
+        north.add(row1);
+        north.add(row2);
         JScrollPane left = new JScrollPane(list);
         left.setPreferredSize(new Dimension(420, 480));
         JScrollPane right = new JScrollPane(text);
