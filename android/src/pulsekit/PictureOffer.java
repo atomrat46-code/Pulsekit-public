@@ -88,6 +88,7 @@ final class PictureOffer {
                 base.add(UPSCALE);
                 base.add(CollectionsScreen.ADD_AVATARS_ITEM);
                 if (crop[0] != null) base.add(CollectionsScreen.CROP_ADD_AVATARS);
+                base.add(AutoRender.CLEAN_UP);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
                 menu = new AlertDialog.Builder(app)
                     .setTitle(pic.name)
@@ -97,6 +98,7 @@ final class PictureOffer {
                         else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
                         else if (it.equals(CollectionsScreen.CROP_ADD_AVATARS) && crop[0] != null) crop[0].startForAvatars();
                         else if (it.equals(CollectionsScreen.ADD_AVATARS_ITEM)) CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, addressOf(pic.name), pic.name, pic.bytes.length);
+                        else if (it.equals(AutoRender.CLEAN_UP)) cleanUp(app, pic.name, pic.bytes);
                         else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, pic.name, pic.bytes, null);
                         else if (w == 0) toggleFavourite(app, pic.name, pic.bytes.length);
                         else if (it.equals(FileGroups.ADD)) GroupDialogs.addTo(app, groupKeys(app, pic.name, pic.bytes.length), pic.name, null, ReadyRecent.IMAGE);
@@ -155,6 +157,19 @@ final class PictureOffer {
         if (name.equals(LogsScreen.previewed) && LogsScreen.previewedAt != null) return LogsScreen.previewedAt;
         for (java.util.Map.Entry<String, String> e : ArtJava.SAVED.entrySet()) if (e.getKey().endsWith("/" + name)) return e.getValue() != null ? e.getValue() : e.getKey();
         return name;
+    }
+
+    /** Clean up skin: the picture to SogniPedit with the cleanup prompt, run in the background; Picture ready shows what it made. */
+    static void cleanUp(MainActivity app, String name, byte[] png) {
+        try {
+            java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+            if (!dir.isDirectory()) dir.mkdirs();
+            java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+            java.nio.file.Files.write(in.toPath(), png);
+            if (app.pyJav != null) app.pyJav.pkCleanUp(name, in.getAbsolutePath());
+        } catch (Exception ex) {
+            app.setNow("Could not hand " + name + " to SogniPedit: " + ex.getMessage());
+        }
     }
 
     /** The long press's Upscale: ImageUpscaler with the picture (its Params open). */

@@ -17346,13 +17346,19 @@ public class BehaviorTest {
     String without = AutoRender.paramsFor(ps, saved, "A cat.");
     AutoRender.useLoraOff = true;
     String with = AutoRender.paramsFor(ps, saved, "A cat.");
+    // Clean up skin: SogniPedit on the picture with the cleanup prompt, no LoRAs, named <name>_clean.
+    java.util.List<ProgramParams.Param> pe = ProgramParams.parse("Usage: java SogniPedit [output.png] [--prompt text] [--image picture.png] [--image2 reference.png] [--loras id:strength,...]");
+    BatchQueue cq = AutoRender.startCleanUp("SogniPedit.java", pe, "--prompt \"old\" --image2 /x/ref.png --loras mystic:1", "/x/Testi_5_Avatar_img9.png", "Testi_5_Avatar_img9.png");
+    String cp = cq.params.get(0);
+    out.append("clean: ").append(cp.contains("--image /x/Testi_5_Avatar_img9.png")).append(' ').append(cp.contains("Remove all liquid")).append(' ').append(cp.contains("ref.png")).append(' ').append(cp.contains("--loras none")).append(' ').append(cq.outNames.get(0)).append('\n');
+    BatchQueue.stop();
     java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AutoRender.USE_LORA_OFF, "--prompt", "x"));
     AutoRender.takeUseLoraOff(argv);
     out.append("auto: ").append(without.contains("--lora_off")).append(' ').append(with.contains("--lora_off krea2-mystic-x")).append(' ').append(AutoRender.useLoraOff).append(' ').append(argv).append('\n');
     AutoRender.useLoraOff = false;
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("(none)=; krea2-mystic-x 0.5=krea2-mystic-x; realism-engine-v3 0.5=realism-engine-v3; \n") && t.contains("(none)=; Mystic X 1=Mystic X; Weight -1=Weight; \n")
+    boolean ok = t.contains("clean: true true false true Testi_5_Avatar_img9_clean\n") && t.contains("(none)=; krea2-mystic-x 0.5=krea2-mystic-x; realism-engine-v3 0.5=realism-engine-v3; \n") && t.contains("(none)=; Mystic X 1=Mystic X; Weight -1=Weight; \n")
         && t.contains("row: --lora_off true\n") && t.contains("auto: false true true [--prompt, x]\n");
     if (!ok) throw new AssertionError(t);
   }
