@@ -101,12 +101,11 @@ public final class PyJavParams {
         for (int i = 0; i < checks.length; i++) if (checks[i] != null) checks[i].setChecked(DrumMidiArgs.on(ps.get(i).suggested));
       });
     }
-    box.addView(resets);
-    TextView note = new TextView(activity);
+    // (Reset to defaults, and DrumMidi's suggested values with their note, go last: the tabs come first, under the title.)
+    final TextView note = new TextView(activity);
     note.setText(ProgramParams.note(ps));
     note.setTextSize(12);
     note.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
-    box.addView(note);
     defaults.setOnClickListener(v -> {
       for (EditText f : fields) if (f != null) f.setText("");
       for (android.widget.CheckBox c : checks) if (c != null) c.setChecked(false);
@@ -714,6 +713,10 @@ public final class PyJavParams {
       });
       box.addView(backButton, 0);
     }
+    if (ProgramParams.hasSuggested(ps)) box.addView(note);
+    LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    rlp.topMargin = dp(activity, 10);
+    box.addView(resets, rlp);
     ScrollView scroll = new ScrollView(activity);
     scroll.addView(box);
     shownFor = name;
@@ -804,8 +807,9 @@ public final class PyJavParams {
     self[0] = shown;
     // Wider than a dialog's usual width (the tabs' names fit their row): nearly the screen's width.
     if (shown.getWindow() != null) {
-      int w = activity.getResources().getDisplayMetrics().widthPixels;
-      shown.getWindow().setLayout(w * 96 / 100, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+      // (Only wider: on a narrow screen the usual width is kept, so the buttons stay on one row.)
+      android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+      if (dm.widthPixels / dm.density >= 380) shown.getWindow().setLayout(dm.widthPixels * 96 / 100, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
     }
     android.widget.Button saveSection = shown.getButton(AlertDialog.BUTTON_NEUTRAL);
     if (saveSection != null && SogniSections.shown(name)) {

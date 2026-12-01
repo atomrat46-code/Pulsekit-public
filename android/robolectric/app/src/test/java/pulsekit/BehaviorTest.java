@@ -17440,10 +17440,17 @@ public class BehaviorTest {
       android.widget.Button b = (android.widget.Button) pv.findViewWithTag("params-tab:" + t);
       out.append(t).append('=').append(b != null && b.getLineCount() <= 1).append(' ');
     }
+    // The tabs first under the title; Reset to defaults last; no "Read from the program itself."
+    int[] tabsAt = new int[2], resetAt = new int[2];
+    pv.findViewWithTag("params-tabs").getLocationInWindow(tabsAt);
+    pv.findViewWithTag("params-defaults").getLocationInWindow(resetAt);
+    java.util.ArrayList<View> found = new java.util.ArrayList<View>();
+    pv.findViewsWithText(found, "Read from the program itself", View.FIND_VIEWS_WITH_TEXT);
+    out.append("| reset below tabs ").append(resetAt[1] > tabsAt[1]).append(", note ").append(found.size());
     params.dismiss();
     String r = out.toString().trim();
     System.out.println(r);
-    if (r.contains("=false") || !r.contains("bg=true")) throw new AssertionError(r);
+    if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
   /** Image and Text preview's mates on a SogniChat line: a background picture's Text is its background text (not the answer), a background text's Picture its own picture, the answer's Picture its own. */
