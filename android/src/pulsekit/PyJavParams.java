@@ -215,7 +215,7 @@ public final class PyJavParams {
           pendingIndex = index;
           pendingLabel = path;
           pendingOpensMedia = false;
-          if (activity instanceof MainActivity) MediaBrowser.pick((MainActivity) activity);
+          if (activity instanceof MainActivity) browseFolder((MainActivity) activity);
         });
         android.widget.Button clear = new android.widget.Button(activity);
         clear.setText("Clear");
@@ -252,7 +252,7 @@ public final class PyJavParams {
           pendingIndex = index;
           pendingLabel = chosen;
           pendingOpensMedia = !p.flag;
-          if (activity instanceof MainActivity) MediaBrowser.pick((MainActivity) activity);
+          if (activity instanceof MainActivity) browseFolder((MainActivity) activity);
         });
         row.addView(browse);
         // Download: Android lets no app pick it with Browse; the Media browser reads it through Android's own list.
@@ -2523,6 +2523,29 @@ public final class PyJavParams {
   /** The folder picked for the waiting Directory row: kept readable, shown, and opened in the Media browser. */
   /** The Word list popup shown last (the tests). */
   static android.app.AlertDialog moreShown;
+
+  /**
+   * A Params row's Browse: Pulsekit's Media browser on its tabs (Recent MB folder, Download, favourites), Use this folder
+   * puts the folder open in it in the row; Other… the system's picker (a folder no tab leads to).
+   */
+  static void browseFolder(final MainActivity app) {
+    MediaBrowser.chooseFolder(app, dir -> dirChosen(app, dir), () -> MediaBrowser.pick(app));
+  }
+
+  /** The folder Use this folder gave (a picked folder's address, or a path): in the row asking for it. */
+  static void dirChosen(MainActivity app, String dir) {
+    if (dir == null || dir.isEmpty()) return;
+    if (pendingValues != null && pendingIndex >= 0 && pendingIndex < pendingValues.length) {
+      pendingValues[pendingIndex] = dir;
+      if (pendingLabel instanceof android.widget.EditText) pendingLabel.setText(dir);
+      else if (pendingLabel != null) pendingLabel.setText(MediaDir.label(dir));
+    }
+    pendingValues = null;
+    pendingIndex = -1;
+    pendingLabel = null;
+    pendingOpensMedia = true;
+    app.setNow("Folder " + MediaDir.label(dir));
+  }
 
   public static void dirPicked(MainActivity app, android.net.Uri tree) {
     if (tree == null) return;

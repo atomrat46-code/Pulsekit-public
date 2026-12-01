@@ -31,7 +31,7 @@ final class MidiFolder {
 
     /** Copies of the folder's files ending in one of `ends` under dest (subfolders kept); how many. */
     static int copy(Context ctx, Uri tree, File dest, boolean recursive, String[] ends) {
-        String doc = DocumentsContract.getTreeDocumentId(tree);
+        String doc = startDoc(tree);
         return copy(ctx, tree, doc, dest, recursive, 0, ends);
     }
 
@@ -97,7 +97,7 @@ final class MidiFolder {
         // Include subfolders: their files too, copied side by side as "sub - name" (SogniChat reads one folder).
         boolean deepChat = argv.contains("--subfolders");
         List<String[]> found = new ArrayList<String[]>();
-        if (!listKids(ctx, ChatFolder::kind, tree, DocumentsContract.getTreeDocumentId(tree), "", deepChat, found, 0)) note.append("Could not read ").append(MediaDir.label(v));
+        if (!listKids(ctx, ChatFolder::kind, tree, startDoc(tree), "", deepChat, found, 0)) note.append("Could not read ").append(MediaDir.label(v));
         for (String[] k : found) kids.add(new String[] {k[0], k[1].replace("/", " - ")});
         // Copies ("Image1 (1).png" beside "Image1.png", "Image1(1)(1).png"...): not copied, not asked about.
         java.util.List<String> kidNames = new java.util.ArrayList<String>();
@@ -168,7 +168,7 @@ final class MidiFolder {
         dest.mkdirs();
         int n = 0;
         List<String[]> kids = new ArrayList<String[]>();
-        if (!listKids(ctx, program, tree, DocumentsContract.getTreeDocumentId(tree), "", deep, kids, 0)) return 0;
+        if (!listKids(ctx, program, tree, startDoc(tree), "", deep, kids, 0)) return 0;
         for (String[] k : kids) {
             try {
                 InputStream in = ctx.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, k[0]));
@@ -215,6 +215,19 @@ final class MidiFolder {
         }
         for (String[] d : dirs) listKids(ctx, takes, tree, d[0], under + safe(d[1]) + "/", true, kids, depth + 1);
         return true;
+    }
+
+    /** Where a folder's address starts: a folder in a picked one (its document's address: Use this folder) or the picked one itself. */
+    static String startDoc(Uri u) {
+        String p = u.getPath();
+        if (p != null && p.contains("/document/")) {
+            try {
+                return DocumentsContract.getDocumentId(u);
+            } catch (Exception ignored) {
+                // the picked folder's own
+            }
+        }
+        return DocumentsContract.getTreeDocumentId(u);
     }
 
     private static String safe(String name) {

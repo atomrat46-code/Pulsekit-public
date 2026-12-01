@@ -17284,6 +17284,31 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** A Params row's Browse: the Media browser, Use this folder gives the folder open in it; a folder in a picked one is read from there. */
+  @Test
+  public void s296_browse_folder_media_browser() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "cartoon");
+    dir.mkdirs();
+    MediaDir.remember(dir.getAbsolutePath(), new java.util.ArrayList<String>());
+    MediaDir.usedTab("recent");
+    MediaBrowser.save(app);
+    final String[] got = {null};
+    MediaBrowser.chooseFolder(app, v -> got[0] = v, null);
+    idle();
+    android.view.View use = MediaBrowser.last.dialog.getWindow().getDecorView().findViewWithTag("media-use-folder");
+    out.append("button: ").append(use != null).append(' ').append(MediaBrowser.last.remembers).append('\n');
+    use.performClick();
+    idle();
+    out.append("chosen: ").append(dir.getAbsolutePath().equals(got[0])).append(' ').append(MediaBrowser.folderChoose == null).append('\n');
+    android.net.Uri sub = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"), "primary:.bck/kv/ai/cartoon");
+    out.append("start: ").append(MidiFolder.startDoc(sub)).append(" | ").append(MidiFolder.startDoc(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"))).append(" | ").append(MediaDir.label(sub.toString())).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("button: true false\nchosen: true true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {
