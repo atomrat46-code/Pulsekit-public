@@ -113,11 +113,26 @@ public final class AutoRender {
   public static final String CLEAN_UP = "Clean up skin (SogniPedit)";
   public static final String CLEAN_UP_PROMPT = "Remove all liquid, fluid, drips, splashes, paint, ink and stains from the skin, face, hair and neck; the skin clean, dry and matte. Keep the person, the face, the expression, the hair, the clothing, the jewellery, the pose, the lighting and the background exactly the same.";
 
+  /** Remove people: SogniPedit's prompt for a background picture with someone in it. */
+  public static final String REMOVE_PEOPLE = "Remove people (SogniPedit)";
+  public static final String REMOVE_PEOPLE_PROMPT = "Remove every person, figure, face, body part and animal from the picture, filling their place with the scenery that would be behind them. Keep the place, the objects, the colours, the lighting and the composition exactly the same.";
+
+  public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name) {
+    return startCleanUp(program, ps, saved, picture, name, false);
+  }
+
+  /** Remove people (`people`): as Clean up skin, with its own prompt; the picture made named "<name>_empty". */
+  public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, boolean people) {
+    BatchQueue q = cleanUpRun(program, ps, saved, picture, name, people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT, people ? "_empty" : "_clean");
+    if (q != null) q.notes.add((people ? REMOVE_PEOPLE : CLEAN_UP) + ": " + name + " with the prompt \"" + (people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT) + "\"; its Params put back after");
+    return q;
+  }
+
   /**
    * Clean up skin: SogniPedit run once on `picture` (its path) with the cleanup prompt, its other Params as they are (its input
    * folder rows, second picture and LoRAs left out); the picture made named "<name>_clean". Null when SogniPedit has no --image row.
    */
-  public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name) {
+  static BatchQueue cleanUpRun(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt, String suffix) {
     String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
     boolean image = false;
     for (int i = 0; i < ps.size() && i < values.length; i++) {
@@ -126,7 +141,7 @@ public final class AutoRender {
       else if (p.flag && p.token.equals("--image")) {
         values[i] = picture;
         image = true;
-      } else if (p.flag && p.token.equals("--prompt")) values[i] = CLEAN_UP_PROMPT;
+      } else if (p.flag && p.token.equals("--prompt")) values[i] = prompt;
       else if (p.flag && p.token.equals("--loras")) values[i] = "none";
     }
     if (!image) return null;
@@ -135,8 +150,7 @@ public final class AutoRender {
     labels.add(name);
     BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
     if (q == null) return null;
-    q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_clean");
-    q.notes.add(CLEAN_UP + ": " + name + " with the prompt \"" + CLEAN_UP_PROMPT + "\"; its Params put back after");
+    q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + suffix);
     return q;
   }
 

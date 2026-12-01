@@ -9368,7 +9368,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + AutoRender.CLEAN_UP) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + AutoRender.CLEAN_UP + " | " + AutoRender.REMOVE_PEOPLE) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -17352,6 +17352,10 @@ public class BehaviorTest {
     String cp = cq.params.get(0);
     out.append("clean: ").append(cp.contains("--image /x/Testi_5_Avatar_img9.png")).append(' ').append(cp.contains("Remove all liquid")).append(' ').append(cp.contains("ref.png")).append(' ').append(cp.contains("--loras none")).append(' ').append(cq.outNames.get(0)).append('\n');
     BatchQueue.stop();
+    // Remove people: the same with its own prompt, named <name>_empty.
+    BatchQueue rq = AutoRender.startCleanUp("SogniPedit.java", pe, "--prompt \"old\"", "/x/Testi_5_Background_img2.png", "Testi_5_Background_img2.png", true);
+    out.append("empty: ").append(rq.params.get(0).contains("Remove every person")).append(' ').append(rq.outNames.get(0)).append('\n');
+    BatchQueue.stop();
     java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AutoRender.USE_LORA_OFF, "--prompt", "x"));
     AutoRender.takeUseLoraOff(argv);
     out.append("auto: ").append(without.contains("--lora_off")).append(' ').append(with.contains("--lora_off krea2-mystic-x")).append(' ').append(AutoRender.useLoraOff).append(' ').append(argv).append('\n');
@@ -17359,11 +17363,11 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("clean: true true false true Testi_5_Avatar_img9_clean\n") && t.contains("(none)=; krea2-mystic-x 0.5=krea2-mystic-x; realism-engine-v3 0.5=realism-engine-v3; \n") && t.contains("(none)=; Mystic X 1=Mystic X; Weight -1=Weight; \n")
-        && t.contains("row: --lora_off true\n") && t.contains("auto: false true true [--prompt, x]\n");
+        && t.contains("row: --lora_off true\n") && t.contains("empty: true Testi_5_Background_img2_empty\n") && t.contains("auto: false true true [--prompt, x]\n");
     if (!ok) throw new AssertionError(t);
   }
 
-  /** Background render ending: ticked, background renders end with "no people, no animals" (or the field's words); unticked, nothing; avatars unchanged. */
+  /** Background render ending: ticked, background renders end with "empty, deserted, unoccupied place" (or the field's words); unticked, nothing; avatars unchanged. */
   @Test
   public void s299_background_ending() throws Exception {
     StringBuilder out = new StringBuilder();
@@ -17389,7 +17393,7 @@ public class BehaviorTest {
     System.out.println(t + parts);
     if (!parts.equals("**Background:**\n*   Scattered around are several light blue hearts.\n##\n**The Woman**\n*   **Appearance:** She has blue eyes.")) throw new AssertionError(parts);
     String[] lines = t.split("\n");
-    boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. No people, no animals.") && lines[2].contains("A sunny garden. Empty street.")
+    boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. Empty, deserted, unoccupied place.") && lines[2].contains("A sunny garden. Empty street.")
         && !lines[3].contains("Empty street") && t.contains("[--prompt, x] |") && !t.contains("| true\n") && !t.contains("--background_ending");
     if (!ok) throw new AssertionError(t);
   }
