@@ -17318,11 +17318,37 @@ public class BehaviorTest {
     use.performClick();
     idle();
     out.append("chosen: ").append(dir.getAbsolutePath().equals(got[0])).append(' ').append(MediaBrowser.folderChoose == null).append('\n');
+    // Use this folder at the bottom left (the window's own button); Close asks; Browse opens where choosing was last.
+    new File(dir, "deep").mkdirs();
+    MediaBrowser.chooseFolder(app, v -> got[0] = v, null);
+    idle();
+    MediaBrowser cb = MediaBrowser.last;
+    for (int i = 0; i < 100 && (cb.loading || cb.dialog.getWindow().getDecorView().findViewWithTag("media-folder:deep") == null); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("bottom left: ").append(cb.dialog.getButton(AlertDialog.BUTTON_NEUTRAL) != null && MediaBrowser.USE_FOLDER.contentEquals(cb.dialog.getButton(AlertDialog.BUTTON_NEUTRAL).getText())).append('\n');
+    cb.dialog.getWindow().getDecorView().findViewWithTag("media-folder:deep").performClick();
+    idle();
+    cb.dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("close asks: ").append(MediaBrowser.closeAsk != null && MediaBrowser.closeAsk.isShowing()).append(' ').append(cb.dialog.isShowing()).append('\n');
+    MediaBrowser.closeAsk.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    got[0] = null;
+    MediaBrowser.chooseFolder(app, v -> got[0] = v, null);
+    idle();
+    MediaBrowser cb2 = MediaBrowser.last;
+    cb2.dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    MediaBrowser.closeAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("remembered: ").append(new File(dir, "deep").getAbsolutePath().equals(got[0])).append(" | recent kept: ").append(MediaDir.lastRoot.equals(dir.getAbsolutePath()) && MediaDir.lastPath.isEmpty()).append('\n');
     android.net.Uri sub = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"), "primary:.bck/kv/ai/cartoon");
     out.append("start: ").append(MidiFolder.startDoc(sub)).append(" | ").append(MidiFolder.startDoc(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"))).append(" | ").append(MediaDir.label(sub.toString())).append('\n');
     String t = out.toString();
     System.out.println(t);
-    if (!t.equals("button: true false\nchosen: true true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
+    if (!t.equals("button: true false\nchosen: true true\nbottom left: true\nclose asks: true true\nremembered: true | recent kept: true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
   }
 
   /** SogniPadd's Leave one LoRA out: its choices from the LoRAs row (its default set when empty); SogniChat's Auto render uses it only when asked. */

@@ -14068,7 +14068,23 @@ public final class DesktopBehavior {
     if (use != null) edt(() -> ((javax.swing.JButton) use).doClick());
     idle();
     out.append("chosen: ").append(got[0] != null && got[0].getAbsolutePath().equals(dir.getAbsolutePath())).append(" | recent: ").append(MediaDir.lastRoot.equals(dir.getAbsolutePath())).append('\n');
-    if (!out.toString().contains("use button: true\n") || !out.toString().contains("chosen: true | recent: true\n")) throw new AssertionError(out.toString());
+    // Browse again: where choosing was last (a folder in it, say); Close asks, Use this folder takes it.
+    final File deep = new File(dir, "deep");
+    deep.mkdirs();
+    Files.write(MediaBrowser.chooseFile().toPath(), (dir.getAbsolutePath() + "\n" + deep.getAbsolutePath()).getBytes("UTF-8"));
+    got[0] = null;
+    browser[0] = null;
+    inspectNext = w -> browser[0] = w;
+    SwingUtilities.invokeLater(() -> app.mediaBrowser.chooseFolder(f -> got[0] = f, null));
+    for (int i = 0; i < 100 && browser[0] == null; i++) Thread.sleep(100);
+    Thread.sleep(500);
+    MediaBrowser.closeAnswer = 0;
+    java.awt.Component close = browser[0] == null ? null : component(browser[0], "media-close");
+    if (close != null) edt(() -> ((javax.swing.JButton) close).doClick());
+    idle();
+    MediaBrowser.closeAnswer = null;
+    out.append("remembered: ").append(got[0] != null && got[0].getAbsolutePath().equals(deep.getAbsolutePath())).append('\n');
+    if (!out.toString().contains("use button: true\n") || !out.toString().contains("chosen: true | recent: true\n") || !out.toString().contains("remembered: true\n")) throw new AssertionError(out.toString());
   }
 
   /** The batch log's desktop tools: Text preview (◀ ▶, Go to, Entity selector), Zip, Randomize and 🔍 Find. */

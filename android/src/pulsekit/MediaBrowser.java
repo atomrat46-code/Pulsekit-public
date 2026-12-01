@@ -275,6 +275,10 @@ final class MediaBrowser {
     /** Choose folder (a Params row's Browse): what Use this folder hands the folder open to; null when choosing files. */
     static java.util.function.Consumer<String> folderChoose;
     static final String USE_FOLDER = "Use this folder";
+    /** Choose folder's own memory: where it was last ("root\tfolder\tfolder...", or Download), opened by Browse next time. */
+    static final String CHOOSE_AT = "choose_folder_at", CHOSEN_TAB = "chosen";
+    /** Close while choosing a folder: asked whether to use the folder open (its dialog, for the tests). */
+    static AlertDialog closeAsk;
 
     /** Choose folder: the Media browser on its tabs (the Recent MB folder left as it is); Use this folder hands the folder open to `got`. */
     static MediaBrowser chooseFolder(final MainActivity app, java.util.function.Consumer<String> got, Runnable other) {
@@ -282,10 +286,22 @@ final class MediaBrowser {
         load(app);
         quiet = true;
         folderChoose = got;
-        return chooseTab(app, MediaDir.openTab(MediaDir.lastRoot.length() > 0), (name, file) -> app.setNow("Choosing a folder: open it and tap " + USE_FOLDER), () -> {
+        // Where choosing a folder was last (its own memory: the Recent MB folder is left as it is), else the usual tab.
+        String at = app.getSharedPreferences(PREFS, 0).getString(CHOOSE_AT, "");
+        String tab = at.isEmpty() ? MediaDir.openTab(MediaDir.lastRoot.length() > 0) : at.equals(DOWNLOADS) ? "download" : CHOSEN_TAB;
+        return chooseTab(app, tab, (name, file) -> app.setNow("Choosing a folder: open it and tap " + USE_FOLDER), () -> {
             folderChoose = null;
             if (other != null) other.run();
         });
+    }
+
+    /** Use this folder: the folder open handed to the row that asked, the browser closed. */
+    void useFolder() {
+        java.util.function.Consumer<String> got = folderChoose;
+        folderChoose = null;
+        String value = this.folderValue();
+        if (this.dialog != null) this.dialog.dismiss();
+        if (got != null) got.accept(value);
     }
 
     /** The folder this browser has open, as a Params row takes it: a path, Download, the picked folder, or a folder in it (its document's address). */
@@ -313,6 +329,15 @@ final class MediaBrowser {
     static MediaBrowser chooseTab(MainActivity app, String tab, RefBrowser.Picked picked, Runnable other) {
         MediaBrowser b = null;
         if (tab.equals("recent")) b = make(app, MediaDir.lastRoot, true);
+        else if (tab.equals(CHOSEN_TAB)) {
+            // Choose folder's last place: its root, then its folders as far as they are still there.
+            String[] part = app.getSharedPreferences(PREFS, 0).getString(CHOOSE_AT, "").split("\t");
+            b = part[0].isEmpty() ? null : make(app, part[0], false);
+            for (int k = 1; b != null && k < part.length; k++) {
+                if (!b.there(part[k])) break;
+                b.path.add(part[k]);
+            }
+        }
         else if (tab.startsWith("fav:")) {
             int i = Integer.parseInt(tab.substring(4));
             if (i < MediaDir.favourites.size()) {
@@ -863,19 +888,7 @@ final class MediaBrowser {
     void tabs() {
         LinearLayout row = this.app.row();
         // Choose folder: the folder open now goes to the row that asked.
-        if (folderChoose != null) {
-            TextView use = this.app.pill(USE_FOLDER, true, v -> {
-                java.util.function.Consumer<String> got = folderChoose;
-                folderChoose = null;
-                String value = this.folderValue();
-                if (this.dialog != null) this.dialog.dismiss();
-                if (got != null) got.accept(value);
-            });
-            use.setTag("media-use-folder");
-            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
-            ulp.rightMargin = this.app.dp(10);
-            row.addView(use, ulp);
-        }
+        // (Choose folder's Use this folder is the window's own button, at the bottom left before Close.)
         java.util.List<String[]> all = new ArrayList<String[]>();
         if (MediaDir.lastRoot.length() > 0) all.add(new String[] {"recent", "Recent MB folder"});
         all.add(new String[] {"download", "Download"});
@@ -1816,11 +1829,33 @@ final class MediaBrowser {
         scroll.addView(this.body);
         this.scroll = scroll;
         col.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
-        this.dialog = new AlertDialog.Builder(this.app)
+        AlertDialog.Builder db = new AlertDialog.Builder(this.app)
             .setTitle("Media browser")
             .setView(col)
-            .setPositiveButton("Close", null)
-            .create();
+            .setPositiveButton("Close", null);
+        // Choose folder: Use this folder at the bottom left, before Close (Close asks whether to use it).
+        final boolean choosing = folderChoose != null && this.chooser != null;
+        if (choosing) db.setNeutralButton(USE_FOLDER, null);
+        this.dialog = db.create();
+        if (choosing) this.dialog.setOnShowListener(di -> {
+            android.widget.Button use = this.dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            use.setTag("media-use-folder");
+            use.setOnClickListener(v -> this.useFolder());
+            this.dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                if (folderChoose == null) {
+                    this.dialog.dismiss();
+                    return;
+                }
+                closeAsk = new AlertDialog.Builder(this.app).setTitle("Use this folder?")
+                    .setMessage("Closing does not choose a folder. Use " + this.label() + "?")
+                    .setPositiveButton(USE_FOLDER, (d2, w2) -> this.useFolder())
+                    .setNeutralButton("Close without", (d2, w2) -> {
+                        folderChoose = null;
+                        this.dialog.dismiss();
+                    })
+                    .setNegativeButton("Cancel", null).show();
+            });
+        });
         this.dialog.setOnDismissListener(d -> {
             this.rememberScroll();
             this.token++;
@@ -1838,6 +1873,12 @@ final class MediaBrowser {
         if (this.root != null && this.remembers) {
             MediaDir.remember(this.root, this.path.subList(1, this.path.size()));
             save(this.app);
+        }
+        // Choosing a folder: where it is now, for Browse next time.
+        if (folderChoose != null && this.chooser != null) {
+            StringBuilder sb = new StringBuilder(this.base == null ? DOWNLOADS : this.base);
+            if (this.base != null) for (String p : this.path.subList(1, this.path.size())) sb.append('\t').append(p);
+            this.app.getSharedPreferences(PREFS, 0).edit().putString(CHOOSE_AT, sb.toString()).apply();
         }
         // Read off the main thread: a folder of thousands of files took long enough for the phone to
         // stop the app ("not responding"). The page it was last on comes back.
