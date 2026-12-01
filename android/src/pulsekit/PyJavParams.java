@@ -802,6 +802,11 @@ public final class PyJavParams {
         })
         .show();
     self[0] = shown;
+    // Wider than a dialog's usual width (the tabs' names fit their row): nearly the screen's width.
+    if (shown.getWindow() != null) {
+      int w = activity.getResources().getDisplayMetrics().widthPixels;
+      shown.getWindow().setLayout(w * 96 / 100, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
     android.widget.Button saveSection = shown.getButton(AlertDialog.BUTTON_NEUTRAL);
     if (saveSection != null && SogniSections.shown(name)) {
       saveSection.setOnClickListener(v -> saveSection(activity, SogniSections.app(name), ps, fields));
@@ -2328,13 +2333,19 @@ public final class PyJavParams {
       paramsTab = t;
       PluginFiles.keep(tabKept, t);
       for (java.util.Map.Entry<android.view.View, String> e : on.entrySet()) e.getKey().setVisibility(t.equals(e.getValue()) && rowShown.test(e.getKey()) ? android.view.View.VISIBLE : android.view.View.GONE);
-      for (android.widget.Button b : buttons) b.setAlpha(("params-tab:" + t).equals(b.getTag()) ? 1f : 0.55f);
+      for (android.widget.Button b : buttons) {
+        boolean open = ("params-tab:" + t).equals(b.getTag());
+        float d = activity.getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable frame = new android.graphics.drawable.GradientDrawable();
+        frame.setCornerRadius(6 * d);
+        frame.setStroke(Math.max(1, Math.round(1.5f * d)), open ? 0xFFEDEDE8 : 0x99EDEDE8);
+        frame.setColor(open ? 0x40EDEDE8 : 0x00000000);
+        b.setBackground(frame);
+        b.setAlpha(open ? 1f : 0.75f);
+      }
     };
-    // Each tab as wide as its name (a short one, bg, takes little room), one line each, little padding: they fit one row.
-    float dp = activity.getResources().getDisplayMetrics().density;
-    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-    slp.leftMargin = -Math.round(10 * dp);
-    strip.setLayoutParams(slp);
+    // Each tab as wide as its name (a short one, bg, takes little room), one line each, in a rectangle of its own (the open one filled).
+    final float dp = activity.getResources().getDisplayMetrics().density;
     for (final String t : names) {
       android.widget.Button b = new android.widget.Button(activity);
       b.setText(t);
@@ -2344,9 +2355,13 @@ public final class PyJavParams {
       b.setAllCaps(false);
       b.setMinWidth(0);
       b.setMinimumWidth(0);
-      b.setPadding(Math.round(4 * dp), b.getPaddingTop(), Math.round(4 * dp), b.getPaddingBottom());
+      b.setPadding(Math.round(4 * dp), Math.round(4 * dp), Math.round(4 * dp), Math.round(4 * dp));
+      b.setMinHeight(0);
+      b.setMinimumHeight(0);
       buttons.add(b);
-      strip.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, Math.max(2, t.length())));
+      LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, Math.max(3, t.length()));
+      blp.rightMargin = Math.round(3 * dp);
+      strip.addView(b, blp);
     }
     box.addView(strip, rowStarts.length > 0 ? rowStarts[0] : box.getChildCount());
     show.accept(paramsTab != null && names.contains(paramsTab) ? paramsTab : names.get(0));
