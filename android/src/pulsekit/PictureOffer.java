@@ -306,6 +306,16 @@ final class PictureOffer {
 
     /** The dialog shown last (closed when a picture goes on to Process as a reference), and a picture's long press menu. */
     static AlertDialog last;
+
+    /** The run or batch over: an open Picture ready's or Video ready's Stop run hidden (nothing is left to stop). */
+    static void runOver(MainActivity app) {
+        if (app.pyJav != null && app.pyJav.pkMultiRunning()) return;
+        for (AlertDialog d : new AlertDialog[] {last, VideoOffer.lastReady}) {
+            if (d == null || !d.isShowing()) continue;
+            android.widget.Button b = d.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (b != null && BatchQueue.STOP_RUN.contentEquals(b.getText())) b.setVisibility(android.view.View.GONE);
+        }
+    }
     static AlertDialog menu;
 
     private static PromptVault vault(MainActivity app) {

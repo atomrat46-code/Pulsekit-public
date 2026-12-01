@@ -38,7 +38,7 @@ public final class AnswerParts {
   /** Leave out plain indoor backgrounds (the Avatars tab): a room with nothing in it of note makes no background; Interesting words keep one. */
   public static final String NO_INDOOR = "--background_no_indoor", INTERESTING = "--interesting_words";
   public static final String INTERESTING_DEFAULT = "library, castle, palace, ballroom, cathedral, church, temple, cafe, café, restaurant, cocktail bar, bar counter, pub, nightclub, tavern, neon, stained glass, fireplace, greenhouse, conservatory, aquarium, museum, gallery, theater stage, swimming pool, indoor pool, spa, sauna, mansion, gothic, baroque, art deco, candlelit, lanterns, fairy lights, christmas tree, laboratory, dungeon, spaceship, train carriage, log cabin";
-  public static final String NO_INDOOR_LABEL = "Leave out plain indoor backgrounds: a room (walls, curtains, a window, a floor, a chandelier) with nothing outdoors in it makes no background, unless it has one of the Interesting words";
+  public static final String NO_INDOOR_LABEL = "Leave out plain indoor backgrounds: a room (walls, curtains, a window, a floor, a chandelier) with nothing outdoors in it, or a bland place (nondescript, minimalist, generic), makes no background, unless it has one of the Interesting words";
   public static final String INTERESTING_LABEL = "Interesting words: an indoor background with one of these is kept (with Leave out plain indoor backgrounds), separated by commas";
   public static final String INTERESTING_HINT = "empty: " + INTERESTING_DEFAULT;
   public static volatile boolean noIndoor;
@@ -658,7 +658,8 @@ public final class AnswerParts {
       } else if (subject && fieldKind == headingKind) {
         Matcher s = SENTENCE.matcher(line.trim());
         while (s.find()) {
-          String sentence = s.group().trim();
+          String sentence = PHOTO_LEAD.matcher(s.group().trim()).replaceFirst("");
+          if (!sentence.isEmpty()) sentence = Character.toUpperCase(sentence.charAt(0)) + sentence.substring(1);
           String section = sentenceSection(sentence);
           if (section == null || sentence.isEmpty()) continue;
           // Someone else in the picture (an attendant behind her): not sorted into her sections.
@@ -703,11 +704,15 @@ public final class AnswerParts {
   static final Pattern INDOOR = Pattern.compile("(?i)\\b(?:room|rooms|walls?|ceilings?|curtains?|drapes|windows?|floors?|flooring|carpet(?:ed)?|rugs?|doors?|doorways?|chandeliers?|radiators?|hallways?|corridors?|bedrooms?|interior|indoors?|wallpaper|moldings?|mouldings?|skirting|baseboards?|parquet|floorboards|mirrors?|sofas?|couch|beds?|headboard|wardrobes?|dresser|lamps?|sconces?|outlets?|air\\s+conditioner|apartment|staircase|closets?|cupboards?|cabinets?|cabinetry|shelves|shelving|plaster|panel(?:l)?ing|paneled|panelled)\\b");
   static final Pattern OUTDOOR = Pattern.compile("(?i)\\b(?:sky|skies|clouds?|trees?|forest|woods|street|road|park|garden|beach|sea|ocean|lake|river|mountains?|hills?|field|meadow|outdoors?|outside|city|skyline|desert|snow|waterfall)\\b");
 
+  static final Pattern BLAND = Pattern.compile("(?i)\\b(?:nondescript|featureless|generic|unremarkable|minimalist|minimalistic|bland)\\b");
+
   /** Whether a background is a plain room: its words a room's, none of the outdoors' and none of `words` (Interesting words, comma-separated). */
   static boolean plainIndoor(String bg, String words) {
-    if (bg.isEmpty() || !INDOOR.matcher(bg).find()) return false;
+    // A bland place, indoors or out ("nondescript, grey and industrial buildings"), is a plain one too.
+    boolean bland = BLAND.matcher(bg).find();
+    if (bg.isEmpty() || !bland && !INDOOR.matcher(bg).find()) return false;
     // (A window's view counts as a room's: "a window looking out onto trees" is outdoors.)
-    if (OUTDOOR.matcher(bg.replaceAll("(?i)christmas\\s+trees?", "")).find()) return false;
+    if (!bland && OUTDOOR.matcher(bg.replaceAll("(?i)christmas\\s+trees?", "")).find()) return false;
     String low = bg.toLowerCase(Locale.ROOT);
     for (String w : (words == null ? "" : words).split(",")) {
       String t = w.trim().toLowerCase(Locale.ROOT);
@@ -804,6 +809,9 @@ public final class AnswerParts {
       + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
       + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
 
+  /** "The image features a young woman...": the photo's lead, cut so the sentence about her stays. */
+  static final Pattern PHOTO_LEAD = Pattern.compile("(?i)^(?:the|this)\\s+(?:image|picture|photo(?:graph)?|portrait|shot)\\s+(?:features|shows|depicts|portrays|presents|captures|displays|is\\s+of)\\s+");
+
   /** A sentence about an object (the thing in her mouth or hands, "The object—which appears to be a thick stick"): not her look; the action text's with Create actions. */
   static final Pattern OBJECT_SENTENCE = Pattern.compile("(?i)^\\W*(?:the|this|that|an?)\\s+(?:[\\w-]+\\s+)?object\\b|\\bobject\\b[^.]*\\b(?:mouth|lips|inside|between)\\b|\\b(?:mouth|lips)\\b[^.]*\\bobject\\b");
 
@@ -832,7 +840,7 @@ public final class AnswerParts {
   }
 
   /** Someone in a background sentence (the person the picture is of, or anyone). */
-  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's"
+  static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|characters?|viewer|viewer's"
       + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies|blonde?|brunette|redhead|auburn|ginger)\\b");
   /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
   static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
@@ -841,7 +849,7 @@ public final class AnswerParts {
   static final String BLUR_REPLACE = "";
 
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
-  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model)(?:['\u2019]s\\s+(?:head|shoulders?|back|body|neck|hair|face|feet|legs?))?)\\b");
+  static final Pattern FROM_HER = Pattern.compile("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her\\s+(?:left\\s+|right\\s+)?(?:arms?|hands?|elbows?|legs?|hips?|knees?|feet|foot|shoulders?)|her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model)(?:['\u2019]s\\s+(?:head|shoulders?|back|body|neck|hair|face|feet|legs?))?)\\b");
   static final Pattern NEXT_TO_HER = Pattern.compile("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
   /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
   static final Pattern HER_CLAUSE = Pattern.compile("(?i)(?:,\\s*|\\s+(?=(?:that|which)\\s))(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
@@ -875,7 +883,7 @@ public final class AnswerParts {
         StringBuffer sb = new StringBuffer();
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
-        sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
+        sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").replaceAll(",+\\s*(?=[.;!?]|$)", "").trim();
         // "The background is completely out of focus, consisting of a park": the photo's words cut, the place kept.
         sentence = BLUR_WORDS.matcher(sentence.replaceAll("(?i),\\s*(?:very\\s+|slightly\\s+)?(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))(?=\\s+[a-z])", "")).replaceAll(BLUR_REPLACE).replaceAll("\\b(?:is|are)\\s*,\\s*consisting\\s+of\\b", "consists of")
             .replaceAll("\\b(?:is|are)\\s*,\\s*", "").replaceAll("\\b(?:is|are)\\s+and\\s+", "").replaceAll("\\s*\\(\\s*\\)", "").replaceAll("\\s+,", ",").replaceAll(" {2,}", " ").trim();

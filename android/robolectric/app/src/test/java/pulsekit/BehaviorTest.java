@@ -17438,6 +17438,12 @@ public class BehaviorTest {
     out.append("folders: ").append(rows).append("| ").append(AnswerParts.outFor(true)).append(' ').append(AnswerParts.outFor(false)).append(' ').append(argv).append('\n');
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     out.append("cleared: '").append(AnswerParts.outFor(true)).append("'\n");
+    // Picture ready's Stop run, the run over: hidden (nothing is left to stop).
+    AlertDialog ready = new AlertDialog.Builder(app).setTitle("Picture ready").setNegativeButton(BatchQueue.STOP_RUN, null).setPositiveButton("Close", null).show();
+    PictureOffer.last = ready;
+    PictureOffer.runOver(app);
+    out.append("stop run: ").append(ready.getButton(AlertDialog.BUTTON_NEGATIVE).getVisibility() == android.view.View.GONE).append('\n');
+    ready.dismiss();
     // vst_render's log: a summary, not every line.
     StringBuilder log = new StringBuilder("vst_render: 3 MIDI files in /m\n");
     for (int i = 0; i < 500; i++) log.append("Wrote /o/song").append(i).append(".wav: 12.0 s, 44100 Hz, 24-bit stereo\n");
@@ -17449,7 +17455,7 @@ public class BehaviorTest {
     boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
         && t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true action false\n")
         && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue Avatars; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n")
-        && t.contains("summary: true true false true\n");
+        && t.contains("summary: true true false true\n") && t.contains("stop run: true\n");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17560,6 +17566,13 @@ public class BehaviorTest {
     // Highlights on her face or skin out; her hair's highlights stay.
     String hl = TextReady.autoExclude("**Face**\nShe has a subtle highlight on the bridge of her nose. There is noticeable contouring and highlighting on her cheekbones. She has green eyes.\n\n**Hair**\nBlonde hair with lighter highlights.");
     if (hl.contains("bridge") || hl.contains("cheekbones") || !hl.contains("green eyes") || !hl.contains("lighter highlights")) throw new AssertionError(hl);
+    // "The image features a young woman with blonde hair...": her sentence kept; a character in the background out; a bland alley a plain place; "behind her right arm" cut whole.
+    String lead = AnswerParts.part("**Subject and Pose**\nThe image features a young woman with fair skin and shoulder-length blonde hair. She is seated on a bed.", true);
+    String chr = AnswerParts.backgroundOnly("**Setting**\nThe character is framed by grand, carved stone architecture. A blue sky.\n");
+    String arm = AnswerParts.backgroundOnly("**Background**\nA cushion is visible behind her right arm. A wooden door.\n");
+    boolean alley = AnswerParts.plainIndoor("**Background**\nAn urban alleyway. The buildings are nondescript, grey and industrial.", AnswerParts.INTERESTING_DEFAULT);
+    if (!lead.contains("A young woman with fair skin and shoulder-length blonde hair.") || chr.contains("character") || !chr.contains("A blue sky.") || !arm.contains("A cushion is visible behind. A wooden door.") || !alley)
+      throw new AssertionError(lead + "|" + chr + "|" + arm + "|" + alley);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);

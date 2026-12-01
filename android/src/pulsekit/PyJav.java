@@ -1268,6 +1268,7 @@ final class PyJav {
                 if (pkLive != live || live.done || live.aborted()) {
                     if (pkTicking == live) pkTicking = null;
                     if (pkStopBtn != null && (pkLive == live || pkLive == null)) pkStopBtn.setVisibility(8);
+                    PictureOffer.runOver(app);
                     return;
                 }
                 if (pkStopBtn != null && pkStopBtn.getVisibility() != 0) pkStopBtn.setVisibility(0);
@@ -2738,6 +2739,8 @@ final class PyJav {
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
         if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
         if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);
+        // Nothing left to stop: an open Picture ready's Stop run goes (unless the avatar round or a chain starts after this).
+        app.handler.postDelayed(() -> PictureOffer.runOver(app), 1500);
         this.pkAddLogLine(q.summary());
         // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
         if (q.chatAuto && !q.avatarRound && !q.stopping && pulsekit.AnswerParts.roundWaiting()) {
