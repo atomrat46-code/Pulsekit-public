@@ -415,6 +415,10 @@ final class LogsScreen {
         }
     }
 
+    /** An action text's name ("Testi_76_Action12.txt") and its colour in the batch log. */
+    static final String ACTION_NAME = "(?i).*_Action\\d*\\.txt$";
+    static final int ACTION_AMBER = 0xFFFFB74D;
+
     /** The open batch log's files (name -> where): its names' taps read it, so an address found is used at once. */
     static java.util.Map<String, String> openFiles;
 
@@ -1407,6 +1411,11 @@ final class LogsScreen {
                             preview(app, f.getKey(), files.containsKey(f.getKey()) ? files.get(f.getKey()) : f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    // An action text (Create actions): amber and italic, found at a glance among the many names.
+                    if (f.getKey().matches(ACTION_NAME)) {
+                        s.setSpan(new android.text.style.ForegroundColorSpan(ACTION_AMBER), at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                     // The name's number (Testi_79's 79) in white and bold: a file found at a glance.
                     int[] num = numberIn(f.getKey());
                     if (num != null) {

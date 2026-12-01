@@ -17367,6 +17367,39 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** The batch log: an action text's name amber and italic (found at a glance), an avatar's not. */
+  @Test
+  public void s301_action_names_marked() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    File dir = new File(app.getFilesDir(), "acted");
+    dir.mkdirs();
+    File ac = new File(dir, "Testi_9_Action3.txt"), av = new File(dir, "Testi_9_Avatar4.txt");
+    java.nio.file.Files.write(ac.toPath(), "**Pose**\nShe sits.".getBytes("UTF-8"));
+    java.nio.file.Files.write(av.toPath(), "**Hair**\nRed hair.".getBytes("UTF-8"));
+    BatchLog.Entry b = BatchLog.begin("SogniChat: action test", java.util.Arrays.asList(ac.getName(), av.getName()), null);
+    b.file(ac.getName(), ac.getAbsolutePath());
+    b.file(av.getName(), av.getAbsolutePath());
+    b.state("finished", true);
+    Logs.Entry e = Logs.entries(BatchLog.TYPE).get(0);
+    LogsScreen.open(app, e, () -> {});
+    idle();
+    TextView body = (TextView) LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-text");
+    android.text.Spanned sp = (android.text.Spanned) body.getText();
+    String shown = sp.toString();
+    StringBuilder out = new StringBuilder();
+    for (String n : new String[] {ac.getName(), av.getName()}) {
+      int at = shown.indexOf(n);
+      boolean amber = false, italic = false;
+      for (android.text.style.ForegroundColorSpan c : sp.getSpans(at, at + 1, android.text.style.ForegroundColorSpan.class)) amber |= c.getForegroundColor() == LogsScreen.ACTION_AMBER;
+      for (android.text.style.StyleSpan st : sp.getSpans(at, at + 1, android.text.style.StyleSpan.class)) italic |= st.getStyle() == android.graphics.Typeface.ITALIC;
+      out.append(n).append(' ').append(at >= 0).append(' ').append(amber).append(' ').append(italic).append('\n');
+    }
+    LogsScreen.entry.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("Testi_9_Action3.txt true true true\nTesti_9_Avatar4.txt true false false\n")) throw new AssertionError(t);
+  }
+
   /** Background render ending: ticked, background renders end with "unoccupied, well-kept, tidy place" (or the field's words); unticked, nothing; avatars unchanged. */
   @Test
   public void s299_background_ending() throws Exception {
