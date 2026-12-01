@@ -31,7 +31,7 @@ public final class AnswerParts {
 
   /** Background render ending (the Avatars tab): its checkbox, and the field with what background renders' prompts end with. */
   public static final String BACKGROUND_END_ON = "--background_ending", BACKGROUND_END = "--background_ending_text";
-  public static final String BACKGROUND_END_DEFAULT = "empty, deserted, unoccupied place";
+  public static final String BACKGROUND_END_DEFAULT = "unoccupied, well-kept, tidy place";
   public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
   public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
   public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;

@@ -17367,7 +17367,7 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
-  /** Background render ending: ticked, background renders end with "empty, deserted, unoccupied place" (or the field's words); unticked, nothing; avatars unchanged. */
+  /** Background render ending: ticked, background renders end with "unoccupied, well-kept, tidy place" (or the field's words); unticked, nothing; avatars unchanged. */
   @Test
   public void s299_background_ending() throws Exception {
     StringBuilder out = new StringBuilder();
@@ -17407,7 +17407,7 @@ public class BehaviorTest {
     System.out.println(t + parts);
     if (!parts.equals("**Background:**\n*   Scattered around are several light blue hearts.\n##\n**The Woman**\n*   **Appearance:** She has blue eyes.")) throw new AssertionError(parts);
     String[] lines = t.split("\n");
-    boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. Empty, deserted, unoccupied place.") && lines[2].contains("A sunny garden. Empty street.")
+    boolean ok = lines.length == 4 && lines[0].contains("A sunny garden.") && !lines[0].contains("people") && lines[1].contains("A sunny garden. Unoccupied, well-kept, tidy place.") && lines[2].contains("A sunny garden. Empty street.")
         && !lines[3].contains("Empty street") && t.contains("[--prompt, x] |") && !t.contains("| true\n") && !t.contains("--background_ending");
     if (!ok) throw new AssertionError(t);
   }
