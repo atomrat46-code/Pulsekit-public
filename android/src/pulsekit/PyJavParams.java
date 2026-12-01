@@ -427,6 +427,10 @@ public final class PyJavParams {
         }
         continue;
       }
+      if (p.loraOff) {
+        box.addView(loraOffRow(activity, p, ps, values, fields, i));
+        continue;
+      }
       if (p.dropdown && p.choices != null && p.choices.length > 0) {
         box.addView(dropdown(activity, p, values[i], fields, i));
         continue;
@@ -2189,6 +2193,65 @@ public final class PyJavParams {
    * A drop-down row (vst_render's Model A, Model B...): its list picks the row's value, kept in a field that
    * is not shown (fields[i], as the typed rows' are); the field set (Defaults, a section) moves the list.
    */
+  /**
+   * Leave one LoRA out (SogniPadd's --lora_off): a dropdown of "(none)" and the LoRAs row's LoRAs, made again from that row's
+   * text as it is now each time it is opened; the one picked is the row's value.
+   */
+  static android.view.View loraOffRow(final Activity activity, final ProgramParams.Param p, final List<ProgramParams.Param> ps, final String[] values, final EditText[] fields, int i) {
+    final EditText field = new EditText(activity);
+    field.setTag("params-field:" + p.token);
+    field.setText(values[i] == null ? "" : values[i].trim());
+    fields[i] = field;
+    int lorasAt = -1;
+    for (int k = 0; k < ps.size(); k++) if (ps.get(k).token.equals("--loras")) lorasAt = k;
+    final int at = lorasAt;
+    final String hint = at >= 0 ? ps.get(at).hint : "";
+    final android.widget.Spinner list = new android.widget.Spinner(activity);
+    list.setTag("params-dropdown:" + p.token);
+    final List<String[]> shown = new java.util.ArrayList<String[]>();
+    final boolean[] filling = {false};
+    final Runnable refill = () -> {
+      String loras = at >= 0 && fields[at] != null ? fields[at].getText().toString() : at >= 0 ? values[at] : "";
+      shown.clear();
+      shown.addAll(ProgramParams.loraOffChoices(loras, hint));
+      List<String> labels = new java.util.ArrayList<String>();
+      int sel = 0;
+      String now = field.getText().toString().trim();
+      for (int k = 0; k < shown.size(); k++) {
+        labels.add(shown.get(k)[0]);
+        if (shown.get(k)[1].equalsIgnoreCase(now)) sel = k;
+      }
+      android.widget.ArrayAdapter<String> items = new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, labels);
+      items.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+      filling[0] = true;
+      list.setAdapter(items);
+      list.setSelection(sel);
+      filling[0] = false;
+    };
+    refill.run();
+    // Opened: its LoRAs as the LoRAs row has them now.
+    list.setOnTouchListener((v, ev) -> {
+      if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) refill.run();
+      return false;
+    });
+    list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+      @Override
+      public void onItemSelected(android.widget.AdapterView<?> parent, View v, int pos, long id) {
+        if (filling[0] || pos < 0 || pos >= shown.size()) return;
+        String want = shown.get(pos)[1];
+        if (!want.equals(field.getText().toString().trim())) field.setText(want);
+      }
+
+      @Override
+      public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+    });
+    loraOffRefill = refill;
+    return list;
+  }
+
+  /** The drop-out row shown last: its choices made again (the tests). */
+  static Runnable loraOffRefill;
+
   static android.view.View dropdown(Activity activity, final ProgramParams.Param p, String value, EditText[] fields, int i) {
     final EditText field = new EditText(activity);
     field.setTag("params-field:" + p.token);

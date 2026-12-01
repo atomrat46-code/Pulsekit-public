@@ -17312,6 +17312,38 @@ public class BehaviorTest {
     if (!t.equals("button: true false\nchosen: true true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
   }
 
+  /** SogniPadd's Leave one LoRA out: its choices from the LoRAs row (its default set when empty); SogniChat's Auto render uses it only when asked. */
+  @Test
+  public void s298_lora_off() throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (String[] c : ProgramParams.loraOffChoices("krea2-mystic-x 0.5,\nrealism-engine-v3 0.5", "")) out.append(c[0]).append('=').append(c[1]).append("; ");
+    out.append('\n');
+    for (String[] c : ProgramParams.loraOffChoices("", "empty: Mystic X 1, Weight -1; none for no LoRAs")) out.append(c[0]).append('=').append(c[1]).append("; ");
+    out.append('\n');
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--loras id:strength,...] [--lora_off id]");
+    ProgramParams.Param off = null;
+    for (ProgramParams.Param q : ps) if (q.token.equals("--lora_off")) off = q;
+    out.append("row: ").append(off.token).append(' ').append(off.loraOff).append('\n');
+    // The Params window: the row's choices follow the LoRAs field.
+    String[] values = ProgramParams.values(ps, "--loras \"krea2-mystic-x 0.5, krea2-weight -1\"", "");
+    out.append("values: ").append(values.length).append('\n');
+    // Auto render: the drop-out only with Use the renderer's LoRA drop-out.
+    String saved = "--prompt x --loras \"krea2-mystic-x 0.5\" --lora_off krea2-mystic-x";
+    AutoRender.useLoraOff = false;
+    String without = AutoRender.paramsFor(ps, saved, "A cat.");
+    AutoRender.useLoraOff = true;
+    String with = AutoRender.paramsFor(ps, saved, "A cat.");
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AutoRender.USE_LORA_OFF, "--prompt", "x"));
+    AutoRender.takeUseLoraOff(argv);
+    out.append("auto: ").append(without.contains("--lora_off")).append(' ').append(with.contains("--lora_off krea2-mystic-x")).append(' ').append(AutoRender.useLoraOff).append(' ').append(argv).append('\n');
+    AutoRender.useLoraOff = false;
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("(none)=; krea2-mystic-x 0.5=krea2-mystic-x; realism-engine-v3 0.5=realism-engine-v3; \n") && t.contains("(none)=; Mystic X 1=Mystic X; Weight -1=Weight; \n")
+        && t.contains("row: --lora_off true\n") && t.contains("auto: false true true [--prompt, x]\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {

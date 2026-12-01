@@ -12,6 +12,18 @@ import java.util.List;
 public final class AutoRender {
   private AutoRender() {}
 
+  /** SogniChat's Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA its program's Leave one LoRA out picked (off: all). */
+  public static final String USE_LORA_OFF = "--use_lora_off";
+  public static final String USE_LORA_OFF_LABEL = "Use the renderer's LoRA drop-out: Auto render leaves out the LoRA picked in the program's Leave one LoRA out (unticked: all its LoRAs)";
+  public static volatile boolean useLoraOff;
+
+  /** The run's Use the renderer's LoRA drop-out taken off its arguments. */
+  public static void takeUseLoraOff(List<String> argv) {
+    boolean on = false;
+    if (argv != null) while (argv.remove(USE_LORA_OFF)) on = true;
+    useLoraOff = on;
+  }
+
   /** The program Auto render renders with ("SogniPadd.java"), or null (not ticked, or no Send to program). */
   public static String target(List<String> argv) {
     if (argv == null || !argv.contains("--auto_render")) return null;
@@ -26,6 +38,7 @@ public final class AutoRender {
       ProgramParams.Param p = ps.get(i);
       if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
       else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(text);
+      else if (p.token.equals("--lora_off") && !useLoraOff) values[i] = "";
     }
     // The program's Batch prompt after the answer (SogniChat's) it was given.
     return Chain.addBatch(ps, ProgramParams.build(ps, values));
@@ -44,7 +57,7 @@ public final class AutoRender {
     String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
     for (int i = 0; i < ps.size() && i < values.length; i++) {
       ProgramParams.Param p = ps.get(i);
-      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || REFERENCE.matcher(p.token).matches() || p.token.equals(Chain.BATCH_PROMPT) || p.token.equals(Chain.BATCH_TEXT)) values[i] = "";
+      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token) || p.token.equals("--lora_off") && (!useLoraOff || AnswerParts.noLoras) || REFERENCE.matcher(p.token).matches() || p.token.equals(Chain.BATCH_PROMPT) || p.token.equals(Chain.BATCH_TEXT)) values[i] = "";
       else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(AnswerParts.avatarPrompt(text, background));
       // No LoRAs in avatar and background renders: none of the program's.
       else if (AnswerParts.noLoras && p.flag && p.token.equals("--loras")) values[i] = "none";

@@ -28,6 +28,8 @@ public final class ProgramParams {
     public boolean flag;
     /** A popup's title and text for a button after the row (Auto-exclude's Word list), or null. */
     public String moreTitle, more;
+    /** A drop-out dropdown (SogniPadd's --lora_off): its choices made from the --loras row's text each time it opens. */
+    public boolean loraOff;
     /** The switch is followed by a value. False for on/off switches such as --no-hpss. */
     public boolean takesValue = true;
     public boolean optional;
@@ -377,6 +379,16 @@ public final class ProgramParams {
           : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
     }
+    // Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA picked in the program's Leave one LoRA out.
+    if (chat && !has(out, AutoRender.USE_LORA_OFF)) {
+      Param ul = new Param();
+      ul.token = AutoRender.USE_LORA_OFF;
+      ul.flag = true;
+      ul.takesValue = false;
+      ul.optional = true;
+      ul.label = AutoRender.USE_LORA_OFF_LABEL;
+      out.add(ul);
+    }
     // Avatar render background (the Avatars tab): what the avatar round's prompts end with.
     if (chat && !has(out, AnswerParts.AVATAR_BACKGROUND)) {
       Param bg = new Param();
@@ -678,6 +690,14 @@ public final class ProgramParams {
       p.dir = true;
       p.label = "Batch folder: DrumMidi's MIDI of the track joins it (a MidiDrumGen or MidiBatch folder)";
       p.hint = "empty: none; then vst_render.py --dir renders them all";
+    }
+    // SogniPadd's LoRA drop-out (a test): one of the --loras row's LoRAs left out.
+    if (p.flag && p.takesValue && p.token.equals("--lora_off")) {
+      p.label = "Leave one LoRA out (a test): the one picked is left out of the run";
+      p.loraOff = true;
+      p.dropdown = true;
+      p.choices = new String[] {LORA_OFF_NONE};
+      p.choiceValues = new String[] {""};
     }
     // SogniPadd's model: Sogni's hosted generate_image keys (LoRAs only with the Krea 2 ones).
     if (p.flag && p.takesValue && p.token.equals("--model") && p.hint != null && p.hint.contains("krea-2-turbo")) {
@@ -2142,6 +2162,30 @@ public final class ProgramParams {
 
   /** The Output name given in Params (a program's optional output: Sogni's [output.png]), kept beside its Params. */
   public static final String OUTPUT_KEY = "#output";
+  public static final String LORA_OFF_NONE = "(none)";
+
+  /**
+   * The drop-out row's choices ({shown, value}): "(none)", then each LoRA of the --loras row's text (its default set when
+   * empty, from the row's hint "empty: ...; ..."), shown as written, its value the LoRA without its strength.
+   */
+  public static List<String[]> loraOffChoices(String loras, String hint) {
+    List<String[]> out = new ArrayList<String[]>();
+    out.add(new String[] {LORA_OFF_NONE, ""});
+    String text = loras == null ? "" : loras.trim();
+    if (text.isEmpty() && hint != null && hint.startsWith("empty:")) {
+      text = hint.substring(6);
+      int semi = text.indexOf(';');
+      if (semi >= 0) text = text.substring(0, semi);
+    }
+    if (text.trim().equalsIgnoreCase("none")) return out;
+    for (String entry : text.split("[,;\\r\\n]+")) {
+      String e = entry.trim();
+      if (e.isEmpty()) continue;
+      String name = e.replaceAll("(?:\\s*:\\s*|\\s+)-?\\d*\\.?\\d+$", "").trim();
+      if (!name.isEmpty()) out.add(new String[] {e, name});
+    }
+    return out;
+  }
 
   /** The Params' Output name (the program's optional output row), "" when none. */
   public static String outputValue(List<Param> ps, String[] values) {

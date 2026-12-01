@@ -70,6 +70,7 @@ public final class AnswerParts {
     while (argv.remove(CREATE_BACKGROUNDS)) b = true;
     boolean ac = false;
     while (argv.remove(CREATE_ACTIONS)) ac = true;
+    AutoRender.takeUseLoraOff(argv);
     boolean nl = false;
     while (argv.remove(NO_LORAS)) nl = true;
     noLoras = nl;

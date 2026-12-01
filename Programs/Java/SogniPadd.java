@@ -189,6 +189,7 @@ public final class SogniPadd {
     String prompt = null;
     String loraText = null;
     String model = MODEL;
+    String loraOff = null;
     String aspect = null;
     String keyFile = null;
     String apiBase = null;
@@ -210,6 +211,7 @@ public final class SogniPadd {
       if (a.equals("--prompt") && i + 1 < args.length) prompt = args[++i];
       else if (a.equals("--loras") && i + 1 < args.length) loraText = args[++i].trim();
       else if (a.equals("--model") && i + 1 < args.length) model = modelKey(args[++i]);
+      else if (a.equals("--lora_off") && i + 1 < args.length) loraOff = args[++i].trim();
       else if (a.equals("--aspect") && i + 1 < args.length) aspect = args[++i].trim();
       else if (a.equals("--width") && i + 1 < args.length) width = number(a, args[++i]);
       else if (a.equals("--height") && i + 1 < args.length) height = number(a, args[++i]);
@@ -305,6 +307,17 @@ public final class SogniPadd {
         loras.add(id);
         strengths.add(Double.valueOf(strength));
       }
+    }
+    // --lora_off (a test): one of the LoRAs left out of this run, by its id or its name.
+    if (loraOff != null && loraOff.length() > 0 && !loraOff.equalsIgnoreCase("none")) {
+      List<String[]> off = SogniApi.loraList(loraOff, SogniApi.KREA2_LORAS);
+      String offId = off.isEmpty() ? loraOff : off.get(0)[0];
+      int at = loras.indexOf(offId);
+      if (at >= 0) {
+        loras.remove(at);
+        strengths.remove(at);
+        say("Test: " + offId + " left out of this run (--lora_off)");
+      } else say("Note: --lora_off " + loraOff + " is not among this run's LoRAs");
     }
     if (loras.size() > MAX_LORAS) {
       say("Failed: " + loras.size() + " LoRAs; one render takes " + MAX_LORAS + " at most");
@@ -403,7 +416,7 @@ public final class SogniPadd {
   }
 
   static void usage() {
-    say("Usage: java SogniPadd [output.png] [--prompt text] [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512] [--loras id:strength,...] [--aspect 16:9|9:16|4:5|1:1] [--aspect2 16:9|9:16|4:5|1:1] [--width N] [--height N] "
+    say("Usage: java SogniPadd [output.png] [--prompt text] [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512] [--loras id:strength,...] [--lora_off id] [--aspect 16:9|9:16|4:5|1:1] [--aspect2 16:9|9:16|4:5|1:1] [--width N] [--height N] "
         + "[--seed N] [--saveprompt] [--unlimited] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--variations N] [--workflow id] [--delete_from_sogni] [--input_dir folder] [--max_files N] [--skip_done] [--subfolders] [--section name]");
   }
 

@@ -5167,6 +5167,10 @@ final class PyJav {
                 form.add(check);
                 continue;
             }
+            if (p.loraOff) {
+                form.add(this.loraOffBox(p, ps, values, fields, areas, i));
+                continue;
+            }
             if (p.dropdown && p.choices != null && p.choices.length > 0) {
                 form.add(this.dropdown(p, values[i], fields, i));
                 continue;
@@ -6449,6 +6453,51 @@ final class PyJav {
      * A drop-down row (vst_render's Model A, Model B...): its list picks the row's value, kept in a field
      * that is not shown (fields[i], as the typed rows' are); the field set (Suggested, Defaults) moves the list.
      */
+    /** Leave one LoRA out (SogniPadd's --lora_off): "(none)" and the LoRAs row's LoRAs, made again from that row's text each time it opens. */
+    javax.swing.JComboBox<String> loraOffBox(final ProgramParams.Param p, final java.util.List<ProgramParams.Param> ps, final String[] values, final JTextField[] fields, final javax.swing.JTextArea[] areas, int i) {
+        final JTextField field = new JTextField(values[i] == null ? "" : values[i].trim(), 10);
+        field.setName("params-field:" + p.token);
+        fields[i] = field;
+        int lorasAt = -1;
+        for (int k = 0; k < ps.size(); k++) if (ps.get(k).token.equals("--loras")) lorasAt = k;
+        final int at = lorasAt;
+        final String hint = at >= 0 ? ps.get(at).hint : "";
+        final javax.swing.JComboBox<String> list = new javax.swing.JComboBox<String>();
+        list.setName("params-dropdown:" + p.token);
+        final java.util.List<String[]> shown = new java.util.ArrayList<String[]>();
+        final boolean[] filling = {false};
+        final Runnable refill = () -> {
+            String loras = at < 0 ? "" : fields[at] != null ? fields[at].getText() : areas[at] != null ? areas[at].getText() : values[at];
+            shown.clear();
+            shown.addAll(ProgramParams.loraOffChoices(loras, hint));
+            filling[0] = true;
+            list.removeAllItems();
+            int sel = 0;
+            for (int k = 0; k < shown.size(); k++) {
+                list.addItem(shown.get(k)[0]);
+                if (shown.get(k)[1].equalsIgnoreCase(field.getText().trim())) sel = k;
+            }
+            list.setSelectedIndex(sel);
+            filling[0] = false;
+        };
+        refill.run();
+        list.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                refill.run();
+            }
+
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {}
+
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {}
+        });
+        list.addActionListener(e -> {
+            if (filling[0]) return;
+            int k = list.getSelectedIndex();
+            if (k >= 0 && k < shown.size()) field.setText(shown.get(k)[1]);
+        });
+        return list;
+    }
+
     javax.swing.JComboBox<String> dropdown(final ProgramParams.Param p, String value, JTextField[] fields, int i) {
         final JTextField field = new JTextField(value == null ? "" : value.trim(), 10);
         field.setName("params-field:" + p.token);
