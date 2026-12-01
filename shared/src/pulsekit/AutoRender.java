@@ -48,6 +48,8 @@ public final class AutoRender {
       else if (p.flag && p.token.equals("--prompt")) values[i] = ProgramParams.oneLine(AnswerParts.avatarPrompt(text, background));
       // No LoRAs in avatar and background renders: none of the program's.
       else if (AnswerParts.noLoras && p.flag && p.token.equals("--loras")) values[i] = "none";
+      // Model for avatar and background renders: that one, not the program's.
+      else if (!AnswerParts.avatarModel.isEmpty() && p.flag && p.token.equals("--model")) values[i] = AnswerParts.avatarModel;
     }
     return ProgramParams.build(ps, values);
   }

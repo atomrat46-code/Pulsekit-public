@@ -17135,6 +17135,11 @@ public class BehaviorTest {
     String noLoras = AutoRender.paramsForAvatar(pl, "--prompt x --loras mystic:1", "Red hair.", "");
     AnswerParts.noLoras = false;
     String withLoras = AutoRender.paramsForAvatar(pl, "--prompt x --loras mystic:1", "Red hair.", "");
+    java.util.List<ProgramParams.Param> pm = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512] [--loras id:strength]");
+    AnswerParts.avatarModel = "krea-2-turbo";
+    String modelled = AutoRender.paramsForAvatar(pm, "--prompt x", "Red hair.", "");
+    AnswerParts.avatarModel = "";
+    out.append("model: ").append(modelled.contains("--model krea-2-turbo")).append(' ').append(ProgramParams.parse("Usage: java SogniPadd [--model dark-beast-krea2|krea-2-turbo|moss-image|qwen-2512]").get(0).choices.length).append('\n');
     out.append("loras: ").append(noLoras.contains("--loras none")).append(' ').append(withLoras.contains("mystic:1")).append('\n');
     // Auto render backgrounds: a background text rendered as it is (nothing after it), named <answer>_Background_img<n>.
     argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--create_backgrounds", AnswerParts.RENDER_BACKGROUNDS, "--create_avatars", AnswerParts.RENDER_AVATARS));
@@ -17147,7 +17152,7 @@ public class BehaviorTest {
     BatchQueue.stop();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("loras: true true\n") && t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
+    boolean ok = t.contains("model: true 4\n") && t.contains("loras: true true\n") && t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
     ok &= t.contains("taken: white backdrop | [--prompt, x]\n") && t.contains("empty: " + AnswerParts.AVATAR_BACKGROUND_DEFAULT + "\n") && t.contains("none: []\n")
         && t.contains("--prompt \"Red hair. Plain neutral light gray studio background, no scenery.\"") && !t.contains("ref.png") && !t.contains("jungle") && t.contains("512");
     if (!ok) throw new AssertionError(t);
@@ -17678,7 +17683,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_no_loras --create_actions --avatar_background\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_no_loras --create_actions --avatar_background --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

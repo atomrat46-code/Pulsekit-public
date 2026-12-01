@@ -389,6 +389,19 @@ public final class ProgramParams {
       bg.hint = AnswerParts.AVATAR_BACKGROUND_HINT;
       out.add(bg);
     }
+    // Model for avatar and background renders (the Avatars tab): SogniPadd's models.
+    if (chat && !has(out, AnswerParts.AVATAR_MODEL)) {
+      Param am = new Param();
+      am.token = AnswerParts.AVATAR_MODEL;
+      am.flag = true;
+      am.takesValue = true;
+      am.optional = true;
+      am.label = AnswerParts.AVATAR_MODEL_LABEL;
+      am.dropdown = true;
+      am.choices = new String[] {"SogniPadd's own (its Model)", "Dark Beast Krea 2", "Krea 2 Turbo", "MOSS-Image", "Qwen Image"};
+      am.choiceValues = new String[] {"", "dark-beast-krea2", "krea-2-turbo", "moss-image", "qwen-2512"};
+      out.add(am);
+    }
     // Persona (Sogni_RTV, SogniPedit): an Avatars subcollection's pictures as references, its avatar text before the prompt (Pulsekit's).
     if ((rtv || pic) && !has(out, Persona.TOKEN)) {
       Param pe = new Param();
@@ -665,6 +678,13 @@ public final class ProgramParams {
       p.dir = true;
       p.label = "Batch folder: DrumMidi's MIDI of the track joins it (a MidiDrumGen or MidiBatch folder)";
       p.hint = "empty: none; then vst_render.py --dir renders them all";
+    }
+    // SogniPadd's model: Sogni's hosted generate_image keys (LoRAs only with the Krea 2 ones).
+    if (p.flag && p.takesValue && p.token.equals("--model") && p.hint != null && p.hint.contains("krea-2-turbo")) {
+      p.label = "Model (LoRAs only with Dark Beast Krea 2 and Krea 2 Turbo)";
+      p.dropdown = true;
+      p.choices = new String[] {"Dark Beast Krea 2 (default)", "Krea 2 Turbo", "MOSS-Image", "Qwen Image"};
+      p.choiceValues = new String[] {"", "krea-2-turbo", "moss-image", "qwen-2512"};
     }
     if (p.flag && p.token.equals("--test") && p.label.equals("Test")) p.label = "Test: DrumMidi on the WAV, then CompareHits (what was asked for, checks, suggestions)";
     if (p.flag && p.token.equals("--truth")) p.label = "The first MIDI is the drums played (DrumMidi's MIDI checked against it)";
@@ -1081,7 +1101,7 @@ public final class ProgramParams {
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS)) return AnswerParts.TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

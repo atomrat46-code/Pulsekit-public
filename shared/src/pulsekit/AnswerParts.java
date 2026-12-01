@@ -19,7 +19,7 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras",
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras", AVATAR_MODEL = "--avatar_model",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
   public static final String AVATAR_BACKGROUND = "--avatar_background";
@@ -46,6 +46,9 @@ public final class AnswerParts {
   }
 
   public static final String NO_LORAS_LABEL = "No LoRAs in avatar and background renders: their runs leave out the program's LoRAs (--loras none); a LoRA made for people can draw one into an empty scene";
+  public static final String AVATAR_MODEL_LABEL = "Model for avatar and background renders (SogniPadd's --model; LoRAs only with the Krea 2 ones)";
+  /** This run's model for the avatar and background renders ("": the program's own). */
+  public static volatile String avatarModel = "";
   /** This run's No LoRAs (avatar and background renders, Render). */
   public static volatile boolean noLoras;
   public static final String ACTIONS_LABEL = "Create actions: each answer's action text too (<answer>_Action<n>.txt; not rendered): what she does, her pose and the other people, taken out of the avatar text";
@@ -79,6 +82,12 @@ public final class AnswerParts {
       bg = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
     }
     avatarBackground = backgroundOf(bg);
+    String am = "";
+    for (int at = argv.indexOf(AVATAR_MODEL); at >= 0; at = argv.indexOf(AVATAR_MODEL)) {
+      argv.remove(at);
+      am = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at).trim() : "";
+    }
+    avatarModel = am;
     while (argv.remove(RENDER_AVATARS)) r = true;
     boolean rb = false;
     while (argv.remove(RENDER_BACKGROUNDS)) rb = true;
