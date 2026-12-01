@@ -596,6 +596,83 @@ final class LogsScreen {
         textEditor(app, "Text preview: " + name, name, made, where, true);
     }
 
+    /** 🔍's window shown last, and what it found (the tests). */
+    static AlertDialog findDialog;
+    static String findSaid;
+    static final String FIND_NEXT = "Next";
+
+    /**
+     * 🔍: a text looked for in the entry (case aside): each find marked, the first (then Next: the next one) scrolled to,
+     * how many there are said.
+     */
+    static void findIn(final MainActivity app, final TextView body, final ScrollView scroll) {
+        final android.widget.EditText field = new android.widget.EditText(app);
+        field.setSingleLine(true);
+        field.setHint("Text to find (e.g. Testi_76, Avatar, failed)");
+        field.setTag("logs-find-field");
+        if (lastFind != null) field.setText(lastFind);
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(20), app.dp(8), app.dp(20), 0);
+        box.addView(field);
+        final int[] at = {-1};
+        findDialog = new AlertDialog.Builder(app).setTitle("Find").setView(box).setNegativeButton("Close", null)
+            .setPositiveButton(FIND_NEXT, null).create();
+        findDialog.show();
+        // Next: the next find, the window kept open.
+        findDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String want = field.getText().toString().trim();
+            lastFind = want;
+            at[0] = mark(body, want, at[0]);
+            if (at[0] < 0) {
+                findSaid = want.isEmpty() ? "Type the text to find" : "No \"" + want + "\" in this entry";
+                app.setNow(findSaid);
+                return;
+            }
+            int count = count(body.getText().toString(), want);
+            findSaid = "\"" + want + "\": " + (index(body.getText().toString(), want, at[0]) + 1) + " of " + count;
+            app.setNow(findSaid);
+            if (scroll != null && body.getLayout() != null) {
+                int line = body.getLayout().getLineForOffset(at[0]);
+                final int y = body.getTop() + body.getLayout().getLineTop(line) - app.dp(40);
+                scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, y)));
+            }
+        });
+    }
+
+    static String lastFind;
+
+    /** The finds of `want` in `body` marked (the one after `after` marked brighter); where that one starts, or -1 when there is none. */
+    static int mark(TextView body, String want, int after) {
+        CharSequence cs = body.getText();
+        if (!(cs instanceof android.text.Spannable)) {
+            body.setText(cs, TextView.BufferType.SPANNABLE);
+            cs = body.getText();
+        }
+        android.text.Spannable sp = (android.text.Spannable) cs;
+        for (android.text.style.BackgroundColorSpan old : sp.getSpans(0, sp.length(), android.text.style.BackgroundColorSpan.class)) sp.removeSpan(old);
+        if (want == null || want.isEmpty()) return -1;
+        String low = sp.toString().toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+        int next = low.indexOf(w, after + 1);
+        if (next < 0) next = low.indexOf(w);
+        for (int i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1))
+            sp.setSpan(new android.text.style.BackgroundColorSpan(i == next ? 0xFFB8860B : 0x66B8860B), i, i + w.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return next;
+    }
+
+    static int count(String text, String want) {
+        String low = text.toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+        int n = 0;
+        for (int i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) n++;
+        return n;
+    }
+
+    static int index(String text, String want, int at) {
+        String low = text.toLowerCase(java.util.Locale.ROOT), w = want.toLowerCase(java.util.Locale.ROOT);
+        int n = 0;
+        for (int i = low.indexOf(w); i >= 0 && i < at; i = low.indexOf(w, i + 1)) n++;
+        return n;
+    }
+
     /** Where Refresh found the entry scrolled to (opened there again). */
     static int refreshY;
 
@@ -1446,27 +1523,37 @@ final class LogsScreen {
             open(app, e, deleted);
         });
         refresh.setTag("logs-refresh");
-        for (TextView b : new TextView[] {prevE, nextE, refresh}) {
+        for (TextView b : new TextView[] {prevE, nextE}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.leftMargin = app.dp(8);
             top.addView(b, lp);
         }
         col.addView(top);
-        // A batch: Zip (its log and files, to send as samples) and Randomize (a character from its texts' properties).
+        // The second row: Refresh, a batch's Zip (its log and files, to send as samples) and Randomize (a character from its
+        // texts' properties), and 🔍 (a text looked for in the entry).
+        LinearLayout row2 = app.row();
+        row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
+        java.util.List<TextView> second = new java.util.ArrayList<TextView>();
+        second.add(refresh);
         if (batch) {
-            LinearLayout row2 = app.row();
-            row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");
             TextView random = app.outline(RandomTraits.BUTTON, false, v -> randomize(app, BatchLog.files(text)));
             random.setTag("logs-randomize");
-            for (TextView b : new TextView[] {zip, random}) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-                lp.rightMargin = app.dp(8);
-                row2.addView(b, lp);
-            }
-            col.addView(row2);
+            second.add(zip);
+            second.add(random);
         }
+        final ScrollView[] scrolledFind = scrolled;
+        TextView find = app.outline("\uD83D\uDD0D", false, v -> findIn(app, body, scrolledFind[0]));
+        find.setTag("logs-find");
+        find.setContentDescription("Find in this entry");
+        second.add(find);
+        for (TextView b : second) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(8);
+            row2.addView(b, lp);
+        }
+        col.addView(row2);
         col.addView(body);
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);

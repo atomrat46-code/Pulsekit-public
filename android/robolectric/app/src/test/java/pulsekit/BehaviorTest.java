@@ -17226,10 +17226,10 @@ public class BehaviorTest {
   /** A background text: the place only (behind her: behind; a clause or a sentence about her out; her handbag not in it). */
   @Test
   public void s294_background_only_place() throws Exception {
-    String bg = AnswerParts.part("**Props**\n*   **Handbag:** In her hands, she is holding a clutch.\n\n**Setting and Background**\n*   **Staircase:** Behind her to the right is a curved staircase.\n*   **Lighting:** Directly above and slightly behind her hangs a chandelier.\n*   **Architecture:** There are marble pillars. The background is out of focus, which draws the viewer's eye to the woman in the foreground.\n*   **People:** A woman walks by the door.\n*   **Light:** The lighting is soft and even, with no harsh shadows on her face.\n", false);
+    String bg = AnswerParts.part("**Props**\n*   **Handbag:** In her hands, she is holding a clutch.\n\n**Setting and Background**\n*   **Staircase:** Behind her to the right is a curved staircase.\n*   **Lighting:** Directly above and slightly behind her hangs a chandelier.\n*   **Architecture:** There are marble pillars. The background is out of focus, which draws the viewer's eye to the woman in the foreground.\n*   **People:** A woman walks by the door.\n*   **Style:** The visual style is a digitally illustrated, anime-inspired aesthetic with pronounced muscle definition.\n*   **Light:** The lighting is soft and even, with no harsh shadows on her face.\n", false);
     System.out.println(bg);
     boolean ok = !bg.contains("clutch") && !java.util.regex.Pattern.compile("\\bher\\b").matcher(bg).find() && !bg.contains("woman") && bg.contains("Behind, to the right is a curved staircase.") && bg.contains("Directly above and slightly behind hangs a chandelier.")
-        && !bg.contains("out of focus") && bg.contains("There are marble pillars.") && !bg.contains("People") && bg.contains("The lighting is soft and even.");
+        && !bg.contains("out of focus") && bg.contains("There are marble pillars.") && !bg.contains("People") && bg.contains("The lighting is soft and even.") && !bg.contains("anime") && !bg.contains("muscle");
     if (!ok) throw new AssertionError(bg);
   }
 
@@ -17266,6 +17266,15 @@ public class BehaviorTest {
     idle();
     android.view.View ev = LogsScreen.entry.getWindow().getDecorView();
     out.append("buttons: ").append(ev.findViewWithTag("logs-zip") != null).append(' ').append(ev.findViewWithTag("logs-randomize") != null).append('\n');
+    // 🔍: a text found in the entry, how many, the next one.
+    ev.findViewWithTag("logs-find").performClick();
+    idle();
+    ((android.widget.EditText) LogsScreen.findDialog.getWindow().getDecorView().findViewWithTag("logs-find-field")).setText("batch");
+    LogsScreen.findDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    String first = LogsScreen.findSaid;
+    LogsScreen.findDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    out.append("find: ").append(first).append(" | ").append(LogsScreen.findSaid).append(" | refresh in row 2: ").append(ev.findViewWithTag("logs-refresh") != null).append('\n');
+    LogsScreen.findDialog.dismiss();
     // Randomize: the properties of the avatar texts; Create: one of each ticked one.
     LogsScreen.randomTexts = null;
     ev.findViewWithTag("logs-randomize").performClick();
@@ -17287,7 +17296,7 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("zip: [Testi_1.png, Testi_1_Avatar1.txt, Testi_2_Avatar2.txt, batch-log.txt, missing.txt] | Zipped 1 batch: 3 files, 1 not found (listed in missing.txt)")
-        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("find: \"batch\": 1 of ") && t.contains(" | \"batch\": 2 of ") && t.contains("refresh in row 2: true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
     if (!ok) throw new AssertionError(t);
   }
 
