@@ -464,6 +464,11 @@ public final class AnswerParts {
   /** A section about the picture itself (its overview, composition, framing): in neither part. */
   static final String[] PICTURE_WORDS = {"overview", "composition", "framing", "camera", "style", "quality", "summary", "impression", "aesthetic"};
 
+  /** A field named only by a general word ("Color", "Colour", "Palette", "Tone"): it belongs to its section. */
+  static boolean general(String name) {
+    return name.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z ]+", " ").trim().matches("(?:colou?rs?|palette|tones?|shades?|light|lights|mood|texture|finish|style|details?|pattern)");
+  }
+
   /** Whether a heading names the room, the light or the scenery ("Background and Composition"). */
   static boolean namesRoom(String name) {
     String low = " " + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z\\-]+", " ") + " ";
@@ -547,8 +552,8 @@ public final class AnswerParts {
       Matcher f = FIELD.matcher(line);
       if (f.matches()) {
         int k = kind(f.group(1));
-        // A field of no clear kind takes its section's.
-        fieldKind = k != 0 ? k : headingKind;
+        // A field of no clear kind takes its section's; so does one named only by a general word ("Color" under Hair).
+        fieldKind = k != 0 && !(headingKind != 0 && general(f.group(1))) ? k : headingKind;
       } else if (line.trim().isEmpty()) {
         continue;
       } else if (subject && fieldKind == headingKind) {
@@ -656,7 +661,7 @@ public final class AnswerParts {
 
   /** Someone in a background sentence (the person the picture is of, or anyone). */
   static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|viewer|viewer's"
-      + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies)\\b");
+      + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies|blonde?|brunette|redhead|auburn|ginger)\\b");
   /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
   static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
