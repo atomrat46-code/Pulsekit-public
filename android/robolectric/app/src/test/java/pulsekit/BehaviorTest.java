@@ -17544,6 +17544,14 @@ public class BehaviorTest {
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     indoor += " " + AnswerParts.part(room, false).isEmpty();
     if (!indoor.equals("true false false true false")) throw new AssertionError(indoor);
+    // A plain answer (no headings): her sentences to the avatar, the place's to the background; "is out of focus" cut cleanly.
+    String plainAns = "She has light-colored eyes and pinkish-red lipstick. She has small stud earrings.\n\nThe background is out of focus and appears to consist of dark curtains. The overall lighting is soft and even.";
+    String plainAv = AnswerParts.part(plainAns, true), plainBg = AnswerParts.part(plainAns, false);
+    if (!plainAv.contains("lipstick") || !plainAv.contains("earrings") || !plainBg.contains("The background appears to consist of dark curtains.") || plainBg.contains("lipstick"))
+      throw new AssertionError(plainAv + "|" + plainBg);
+    // A selfie's sentence in neither; a top that hugs her torso stays hers.
+    String[] selfie = AnswerParts.withActions("**Pose**\n*   It appears to be a selfie, given the slight angle.\n*   She stands with her hands on her hips.\n\n**Clothing**\n*   **Top:** A tank top. It hugs her torso tightly.");
+    if (selfie[1].contains("selfie") || selfie[0].contains("selfie") || !selfie[0].contains("It hugs her torso tightly.")) throw new AssertionError(selfie[0] + "|" + selfie[1]);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);

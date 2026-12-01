@@ -434,6 +434,8 @@ public final class AnswerParts {
 
   /** Whether a sentence is about what she does: her pose or action, or the other person with her. */
   static boolean actionSentence(String sentence, boolean twoPeople) {
+    // (A garment that hugs her body is how it fits, not something she does.)
+    sentence = sentence.replaceAll("(?i)\\bhug(?:s|ging)?\\s+(?:her\\s+)?(?:torso|body|figure|curves|hips|waist|frame|form|chest|legs|bust)", "fits");
     if (OBJECT_SENTENCE.matcher(sentence).find()) return true;
     if (twoPeople && (OTHER_PERSON.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) return true;
     if (THIRD.matcher(sentence).find()) return true;
@@ -500,6 +502,8 @@ public final class AnswerParts {
       while (sm.find()) {
         String sentence = sm.group().trim();
         if (sentence.isEmpty()) continue;
+        // (About the photo, a selfie, the camera's angle: in neither.)
+        if (ABOUT_PICTURE.matcher(sentence).find() && sectionActs && !lookSentence(sentence) && sentenceSection(sentence) == null) continue;
         StringBuilder to = (sectionActs ? !lookSentence(sentence) : actionSentence(sentence, twoPeople)) ? b : a;
         to.append(to.length() == 0 ? "" : " ").append(sentence);
       }
@@ -586,6 +590,21 @@ public final class AnswerParts {
   /** As above; `keepOthers`: the other people's sentences kept (Create actions takes them). */
   static String partWith(String text, boolean avatar, boolean keepOthers) {
     if (text == null) return "";
+    // An answer of plain paragraphs (no headings, no fields): her sentences sorted into the avatar's sections, as a Subject
+    // section's are; the place's and the light's into a Background section.
+    if (!hasHeadings(text)) {
+      if (avatar) text = "**Subject**\n" + text;
+      else {
+        StringBuilder place = new StringBuilder();
+        Matcher sm = SENTENCE.matcher(text.replace("\n", " "));
+        while (sm.find()) {
+          String sentence = sm.group().trim();
+          if (!sentence.isEmpty() && PLACE_SENTENCE.matcher(sentence).find()) place.append(place.length() == 0 ? "" : " ").append(sentence);
+        }
+        if (place.length() == 0) return "";
+        text = "**Background**\n" + place;
+      }
+    }
     int want = avatar ? 1 : 2;
     StringBuilder out = new StringBuilder();
     String heading = null;
@@ -729,6 +748,15 @@ public final class AnswerParts {
     return plain;
   }
 
+  /** Whether a text has a heading or a field (else it is plain paragraphs). */
+  static boolean hasHeadings(String text) {
+    for (String line : text.replace("\r", "").split("\n")) if (HEADING.matcher(line).matches() || FIELD.matcher(line).matches() || INLINE_HEADING.matcher(line).find()) return true;
+    return false;
+  }
+
+  /** A sentence about the place or its light (a plain answer's background). */
+  static final Pattern PLACE_SENTENCE = Pattern.compile("(?i)\\b(?:background|backdrop|setting|scene|environment|surroundings|lighting|light|lit|room|wall|walls|curtains?|drapes|window|sky|outdoors?|indoors?|interior|landscape|street|forest|beach|garden|park)\\b");
+
   /** A sentence: up to . ! ? followed by a space or the end (a dot inside a name, "photo.png.jpg", does not end it). */
   static final Pattern SENTENCE = Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
   /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
@@ -742,7 +770,7 @@ public final class AnswerParts {
       {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
   /** The sections as written: the person first, then how they stand, what they wear. */
   static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Action", "Clothing", "Accessories", "Body"};
-  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background|view|bust-up|waist-up|headshot|head-and-shoulders|illustration|artwork|focal\\s+point|central\\s+focus|cropped|centered|foreground)\\b");
+  static final Pattern ABOUT_PICTURE = Pattern.compile("(?i)\\b(image|picture|photo|photograph|portrait|frame|framing|camera|shot|close-up|composition|rendering|rendered|depicts|lighting|lit|shadows?|background|view|bust-up|waist-up|headshot|head-and-shoulders|illustration|artwork|focal\\s+point|central\\s+focus|cropped|centered|foreground|selfie|(?:camera|slight|low|high|eye-level)\\s+angle)\\b");
 
   static String sentenceSection(String sentence) {
     if (ABOUT_PICTURE.matcher(sentence).find()) return null;
@@ -809,7 +837,7 @@ public final class AnswerParts {
   /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
   static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
   /** The photo's blur in a sentence of the place ("completely out of focus", "blurred"): cut, the place kept. */
-  static final Pattern BLUR_WORDS = Pattern.compile("(?i)\\s*\\b(?:completely|slightly|heavily|softly|very|mostly|entirely)?\\s*(?:out\\s+of\\s+focus|blurr?(?:ed|y)|soft-focus|in\\s+soft\\s+focus)(?:\\s+\\(bokeh\\))?\\b");
+  static final Pattern BLUR_WORDS = Pattern.compile("(?i)\\s*\\b(?:completely|slightly|heavily|softly|very|mostly|entirely)?\\s*(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y)|soft-focus|in\\s+soft\\s+focus)(?:\\s+\\(bokeh\\))?\\b");
   static final String BLUR_REPLACE = "";
 
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
@@ -849,8 +877,10 @@ public final class AnswerParts {
         f.appendTail(sb);
         sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").trim();
         // "The background is completely out of focus, consisting of a park": the photo's words cut, the place kept.
-        sentence = BLUR_WORDS.matcher(sentence).replaceAll(BLUR_REPLACE).replaceAll("\\b(?:is|are)\\s*,\\s*consisting\\s+of\\b", "consists of")
-            .replaceAll("\\b(?:is|are)\\s*,\\s*", "").replaceAll("\\s+,", ",").replaceAll(" {2,}", " ").trim();
+        sentence = BLUR_WORDS.matcher(sentence.replaceAll("(?i),\\s*(?:very\\s+|slightly\\s+)?(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))(?=\\s+[a-z])", "")).replaceAll(BLUR_REPLACE).replaceAll("\\b(?:is|are)\\s*,\\s*consisting\\s+of\\b", "consists of")
+            .replaceAll("\\b(?:is|are)\\s*,\\s*", "").replaceAll("\\b(?:is|are)\\s+and\\s+", "").replaceAll("\\s*\\(\\s*\\)", "").replaceAll("\\s+,", ",").replaceAll(" {2,}", " ").trim();
+        // (Nothing left of it but "The background is.": out.)
+        if (sentence.matches("(?i)^\\W*(?:the\\s+|its\\s+)?[\\w-]+(?:\\s+[\\w-]+)?\\s+(?:is|are|appears|seems)\\s*[.!?]?$")) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
         if (PERSON.matcher(sentence).find() || PHOTO_ONLY.matcher(sentence).find()) {
