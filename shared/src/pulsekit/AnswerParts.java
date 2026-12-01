@@ -37,7 +37,7 @@ public final class AnswerParts {
   public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
   /** Leave out plain indoor backgrounds (the Avatars tab): a room with nothing in it of note makes no background; Interesting words keep one. */
   public static final String NO_INDOOR = "--background_no_indoor", INTERESTING = "--interesting_words";
-  public static final String INTERESTING_DEFAULT = "library, castle, palace, ballroom, cathedral, church, temple, cafe, café, restaurant, bar, pub, nightclub, tavern, neon, stained glass, fireplace, greenhouse, conservatory, aquarium, museum, gallery, theater, theatre, stage, pool, spa, sauna, mansion, gothic, baroque, art deco, candlelit, lanterns, fairy lights, laboratory, dungeon, spaceship, train, cabin";
+  public static final String INTERESTING_DEFAULT = "library, castle, palace, ballroom, cathedral, church, temple, cafe, café, restaurant, cocktail bar, bar counter, pub, nightclub, tavern, neon, stained glass, fireplace, greenhouse, conservatory, aquarium, museum, gallery, theater stage, swimming pool, indoor pool, spa, sauna, mansion, gothic, baroque, art deco, candlelit, lanterns, fairy lights, christmas tree, laboratory, dungeon, spaceship, train carriage, log cabin";
   public static final String NO_INDOOR_LABEL = "Leave out plain indoor backgrounds: a room (walls, curtains, a window, a floor, a chandelier) with nothing outdoors in it makes no background, unless it has one of the Interesting words";
   public static final String INTERESTING_LABEL = "Interesting words: an indoor background with one of these is kept (with Leave out plain indoor backgrounds), separated by commas";
   public static final String INTERESTING_HINT = "empty: " + INTERESTING_DEFAULT;
@@ -700,14 +700,14 @@ public final class AnswerParts {
   }
 
   /** A room's words, and the outdoors' (a room with a view of a street is not a plain one). */
-  static final Pattern INDOOR = Pattern.compile("(?i)\\b(?:room|rooms|walls?|ceilings?|curtains?|drapes|windows?|floors?|flooring|carpet(?:ed)?|rugs?|doors?|doorways?|chandeliers?|radiators?|hallways?|corridors?|bedrooms?|interior|indoors?|wallpaper|moldings?|mouldings?|skirting|baseboards?|parquet|floorboards|mirrors?|sofas?|couch|beds?|headboard|wardrobe|dresser|lamps?|sconces?|outlets?|air\\s+conditioner|apartment|staircase)\\b");
+  static final Pattern INDOOR = Pattern.compile("(?i)\\b(?:room|rooms|walls?|ceilings?|curtains?|drapes|windows?|floors?|flooring|carpet(?:ed)?|rugs?|doors?|doorways?|chandeliers?|radiators?|hallways?|corridors?|bedrooms?|interior|indoors?|wallpaper|moldings?|mouldings?|skirting|baseboards?|parquet|floorboards|mirrors?|sofas?|couch|beds?|headboard|wardrobes?|dresser|lamps?|sconces?|outlets?|air\\s+conditioner|apartment|staircase|closets?|cupboards?|cabinets?|cabinetry|shelves|shelving|plaster|panel(?:l)?ing|paneled|panelled)\\b");
   static final Pattern OUTDOOR = Pattern.compile("(?i)\\b(?:sky|skies|clouds?|trees?|forest|woods|street|road|park|garden|beach|sea|ocean|lake|river|mountains?|hills?|field|meadow|outdoors?|outside|city|skyline|desert|snow|waterfall)\\b");
 
   /** Whether a background is a plain room: its words a room's, none of the outdoors' and none of `words` (Interesting words, comma-separated). */
   static boolean plainIndoor(String bg, String words) {
     if (bg.isEmpty() || !INDOOR.matcher(bg).find()) return false;
     // (A window's view counts as a room's: "a window looking out onto trees" is outdoors.)
-    if (OUTDOOR.matcher(bg).find()) return false;
+    if (OUTDOOR.matcher(bg.replaceAll("(?i)christmas\\s+trees?", "")).find()) return false;
     String low = bg.toLowerCase(Locale.ROOT);
     for (String w : (words == null ? "" : words).split(",")) {
       String t = w.trim().toLowerCase(Locale.ROOT);

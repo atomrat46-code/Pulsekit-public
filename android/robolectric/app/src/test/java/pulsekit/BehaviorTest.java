@@ -17544,6 +17544,11 @@ public class BehaviorTest {
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     indoor += " " + AnswerParts.part(room, false).isEmpty();
     if (!indoor.equals("true false false true false")) throw new AssertionError(indoor);
+    // A wardrobe's handle bar or a pool of light is no interesting place; a cocktail bar is.
+    String d = AnswerParts.INTERESTING_DEFAULT;
+    String ind = AnswerParts.plainIndoor("**Background**\n*   A plaster wall and a tall wooden wardrobe with paneled doors and a curved metal bar handle.", d) + " "
+        + AnswerParts.plainIndoor("**Background**\n*   A pool of warm light falls on the bare wall.", d) + " " + AnswerParts.plainIndoor("**Background**\n*   A cocktail bar room with neon signs.", d);
+    if (!ind.equals("true true false")) throw new AssertionError(ind);
     // A plain answer (no headings): her sentences to the avatar, the place's to the background; "is out of focus" cut cleanly.
     String plainAns = "She has light-colored eyes and pinkish-red lipstick. She has small stud earrings.\n\nThe background is out of focus and appears to consist of dark curtains. The overall lighting is soft and even.";
     String plainAv = AnswerParts.part(plainAns, true), plainBg = AnswerParts.part(plainAns, false);
