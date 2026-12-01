@@ -19,7 +19,7 @@ public final class AnswerParts {
   public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
-  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras", AVATAR_MODEL = "--avatar_model",
+  public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras", AVATAR_MODEL = "--avatar_model", CLEAN_SKIN = "--avatar_clean_skin",
       KEEP_NUDITY = "--keep_nudity";
   /** Avatar render background: what the avatar round's prompts end with (the model makes up a scene when told nothing). */
   public static final String AVATAR_BACKGROUND = "--avatar_background";
@@ -46,6 +46,10 @@ public final class AnswerParts {
   }
 
   public static final String NO_LORAS_LABEL = "No LoRAs in avatar and background renders: their runs leave out the program's LoRAs (--loras none); a LoRA made for people can draw one into an empty scene";
+  public static final String CLEAN_SKIN_TEXT = "clean dry skin, matte natural complexion";
+  public static final String CLEAN_SKIN_LABEL = "Clean dry skin: avatar renders' prompts end with \"" + CLEAN_SKIN_TEXT + "\" (before the Avatar render background): a model that adds wet or shiny skin by itself is told otherwise";
+  /** This run's Clean dry skin (avatar renders, Render). */
+  public static volatile boolean cleanSkin;
   public static final String AVATAR_MODEL_LABEL = "Model for avatar and background renders (SogniPadd's --model; LoRAs only with the Krea 2 ones)";
   /** This run's model for the avatar and background renders ("": the program's own). */
   public static volatile String avatarModel = "";
@@ -71,6 +75,9 @@ public final class AnswerParts {
     boolean ac = false;
     while (argv.remove(CREATE_ACTIONS)) ac = true;
     AutoRender.takeUseLoraOff(argv);
+    boolean cs = false;
+    while (argv.remove(CLEAN_SKIN)) cs = true;
+    cleanSkin = cs;
     boolean nl = false;
     while (argv.remove(NO_LORAS)) nl = true;
     noLoras = nl;

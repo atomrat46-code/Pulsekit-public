@@ -17150,12 +17150,16 @@ public class BehaviorTest {
     AnswerParts.forRound("a.txt", "Testi_9_Background4.txt", "/x/Testi_9_Background4.txt", "**Setting**\nA forest.", false);
     AnswerParts.forRound("a.txt", "Testi_9_Avatar4.txt", "/x/Testi_9_Avatar4.txt", "Red hair.", true);
     out.append("waiting: ").append(AnswerParts.roundWaiting()).append('\n');
+    // Clean dry skin: its words before the Avatar render background.
+    AnswerParts.cleanSkin = true;
+    out.append("clean: ").append(AutoRender.avatarEnd()).append('\n');
+    AnswerParts.cleanSkin = false;
     BatchQueue q = AutoRender.startAvatars("SogniPadd.java", ps, "--prompt \"Original\" " + Chain.BATCH_PROMPT + " " + Chain.BATCH_TEXT + " \"in a jungle\"");
     for (int i = 0; q != null && i < q.runs.size(); i++) out.append("run: ").append(q.labels.get(i)).append(" | ").append(ChatFolder.arg(JavaRun.split(q.params.get(i)), "--prompt")).append(" | ").append(q.params.get(i).contains("jungle")).append(" | ").append(q.outNames.get(i)).append('\n');
     BatchQueue.stop();
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("model: true 4\n") && t.contains("loras: true true\n") && t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
+    boolean ok = t.contains("clean: clean dry skin, matte natural complexion, plain neutral light gray studio background, no scenery\n") && t.contains("model: true 4\n") && t.contains("loras: true true\n") && t.contains("waiting: true\n") && t.contains("run: Testi_9_Background4.txt | A forest. | false | Testi_9_Background_img4\n") && t.contains("run: Testi_9_Avatar4.txt | Red hair. Plain neutral light gray studio background, no scenery. | false | Testi_9_Avatar_img4\n");
     ok &= t.contains("taken: white backdrop | [--prompt, x]\n") && t.contains("empty: " + AnswerParts.AVATAR_BACKGROUND_DEFAULT + "\n") && t.contains("none: []\n")
         && t.contains("--prompt \"Red hair. Plain neutral light gray studio background, no scenery.\"") && !t.contains("ref.png") && !t.contains("jungle") && t.contains("512");
     if (!ok) throw new AssertionError(t);
@@ -17743,7 +17747,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_no_loras --create_actions --avatar_background --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

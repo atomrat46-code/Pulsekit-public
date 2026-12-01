@@ -67,6 +67,13 @@ public final class AutoRender {
     return ProgramParams.build(ps, values);
   }
 
+  /** What an avatar render's prompt ends with: Clean dry skin's words (when ticked), then the Avatar render background. */
+  public static String avatarEnd() {
+    String bg = AnswerParts.avatarBackground;
+    if (!AnswerParts.cleanSkin) return bg;
+    return bg == null || bg.isEmpty() ? AnswerParts.CLEAN_SKIN_TEXT : AnswerParts.CLEAN_SKIN_TEXT + ", " + bg;
+  }
+
   /** A reference picture's row (--ref1, --image2, --reference, --persona...). */
   static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("--(?:ref|image|reference|refimage|ref_image|persona)\\w*");
 
@@ -76,7 +83,7 @@ public final class AutoRender {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
       // (A background text as it is: nothing added after it.)
       boolean background = avatars && a.length > 3 && "background".equals(a[3]);
-      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? "" : AnswerParts.avatarBackground) : paramsFor(ps, saved, a[1]));
+      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? "" : avatarEnd()) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
     }
@@ -98,7 +105,7 @@ public final class AutoRender {
     if (q == null) return null;
     q.chatAuto = false;
     q.notes.clear();
-    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"") + " (its Batch prompt and reference pictures left out); its Params put back after");
+    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"") + " (its Batch prompt and reference pictures left out); its Params put back after");
     return q;
   }
 
@@ -115,7 +122,7 @@ public final class AutoRender {
       if (a.length > 3 && "background".equals(a[3])) backgrounds = true;
       else avatars = true;
     }
-    if (avatars) q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.avatarBackground.isEmpty() ? "" : ", ending \"" + AnswerParts.avatarBackground + "\"")
+    if (avatars) q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"")
         + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Avatar_img<the avatar's number>");
     if (backgrounds) q.notes.add("Auto render backgrounds: each answer's background text as it is as " + SogniSections.app(program) + "'s prompt (its Batch prompt and reference pictures left out), its pictures named <answer>_Background_img<the background's number>");
     return q;
