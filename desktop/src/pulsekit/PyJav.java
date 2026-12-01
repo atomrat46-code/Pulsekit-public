@@ -5208,15 +5208,20 @@ final class PyJav {
                 browse.setName("params-dir:" + p.token);
                 browse.addActionListener(e -> {
                     String[] had = path.getText().trim().isEmpty() ? new String[0] : path.getText().trim().split("\\s*;\\s*");
-                    JFileChooser chooser = new JFileChooser(startFolder(had.length > 0 ? had[had.length - 1] : path.getText()));
-                    chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-                    chooser.setDialogTitle("Directory");
-                    if (chooser.showOpenDialog(app) != JFileChooser.APPROVE_OPTION) return;
-                    String picked = chooser.getSelectedFile().getAbsolutePath();
-                    // Several folders (the benches' input folders): the one picked added to them, once.
-                    String v = p.several ? ParamsFolders.add(path.getText(), picked) : picked;
-                    if (used != null) used.setSelectedItem(v);
-                    path.setText(v);
+                    // The folder picked (the Media browser's Use this folder, or Other…: the system's chooser) into the field.
+                    java.util.function.Consumer<File> put = f -> {
+                        String picked = f.getAbsolutePath();
+                        // Several folders (the benches' input folders): the one picked added to them, once.
+                        String v = p.several ? ParamsFolders.add(path.getText(), picked) : picked;
+                        if (used != null) used.setSelectedItem(v);
+                        path.setText(v);
+                    };
+                    app.mediaBrowser.chooseFolder(put, () -> {
+                        JFileChooser chooser = new JFileChooser(startFolder(had.length > 0 ? had[had.length - 1] : path.getText()));
+                        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+                        chooser.setDialogTitle("Directory");
+                        if (chooser.showOpenDialog(app) == JFileChooser.APPROVE_OPTION) put.accept(chooser.getSelectedFile());
+                    });
                 });
                 row.add(browse, BorderLayout.WEST);
                 row.add(used != null ? used : path, BorderLayout.CENTER);
@@ -5285,14 +5290,18 @@ final class PyJav {
                 JButton browse = new JButton("Browse");
                 browse.setName("params-dir:" + p.token);
                 browse.addActionListener(e -> {
-                    JFileChooser chooser = new JFileChooser(startFolder(values[index]));
-                    chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-                    chooser.setDialogTitle("Directory");
-                    if (chooser.showOpenDialog(app) != JFileChooser.APPROVE_OPTION) return;
-                    File picked = chooser.getSelectedFile();
-                    values[index] = picked.getAbsolutePath();
-                    chosen.setText(MediaDir.label(values[index]));
-                    if (!p.flag) app.mediaBrowser.open(picked);
+                    // The folder picked (the Media browser's Use this folder, or Other…: the system's chooser).
+                    java.util.function.Consumer<File> put = picked -> {
+                        values[index] = picked.getAbsolutePath();
+                        chosen.setText(MediaDir.label(values[index]));
+                        if (!p.flag) app.mediaBrowser.open(picked);
+                    };
+                    app.mediaBrowser.chooseFolder(put, () -> {
+                        JFileChooser chooser = new JFileChooser(startFolder(values[index]));
+                        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+                        chooser.setDialogTitle("Directory");
+                        if (chooser.showOpenDialog(app) == JFileChooser.APPROVE_OPTION) put.accept(chooser.getSelectedFile());
+                    });
                 });
                 if (p.pls) {
                     // A playlist (.pls) in place of the folder: one of Pulsekit's playlists.

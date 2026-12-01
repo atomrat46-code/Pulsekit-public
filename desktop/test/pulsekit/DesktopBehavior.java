@@ -14048,6 +14048,29 @@ public final class DesktopBehavior {
    * folder picked in it, % codes are written on after it, OK keeps it as written, and the Params opened
    * again show it so; Clear empties it.
    */
+  /** A Params folder row's Browse: the Media browser, Use this folder gives the folder open in it (the Recent MB folder left as it is). */
+  void s297_choose_folder() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File home = new File(System.getProperty("user.home"));
+    final File dir = new File(home, "cartoon");
+    dir.mkdirs();
+    MediaDir.remember(dir.getAbsolutePath(), new ArrayList<String>());
+    MediaDir.usedTab("recent");
+    MediaBrowser.saveLoop();
+    final File[] got = {null};
+    final JDialog[] browser = {null};
+    inspectNext = w -> browser[0] = w;
+    SwingUtilities.invokeLater(() -> app.mediaBrowser.chooseFolder(f -> got[0] = f, null));
+    for (int i = 0; i < 100 && browser[0] == null; i++) Thread.sleep(100);
+    Thread.sleep(500);
+    java.awt.Component use = browser[0] == null ? null : component(browser[0], "media-use-folder");
+    out.append("use button: ").append(use != null).append('\n');
+    if (use != null) edt(() -> ((javax.swing.JButton) use).doClick());
+    idle();
+    out.append("chosen: ").append(got[0] != null && got[0].getAbsolutePath().equals(dir.getAbsolutePath())).append(" | recent: ").append(MediaDir.lastRoot.equals(dir.getAbsolutePath())).append('\n');
+    if (!out.toString().contains("use button: true\n") || !out.toString().contains("chosen: true | recent: true\n")) throw new AssertionError(out.toString());
+  }
+
   void s228_zip_outdir_field() throws Exception {
     File home = new File(System.getProperty("user.home"));
     File pickup = new File(home, "pickup");
@@ -17395,6 +17418,17 @@ public final class DesktopBehavior {
           // A dialog that closes by itself (a progress note) can be gone before it is read: it is left alone.
           if (d.getRootPane() == null || !d.isDisplayable()) continue;
           final javax.swing.JFileChooser chooser = chooserIn(d.getContentPane());
+          // A Params folder row's Browse opens the Media browser: Other… gets to the file chooser the scenario answers.
+          final java.awt.Component otherTab = chooser == null && chooseNext != null && d.getTitle() != null && d.getTitle().startsWith("Media browser") ? component(d, "media-tab:other") : null;
+          if (otherTab instanceof javax.swing.AbstractButton) {
+            SwingUtilities.invokeLater(() -> ((javax.swing.AbstractButton) otherTab).doClick());
+            continue;
+          }
+          // (Its tabs not made yet: looked at again.)
+          if (chooser == null && chooseNext != null && d.getTitle() != null && d.getTitle().startsWith("Media browser")) {
+            seen.remove(w);
+            continue;
+          }
           if (chooser != null && chooseNext != null) {
             final File pick = chooseNext;
             chooseNext = null;
