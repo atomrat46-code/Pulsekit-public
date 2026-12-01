@@ -116,6 +116,75 @@ public final class LogTools {
     return name != null && name.matches("(?i).*_(?:Avatar|Background)_img\\d+\\.[A-Za-z0-9]+$");
   }
 
+  /** Each file's mates: the files named on the same line of the log (its source, its answer, its pictures), in the line's order. */
+  public static Map<String, List<String>> matesOf(String shown, Map<String, String> files) {
+    Map<String, List<String>> out = new java.util.HashMap<String, List<String>>();
+    for (String line : shown.split("\n")) {
+      List<String> on = new ArrayList<String>();
+      for (String n : files.keySet()) if (BatchLog.nameAt(line, n, 0) >= 0) on.add(n);
+      final String l = line;
+      java.util.Collections.sort(on, (x, y) -> Integer.compare(BatchLog.nameAt(l, x, 0), BatchLog.nameAt(l, y, 0)));
+      for (String n : on) {
+        List<String> m = out.get(n);
+        if (m == null) out.put(n, m = new ArrayList<String>());
+        for (String o : on) if (!o.equals(n) && !m.contains(o)) m.add(o);
+      }
+    }
+    return out;
+  }
+
+  /** The log's input pictures and videos (a run line's sources: before its first arrow, or alone on the line); the rest are outputs. */
+  public static java.util.Set<String> inputsOf(String shown, Map<String, String> files) {
+    java.util.Set<String> out = new java.util.HashSet<String>();
+    for (String line : shown.split("\n")) {
+      int arrow = line.indexOf(BatchLog.ARROW);
+      int note = line.indexOf("  \u2192 ");
+      for (String n : files.keySet()) {
+        int at = BatchLog.nameAt(line, n, 0);
+        if (at < 0) continue;
+        if (arrow >= 0 ? at < arrow : note < 0 || at < note) out.add(n);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * `name`'s mate of this kind (`text`: a text, else a picture or video): an avatar's or background's picture and its text by
+   * their names; an answer's picture its own (not a part's); a text's picture an output, not the input it was asked about.
+   */
+  public static String mate(String name, boolean text, Map<String, List<String>> mates, java.util.Set<String> inputs) {
+    List<String> m = mates == null ? null : mates.get(name);
+    if (m == null) return null;
+    String own = partMate(name, m);
+    if (own != null) return own;
+    boolean answer = !text && partOf(name) == null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
+    String any = null;
+    for (String o : m) {
+      int k = MediaDir.kind(o);
+      boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
+      if (answer && partPicture(o)) continue;
+      if (text && partPicture(name) && partOf(o) != null) continue;
+      if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) {
+        if (text || inputs == null || !inputs.contains(o)) return o;
+        if (any == null) any = o;
+      }
+    }
+    return any;
+  }
+
+  /** The log's pictures and videos of `name`'s side (inputs or outputs) before and after it ({previous, next}; null at the ends). */
+  public static String[] mediaAround(Map<String, String> files, java.util.Set<String> inputs, String name) {
+    boolean input = inputs != null && inputs.contains(name);
+    List<String> side = new ArrayList<String>();
+    for (String n : files.keySet()) {
+      int k = MediaDir.kind(n);
+      if ((k == MediaDir.PICTURE || k == MediaDir.VIDEO) && (inputs != null && inputs.contains(n)) == input) side.add(n);
+    }
+    int at = side.indexOf(name);
+    if (at < 0) return new String[] {null, null};
+    return new String[] {at > 0 ? side.get(at - 1) : null, at + 1 < side.size() ? side.get(at + 1) : null};
+  }
+
   /** Whether a file is an avatar text (Entity selector and Render offered). */
   public static boolean avatarText(String name) {
     return name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");

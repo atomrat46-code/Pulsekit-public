@@ -162,62 +162,19 @@ final class LogsScreen {
     static java.util.Map<String, java.util.List<String>> mates = new java.util.HashMap<String, java.util.List<String>>();
 
     static java.util.Map<String, java.util.List<String>> matesOf(String shown, java.util.Map<String, String> files) {
-        java.util.Map<String, java.util.List<String>> out = new java.util.HashMap<String, java.util.List<String>>();
-        for (String line : shown.split("\n")) {
-            java.util.List<String> on = new java.util.ArrayList<String>();
-            for (String n : files.keySet()) if (BatchLog.nameAt(line, n, 0) >= 0) on.add(n);
-            // In the line's order (source --> answer --> pictures).
-            final String l = line;
-            java.util.Collections.sort(on, (x, y) -> Integer.compare(BatchLog.nameAt(l, x, 0), BatchLog.nameAt(l, y, 0)));
-            for (String n : on) {
-                java.util.List<String> m = out.get(n);
-                if (m == null) out.put(n, m = new java.util.ArrayList<String>());
-                for (String o : on) if (!o.equals(n) && !m.contains(o)) m.add(o);
-            }
-        }
-        return out;
+        return LogTools.matesOf(shown, files);
     }
 
     /** The first mate of `name` of this kind (a text: MediaDir.TEXT or not a picture/video; else pictures and videos), after it on its line when there is one. */
     static String mate(String name, boolean text) {
-        java.util.List<String> m = mates.get(name);
-        if (m == null) return null;
-        // An avatar's or background's picture and its text, by their names (the answer and the other parts are on its line too).
-        String own = LogTools.partMate(name, m);
-        if (own != null) return own;
-        boolean answer = text ? false : LogTools.partOf(name) == null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
-        String any = null;
-        for (String o : m) {
-            int k = MediaDir.kind(o);
-            boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
-            // (An answer's picture: its own, not its avatar's or background's; a picture's text: not another part's.)
-            if (answer && LogTools.partPicture(o)) continue;
-            if (text && LogTools.partPicture(name) && LogTools.partOf(o) != null) continue;
-            if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) {
-                // A text's picture: the output made from it (not the input it was asked about).
-                if (text || !inputs.contains(o)) return o;
-                if (any == null) any = o;
-            }
-        }
-        return any;
+        return LogTools.mate(name, text, mates, inputs);
     }
 
     /** The entry's input pictures and videos (a run line's sources: before its first " --> ", or alone on the line); the rest are outputs. */
     static java.util.Set<String> inputs = new java.util.HashSet<String>();
 
     static java.util.Set<String> inputsOf(String shown, java.util.Map<String, String> files) {
-        java.util.Set<String> out = new java.util.HashSet<String>();
-        for (String line : shown.split("\n")) {
-            int arrow = line.indexOf(BatchLog.ARROW);
-            int note = line.indexOf("  \u2192 ");
-            for (String n : files.keySet()) {
-                int at = BatchLog.nameAt(line, n, 0);
-                if (at < 0) continue;
-                // Before the trace's first arrow; or on a line without one, before its result note (a folder's file).
-                if (arrow >= 0 ? at < arrow : note < 0 || at < note) out.add(n);
-            }
-        }
-        return out;
+        return LogTools.inputsOf(shown, files);
     }
 
     /** Previous and Next for the preview of `name` among the entry's pictures and videos of its own side (inputs or outputs; null at the ends), and Text: its answer. */

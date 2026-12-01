@@ -14217,6 +14217,48 @@ public final class DesktopBehavior {
     if (!t.contains("logged: [Album-DK.zip]\n") || !t.contains("pads: 1 | New drum set on the Pads page: Album drums (Kick, Snare, Closed hat")) throw new AssertionError(t);
   }
 
+  /** The batch log's Image preview: ◀ ▶, Text (a background picture's own text, not the answer) and Go to; Text preview's Picture back. */
+  void s303_image_preview_buttons() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File dir = new File(System.getProperty("user.home"), "imgprev");
+    dir.mkdirs();
+    String a = "answer_Chat nassut-1 - Testi_104.txt", av = "answer_Chat nassut-1_Avatar1314.txt", avi = "answer_Chat nassut-1_Avatar_img1314.png",
+        bg = "answer_Chat nassut-1_Background302.txt", bgi = "answer_Chat nassut-1_Background_img302.png";
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"in1.jpg", a, "Testi_104.png", av, avi, bg, bgi}) {
+      File f = new File(dir, n);
+      if (n.endsWith(".txt")) Files.write(f.toPath(), ("**Text**\n" + n).getBytes("UTF-8"));
+      else javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), n.endsWith(".png") ? "png" : "jpg", f);
+      files.put(n, f.getAbsolutePath());
+    }
+    LogsScreen.shownFiles = files;
+    LogsScreen.shownText = " 1  done  in1.jpg --> " + a + " --> Testi_104.png\n  " + a + " --> " + av + " --> " + avi + ", " + bg + " --> " + bgi + "\n";
+    // The picture's buttons, then Text picked in its Image preview: its background text opens.
+    java.util.List<Object[]> btns = LogsScreen.pictureButtons(app, bgi);
+    StringBuilder labels = new StringBuilder();
+    int textAt = -1;
+    for (int i = 0; i < btns.size(); i++) {
+      labels.append(btns.get(i)[0]).append(' ');
+      if (LogsScreen.TEXT.equals(btns.get(i)[0])) textAt = i;
+    }
+    out.append("buttons: ").append(labels.toString().trim()).append('\n');
+    LogsScreen.modal = false;
+    PyJav.pictureAnswer = 2 + textAt;
+    final File pic = new File(files.get(bgi));
+    edt(() -> LogsScreen.preview(app, bgi, pic));
+    idle();
+    PyJav.pictureAnswer = null;
+    out.append("text: ").append(LogsScreen.textDialog == null ? "none" : LogsScreen.textDialog.getTitle()).append('\n');
+    // Its Text preview's Picture: the background's picture.
+    java.awt.Component pb = LogsScreen.textDialog == null ? null : component(LogsScreen.textDialog, "text-picture");
+    out.append("picture button: ").append(pb == null ? "none" : ((javax.swing.JButton) pb).getToolTipText()).append('\n');
+    if (LogsScreen.textDialog != null) edt(() -> LogsScreen.textDialog.dispose());
+    LogsScreen.modal = true;
+    String t = out.toString();
+    boolean ok = t.contains("buttons: \u25c0 Text Go to\n") && t.contains("text: Text preview: " + bg + "\n") && t.contains("picture button: " + bgi + "\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   void s228_zip_outdir_field() throws Exception {
     File home = new File(System.getProperty("user.home"));
     File pickup = new File(home, "pickup");

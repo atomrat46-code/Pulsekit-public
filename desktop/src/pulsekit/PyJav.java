@@ -1434,6 +1434,9 @@ final class PyJav {
         // Made by a chain (Document ready's Send or Auto render, SogniPadd's Chain): Back to the screen that chained it.
         final Runnable back = readyBack;
         java.util.List<Object> opts = new java.util.ArrayList<Object>(java.util.Arrays.asList("Process as a reference", "Open"));
+        final java.util.List<Object[]> extras = extraNext;
+        extraNext = null;
+        if (extras != null) for (Object[] x : extras) opts.add(x[0]);
         if (multi) opts.add(BatchQueue.STOP_RUN);
         if (back != null) opts.add(READY_BACK);
         opts.add("Close");
@@ -1442,6 +1445,10 @@ final class PyJav {
             JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
         lastPictureOptions = opts;
         Object picked = ans >= 0 && ans < options.length ? options[ans] : "Close";
+        if (extras != null) for (Object[] x : extras) if (x[0].equals(picked)) {
+            ((Runnable) x[1]).run();
+            return;
+        }
         if (BatchQueue.STOP_RUN.equals(picked)) {
             this.stopMulti();
             return;
@@ -4392,6 +4399,8 @@ final class PyJav {
      */
     /** The next ready dialog's title instead of "Picture ready" / "Video ready" (the batch log's previews), once. */
     static String titleNext;
+    /** The next ready dialog's buttons of its own ({label, Runnable}: the batch log's ◀ ▶, Text, Go to), after Open; once. */
+    static java.util.List<Object[]> extraNext;
 
     static String takeTitle(String usual) {
         String t = titleNext;
