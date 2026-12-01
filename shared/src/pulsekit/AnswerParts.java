@@ -395,6 +395,7 @@ public final class AnswerParts {
 
   /** Whether a sentence is about what she does: her pose or action, or the other person with her. */
   static boolean actionSentence(String sentence, boolean twoPeople) {
+    if (OBJECT_SENTENCE.matcher(sentence).find()) return true;
     if (twoPeople && (OTHER_PERSON.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) return true;
     if (THIRD.matcher(sentence).find()) return true;
     if (ABOUT_PICTURE.matcher(sentence).find()) return false;
@@ -667,7 +668,7 @@ public final class AnswerParts {
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
       {"Clothing", "\\b(wear|wears|wearing|worn|dressed|costume|gown|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
       {"Pose", "\\b(positioned|position|reclining|reclines|reclined|perched|crouch|crouches|crouching|squat|squats|squatting|bending|bends|bent|straddling|stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
-      {"Action", "\\b(holding|holds|biting|bites|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
+      {"Action", "\\b(holding|holds|biting|bites|bite|eating|eats|drinking|drinks|riding|rides|straddling|straddles|playing|plays|reading|reads|carrying|carries|hugging|hugs|waving|dancing|dances|running|jumping|jumps)\\b"},
       {"Body", "\\b(tattoos?|chest|shoulders?|waist|figure|build|slim|athletic|petite|tall|body|hourglass|curvy)\\b"}};
   /** The sections as written: the person first, then how they stand, what they wear. */
   static final String[] SHOWN_ORDER = {"Appearance", "Pose", "Action", "Clothing", "Accessories", "Body"};
@@ -704,6 +705,9 @@ public final class AnswerParts {
   static final Pattern FRAME_WORDS = Pattern.compile("(?i)\\s+(?:centrally|centered)\\s+framed\\b|,?\\s+in\\s+the\\s+(?:center\\s+|lower\\s+|upper\\s+|left\\s+|right\\s+)?foreground\\b|\\s*\\([^()]*\\b(?:image|viewer|viewer's|frame|picture|photo)\\b[^()]*\\)|,?\\s*(?:visible\\s+)?(?:on|at|in)\\s+the\\s+(?:far\\s+|lower\\s+|upper\\s+|bottom\\s+|top\\s+)?(?:left|right|bottom|top)(?:\\s+(?:side|edge|corner|half))?\\s+of\\s+the\\s+(?:image|frame|picture|photo)\\b|,?\\s*(?:which|that)\\s+(?:is|are)\\s+(?:only\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*"
       + "|\\s+(?:is|are)\\s+(?:only\\s+|just\\s+|partially\\s+)?visible\\s+(?:at|in|on|along)\\s+the\\s+[^.;,]*?\\b(?:edge|corner|frame|image)\\b(?:\\s+of\\s+the\\s+(?:frame|image))?(?=\\s*[.,;])"
       + "|,?\\s*disappearing\\s+off\\s+[^.;]*?frame|,?\\s*(?:though|but)\\s+(?:it\\s+is\\s+)?(?:mostly\\s+)?out\\s+of\\s+(?:the\\s+)?frame");
+
+  /** A sentence about an object (the thing in her mouth or hands, "The object—which appears to be a thick stick"): not her look; the action text's with Create actions. */
+  static final Pattern OBJECT_SENTENCE = Pattern.compile("(?i)^\\W*(?:the|this|that|an?)\\s+(?:[\\w-]+\\s+)?object\\b|\\bobject\\b[^.]*\\b(?:mouth|lips|inside|between)\\b|\\b(?:mouth|lips)\\b[^.]*\\bobject\\b");
 
   /** He and she both in a text: two people (the avatar is hers; his sentences left out). */
   static final Pattern HER = Pattern.compile("(?i)\\b(?:she|her|hers|herself)\\b");
@@ -825,7 +829,7 @@ public final class AnswerParts {
         if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find()) continue;
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
-        if (!keepOthers && THIRD.matcher(sentence).find()) continue;
+        if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);

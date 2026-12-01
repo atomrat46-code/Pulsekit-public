@@ -17395,6 +17395,11 @@ public class BehaviorTest {
     String placed = AnswerParts.part(light, false) + "|" + AnswerParts.part(sunny, false) + "|" + AnswerParts.part(trees, false);
     AnswerParts.placeOnly = false;
     if (!before || !placed.equals("||**Background**\nThe lighting is soft. Tall trees with orange leaves.")) throw new AssertionError(before + " " + placed);
+    // The object in her mouth: not her look (the action text's with Create actions); "she maintains the bite" is action; stray stars go; Artistic Details left out.
+    String obj = AnswerParts.part(TextReady.autoExclude("**Expression and Action**\nHer eyes are narrowed. The object is partially inside her mouth.\n\n**Artistic Details**\n*   **Texture:** The brown object has a ridged texture.\n\n**Background**\n* **Background:** The setting is an autumn park. **"), true);
+    String objBg = AnswerParts.part(TextReady.autoExclude("**Artistic Details**\n*   **Texture:** The brown object has a ridged texture.\n\n**Background**\n* **Background:** The setting is an autumn park. **"), false);
+    String[] bite = AnswerParts.withActions("**Expression and Action**\nShe maintains the bite. The object is partially inside her mouth.");
+    if (!obj.equals("**Expression and Action**\nHer eyes are narrowed.") || !objBg.equals("**Background**\n* **Background:** The setting is an autumn park.") || !bite[0].isEmpty() || !bite[1].contains("The object is partially")) throw new AssertionError(obj + "|" + objBg + "|" + bite[0] + "|" + bite[1]);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
