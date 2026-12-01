@@ -17552,6 +17552,9 @@ public class BehaviorTest {
     // A selfie's sentence in neither; a top that hugs her torso stays hers.
     String[] selfie = AnswerParts.withActions("**Pose**\n*   It appears to be a selfie, given the slight angle.\n*   She stands with her hands on her hips.\n\n**Clothing**\n*   **Top:** A tank top. It hugs her torso tightly.");
     if (selfie[1].contains("selfie") || selfie[0].contains("selfie") || !selfie[0].contains("It hugs her torso tightly.")) throw new AssertionError(selfie[0] + "|" + selfie[1]);
+    // Highlights on her face or skin out; her hair's highlights stay.
+    String hl = TextReady.autoExclude("**Face**\nShe has a subtle highlight on the bridge of her nose. There is noticeable contouring and highlighting on her cheekbones. She has green eyes.\n\n**Hair**\nBlonde hair with lighter highlights.");
+    if (hl.contains("bridge") || hl.contains("cheekbones") || !hl.contains("green eyes") || !hl.contains("lighter highlights")) throw new AssertionError(hl);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
