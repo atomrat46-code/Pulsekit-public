@@ -35,6 +35,10 @@ public final class AnswerParts {
   public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
   public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
   public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
+  /** Only backgrounds with a place (the Avatars tab): a background text of light, time of day or mood only makes no background. */
+  public static final String PLACE_ONLY = "--background_place_only";
+  public static final String PLACE_ONLY_LABEL = "Only backgrounds with a place: a background text of light, time of day or mood only (\"The lighting suggests it is daytime\") makes no background; the model would make up a place, often with people in it";
+  public static volatile boolean placeOnly;
   /** This run's Background render ending ("" when its checkbox is off). */
   public static volatile String backgroundEnd = "";
 
@@ -99,6 +103,9 @@ public final class AnswerParts {
       bg = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
     }
     avatarBackground = backgroundOf(bg);
+    boolean po = false;
+    while (argv.remove(PLACE_ONLY)) po = true;
+    placeOnly = po;
     boolean beOn = false;
     while (argv.remove(BACKGROUND_END_ON)) beOn = true;
     String be = null;
@@ -616,7 +623,22 @@ public final class AnswerParts {
     if (avatar) return avatarOnly(out.toString(), keepOthers).trim();
     String bg = backgroundOnly(out.toString()).trim();
     // A plain backdrop and its light only ("a solid, neutral beige background, a subtle vignette"): nothing to render, no background.
-    return plainOnly(bg) ? "" : bg;
+    return plainOnly(bg) || placeOnly && lightOnly(bg) ? "" : bg;
+  }
+
+  /** Words of light, time of day and mood: no place in them. */
+  static final Pattern LIGHT_WORD = Pattern.compile("(?i)\\b(?:day|daytime|night|nighttime|morning|evening|afternoon|midday|noon|dusk|dawn|twilight|sunset|sunrise|golden|hour|glow|glows|glowing|sunny|sun|sunlight|sunshine|moonlight|light|lights|lighting|natural|ambient|harsh|direct|indirect|overhead|coming|comes|come|falls|falling|from|upper|lower|left|right|front|side|sides|top|bottom|above|seemingly|suggests|suggesting|suggest|appears|appear|seems|seem|be|across|scene|setting|atmosphere|mood|feel|feeling|calm|serene|peaceful|cozy|cosy|romantic|dreamy|moody|overall|creating|creates|create|casting|casts|cast|gentle|high|key|low|contrast|exposure|highlights|shadows?|hazy|haze|glare|bathed|bathes|filled|fills|tone|atmospheric|cinematic|dramatic|vibrant|airy|hint|hints|indicating|indicates|time|be|by|as|at|on|for|has|have|had|been|being|was|were|generally|mostly|primarily|mainly|likely|probably|somewhat|quite|fairly|rather|bit|more|less|most|much)\\b");
+
+  /** Whether a background text is only light, time of day or mood (no place, no thing in it). */
+  static boolean lightOnly(String bg) {
+    if (bg.isEmpty()) return false;
+    for (String line : bg.split("\n")) {
+      if (HEADING.matcher(line).matches() || line.trim().isEmpty()) continue;
+      String body = line.replaceAll("^\\s*(?:[*\\-+]\\s+)?(?:\\*\\*[^*]+\\*\\*:?)?", "");
+      body = LIGHT_WORD.matcher(FILLER.matcher(body).replaceAll(" ")).replaceAll(" ");
+      if (!body.replaceAll("[^A-Za-z]+", "").isEmpty()) return false;
+    }
+    return true;
   }
 
   /** Words of a plain backdrop: its colour, its light, its softness. */

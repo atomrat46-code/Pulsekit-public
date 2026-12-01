@@ -17386,6 +17386,15 @@ public class BehaviorTest {
     // Background texts: "around the woman's head" keeps "around"; a plain backdrop alone makes none. Avatar texts: a creature's or a thing's section is not hers.
     String parts = AnswerParts.part("**Background:**\n*   Scattered around the woman's head are several light blue hearts.", false) + "\n#" + AnswerParts.part("**Background**\nThe background is a solid, soft, neutral beige or light gray color. There is a subtle vignette effect. The lighting is soft and even.", false)
         + "#\n" + AnswerParts.part("**The Bird**\n*   **Head:** It has a sharp, hooked beak.\n\n**The Woman**\n*   **Appearance:** She has blue eyes.\n\n**The Object**\nIt is a large pink tube.", true);
+    // Only backgrounds with a place: light-only texts make none (ticked), a place stays; unticked, light-only stays.
+    String light = "**Background:**\nThe lighting suggests it is daytime, with a soft, diffused glow across the scene.";
+    String sunny = "**Background**\n*   **Lighting:** The lighting is bright and sunny, seemingly coming from the upper left.";
+    String trees = "**Background**\nThe lighting is soft. Tall trees with orange leaves.";
+    boolean before = !AnswerParts.part(light, false).isEmpty();
+    AnswerParts.placeOnly = true;
+    String placed = AnswerParts.part(light, false) + "|" + AnswerParts.part(sunny, false) + "|" + AnswerParts.part(trees, false);
+    AnswerParts.placeOnly = false;
+    if (!before || !placed.equals("||**Background**\nThe lighting is soft. Tall trees with orange leaves.")) throw new AssertionError(before + " " + placed);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
@@ -17797,7 +17806,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
