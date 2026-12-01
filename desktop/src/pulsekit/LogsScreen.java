@@ -131,6 +131,24 @@ final class LogsScreen {
             render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
             top.add(render);
         }
+        // Action editor: the answer's action text (Create actions was on for it); an action text's Avatar editor and Background
+        // editor: its answer's avatar and background texts (each only when there is one).
+        String part = LogTools.partOf(name);
+        String[][] mates = "Action".equals(part) ? new String[][] {LogTools.siblingAnywhere(name, "Avatar", shownFiles), LogTools.siblingAnywhere(name, "Background", shownFiles)}
+            : new String[][] {LogTools.siblingAnywhere(name, "Action", shownFiles)};
+        String[] labels = "Action".equals(part) ? new String[] {AnswerParts.AVATAR, AnswerParts.BACKGROUND} : new String[] {AnswerParts.ACTION};
+        for (int i = 0; i < mates.length; i++) {
+            final String[] m = mates[i];
+            if (m == null) continue;
+            JButton b = new JButton(labels[i]);
+            b.setName("text-mate:" + labels[i]);
+            b.setToolTipText(m[0]);
+            b.addActionListener(e -> {
+                d.dispose();
+                preview(app, m[0], new File(m[1]));
+            });
+            top.add(b);
+        }
         JButton save = new JButton("Save");
         save.setName("text-save");
         save.addActionListener(e -> saveText(app, f, t.getText()));

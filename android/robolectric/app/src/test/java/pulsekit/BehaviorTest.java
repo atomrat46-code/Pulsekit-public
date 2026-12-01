@@ -17367,6 +17367,64 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Action editor: an answer's or avatar's Text preview opens its action text; the action text's Avatar editor and Background editor open theirs. Avatar and Background folders; vst_render's log a summary. */
+  @Test
+  public void s302_action_editor_folders_summary() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "mates");
+    dir.mkdirs();
+    String[] names = {"Testi_5.txt", "Testi_5_Avatar7.txt", "Testi_5_Background8.txt", "Testi_5_Action2.txt", "Testi_5_Action9.txt", "Testi_6_Action3.txt"};
+    BatchLog.Entry b = BatchLog.begin("SogniChat: mates test", java.util.Arrays.asList(names), null);
+    for (String n : names) {
+      File f = new File(dir, n);
+      java.nio.file.Files.write(f.toPath(), ("**Text**\n" + n).getBytes("UTF-8"));
+      b.file(n, f.getAbsolutePath());
+    }
+    b.state("finished", true);
+    out.append("sibling: ").append(LogTools.sibling("Testi_5_Avatar7.txt", "Action", java.util.Arrays.asList(names))).append(' ').append(LogTools.sibling("Testi_5.txt", "Background", java.util.Arrays.asList(names)))
+        .append(' ').append(LogTools.sibling("Testi_7.txt", "Action", java.util.Arrays.asList(names))).append('\n');
+    // Found in the batch logs when the batch open does not name it (an avatar round's batch).
+    String[] far = LogTools.siblingAnywhere("Testi_5_Avatar7.txt", "Action", new java.util.HashMap<String, String>());
+    out.append("anywhere: ").append(far == null ? "none" : far[0]).append('\n');
+    LogsScreen.openFiles = new java.util.HashMap<String, String>();
+    AlertDialog av = LogsScreen.textEditor(app, "Text preview: Testi_5_Avatar7.txt", "Testi_5_Avatar7.txt", "**Hair**\nRed hair.", new File(dir, "Testi_5_Avatar7.txt").getAbsolutePath(), true);
+    android.view.View action = av.getWindow().getDecorView().findViewWithTag("text-preview:action");
+    out.append("avatar's Action editor: ").append(action != null).append('\n');
+    action.performClick();
+    for (int i = 0; i < 100 && (LogsScreen.textPreview == av || LogsScreen.textPreview == null); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    android.view.View ac = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("opened: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | avatar ").append(ac.findViewWithTag("text-preview:avatar") != null)
+        .append(" background ").append(ac.findViewWithTag("text-preview:background") != null).append(" action ").append(ac.findViewWithTag("text-preview:action") != null).append('\n');
+    LogsScreen.textPreview.dismiss();
+    av.dismiss();
+    // Avatar folder and Background folder: rows on the Avatars tab, taken off the run.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    StringBuilder rows = new StringBuilder();
+    for (ProgramParams.Param q : ps) if (q.token.equals(AnswerParts.AVATAR_OUTDIR) || q.token.equals(AnswerParts.BACKGROUND_OUTDIR)) rows.append(q.token).append(' ').append(q.dir).append(q.typed).append(' ').append(q.tab).append("; ");
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.AVATAR_OUTDIR, "avatars%ddmmyy", AnswerParts.BACKGROUND_OUTDIR, "/x/bg", "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("folders: ").append(rows).append("| ").append(AnswerParts.outFor(true)).append(' ').append(AnswerParts.outFor(false)).append(' ').append(argv).append('\n');
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
+    out.append("cleared: '").append(AnswerParts.outFor(true)).append("'\n");
+    // vst_render's log: a summary, not every line.
+    StringBuilder log = new StringBuilder("vst_render: 3 MIDI files in /m\n");
+    for (int i = 0; i < 500; i++) log.append("Wrote /o/song").append(i).append(".wav: 12.0 s, 44100 Hz, 24-bit stereo\n");
+    log.append("Failed /m/bad.mid: no notes\nZipped 500 files\nSucceeded: 1 zip\n");
+    String sum = Logs.summary(log.toString());
+    out.append("summary: ").append(sum.contains("Files written: 500\nFailed: 1\n")).append(' ').append(sum.contains("Zipped 500 files")).append(' ').append(sum.contains("song100.wav")).append(' ').append(sum.split("\n").length < 60).append('\n');
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
+        && t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true action false\n")
+        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue Avatars; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n")
+        && t.contains("summary: true true false true\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** The batch log: an action text's name amber and italic (found at a glance), an avatar's not. */
   @Test
   public void s301_action_names_marked() throws Exception {
@@ -17844,7 +17902,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --background_outdir --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

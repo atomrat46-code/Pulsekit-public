@@ -1194,16 +1194,41 @@ final class LogsScreen {
         // (An avatar file has no Avatar editor, a background file no Background editor: they are that part already.)
         boolean isAction = name != null && name.matches("(?i).*_Action\\d*\\.txt$");
         boolean isAvatar = name != null && name.matches("(?i).*_Avatar\\d*\\.txt$") || isAction, isBackground = name != null && name.matches("(?i).*_Background\\d*\\.txt$") || isAction;
-        if (parts && !(isAvatar && isBackground)) {
+        // Action editor: the answer's action text (Create actions was on for it), as written; an action text's Avatar editor and
+        // Background editor: its answer's avatar and background texts, as written (each only when there is one).
+        final java.util.Map<String, String> here = openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles;
+        final String[] actionFile = parts && !isAction ? LogTools.siblingAnywhere(name, "Action", here) : null;
+        final String[] avatarFile = isAction ? LogTools.siblingAnywhere(name, "Avatar", here) : null;
+        final String[] backgroundFile = isAction ? LogTools.siblingAnywhere(name, "Background", here) : null;
+        if (parts && !(isAvatar && isBackground) || actionFile != null || avatarFile != null || backgroundFile != null) {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
-            TextView avatar = app.outline(AnswerParts.AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
-            avatar.setTag("text-preview:avatar");
-            TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
-            background.setTag("text-preview:background");
-            for (TextView b : new TextView[] {avatar, background}) {
-                if (b == avatar && isAvatar || b == background && isBackground) continue;
+            java.util.List<TextView> eds = new java.util.ArrayList<TextView>();
+            if (parts && !(isAvatar && isBackground)) {
+                TextView avatar = app.outline(AnswerParts.AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
+                avatar.setTag("text-preview:avatar");
+                TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
+                background.setTag("text-preview:background");
+                if (!isAvatar) eds.add(avatar);
+                if (!isBackground) eds.add(background);
+            }
+            if (actionFile != null) {
+                TextView action = app.outline(AnswerParts.ACTION, false, v -> preview(app, actionFile[0], actionFile[1]));
+                action.setTag("text-preview:action");
+                eds.add(action);
+            }
+            if (avatarFile != null) {
+                TextView av = app.outline(AnswerParts.AVATAR, false, v -> preview(app, avatarFile[0], avatarFile[1]));
+                av.setTag("text-preview:avatar");
+                eds.add(av);
+            }
+            if (backgroundFile != null) {
+                TextView bg = app.outline(AnswerParts.BACKGROUND, false, v -> preview(app, backgroundFile[0], backgroundFile[1]));
+                bg.setTag("text-preview:background");
+                eds.add(bg);
+            }
+            for (TextView b : eds) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
                 row2.addView(b, lp);

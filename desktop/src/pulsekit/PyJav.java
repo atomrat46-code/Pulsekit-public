@@ -3403,7 +3403,11 @@ final class PyJav {
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
                     String piece = AnswerParts.part(text, avatar);
                     if (piece.trim().isEmpty()) continue;
-                    File pf = new File(dir, AnswerParts.fileName(to.getName(), avatar));
+                    // Avatar folder / Background folder: its own folder when one is given, else beside the answer.
+                    String own = AnswerParts.outFor(avatar);
+                    File partDir = own.isEmpty() ? dir : ProgramFolder.outdir(TextReady.outDir(own, group), this.programFolder());
+                    partDir.mkdirs();
+                    File pf = new File(partDir, AnswerParts.fileName(to.getName(), avatar));
                     Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();

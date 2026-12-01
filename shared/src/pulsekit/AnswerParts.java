@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 public final class AnswerParts {
   private AnswerParts() {}
 
-  public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor";
+  public static final String AVATAR = "Avatar editor", BACKGROUND = "Background editor", ACTION = "Action editor";
 
   /** SogniChat's Avatars tab: its two checkboxes (Pulsekit's, taken off the run). */
   public static final String TAB = "Avatars", CREATE_AVATARS = "--create_avatars", CREATE_BACKGROUNDS = "--create_backgrounds", RENDER_AVATARS = "--auto_render_avatars", RENDER_BACKGROUNDS = "--auto_render_backgrounds", CREATE_ACTIONS = "--create_actions", NO_LORAS = "--avatar_no_loras", AVATAR_MODEL = "--avatar_model", CLEAN_SKIN = "--avatar_clean_skin",
@@ -35,6 +35,18 @@ public final class AnswerParts {
   public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
   public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
   public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
+  /** Avatar folder and Background folder (the Avatars tab): where those files go instead of beside the answer ("": beside it). */
+  public static final String AVATAR_OUTDIR = "--avatar_outdir", BACKGROUND_OUTDIR = "--background_outdir";
+  public static final String AVATAR_OUTDIR_LABEL = "Avatar folder: the avatar texts go here instead of beside their answer (a name: a folder in Download, made when missing)";
+  public static final String BACKGROUND_OUTDIR_LABEL = "Background folder: the background texts go here instead of beside their answer (a name: a folder in Download, made when missing)";
+  public static final String PART_OUTDIR_HINT = "empty: beside the answer (the Output folder); % codes: avatars%ddmmyy, %g the group";
+  public static volatile String avatarOut = "", backgroundOut = "";
+
+  /** This run's folder for avatar (`avatar`) or background texts, as given ("" beside the answer). */
+  public static String outFor(boolean avatar) {
+    return avatar ? avatarOut : backgroundOut;
+  }
+
   /** Only backgrounds with a place (the Avatars tab): a background text of light, time of day or mood only makes no background. */
   public static final String PLACE_ONLY = "--background_place_only";
   public static final String PLACE_ONLY_LABEL = "Only backgrounds with a place: a background text of light, time of day or mood only (\"The lighting suggests it is daytime\") makes no background; the model would make up a place, often with people in it";
@@ -103,6 +115,8 @@ public final class AnswerParts {
       bg = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at) : "";
     }
     avatarBackground = backgroundOf(bg);
+    avatarOut = valueOf(argv, AVATAR_OUTDIR);
+    backgroundOut = valueOf(argv, BACKGROUND_OUTDIR);
     boolean po = false;
     while (argv.remove(PLACE_ONLY)) po = true;
     placeOnly = po;
@@ -133,6 +147,16 @@ public final class AnswerParts {
     // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;
     MADE_FOR.clear();
+  }
+
+  /** A switch's value taken off the arguments (its last; "" when not there or empty). */
+  static String valueOf(List<String> argv, String token) {
+    String v = "";
+    for (int at = argv.indexOf(token); at >= 0; at = argv.indexOf(token)) {
+      argv.remove(at);
+      v = at < argv.size() && !argv.get(at).startsWith("--") ? argv.remove(at).trim() : "";
+    }
+    return v;
   }
 
   /** "Testi_43 - photo5_Avatar12.txt" for the answer "Testi_43 - photo5.txt" (%n: the next number, counted on across runs). */
