@@ -401,7 +401,7 @@ public final class AnswerParts {
       Matcher hm = HEADING.matcher(line);
       if (hm.matches()) {
         heading = line;
-        sectionAction = actionHeading(hm.group(1)) || OTHER_HEADING.matcher(hm.group(1)).find();
+        sectionAction = actionHeading(hm.group(1)) || OTHER_HEADING.matcher(hm.group(1)).find() || kind(hm.group(1)) == 0 && !mixed(hm.group(1));
         av.append('\n').append(line).append('\n');
         ac.append('\n').append(line).append('\n');
         continue;
@@ -534,6 +534,8 @@ public final class AnswerParts {
         boolean overview = avatar && kind(h.group(1)) == 0 && !namesRoom(h.group(1)) && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
         heading = line;
         headingKind = overview ? 1 : kind(h.group(1));
+        // Create actions: a section of something else in the picture ("The Rooster" she rides) kept for the action text.
+        if (avatar && keepOthers && headingKind == 0 && !overview && !mixed(h.group(1))) headingKind = 1;
         if (overview) personOnly = true;
         // A heading of the person and of the room or the picture ("Pose and Setting", "Clothing and Lighting"): only its sentences about her.
         if (avatar && headingKind == 1 && mixed(h.group(1))) personOnly = true;
