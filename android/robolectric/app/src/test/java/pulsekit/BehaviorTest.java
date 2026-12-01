@@ -17214,6 +17214,61 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(bg);
   }
 
+  /** A batch log's Zip (its log and files; one not found listed) and Randomize (a character from its avatar texts' properties). */
+  @Test
+  public void s295_batch_zip_randomize() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    File dir = new File(app.getFilesDir(), "zipped");
+    dir.mkdirs();
+    File a1 = new File(dir, "Testi_1_Avatar1.txt"), a2 = new File(dir, "Testi_2_Avatar2.txt"), pic = new File(dir, "Testi_1.png");
+    java.nio.file.Files.write(a1.toPath(), "**Face**\n*   **Skin:** Pale skin.\n*   **Eyes:** Green eyes.\n\n**Hair**\nShort red hair.\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(a2.toPath(), "**Face**\n*   **Skin:** Tanned skin.\n*   **Eyes:** Brown eyes.\n*   **Lips:** Full lips.\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(pic.toPath(), plainPng(10, 10));
+    BatchLog.Entry b = BatchLog.begin("SogniPadd: zip test", java.util.Arrays.asList("Testi_1.png"), null);
+    b.file("Testi_1_Avatar1.txt", a1.getAbsolutePath());
+    b.file("Testi_2_Avatar2.txt", a2.getAbsolutePath());
+    b.file("Testi_1.png", pic.getAbsolutePath());
+    b.file("Gone.png", "/nowhere/Gone.png");
+    b.state("finished", true);
+    Logs.Entry e = Logs.entries(BatchLog.TYPE).get(0);
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    String said = BatchZip.write(app, java.util.Collections.singletonList(e), bytes);
+    java.util.List<String> names = new java.util.ArrayList<String>();
+    java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+    for (java.util.zip.ZipEntry z; (z = zin.getNextEntry()) != null; ) names.add(z.getName());
+    java.util.Collections.sort(names);
+    out.append("zip: ").append(names).append(" | ").append(said).append(" | ").append(BatchZip.nameOf(e).replaceAll("\\d+", "N")).append('\n');
+    // The entry's buttons.
+    LogsScreen.open(app, e, () -> {});
+    idle();
+    android.view.View ev = LogsScreen.entry.getWindow().getDecorView();
+    out.append("buttons: ").append(ev.findViewWithTag("logs-zip") != null).append(' ').append(ev.findViewWithTag("logs-randomize") != null).append('\n');
+    // Randomize: the properties of the avatar texts; Create: one of each ticked one.
+    LogsScreen.randomTexts = null;
+    ev.findViewWithTag("logs-randomize").performClick();
+    for (int i = 0; i < 100 && (LogsScreen.randomDialog == null || !LogsScreen.randomDialog.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    android.view.View rv = LogsScreen.randomDialog.getWindow().getDecorView();
+    out.append("props: ").append(rv.findViewWithTag("random:Skin") != null).append(rv.findViewWithTag("random:Eyes") != null).append(rv.findViewWithTag("random:Hair") != null).append(rv.findViewWithTag("random:Lips") != null).append('\n');
+    ((android.widget.CheckBox) rv.findViewWithTag("random:Lips")).setChecked(false);
+    LogsScreen.randomDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String made = LogsScreen.randomMade;
+    out.append("made: ").append(made.contains("Skin:** Pale skin.") || made.contains("Skin:** Tanned skin.")).append(' ').append(made.contains("Eyes:**")).append(' ').append(made.contains("Hair:** Short red hair.")).append(' ').append(made.contains("Lips")).append('\n');
+    android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    out.append("preview: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle().toString().replaceAll("\\d+", "N")).append(' ').append(tv.findViewWithTag("text-preview:entities") != null).append('\n');
+    LogsScreen.textPreview.dismiss();
+    if (LogsScreen.entry != null) LogsScreen.entry.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    boolean ok = t.contains("zip: [Testi_1.png, Testi_1_Avatar1.txt, Testi_2_Avatar2.txt, batch-log.txt, missing.txt] | Zipped 1 batch: 3 files, 1 not found (listed in missing.txt)")
+        && t.contains("buttons: true true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+    if (!ok) throw new AssertionError(t);
+  }
+
   /** Crop & Add to Avatars: the crop's long press asks Resize first?; No: saved and on to Avatars; Resize: ImageUpscaler, its picture on to Avatars. */
   @Test
   public void s286_crop_add_to_avatars() throws Exception {

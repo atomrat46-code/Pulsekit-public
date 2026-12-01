@@ -1,0 +1,84 @@
+package pulsekit;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * A batch log's Randomize: a character made of the properties (Skin, Eyes, Hair...) of random texts of the batch,
+ * each property taken from a text picked at random among those that have it.
+ */
+public final class RandomTraits {
+  private RandomTraits() {}
+
+  public static final String BUTTON = "Randomize", CREATE = "Create", TITLE = "Randomized character";
+  /** How many of the batch's texts are drawn from. */
+  public static final int DRAWN = 12;
+
+  static final Pattern HEADING = Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*([^*]+?):?\\*\\*:?\\s*$");
+  static final Pattern FIELD = Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?\\s*(.*)$");
+
+  /** A property's name as shown: "eye color" and "Eye Color:" are one ("Eye color"). */
+  public static String key(String label) {
+    String k = label == null ? "" : label.replaceAll("[:*]+", " ").replaceAll("\\s+", " ").trim();
+    if (k.isEmpty()) return k;
+    k = k.toLowerCase(Locale.ROOT);
+    return Character.toUpperCase(k.charAt(0)) + k.substring(1);
+  }
+
+  /** A text's properties (name -> its text): each field ("* **Hair:** ..." and the lines under it), and a heading's own sentences. */
+  public static Map<String, String> properties(String text) {
+    Map<String, String> out = new LinkedHashMap<String, String>();
+    if (text == null) return out;
+    String name = null;
+    StringBuilder body = new StringBuilder();
+    for (String line : text.replace("\r", "").split("\n")) {
+      Matcher f = FIELD.matcher(line), h = HEADING.matcher(line);
+      if (f.matches() || h.matches()) {
+        put(out, name, body);
+        name = f.matches() ? f.group(1) : h.group(1);
+        body.setLength(0);
+        if (f.matches() && !f.group(2).trim().isEmpty()) body.append(f.group(2).trim());
+        continue;
+      }
+      if (line.trim().isEmpty() || name == null) continue;
+      body.append(body.length() == 0 ? "" : " ").append(line.trim().replaceAll("^[*\\-+]\\s+", ""));
+    }
+    put(out, name, body);
+    return out;
+  }
+
+  static void put(Map<String, String> out, String name, StringBuilder body) {
+    String b = body.toString().replace("**", "").trim();
+    if (name == null || b.isEmpty()) return;
+    String k = key(name);
+    if (!out.containsKey(k)) out.put(k, b);
+  }
+
+  /** The properties of `texts`, the most common first ({name, how many texts have it}). */
+  public static List<Object[]> choices(List<Map<String, String>> texts) {
+    Map<String, Integer> count = new LinkedHashMap<String, Integer>();
+    for (Map<String, String> t : texts) for (String k : t.keySet()) count.put(k, count.containsKey(k) ? count.get(k) + 1 : 1);
+    List<Object[]> out = new ArrayList<Object[]>();
+    for (Map.Entry<String, Integer> e : count.entrySet()) out.add(new Object[] {e.getKey(), e.getValue()});
+    java.util.Collections.sort(out, (a, b) -> Integer.compare((Integer) b[1], (Integer) a[1]));
+    return out;
+  }
+
+  /** The character: each chosen property from one of the texts that have it, picked at random. */
+  public static String create(List<Map<String, String>> texts, List<String> chosen, Random random) {
+    StringBuilder sb = new StringBuilder("**").append(TITLE).append("**\n");
+    for (String k : chosen) {
+      List<String> have = new ArrayList<String>();
+      for (Map<String, String> t : texts) if (t.containsKey(k)) have.add(t.get(k));
+      if (have.isEmpty()) continue;
+      sb.append("*   **").append(k).append(":** ").append(have.get(random.nextInt(have.size()))).append('\n');
+    }
+    return sb.toString().trim() + "\n";
+  }
+}
