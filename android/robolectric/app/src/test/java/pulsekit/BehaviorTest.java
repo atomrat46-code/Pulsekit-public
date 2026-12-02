@@ -17493,6 +17493,7 @@ public class BehaviorTest {
     out.append("replaced text: ").append(prompt.getText()).append('\n');
     PictureOffer.editAsk.dismiss();
     // Process as a reference, then Cancel: Picture ready stays.
+    PyJavRecent.remember(app.getFilesDir(), "ImageUpscaler.java", "", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null);
     PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt \"a red scarf\"", ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java"), null);
     offer.findViewWithTag("picture-ref:Testi_138.png").performClick();
     idle();
@@ -17504,6 +17505,9 @@ public class BehaviorTest {
     View av = PictureOffer.autosendAsk.getWindow().getDecorView();
     android.widget.Spinner sp = (android.widget.Spinner) av.findViewWithTag("picture-autosend-program");
     out.append("autosend: ").append(sp.getSelectedItem()).append(' ').append(av.findViewWithTag("picture-autosend-prompt") != null).append('\n');
+    java.util.List<String> listed = new java.util.ArrayList<String>();
+    for (int k = 0; k < sp.getCount(); k++) listed.add(String.valueOf(sp.getItemAtPosition(k)));
+    out.append("autosend list: ").append(listed).append('\n');
     PictureOffer.autosendAsk.dismiss();
     String pedit = ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java");
     BatchQueue q = AutoRender.startEdit("SogniPedit.java", ProgramParams.parse(pedit), "", "/x/in.png", "Testi_138.png", "make the hat blue");
@@ -17514,7 +17518,11 @@ public class BehaviorTest {
     java.util.List<String> sv = JavaRun.split(sq.params.get(0));
     out.append("send: ").append(ChatFolder.arg(sv, "--prompt")).append(" | ").append(ChatFolder.arg(sv, "--image")).append(" | ").append(sq.outNames).append(" | silent ").append(sq.silent).append(" | delete ").append(sv.contains("--delete_from_sogni")).append(" | ").append(sq.kind).append('\n');
     BatchQueue.stop();
-    out.append("no picture: ").append(AutoRender.startSend("X.java", ProgramParams.parse("Usage: java X [--prompt text]"), "", "/x/in.png", "a.png", "p") == null).append('\n');
+    String up = PyJavParams.programTextOf(app, "ImageUpscaler.java");
+    BatchQueue uq = AutoRender.startSend("ImageUpscaler.java", ProgramParams.parse(up), "", "/x/in.png", "Testi_138.png", "ignored", PyJavHints.status("ImageUpscaler.java", up, null));
+    out.append("upscaler: ").append(uq == null ? "null" : uq.inputPath + " | " + uq.params.get(0).contains("ignored")).append('\n');
+    BatchQueue.stop();
+        out.append("no picture: ").append(AutoRender.startSend("X.java", ProgramParams.parse("Usage: java X [--prompt text]"), "", "/x/in.png", "a.png", "p") == null).append('\n');
     String before = app.pyName;
     Object[] was = ((ProgramMenus) get("programMenus")).quietSelect("Java", "SogniPedit.java");
     String during = app.pyName;
@@ -17534,7 +17542,7 @@ public class BehaviorTest {
     boolean ok = r.contains("button: Edit\n") && r.contains("prompt: make the jacket red\n") && r.contains("run: make the hat blue | /x/in.png | [Testi_138_edit] | silent true | delete true | edit\n")
         && r.contains("replaced: [9, 8, 7, 6]\n") && r.contains("edit buttons: truetruetrue\n") && r.contains("added: make the jacket red / smooth skin\n") && r.contains("replaced text: only this\n")
         && r.contains("after cancel: true\n") && r.contains("autosend: SogniPedit.java true\n") && r.contains("send: a hat | /x/in.png | [Testi_138_SogniPedit] | silent true | delete true | autosend\n")
-        && r.contains("no picture: true\n") && r.contains("quiet: SogniPedit.java true\n") && r.contains("replace at top: true\n") && r.contains("go to alone: false\n");
+        && r.contains("no picture: true\n") && r.contains("quiet: SogniPedit.java true\n") && r.contains("replace at top: true\n") && r.contains("go to alone: false\n") && r.contains("autosend list: [SogniPedit.java, ImageUpscaler.java]\n") && r.contains("upscaler: /x/in.png | false\n");
     if (!ok) throw new AssertionError(r);
   }
 

@@ -301,14 +301,11 @@ final class PictureOffer {
     static void askAutosend(MainActivity app, String name, byte[] png) {
         java.util.List<PyJavRecent.Item> recent = PyJavRecent.load(app.getFilesDir());
         final java.util.List<String> programs = new ArrayList<String>();
-        // (Pulsekit's own programs: the ones it can run off the screen.)
-        for (String p : ProcessAsRef.programs(recent, (n, items) -> {
-            String b = app.programMenus.bundledSource(n);
-            return b != null ? b : ProcessAsRef.keptSource(n, items);
-        })) if (p.endsWith(".java") && PyJavParams.programTextOf(app, p) != null) programs.add(p);
+        // PyJav's Select program list, as it is (one that takes no picture says so in the log).
+        programs.addAll(PyJavRecent.programs(recent));
         if (programs.isEmpty()) {
             autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND)
-                .setMessage("No Pulsekit program that takes pictures has been run yet. Run SogniPedit or SogniVideo once (PyJav), and it is listed here.")
+                .setMessage("PyJav's Select program list is empty. Run a program once (PyJav), and it is listed here.")
                 .setPositiveButton("OK", null).show();
             return;
         }

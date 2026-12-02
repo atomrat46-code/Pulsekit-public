@@ -2774,7 +2774,7 @@ final class PyJav {
         // Run sections: what each section's run made, in a window too.
         // Render, Clean up: the program open before back on the screen; Picture ready shows what it made (no summary window).
         if (q.silent) {
-            if (q.quietWas != null && q.program.equals(app.pyName)) app.programMenus.quietBack((Object[]) q.quietWas);
+            if (q.quietWas != null && q.program.equals(app.pyName)) this.pkQuietBack(q.quietWas);
             return;
         }
         if (q.bySections()) {
@@ -2963,13 +2963,19 @@ final class PyJav {
             return;
         }
         String program = pulsekit.PyJavParams.programTextOf(app, target);
+        // Not one of Pulsekit's own: the source kept with its recent runs.
         if (program == null) {
-            this.pkSilentFailed(target, "autosend", name, target + " is not one of Pulsekit's own programs");
+            String kept = pulsekit.ProcessAsRef.keptSource(target, pulsekit.PyJavRecent.load(app.getFilesDir()));
+            if (kept != null && kept.length() > 0) program = pulsekit.PyJavHints.programText(target, kept, null);
+        }
+        if (program == null || program.isEmpty()) {
+            this.pkSilentFailed(target, "autosend", name, target + "'s source was not found");
             return;
         }
-        pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
+        String usage = pulsekit.PyJavHints.status(target, program, null);
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt, usage);
         if (q == null) {
-            this.pkSilentFailed(target, "autosend", name, target + " takes no picture");
+            this.pkSilentFailed(target, "autosend", name, target + " takes no picture (no picture row, and its first argument is not a picture)");
             return;
         }
         testRenderSaid = "Sending " + name + " to " + target + "\u2026 (it shows what it made when it is ready)";
@@ -2996,12 +3002,29 @@ final class PyJav {
     boolean pkQuiet(pulsekit.BatchQueue q, String program) {
         if (!q.silent || !program.equals(q.program)) return false;
         try {
-            Object[] was = app.programMenus.quietSelect("Java", program);
-            if (q.quietWas == null) q.quietWas = was;
+            String kind = program.toLowerCase().endsWith(".py") ? "Python" : "Java";
+            Object[] menus = app.programMenus.quietSelect(kind, program, pulsekit.ProcessAsRef.keptSource(program, pulsekit.PyJavRecent.load(app.getFilesDir())));
+            if (q.quietWas == null) q.quietWas = new Object[] {menus, this.pkHintFull, this.pkPyInputToken, this.pkPyInputPath, this.pkPyOutputPath};
+            // Its own usage (the input and output it takes), not the one of the program shown.
+            String hint = pulsekit.PyJavHints.status(program, app.programMenus.runSource, app.pkPyBytes);
+            this.pkHintFull = hint;
+            this.pkPyInputToken = pulsekit.PyJavHints.firstInput(hint);
+            this.pkPyInputPath = q.inputPath;
             return true;
         } catch (Exception ex) {
             return false;
         }
+    }
+
+    /** The program shown before a silent run, and its usage and input, set again. */
+    void pkQuietBack(Object state) {
+        if (!(state instanceof Object[])) return;
+        Object[] was = (Object[]) state;
+        app.programMenus.quietBack((Object[]) was[0]);
+        this.pkHintFull = (String) was[1];
+        this.pkPyInputToken = (String) was[2];
+        this.pkPyInputPath = (String) was[3];
+        this.pkPyOutputPath = (String) was[4];
     }
 
     /** What Render said last (the tests). */
