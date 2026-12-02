@@ -371,7 +371,7 @@ public final class ProgramParams {
       out.add(ax);
     }
     // SogniChat's Avatars tab: avatar and background texts made from each answer (Pulsekit's, taken off the run).
-    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS, AnswerParts.RENDER_BACKGROUNDS, AnswerParts.BACKGROUND_END_ON, AnswerParts.PLACE_ONLY, AnswerParts.NO_INDOOR, AnswerParts.NO_LORAS, AnswerParts.CLEAN_SKIN, AnswerParts.CREATE_ACTIONS}) {
+    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS, AnswerParts.RENDER_BACKGROUNDS, AnswerParts.BACKGROUND_END_ON, AnswerParts.PLACE_ONLY, AnswerParts.NO_INDOOR, AnswerParts.NO_LORAS, AnswerParts.CLEAN_SKIN, AnswerParts.CREATE_ACTIONS, AnswerParts.RANDOM_AVATAR}) {
       if (has(out, t)) continue;
       Param av = new Param();
       av.token = t;
@@ -379,8 +379,44 @@ public final class ProgramParams {
       av.takesValue = false;
       av.optional = true;
       av.label = t.equals(AnswerParts.CREATE_AVATARS) ? AnswerParts.AVATARS_LABEL : t.equals(AnswerParts.RENDER_AVATARS) ? AnswerParts.RENDER_AVATARS_LABEL
-          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : t.equals(AnswerParts.NO_INDOOR) ? AnswerParts.NO_INDOOR_LABEL : AnswerParts.BACKGROUNDS_LABEL;
+          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : t.equals(AnswerParts.NO_INDOOR) ? AnswerParts.NO_INDOOR_LABEL : t.equals(AnswerParts.RANDOM_AVATAR) ? AnswerParts.RANDOM_AVATAR_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
+    }
+    // Send to group's checkbox, right before Send to group (the Batch tab).
+    if (chat && !has(out, TextReady.SEND_GROUP_ON)) {
+      Param sg = new Param();
+      sg.token = TextReady.SEND_GROUP_ON;
+      sg.flag = true;
+      sg.takesValue = false;
+      sg.optional = true;
+      sg.label = TextReady.SEND_GROUP_ON_LABEL;
+      int at = -1;
+      for (int k = 0; k < out.size(); k++) if (out.get(k).token.equals("--send_group")) at = k;
+      if (at >= 0) out.add(at, sg);
+      else out.add(sg);
+    }
+    // Group by word list, right after Send to group (the Batch tab): the File > Word lists' names to pick from.
+    if (chat && !has(out, WordLists.TOKEN)) {
+      Param wl = new Param();
+      wl.token = WordLists.TOKEN;
+      wl.flag = true;
+      wl.takesValue = true;
+      wl.optional = true;
+      wl.label = WordLists.LABEL;
+      List<String> names = WordLists.names();
+      wl.dropdown = true;
+      wl.choices = new String[names.size() + 1];
+      wl.choiceValues = new String[names.size() + 1];
+      wl.choices[0] = "(none)";
+      wl.choiceValues[0] = "";
+      for (int k = 0; k < names.size(); k++) {
+        wl.choices[k + 1] = names.get(k);
+        wl.choiceValues[k + 1] = names.get(k);
+      }
+      int at = -1;
+      for (int k = 0; k < out.size(); k++) if (out.get(k).token.equals("--send_group")) at = k;
+      if (at >= 0) out.add(at + 1, wl);
+      else out.add(wl);
     }
     // Autosend image (the Batch tab): Auto render's pictures sent on to a program (its Configure button).
     if (chat && !has(out, AutoRender.AUTOSEND_IMAGE)) {
@@ -1170,11 +1206,11 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", "--send_group", "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.AVATAR_OUTDIR)) return AnswerParts.TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.AVATAR_OUTDIR) || t.equals(AnswerParts.RANDOM_AVATAR)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

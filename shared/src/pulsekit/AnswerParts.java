@@ -34,7 +34,18 @@ public final class AnswerParts {
   /** Background render ending (the Avatars tab): its checkbox, and the field with what background renders' prompts end with. */
   public static final String BACKGROUND_END_ON = "--background_ending", BACKGROUND_END = "--background_ending_text";
   public static final String BACKGROUND_END_DEFAULT = "unoccupied, well-kept, tidy place";
-  public static final String BACKGROUND_END_ON_LABEL = "Background render ending: background renders' prompts end with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise";
+  public static final String BACKGROUND_END_ON_LABEL = "Background render ending: a short background text, or one only of light, time of day or mood, ends with the Background render ending field (empty: \"" + BACKGROUND_END_DEFAULT + "\"); a model that puts someone into an empty place is told otherwise (a long text of a place is rendered as it is)";
+
+  /** A background text this short (in words) gets the ending too. */
+  public static final int SHORT_BACKGROUND_WORDS = 40;
+
+  /** The ending for this background text: only a short one, or one of light only (the model would make the place up, often with people). */
+  public static String backgroundEndFor(String text) {
+    if (backgroundEnd == null || backgroundEnd.isEmpty()) return "";
+    String plain = text == null ? "" : text.replaceAll("\\*\\*[^*]+\\*\\*:?", " ").replaceAll("[*#]", " ").trim();
+    int words = plain.isEmpty() ? 0 : plain.split("\\s+").length;
+    return words <= SHORT_BACKGROUND_WORDS || lightOnly(text) ? backgroundEnd : "";
+  }
   public static final String BACKGROUND_END_LABEL = "Background render ending: added to the end of each background text Auto render backgrounds renders (with its checkbox ticked)";
   public static final String BACKGROUND_END_HINT = "empty: " + BACKGROUND_END_DEFAULT;
   /** Leave out plain indoor backgrounds (the Avatars tab): a room with nothing in it of note makes no background; Interesting words keep one. */
@@ -156,6 +167,15 @@ public final class AnswerParts {
     while (argv.remove(KEEP_NUDITY)) k = true;
     keepNudity = k;
     avatarsOn = a;
+    String wl = valueOf(argv, WordLists.TOKEN);
+    WordLists.inUse = wl.isEmpty() ? null : wl;
+    boolean ra = false;
+    while (argv.remove(RANDOM_AVATAR)) ra = true;
+    if (ra != randomAvatarOn) RandomTraits.restart();
+    randomAvatarOn = ra;
+    boolean sg = false;
+    while (argv.remove(TextReady.SEND_GROUP_ON)) sg = true;
+    TextReady.sendGroupOn = sg;
     boolean as = false;
     while (argv.remove(AutoRender.AUTOSEND_IMAGE)) as = true;
     AutoRender.autosendImage = as;
@@ -418,6 +438,11 @@ public final class AnswerParts {
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
+
+  /** Random avatar (the Avatar tab): a Random_Avatar file made from every RandomTraits.EVERY avatar texts of a batch (its Configure: the properties). */
+  public static final String RANDOM_AVATAR = "--random_avatar";
+  public static final String RANDOM_AVATAR_LABEL = "Random avatar (with Create avatars): after every " + RandomTraits.EVERY + " avatar texts, a Random_Avatar file made from them (each property ticked in Configure from one of them, picked at random); in the batch log; not rendered";
+  public static volatile boolean randomAvatarOn;
 
   /** Cut into model: the Model collection, a subcollection a section, its texts there. */
   public static final String CUT_INTO_MODEL = "Cut into model", MODEL = "Model";

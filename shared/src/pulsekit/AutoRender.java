@@ -84,7 +84,7 @@ public final class AutoRender {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
       // (A background text as it is: only the Background render ending after it, when ticked.)
       boolean background = avatars && a.length > 3 && "background".equals(a[3]);
-      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? AnswerParts.backgroundEnd : avatarEnd()) : paramsFor(ps, saved, a[1]));
+      params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? AnswerParts.backgroundEndFor(a[1]) : avatarEnd()) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
       // Avatar folder / Background folder (the Avatars tab): the render's picture there.
@@ -116,7 +116,7 @@ public final class AutoRender {
     q.silent = true;
     q.kind = "render";
     q.notes.clear();
-    String end = background ? AnswerParts.backgroundEnd : avatar ? avatarEnd() : "";
+    String end = background ? AnswerParts.backgroundEndFor(text) : avatar ? avatarEnd() : "";
     q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (end.isEmpty() ? "" : ", ending \"" + end + "\"")
         + (avatar || background ? " (its Batch prompt and reference pictures left out)" : " (with its Params as they are)") + "; its Params put back after");
     return q;

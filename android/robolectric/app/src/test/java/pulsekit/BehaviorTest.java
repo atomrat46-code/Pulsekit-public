@@ -16475,6 +16475,8 @@ public class BehaviorTest {
     java.util.List<String> withPreset = new java.util.ArrayList<String>(argv);
     withPreset.set(withPreset.indexOf("answers"), "answers-%g");
     withPreset.addAll(java.util.Arrays.asList("--send_program", "SogniPadd", "--send_group", "Folders"));
+    // (Send to group's checkbox ticked: the answers sent.)
+    TextReady.sendGroupOn = true;
     TextOffer.saveAnswers(app, "SogniChat.java", withPreset, new JavaRun.Result("Succeeded", made, 0), null);
     int inFolders = 0;
     for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Folders".equals(x.group)) inFolders++;
@@ -17453,6 +17455,71 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** 02122026 (2): Send to group's checkbox, the background ending only for a short or light-only text, Randomize's Uncheck all and its ticks kept, Random avatar after every 10 avatar texts, the editable Word list, File > Word lists and Group by word list. */
+  @Test
+  public void s313_lists_and_randoms() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // Send to group's checkbox right before Send to group; Group by word list right after.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    java.util.List<String> tokens = new java.util.ArrayList<String>();
+    for (ProgramParams.Param p : ps) tokens.add(p.token);
+    int sg = tokens.indexOf("--send_group");
+    out.append("order: ").append(sg > 0 && tokens.get(sg - 1).equals(TextReady.SEND_GROUP_ON)).append(' ').append(tokens.get(sg + 1).equals(WordLists.TOKEN)).append('\n');
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("send off: ").append(TextReady.sendGroupOn).append('\n');
+    // The background ending: a short text or a light-only one, not a long place.
+    AnswerParts.backgroundEnd = "unoccupied place";
+    StringBuilder longText = new StringBuilder("**Setting**\n");
+    for (int k = 0; k < 12; k++) longText.append("A carved wooden bookshelf stands by the stone wall. ");
+    out.append("ending: ").append(AnswerParts.backgroundEndFor("**Setting**\nA small garden.")).append(" | ").append(AnswerParts.backgroundEndFor(longText.toString()).isEmpty()).append('\n');
+    AnswerParts.backgroundEnd = "";
+    // Randomize: Uncheck all, the ticks kept for the next time.
+    java.util.List<java.util.Map<String, String>> texts = new java.util.ArrayList<java.util.Map<String, String>>();
+    for (int k = 0; k < 3; k++) texts.add(RandomTraits.properties("**Subject**\n*   **Hair:** Red hair " + k + ".\n*   **Eyes:** Green eyes " + k + ".\n"));
+    LogsScreen.randomWindow(app, texts);
+    idle();
+    View rv = LogsScreen.randomDialog.getWindow().getDecorView();
+    rv.findViewWithTag("random:all").performClick();
+    ((android.widget.CheckBox) rv.findViewWithTag("random:Hair")).setChecked(true);
+    LogsScreen.randomDialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    LogsScreen.randomWindow(app, texts);
+    idle();
+    rv = LogsScreen.randomDialog.getWindow().getDecorView();
+    out.append("kept: ").append(((android.widget.CheckBox) rv.findViewWithTag("random:Hair")).isChecked()).append(' ').append(((android.widget.CheckBox) rv.findViewWithTag("random:Eyes")).isChecked()).append('\n');
+    LogsScreen.randomDialog.dismiss();
+    // Random avatar: the 10th avatar text makes a character (Eyes left out, as unticked).
+    RandomTraits.restart();
+    String made = null;
+    for (int k = 0; k < RandomTraits.EVERY; k++) {
+      String r = RandomTraits.after("**Subject**\n*   **Hair:** Hair " + k + ".\n*   **Eyes:** Eyes " + k + ".\n");
+      if (r != null) made = k + ":" + r.contains("**Hair:**") + r.contains("**Eyes:**");
+    }
+    out.append("random: ").append(made).append('\n');
+    // The Word list: an added word leaves a sentence out; a deleted built-in one no longer does.
+    TextReady.readEdits("+sparkly\n-indistinct\n");
+    out.append("words: ").append(TextReady.spoils("Her dress is sparkly.")).append(' ').append(TextReady.spoils("A small, indistinct pendant hangs.")).append(' ').append(TextReady.builtInWords().contains("mark")).append('\n');
+    TextReady.readEdits("");
+    PyJavParams.wordListEditor(app);
+    idle();
+    out.append("editor: ").append(PyJavParams.wordEditor.getWindow().getDecorView().findViewWithTag("words-delete:mark") != null).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    // Word lists: saved, matched by whole words.
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-test");
+    WordLists.save("Hair colours", "blond\nbrunette\nredhead\n");
+    out.append("lists: ").append(WordLists.names()).append(' ').append(WordLists.matches("Hair colours", "She has long blond hair; not a blondish one.")).append('\n');
+    WordListsScreen.show(app);
+    idle();
+    out.append("screen: ").append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist:Hair colours") != null).append('\n');
+    WordListsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("order: true true\n") && r.contains("send off: false\n") && r.contains("ending: unoccupied place | true\n") && r.contains("kept: true false\n")
+        && r.contains("random: 9:truefalse\n") && r.contains("words: true false true\n") && r.contains("editor: true\n") && r.contains("lists: [Hair colours] [blond]\n") && r.contains("screen: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Reset processed (Input folder): the folder's processed files forgotten (asked first); another folder's kept. */
   @Test
   public void s311_reset_processed() throws Exception {
@@ -18384,7 +18451,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

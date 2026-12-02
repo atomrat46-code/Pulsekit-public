@@ -70,6 +70,33 @@ public final class RandomTraits {
     return out;
   }
 
+  /** The properties Configure lists before any Randomize was seen (Randomize adds what it finds). */
+  public static final String[] COMMON = {"Hair", "Eyes", "Eyebrows", "Nose", "Mouth", "Lips", "Skin", "Face", "Expression", "Clothing", "Jewelry", "Earrings", "Glasses", "Accessories", "Makeup", "Nails"};
+
+  /** Random avatar (SogniChat's Avatar tab): one character made after every this many avatar texts. */
+  public static final int EVERY = 10;
+  /** The properties left out (unticked in Randomize or in Random avatar's Configure; set by the app). */
+  public static final java.util.Set<String> OFF = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+  static final List<Map<String, String>> RECENT = new ArrayList<Map<String, String>>();
+
+  /** Random avatar: this avatar text kept; the EVERY-th makes a character from the last EVERY (its text), else null. */
+  public static synchronized String after(String avatarText) {
+    Map<String, String> p = properties(avatarText);
+    if (p.isEmpty()) return null;
+    RECENT.add(p);
+    if (RECENT.size() < EVERY) return null;
+    List<String> chosen = new ArrayList<String>();
+    for (Object[] c : choices(RECENT)) if (!OFF.contains((String) c[0])) chosen.add((String) c[0]);
+    String made = chosen.isEmpty() ? null : create(RECENT, chosen, new Random());
+    RECENT.clear();
+    return made;
+  }
+
+  /** A new batch: the avatar texts counted from none again. */
+  public static synchronized void restart() {
+    RECENT.clear();
+  }
+
   /** The character: each chosen property from one of the texts that have it, picked at random. */
   public static String create(List<Map<String, String>> texts, List<String> chosen, Random random) {
     StringBuilder sb = new StringBuilder("**").append(TITLE).append("**\n");

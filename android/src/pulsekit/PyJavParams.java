@@ -131,15 +131,19 @@ public final class PyJavParams {
         check.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
         checks[i] = check;
         // SogniChat's Autosend image: Configure after it (the program and the prompt its pictures go on with).
-        if (p.token.equals(AutoRender.AUTOSEND_IMAGE) && activity instanceof MainActivity) {
+        if ((p.token.equals(AutoRender.AUTOSEND_IMAGE) || p.token.equals(AnswerParts.RANDOM_AVATAR)) && activity instanceof MainActivity) {
           LinearLayout row = new LinearLayout(activity);
           row.setOrientation(LinearLayout.VERTICAL);
           row.addView(check);
           android.widget.Button conf = new android.widget.Button(activity);
           conf.setText("Configure");
-          conf.setTag("params-autosend-configure");
+          final boolean random = p.token.equals(AnswerParts.RANDOM_AVATAR);
+          conf.setTag(random ? "params-random-configure" : "params-autosend-configure");
           conf.setAllCaps(false);
-          conf.setOnClickListener(v -> PictureOffer.configureChatSend((MainActivity) activity));
+          conf.setOnClickListener(v -> {
+            if (random) LogsScreen.configureRandom((MainActivity) activity);
+            else PictureOffer.configureChatSend((MainActivity) activity);
+          });
           row.addView(conf, new LinearLayout.LayoutParams(-2, -2));
           box.addView(row);
           continue;
@@ -154,7 +158,9 @@ public final class PyJavParams {
           more.setTag("params-more:" + p.token);
           more.setAllCaps(false);
           final String title = p.moreTitle, text = p.more;
-          more.setOnClickListener(v -> moreShown = new android.app.AlertDialog.Builder(activity).setTitle(title).setMessage(text).setPositiveButton("Close", null).show());
+          // Auto-exclude's Word list: editable (add, delete, Save, Save as); other lists shown as they are.
+          if (p.token.equals(TextReady.AUTO_EXCLUDE) && activity instanceof MainActivity) more.setOnClickListener(v -> wordListEditor((MainActivity) activity));
+          else more.setOnClickListener(v -> moreShown = new android.app.AlertDialog.Builder(activity).setTitle(title).setMessage(text).setPositiveButton("Close", null).show());
           LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
           row.addView(more, lp);
           box.addView(row);
@@ -880,6 +886,133 @@ public final class PyJavParams {
   static Boolean sendYes;
   static volatile String clipSaid = "";
   static AlertDialog lastClip;
+  /** Auto-exclude's Word list editor shown last (the tests). */
+  static android.app.AlertDialog wordEditor;
+  static final String WORD_EDITS = "auto-exclude-edits.txt";
+
+  static void loadWordEdits(Activity activity) {
+    try {
+      java.io.File f = new java.io.File(new java.io.File(activity.getFilesDir(), "sogni"), WORD_EDITS);
+      TextReady.readEdits(f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8") : "");
+    } catch (Exception ignored) {
+      // the built-in list as it is
+    }
+  }
+
+  static boolean saveWordEdits(Activity activity) {
+    try {
+      java.io.File dir = new java.io.File(activity.getFilesDir(), "sogni");
+      dir.mkdirs();
+      java.nio.file.Files.write(new java.io.File(dir, WORD_EDITS).toPath(), TextReady.editsText().getBytes("UTF-8"));
+      return true;
+    } catch (Exception ex) {
+      return false;
+    }
+  }
+
+  /**
+   * Auto-exclude's Word list as an editor: a new word added at the top, each word with ✕ (a built-in one deleted no longer
+   * leaves a sentence out); Save keeps the edits (Auto-exclude works by them from then on), Save as writes the list to a file.
+   */
+  static void wordListEditor(final MainActivity app) {
+    loadWordEdits(app);
+    final java.util.List<String> added = new java.util.ArrayList<String>(TextReady.ADDED_WORDS);
+    final java.util.List<String> deleted = new java.util.ArrayList<String>(TextReady.DELETED_WORDS);
+    LinearLayout col = new LinearLayout(app);
+    col.setOrientation(LinearLayout.VERTICAL);
+    col.setPadding(dp(app, 16), dp(app, 8), dp(app, 16), 0);
+    LinearLayout addRow = new LinearLayout(app);
+    addRow.setOrientation(LinearLayout.HORIZONTAL);
+    final EditText word = new EditText(app);
+    word.setHint("New word or phrase");
+    word.setTag("words-new");
+    word.setSingleLine(true);
+    addRow.addView(word, new LinearLayout.LayoutParams(0, -2, 1f));
+    android.widget.Button add = new android.widget.Button(app);
+    add.setText("Add");
+    add.setAllCaps(false);
+    add.setTag("words-add");
+    addRow.addView(add);
+    col.addView(addRow);
+    final LinearLayout list = new LinearLayout(app);
+    list.setOrientation(LinearLayout.VERTICAL);
+    col.addView(list);
+    final Runnable[] fill = new Runnable[1];
+    fill[0] = () -> {
+      list.removeAllViews();
+      java.util.List<String[]> items = new java.util.ArrayList<String[]>();
+      for (String w : added) items.add(new String[] {w, "+"});
+      for (String w : TextReady.builtInWords()) if (!deleted.contains(w)) items.add(new String[] {w, ""});
+      TextView count = new TextView(app);
+      count.setText(items.size() + " words: a sentence with one of them is left out" + (added.isEmpty() && deleted.isEmpty() ? "" : " (" + added.size() + " added, " + deleted.size() + " deleted)"));
+      count.setTextSize(12);
+      list.addView(count);
+      for (final String[] it : items) {
+        LinearLayout row = new LinearLayout(app);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView t = new TextView(app);
+        t.setText(it[0] + (it[1].isEmpty() ? "" : "  (added)"));
+        t.setTextSize(15);
+        row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.Button del = new android.widget.Button(app);
+        del.setText("\u2715");
+        del.setTag("words-delete:" + it[0]);
+        del.setOnClickListener(v -> {
+          if (it[1].isEmpty()) deleted.add(it[0]);
+          else added.remove(it[0]);
+          fill[0].run();
+        });
+        row.addView(del);
+        list.addView(row);
+      }
+      if (!deleted.isEmpty()) {
+        android.widget.Button back = new android.widget.Button(app);
+        back.setText("Bring back the " + deleted.size() + " deleted");
+        back.setAllCaps(false);
+        back.setTag("words-restore");
+        back.setOnClickListener(v -> {
+          deleted.clear();
+          fill[0].run();
+        });
+        list.addView(back);
+      }
+    };
+    add.setOnClickListener(v -> {
+      String w = word.getText().toString().trim();
+      if (w.isEmpty()) return;
+      deleted.remove(w);
+      if (!added.contains(w) && !TextReady.builtInWords().contains(w)) added.add(0, w);
+      word.setText("");
+      fill[0].run();
+    });
+    fill[0].run();
+    android.widget.ScrollView sv = new android.widget.ScrollView(app);
+    sv.addView(col);
+    final Runnable apply = () -> {
+      TextReady.ADDED_WORDS.clear();
+      TextReady.ADDED_WORDS.addAll(added);
+      TextReady.DELETED_WORDS.clear();
+      TextReady.DELETED_WORDS.addAll(deleted);
+    };
+    wordEditor = new android.app.AlertDialog.Builder(app).setTitle(TextReady.AUTO_WORDS_TITLE).setView(sv)
+        .setPositiveButton("Save", null)
+        .setNeutralButton("Save as", null)
+        .setNegativeButton("Close", null).create();
+    wordEditor.setOnShowListener(d -> {
+      wordEditor.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        apply.run();
+        android.widget.Toast.makeText(app, saveWordEdits(app) ? "Word list saved: Auto-exclude works by it now" : "Word list: could not be saved", 0).show();
+      });
+      wordEditor.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+        StringBuilder sb = new StringBuilder();
+        for (String w : added) sb.append(w).append('\n');
+        for (String w : TextReady.builtInWords()) if (!deleted.contains(w)) sb.append(w).append('\n');
+        SaveText.save(app, "auto-exclude-words.txt", sb.toString());
+      });
+    });
+    wordEditor.show();
+  }
   /** Reset processed's question and what it said last (the tests). */
   static android.app.AlertDialog resetAsk;
   static volatile String resetSaid;

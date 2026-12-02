@@ -3378,7 +3378,7 @@ final class PyJav {
         // The sections sent kept with one encrypted save at the end, not one for each.
         PromptVault held = null;
         try {
-            held = preset == null ? null : PromptDb.vault();
+            held = preset == null || !TextReady.sendGroupOn ? null : PromptDb.vault();
         } catch (Exception ignored) {
             // not sent: the answers are saved all the same
         }
@@ -3399,7 +3399,7 @@ final class PyJav {
                 }
                 continue;
             }
-            if (preset != null) {
+            if (preset != null && TextReady.sendGroupOn) {
                 try {
                     if (TextReady.sendToGroup(PromptDb.vault(), preset[0], f.name, TextReady.result(TextReady.text(f.bytes), set), preset[1]).startsWith("Sent")) sent++;
                 } catch (Exception ignored) {
