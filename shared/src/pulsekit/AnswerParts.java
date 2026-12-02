@@ -517,6 +517,14 @@ public final class AnswerParts {
       if (a.length() > 0) av.append(head).append(a).append('\n');
       if (b.length() > 0) ac.append(head).append(b).append('\n');
     }
+    // How they are placed, from a sentence of the place's ("They are positioned on a surface that appears to be a bed"): the action text's too.
+    StringBuilder placed = new StringBuilder();
+    Matcher all = SENTENCE.matcher((text == null ? "" : text).replaceAll("(?m)^\\s*(?:[*\\-+]\\s+)?\\*\\*[^*]+\\*\\*:?", " "));
+    while (all.find()) {
+      String act = placedAction(all.group());
+      if (act != null && ac.indexOf(act) < 0 && placed.indexOf(act) < 0) placed.append(placed.length() == 0 ? "" : " ").append(act);
+    }
+    if (placed.length() > 0) ac.append("\n**Position**\n").append(placed).append('\n');
     return new String[] {mergeSame(TextReady.emptyHeadingsOut(av.toString())), mergeSame(TextReady.emptyHeadingsOut(ac.toString()))};
   }
 
@@ -633,8 +641,9 @@ public final class AnswerParts {
       if (h.matches()) {
         flush(sorted, out);
         String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
-        subject = avatar && words.contains(" subject ");
-        otherSection = avatar && otherHeading(h.group(1));
+        otherSection = (avatar || INTIMATE_HEADING.matcher(h.group(1)).find()) && otherHeading(h.group(1));
+        // ("The Male Subject and Interaction": his, not her Subject's sentences to sort.)
+        subject = avatar && words.contains(" subject ") && !otherSection;
         if (otherSection && !keepOthers) {
           heading = null;
           headingKind = 0;
@@ -654,9 +663,11 @@ public final class AnswerParts {
         }
         // Create actions: a section of something else in the picture ("The Rooster" she rides) kept for the action text.
         if (avatar && keepOthers && headingKind == 0 && !overview && !mixed(h.group(1))) headingKind = 1;
+        // (Someone or something else's section, "Erotic/Nude Nature" or "Objects" too: the action text's, whatever its words.)
+        if (avatar && keepOthers && otherSection) headingKind = 1;
         if (overview) personOnly = true;
         // A heading of the person and of the room or the picture ("Pose and Setting", "Clothing and Lighting"): only its sentences about her.
-        if (avatar && headingKind == 1 && mixed(h.group(1))) personOnly = true;
+        if (avatar && headingKind == 1 && mixed(h.group(1)) && !otherSection) personOnly = true;
         headingShown = false;
         fieldKind = headingKind;
         continue;
@@ -851,7 +862,29 @@ public final class AnswerParts {
   static final Pattern THIRD = Pattern.compile("(?i)\\b(?:attendants?|stewardess(?:es)?|bystanders?|passers?-?by|pedestrians?|crowds?|onlookers?|spectators?|waiters?|waitress(?:es)?|guards?|officers?|soldiers?|companions?|audience)\\b"
       + "|\\b(?:another|a\\s+second|the\\s+second|the\\s+other|other|second|third)\\s+(?:woman|women|girl|man|men|person|people|figure|figures|individual|character)\\b|\\b(?:people|persons|figures)\\s+in\\s+the\\s+background\\b");
   /** A heading about someone else ("The Attendant", "Second Figure", "The Man", "Other People"). */
-  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|secondary\\s+(?:figure|person|character|subject|woman|man)|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b");
+  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|secondary\\s+(?:figure|person|character|subject|woman|man)|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b"
+      // (02122026: him and the two together: "Lower Subject (Male)", "The Male Partner", "Intercourse and Anatomy", "Erotic/Nude Nature".)
+      + "|\\b(?:male|man's|partner|intercourse|erotic|nude|nudity|sexual|areas\\s+of\\s+interest|lower\\s+body)\\b");
+  /** A heading about him or the two of them together: never the background's ("Erotic/Nude Nature"). */
+  static final Pattern INTIMATE_HEADING = Pattern.compile("(?i)\\b(?:male|man's|partner|intercourse|erotic|nude|nudity|sexual|areas\\s+of\\s+interest)\\b");
+  /**
+   * "They are positioned on a surface that appears to be a bed or floor covered with a rug": how they are placed is the
+   * action's ("They are positioned on a surface."), the place the background's ("The surface is a bed or floor covered with a rug.").
+   */
+  static final Pattern PLACED_ON = Pattern.compile("(?i)^(\\W*(?:they|she|he|the\\s+(?:two\\s+)?(?:figures|couple|pair|woman|man|subjects?))\\s+(?:are|is)\\s+(?:positioned|lying|laying|sitting|seated|kneeling|reclining|placed|resting|propped)\\s+(?:on|upon|in|against|atop)\\s+(?:a|an|the)\\s+([a-z-]+))\\s+(?:that|which)\\s+(?:appears\\s+to\\s+be|seems\\s+to\\s+be|looks\\s+like|is)\\s+(.+?)[.!?]?\\s*$");
+
+  /** The action's half of such a sentence ("They are positioned on a surface."), or null. */
+  static String placedAction(String sentence) {
+    Matcher m = PLACED_ON.matcher(sentence.trim());
+    return m.matches() ? m.group(1).trim() + "." : null;
+  }
+
+  /** The background's half ("The surface is a bed..."), or null. */
+  static String placedPlace(String sentence) {
+    Matcher m = PLACED_ON.matcher(sentence.trim());
+    return m.matches() ? "The " + m.group(2).toLowerCase(Locale.ROOT) + " is " + m.group(3).trim() + "." : null;
+  }
+
   /** A heading about a creature or a thing in the picture, not her ("The Bird", "The Object", "Eagle", "The Rooster"). */
   static final Pattern THING_HEADING = Pattern.compile("(?i)\\b(?:objects?|items?|toys?|birds?|eagles?|owls?|hawks?|falcons?|parrots?|roosters?|chickens?|hens?|ducks?|swans?|dogs?|pupp(?:y|ies)|cats?|kittens?|horses?|ponies|pony|unicorns?|dragons?|animals?|creatures?|pets?|wolf|wolves|foxes|fox|bears?|rabbits?|bunn(?:y|ies)|deer|snakes?|fish|butterfl(?:y|ies)|monsters?|beasts?|vehicles?|cars?)\\b");
   static final Pattern HER_HEADING = Pattern.compile("(?i)\\b(?:woman|women|girl|lady|subject|fairy|figure|model|person|character|avatar|she|her|heroine|princess|mermaid|elf|witch|angel|goddess|nymph|queen|bride|dancer|rider|holding|holds|hands?|props?|accessor(?:y|ies)|clothing|attire|outfit)\\b");
@@ -907,6 +940,9 @@ public final class AnswerParts {
         if (sentence.isEmpty()) continue;
         boolean wasFirst = first;
         first = false;
+        // "They are positioned on a surface that appears to be a bed...": the place only.
+        String place = placedPlace(sentence);
+        if (place != null) sentence = place;
         sentence = HER_CLAUSE.matcher(sentence).replaceAll("");
         // (Where things are from her first: "around the woman's head" keeps "around".)
         Matcher f = FROM_HER.matcher(sentence);
@@ -947,6 +983,8 @@ public final class AnswerParts {
     Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
     java.util.Set<String> headings = new java.util.HashSet<String>();
     String last = null;
+    // (Someone or something else's section, kept for Create actions: its sentences are not checked as hers.)
+    boolean otherHere = false;
     for (String line : text.split("\n", -1)) {
       Matcher hm = HEADING.matcher(line);
       if (hm.matches()) {
@@ -957,6 +995,7 @@ public final class AnswerParts {
           continue;
         }
         last = name;
+        otherHere = keepOthers && otherHeading(hm.group(1));
         headings.add(name);
         out.append(line).append('\n');
         continue;
@@ -977,7 +1016,7 @@ public final class AnswerParts {
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         // (Any blur in the avatar text: a render takes it as blur.)
         // (Another person's sentence, kept for Create actions' text, is not checked as hers: "A man stands behind her".)
-        boolean others = keepOthers && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence.replaceAll("(?i)\\b(?:behind|beside|next\\s+to|with|on|around)\\s+her\\b", "")).find() || THIRD.matcher(sentence).find());
+        boolean others = otherHere || keepOthers && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence.replaceAll("(?i)\\b(?:behind|beside|next\\s+to|with|on|around)\\s+her\\b", "")).find() || THIRD.matcher(sentence).find());
         if (sentence.isEmpty() || !others && NOT_AVATAR.matcher(sentence).find() || TextReady.BLUR.matcher(sentence).find()) continue;
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;

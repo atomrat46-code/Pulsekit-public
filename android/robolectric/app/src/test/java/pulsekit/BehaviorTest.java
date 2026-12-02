@@ -17453,6 +17453,94 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** Reset processed (Input folder): the folder's processed files forgotten (asked first); another folder's kept. */
+  @Test
+  public void s311_reset_processed() throws Exception {
+    StringBuilder out = new StringBuilder();
+    ChatFolder.doneDir = new java.io.File(app.getFilesDir(), "done-test");
+    new java.io.File(ChatFolder.doneDir, "chat-folder-done.txt").delete();
+    ChatFolder.markDone("content://x/tree/nassut", java.util.Arrays.asList("a.png", "b.png"));
+    ChatFolder.markDone("content://x/tree/other", java.util.Arrays.asList("c.png"));
+    out.append("before: ").append(ChatFolder.done("content://x/tree/nassut").size()).append('\n');
+    out.append("cleared: ").append(ChatFolder.clearDone("content://x/tree/nassut")).append(' ').append(ChatFolder.done("content://x/tree/nassut").size()).append(' ').append(ChatFolder.done("content://x/tree/other").size()).append('\n');
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "SogniChat.java");
+    call("pkOpenParams");
+    idle();
+    AlertDialog d = (AlertDialog) ShadowDialog.getLatestDialog();
+    View dv = d.getWindow().getDecorView();
+    out.append("button: ").append(dv.findViewWithTag("params-reset-done:--input_dir") != null).append('\n');
+    d.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("before: 2\n") && r.contains("cleared: 2 0 1\n") && r.contains("button: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 02122026: his and the two's headings to the action text, Objects too; a placed-on sentence split (action / background); the new excludes. */
+  @Test
+  public void s312_sorting_0212() throws Exception {
+    String text = TextReady.autoExclude("**Upper Subject (Female)**\n"
+        + "*   **Hair:** She has long auburn hair.\n"
+        + "*   **Face:** Her eyes are green.\n"
+        + "\n"
+        + "**Lower Subject (Male)**\n"
+        + "*   **Legs:** His legs are bent at the knees.\n"
+        + "\n"
+        + "**Intercourse and Anatomy**\n"
+        + "*   **Position:** The two figures are joined at the hips.\n"
+        + "\n"
+        + "**Anatomy and Areas of Interest**\n"
+        + "*   **Chest:** Her chest is pressed against him.\n"
+        + "\n"
+        + "**Lower Body and Action:**\n"
+        + "*   **The Action:** She straddles him.\n"
+        + "*   **The Man:** He lies on his back.\n"
+        + "\n"
+        + "**Secondary Figure and Interaction**\n"
+        + "*   **The Man's Face:** His face is turned toward her.\n"
+        + "*   **Surrounding Anatomy:** His arms wrap around her waist.\n"
+        + "\n"
+        + "**The Male Figure and Action**\n"
+        + "He kneels behind her.\n"
+        + "\n"
+        + "**The Male Figure**\n"
+        + "*   **Pose and Limbs:** His arms are extended.\n"
+        + "\n"
+        + "**Erotic/Nude Nature**\n"
+        + "*   **Anatomical Details:** Both figures are nude.\n"
+        + "\n"
+        + "**The Male Partner**\n"
+        + "He has short dark hair.\n"
+        + "\n"
+        + "**The Male Subject and Interaction**\n"
+        + "He holds her hips.\n"
+        + "\n"
+        + "**Accessories**\n"
+        + "*   **Hands:** The hand on the left thigh lacks correct thumb placement.\n"
+        + "*   **Anatomy:** The anatomy of the two figures at the point of connection does not fully resolve into geometrically correct forms.\n"
+        + "*   **Necklace Integration:** The necklace merges into the skin of her collarbone.\n"
+        + "*   **Earrings:** She wears gold hoops.\n"
+        + "\n"
+        + "**Objects:**\n"
+        + "Her fingers are wrapped around the middle of the glass. The glass is positioned in the lower-left quadrant of her body, held out slightly to the side.\n"
+        + "\n"
+        + "**Setting**\n"
+        + "*   **Surface:** They are positioned on a surface that appears to be a bed or floor covered with a patterned rug or fabric featuring dark and light geometric or floral motifs.\n"
+        + "*   **Walls:** The walls are painted pale blue.\n"
+        + "");
+    String[] both = AnswerParts.withActions(text);
+    String bg = AnswerParts.part(text, false);
+    String r = "AVATAR\n" + both[0] + "\nACTION\n" + both[1] + "\nBG\n" + bg;
+    System.out.println(r);
+    boolean ok = both[0].contains("Upper Subject (Female)") && both[0].contains("gold hoops") && !both[0].contains("Male") && !both[0].contains("glass")
+        && both[1].contains("**Lower Subject (Male)**") && both[1].contains("**Intercourse and Anatomy**") && both[1].contains("**The Male Subject and Interaction**\nHe holds her hips.")
+        && both[1].contains("Her fingers are wrapped around the middle of the glass.") && both[1].contains("They are positioned on a surface.") && !both[1].contains("thumb")
+        && bg.contains("The surface is a bed or floor covered with a patterned rug") && !bg.contains("positioned") && !bg.contains("Nude") && !r.contains("geometrically") && !r.contains("Integration");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** SogniChat's Autosend image: its checkbox and Configure (program and prompt kept), the pictures waiting sent on in one silent batch, the results in the SogniChat batch's log too. */
   @Test
   public void s310_chat_autosend_image() throws Exception {

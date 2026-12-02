@@ -294,6 +294,32 @@ public final class PyJavParams {
           });
           row.addView(clear);
         }
+        // Reset processed (Input folder): its files all unprocessed again, so Skip already processed runs them once more.
+        if (p.token.equals("--input_dir")) {
+          android.widget.Button reset = new android.widget.Button(activity);
+          reset.setText("Reset processed");
+          reset.setTag("params-reset-done:" + p.token);
+          reset.setAllCaps(false);
+          reset.setOnClickListener(v -> {
+            final String key = values[index];
+            if (key == null || key.isEmpty()) {
+              resetSaid = "Reset processed: no input folder chosen";
+              android.widget.Toast.makeText(activity, resetSaid, 0).show();
+              return;
+            }
+            int n = ChatFolder.done(key).size();
+            resetAsk = new android.app.AlertDialog.Builder(activity).setTitle("Reset processed")
+                .setMessage(n == 0 ? "No file of " + MediaDir.label(key) + " is marked processed." : "Mark the " + n + (n == 1 ? " processed file" : " processed files") + " of " + MediaDir.label(key) + " unprocessed? Skip already processed then runs them again.")
+                .setPositiveButton(n == 0 ? "OK" : "Reset", (d, w) -> {
+                  if (n == 0) return;
+                  int gone = ChatFolder.clearDone(key);
+                  resetSaid = "Reset processed: " + gone + (gone == 1 ? " file" : " files") + " of " + MediaDir.label(key) + " unprocessed again";
+                  android.widget.Toast.makeText(activity, resetSaid, 0).show();
+                })
+                .setNegativeButton(n == 0 ? null : "Cancel", null).show();
+          });
+          row.addView(reset);
+        }
         useBox(activity, p, i, row, chosen, uses, off);
         spaced(activity, row);
         box.addView(row);
@@ -854,6 +880,9 @@ public final class PyJavParams {
   static Boolean sendYes;
   static volatile String clipSaid = "";
   static AlertDialog lastClip;
+  /** Reset processed's question and what it said last (the tests). */
+  static android.app.AlertDialog resetAsk;
+  static volatile String resetSaid;
   /** The tests: Input group's list of groups shown last. */
   static AlertDialog lastGroups;
 
