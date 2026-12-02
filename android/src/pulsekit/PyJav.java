@@ -2882,18 +2882,20 @@ final class PyJav {
     /** Render (an avatar text's Text preview): SogniPadd renders it once, in the background; Picture ready shows it. */
     void pkTestRender(String label, String text) {
         String target = "SogniPadd.java";
+        // (A batch left with no run going, ended: it would keep Render waiting for nothing.)
+        this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
-            app.setNow("A batch is running: Render waits until it is over");
+            this.pkSilentFailed(target, "render", label, "a batch is running (Render waits until it is over)");
             return;
         }
         String program = pulsekit.PyJavParams.programTextOf(app, target);
         if (program == null) {
-            app.setNow("Render: " + target + " not found");
+            this.pkSilentFailed(target, "render", label, target + " not found");
             return;
         }
         pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), label, text);
         if (q == null) {
-            app.setNow("Render: nothing to render");
+            this.pkSilentFailed(target, "render", label, "nothing to render (SogniPadd has no prompt row, or the text is empty)");
             return;
         }
         this.pkSilent(q);
@@ -2906,8 +2908,9 @@ final class PyJav {
     /** Clean up skin: SogniPedit run once on the picture with the cleanup prompt, in the background; Picture ready shows it. */
     void pkCleanUp(String name, String path, boolean people) {
         String target = "SogniPedit.java";
+        this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
-            app.setNow("A batch is running: Clean up waits until it is over");
+            this.pkSilentFailed(target, people ? "remove people" : "clean up", name, "a batch is running (it waits until that is over)");
             return;
         }
         String program = pulsekit.PyJavParams.programTextOf(app, target);
@@ -2930,6 +2933,7 @@ final class PyJav {
     /** Edit (Image preview): SogniPedit once on the picture with `prompt`, off the screen; Picture ready shows it and asks to replace the picture at `where`. */
     void pkEdit(String name, String path, String prompt, String where) {
         String target = "SogniPedit.java";
+        this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
             this.pkSilentFailed(target, "edit", name, "a batch is running (Edit waits until it is over)");
             return;
@@ -2960,6 +2964,7 @@ final class PyJav {
 
     /** Autosend (Picture ready): `target` once on the picture with `prompt`, off the screen; Picture or Video ready shows what it made. */
     void pkAutosend(String target, String name, String path, String prompt) {
+        this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
             this.pkSilentFailed(target, "autosend", name, "a batch is running (Autosend waits until it is over)");
             return;
@@ -3020,6 +3025,12 @@ final class PyJav {
     void pkSilentFailed(String program, String kind, String name, String why) {
         String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
         app.setNow(said);
+        // (Said where it is seen too: the status line is under the dialog the button was in.)
+        try {
+            android.widget.Toast.makeText(app, said, 1).show();
+        } catch (Exception ignored) {
+            // the log has it
+        }
         this.pkAddLogLine(said);
         try {
             pulsekit.BatchLog.Entry e = pulsekit.BatchLog.begin(pulsekit.SogniSections.app(program) + ": " + kind + " (1 run)", java.util.Collections.singletonList(name), java.util.Collections.singletonList("Program: " + program));

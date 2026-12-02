@@ -85,13 +85,28 @@ final class TextOffer {
         // The sections sent kept with one encrypted save at the end (one for each took seconds: Android said not responding).
         PromptVault vault = null;
         try {
-            vault = preset == null ? null : PromptVault.open(app.getFilesDir());
+            // (Send to group's checkbox unticked: not sent.)
+            vault = preset == null || !TextReady.sendGroupOn ? null : PromptVault.open(app.getFilesDir());
         } catch (Exception ignored) {
             // not sent
         }
         if (vault != null) vault.holdSaves();
+        // Group by word list: its own vault when the answers are not sent (one save at the end too).
+        PromptVault wordVault = vault;
+        if (wordVault == null && WordLists.inUse != null && (AnswerParts.avatarsOn)) {
+            try {
+                wordVault = PromptVault.open(app.getFilesDir());
+                wordVault.holdSaves();
+            } catch (Exception ignored) {
+                wordVault = null;
+            }
+        }
         // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
         final AnswerParts.Made madeParts = new AnswerParts.Made();
+        // Random avatar's files ({name, where}), named in the batch log; its properties left out (Configure, Randomize).
+        final java.util.List<String[]> randoms = new java.util.ArrayList<String[]>();
+        int grouped = 0;
+        LogsScreen.loadRandomOff(app);
         String partsNote = "";
         try {
         int k = 0;
@@ -142,6 +157,29 @@ final class TextOffer {
                     made[part * 2 + 1] = addr != null ? addr : at;
                     // Auto render avatars: rendered in a round of its own when everything else is finished.
                     AnswerParts.forRound(f.name, made[part * 2], made[part * 2 + 1], piece, avatar);
+                    // Group by word list: the avatar text into the Send to program's group of each word of the list it has.
+                    if (avatar && WordLists.inUse != null) {
+                        java.util.List<String> words = WordLists.matches(WordLists.inUse, piece);
+                        if (!words.isEmpty()) {
+                            try {
+                                PromptVault wv = wordVault;
+                                if (wv == null) throw new Exception("the database could not be opened");
+                                String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
+                                for (String w : words) if (TextReady.sendToGroup(wv, to, made[0], piece, w).startsWith("Sent")) grouped++;
+                            } catch (Exception ex) {
+                                if (log != null) log.accept("Group by word list: could not send " + made[0] + " (" + ex.getMessage() + ")");
+                            }
+                        }
+                    }
+                    // Random avatar: the EVERY-th avatar text makes a Random_Avatar file from the last ones.
+                    if (avatar && AnswerParts.randomAvatarOn) {
+                        String random = RandomTraits.after(piece);
+                        if (random != null) {
+                            String rname = AnswerParts.fileName("Random", "Avatar");
+                            String rat = ArtJava.publish(app, rname, random.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
+                            if (rat != null) randoms.add(new String[] {rat.contains("/") ? rat.substring(rat.lastIndexOf('/') + 1) : rat, ArtJava.SAVED.get(rat) != null ? ArtJava.SAVED.get(rat) : rat});
+                        }
+                    }
                 }
                 // Create actions: what she does, her pose and the other people (not rendered).
                 if (AnswerParts.actionsOn) {
@@ -164,10 +202,22 @@ final class TextOffer {
             }
         }
         if (!madeParts.isEmpty()) {
-            madeParts.log(where);
-            partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)";
+            BatchLog.Entry partsLog = madeParts.log(where);
+            if (partsLog != null) for (String[] r : randoms) {
+                partsLog.file(r[0], r[1]);
+                partsLog.addAfter("Random avatar: " + r[0] + " (from the last " + RandomTraits.EVERY + " avatar texts)");
+            }
+            partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)" + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.inUse + ")" : "");
+            if (partsLog != null && grouped > 0) partsLog.addAfter("Group by word list (" + WordLists.inUse + "): " + grouped + (grouped == 1 ? " avatar text" : " avatar texts") + " sent to the groups of their words");
         }
         } finally {
+            if (wordVault != null && wordVault != vault) {
+                try {
+                    wordVault.releaseSaves();
+                } catch (Exception ex) {
+                    if (log != null) log.accept("Could not save the word list groups: " + ex.getMessage());
+                }
+            }
             if (vault != null) {
                 stage = "saving the encrypted database";
                 try {

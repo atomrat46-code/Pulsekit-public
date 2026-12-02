@@ -1391,6 +1391,11 @@ public class MainActivity extends UiKit {
         collections.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
         collections.setTextColor(FG);
         collections.setTag("file-collections");
+        // Word lists: lists of words (SogniChat's Group by word list).
+        android.widget.TextView wordLists = this.text(WordLists.TITLE, 14, true);
+        wordLists.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
+        wordLists.setTextColor(FG);
+        wordLists.setTag("file-wordlists");
         android.widget.TextView help = this.text("Help-Android", 14, true);
         help.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
         help.setTextColor("help".equals(this.view) ? HIT : FG);
@@ -1404,6 +1409,7 @@ public class MainActivity extends UiKit {
         menu.addView(logs);
         menu.addView(backup);
         menu.addView(collections);
+        menu.addView(wordLists);
         menu.addView(general);
         menu.addView(dbSettings);
         menu.addView(help);
@@ -1457,6 +1463,10 @@ public class MainActivity extends UiKit {
         collections.setOnClickListener(v -> {
             pop.dismiss();
             CollectionsScreen.show(this);
+        });
+        wordLists.setOnClickListener(v -> {
+            pop.dismiss();
+            WordListsScreen.show(this);
         });
         help.setOnClickListener(pulsekit.FileSetClicks.fileItem(this, pop, "help"));
         exit.setOnClickListener(v -> {

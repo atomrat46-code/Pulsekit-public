@@ -446,6 +446,27 @@ public final class ChatFolder {
     runLog = null;
   }
 
+  /** Reset processed: the folder `key`'s files all unprocessed again (Skip already processed goes over them next run); how many were forgotten. */
+  public static int clearDone(String key) {
+    if (key == null || key.isEmpty() || doneDir == null) return 0;
+    File f = new File(doneDir, DONE_FILE);
+    if (!f.isFile()) return 0;
+    try {
+      StringBuilder keep = new StringBuilder();
+      int gone = 0;
+      for (String line : new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+        if (line.isEmpty()) continue;
+        int t = line.indexOf('\t');
+        if (t > 0 && line.substring(0, t).equals(key)) gone++;
+        else keep.append(line).append('\n');
+      }
+      java.nio.file.Files.write(f.toPath(), keep.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return gone;
+    } catch (Exception ex) {
+      return 0;
+    }
+  }
+
   /** The files answered added to the folder's list (kept also when Skip already processed is off). */
   public static void markDone(String key, List<String> names) {
     if (key == null || names.isEmpty() || doneDir == null) return;

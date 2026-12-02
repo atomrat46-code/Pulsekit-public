@@ -51,6 +51,9 @@ final class DrumMidiSettingsPage {
         ProgramFolder.init(new java.io.File(app.getFilesDir(), "sogni"));
         PictureCopies.shrinker = new PictureShrink();
         ChatFolder.doneDir = new java.io.File(app.getFilesDir(), "sogni");
+        // Auto-exclude's Word list as edited (words added, built-in ones deleted).
+        PyJavParams.loadWordEdits(app);
+        WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo).
         FirstFrames.dir = new java.io.File(app.getCacheDir(), "first-frames");
         FirstFrames.grab = VideoFirstFrame::jpeg;

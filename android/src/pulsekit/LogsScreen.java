@@ -497,26 +497,98 @@ final class LogsScreen {
             return;
         }
         final java.util.List<Object[]> choices = RandomTraits.choices(texts);
+        loadRandomOff(app);
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        java.util.List<String> labels = new java.util.ArrayList<String>();
+        for (Object[] c : choices) {
+            names.add((String) c[0]);
+            labels.add(c[0] + "  (" + c[1] + ")");
+        }
+        seenRandom(app, names);
         final java.util.List<android.widget.CheckBox> boxes = new java.util.ArrayList<android.widget.CheckBox>();
+        ScrollView sv = randomList(app, "From " + texts.size() + " random text" + (texts.size() == 1 ? "" : "s") + " of this batch: each ticked property from one of them, picked at random.", names, labels, boxes);
+        randomDialog = new AlertDialog.Builder(app).setTitle(RandomTraits.BUTTON).setView(sv).setNegativeButton("Close", (d, w) -> keepRandomOff(app, names, boxes))
+            .setPositiveButton(RandomTraits.CREATE, (d, w) -> {
+                keepRandomOff(app, names, boxes);
+                java.util.List<String> chosen = new java.util.ArrayList<String>();
+                for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add(names.get(i));
+                randomCreate(app, texts, chosen);
+            }).show();
+    }
+
+    /** The properties left out (unticked), and the ones seen in Randomize: kept for the next Randomize and Random avatar's Configure. */
+    static final String RANDOM_OFF_KEY = "pk-random-off", RANDOM_SEEN_KEY = "pk-random-seen";
+
+    static void loadRandomOff(MainActivity app) {
+        String off = app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(RANDOM_OFF_KEY, "");
+        RandomTraits.OFF.clear();
+        for (String n : off.split("\n")) if (!n.isEmpty()) RandomTraits.OFF.add(n);
+    }
+
+    static void keepRandomOff(MainActivity app, java.util.List<String> names, java.util.List<android.widget.CheckBox> boxes) {
+        loadRandomOff(app);
+        for (int i = 0; i < names.size() && i < boxes.size(); i++) {
+            if (boxes.get(i).isChecked()) RandomTraits.OFF.remove(names.get(i));
+            else RandomTraits.OFF.add(names.get(i));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String n : new java.util.TreeSet<String>(RandomTraits.OFF)) sb.append(n).append('\n');
+        app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString(RANDOM_OFF_KEY, sb.toString()).apply();
+    }
+
+    static void seenRandom(MainActivity app, java.util.List<String> names) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<String>();
+        for (String n : prefs.getString(RANDOM_SEEN_KEY, "").split("\n")) if (!n.isEmpty()) seen.add(n);
+        seen.addAll(names);
+        StringBuilder sb = new StringBuilder();
+        for (String n : seen) sb.append(n).append('\n');
+        prefs.edit().putString(RANDOM_SEEN_KEY, sb.toString()).apply();
+    }
+
+    /** The checkbox list (each ticked unless left out before) under a line, with Uncheck all / Check all at its top. */
+    static ScrollView randomList(MainActivity app, String about, java.util.List<String> names, java.util.List<String> labels, final java.util.List<android.widget.CheckBox> boxes) {
         LinearLayout col = app.col();
         col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
-        col.addView(app.text("From " + texts.size() + " random text" + (texts.size() == 1 ? "" : "s") + " of this batch: each ticked property from one of them, picked at random.", 12, false));
-        for (Object[] c : choices) {
+        col.addView(app.text(about, 12, false));
+        final TextView all = app.outline("Uncheck all", false, null);
+        all.setTag("random:all");
+        col.addView(all);
+        for (int i = 0; i < names.size(); i++) {
             android.widget.CheckBox box = new android.widget.CheckBox(app);
-            box.setText(c[0] + "  (" + c[1] + ")");
-            box.setTag("random:" + c[0]);
-            box.setChecked(true);
+            box.setText(labels.get(i));
+            box.setTag("random:" + names.get(i));
+            box.setChecked(!RandomTraits.OFF.contains(names.get(i)));
             boxes.add(box);
             col.addView(box);
         }
+        all.setOnClickListener(v -> {
+            boolean any = false;
+            for (android.widget.CheckBox b : boxes) any |= b.isChecked();
+            for (android.widget.CheckBox b : boxes) b.setChecked(!any);
+            all.setText(any ? "Check all" : "Uncheck all");
+        });
+        boolean any = false;
+        for (android.widget.CheckBox b : boxes) any |= b.isChecked();
+        all.setText(any ? "Uncheck all" : "Check all");
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
-        randomDialog = new AlertDialog.Builder(app).setTitle(RandomTraits.BUTTON).setView(sv).setNegativeButton("Close", null)
-            .setPositiveButton(RandomTraits.CREATE, (d, w) -> {
-                java.util.List<String> chosen = new java.util.ArrayList<String>();
-                for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add((String) choices.get(i)[0]);
-                randomCreate(app, texts, chosen);
-            }).show();
+        return sv;
+    }
+
+    /** Random avatar's Configure (SogniChat's Avatar tab): the properties (common ones and those Randomize found), ticks kept. */
+    static AlertDialog randomConfigure;
+
+    static void configureRandom(MainActivity app) {
+        loadRandomOff(app);
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<String>(java.util.Arrays.asList(RandomTraits.COMMON));
+        for (String n : app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(RANDOM_SEEN_KEY, "").split("\n")) if (!n.isEmpty()) seen.add(n);
+        final java.util.List<String> names = new java.util.ArrayList<String>(seen);
+        final java.util.List<android.widget.CheckBox> boxes = new java.util.ArrayList<android.widget.CheckBox>();
+        ScrollView sv = randomList(app, "Random avatar: after every " + RandomTraits.EVERY + " avatar texts, a character with each ticked property from one of them.", names, names, boxes);
+        randomConfigure = new AlertDialog.Builder(app).setTitle("Random avatar \u00b7 Configure").setView(sv)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("OK", (d, w) -> keepRandomOff(app, names, boxes)).show();
     }
 
     /** Create: the character saved (Random_Avatar<n>.txt in Download) and opened in Text preview, as an avatar file is. */
