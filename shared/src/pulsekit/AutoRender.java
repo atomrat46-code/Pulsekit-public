@@ -1,5 +1,6 @@
 package pulsekit;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -173,6 +174,81 @@ public final class AutoRender {
   }
 
   public static final String AUTOSEND = "Autosend";
+
+  /** SogniChat's Autosend image (its Batch tab): each picture its auto render makes, sent on to a program afterwards. */
+  public static final String AUTOSEND_IMAGE = "--autosend_image";
+  public static final String AUTOSEND_IMAGE_LABEL = "Autosend image: each picture Auto render makes is sent on, when the batch is over, to the program and prompt set in Configure (off the screen; the results named <picture>_autosend, in the batch log)";
+  public static volatile boolean autosendImage;
+  /** Where the pictures wait (set by the app); the pictures waiting: {name, path, the batch log entry they were made in}. */
+  public static volatile File sendDir;
+  public static final List<Object[]> SEND_WAITING = new ArrayList<Object[]>();
+
+  /** A picture Auto render made, copied aside (the run's own folder is emptied by the next run) for the Autosend batch. */
+  public static synchronized void keepForSend(String path, BatchLog.Entry entry) {
+    if (path == null || !path.toLowerCase().matches(".*\\.(png|jpe?g|webp)$")) return;
+    File f = new File(path);
+    if (!f.isFile()) return;
+    File to = f;
+    if (sendDir != null) {
+      try {
+        sendDir.mkdirs();
+        to = new File(sendDir, f.getName());
+        java.nio.file.Files.copy(f.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      } catch (Exception ex) {
+        to = f;
+      }
+    }
+    SEND_WAITING.add(new Object[] {f.getName(), to.getAbsolutePath(), entry});
+  }
+
+  /** The pictures waiting taken (cleared). */
+  public static synchronized List<Object[]> takeWaiting() {
+    List<Object[]> out = new ArrayList<Object[]>(SEND_WAITING);
+    SEND_WAITING.clear();
+    return out;
+  }
+
+  /** SogniChat's Autosend image: `program` once on each picture waiting with `prompt`; results "<picture>_autosend", no ready screens. */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage) {
+    if (pictures == null || pictures.isEmpty()) return null;
+    String slot = null;
+    for (ProgramParams.Param p : ps) if (p.flag && p.takesValue && ProgramParams.previewsPicture(p)) {
+      slot = p.token;
+      break;
+    }
+    String first = PyJavHints.firstInput(usage);
+    boolean asInput = slot == null && first != null && first.replaceAll("[<>]", "").trim().toLowerCase().matches(".*\\.(png|jpe?g|webp|gif|bmp)|.*(image|picture|photo).*");
+    if (slot == null && !asInput) return null;
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), inputs = new ArrayList<String>(), outs = new ArrayList<String>();
+    BatchLog.Entry from = null;
+    for (Object[] pic : pictures) {
+      String name = (String) pic[0], path = (String) pic[1];
+      if (from == null && pic[2] instanceof BatchLog.Entry) from = (BatchLog.Entry) pic[2];
+      String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
+      for (int i = 0; i < ps.size() && i < values.length; i++) {
+        ProgramParams.Param p = ps.get(i);
+        if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
+        else if (p.token.equals(slot)) values[i] = path;
+        else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
+        else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
+      }
+      params.add(ProgramParams.build(ps, values));
+      labels.add(name);
+      inputs.add(asInput ? path : null);
+      outs.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_autosend");
+    }
+    BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
+    if (q == null) return null;
+    q.outNames.addAll(outs);
+    q.inputPaths.addAll(inputs);
+    q.silent = true;
+    q.noShow = true;
+    q.kind = "autosend image";
+    q.alsoLog = from;
+    q.notes.add(AUTOSEND + " image: " + pictures.size() + (pictures.size() == 1 ? " picture" : " pictures") + " from SogniChat's batch to " + program
+        + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
+    return q;
+  }
 
   /** A silent run's Delete from Sogni switched on (when the program has it). */
   static void deleteOnSogni(BatchQueue q) {

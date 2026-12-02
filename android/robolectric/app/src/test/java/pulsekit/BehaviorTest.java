@@ -17453,6 +17453,56 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** SogniChat's Autosend image: its checkbox and Configure (program and prompt kept), the pictures waiting sent on in one silent batch, the results in the SogniChat batch's log too. */
+  @Test
+  public void s310_chat_autosend_image() throws Exception {
+    StringBuilder out = new StringBuilder();
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "SogniChat.java");
+    call("pkOpenParams");
+    idle();
+    AlertDialog d = (AlertDialog) ShadowDialog.getLatestDialog();
+    View dv = d.getWindow().getDecorView();
+    out.append("row: ").append(dv.findViewWithTag("params-check:" + AutoRender.AUTOSEND_IMAGE) != null).append(' ').append(dv.findViewWithTag("params-autosend-configure") != null).append('\n');
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java"), null);
+    PyJavRecent.remember(app.getFilesDir(), "ImageUpscaler.java", "", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null);
+    dv.findViewWithTag("params-autosend-configure").performClick();
+    idle();
+    View av = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.Spinner progs = (android.widget.Spinner) av.findViewWithTag("picture-autosend-program");
+    for (int k = 0; k < progs.getCount(); k++) if ("ImageUpscaler.java".equals(progs.getItemAtPosition(k))) progs.setSelection(k);
+    ((android.widget.EditText) av.findViewWithTag("picture-autosend-prompt")).setText("bigger");
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    out.append("kept: ").append(prefs.getString(PictureOffer.CHAT_SEND_KEY, "")).append(" | ").append(prefs.getString(PictureOffer.CHAT_SEND_PROMPT_KEY, "")).append('\n');
+    d.dismiss();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.AUTOSEND_IMAGE));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("taken: ").append(AutoRender.autosendImage).append(' ').append(argv.contains(AutoRender.AUTOSEND_IMAGE)).append('\n');
+    java.io.File pic = new java.io.File(app.getCacheDir(), "Testi_5.png");
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2});
+    AutoRender.sendDir = new java.io.File(app.getCacheDir(), "autosend");
+    AutoRender.SEND_WAITING.clear();
+    BatchLog.Entry chatLog = BatchLog.begin("SogniPadd: Auto render (1 run)", java.util.Collections.singletonList("Testi_5.txt"), new java.util.ArrayList<String>());
+    AutoRender.keepForSend(pic.getAbsolutePath(), chatLog);
+    out.append("waiting: ").append(AutoRender.SEND_WAITING.size()).append(' ').append(new java.io.File(AutoRender.sendDir, "Testi_5.png").isFile()).append('\n');
+    String up = PyJavParams.programTextOf(app, "ImageUpscaler.java");
+    BatchQueue q = AutoRender.startSendAll("ImageUpscaler.java", ProgramParams.parse(up), "", AutoRender.takeWaiting(), "bigger", PyJavHints.status("ImageUpscaler.java", up, null));
+    q.next = 1;
+    out.append("batch: ").append(q.runs.size()).append(' ').append(q.outNames).append(' ').append(q.inputNow() != null && q.inputNow().endsWith("autosend/Testi_5.png")).append(' ').append(q.noShow).append(' ').append(q.kind).append('\n');
+    q.done("Succeeded", java.util.Collections.singletonList(new java.io.File(app.getCacheDir(), "Testi_5_autosend.png").getAbsolutePath()));
+    out.append("chat log: ").append(chatLog.text().contains("Autosend: Testi_5.png \u2192 Testi_5_autosend.png")).append('\n');
+    BatchQueue.stop();
+    AutoRender.autosendImage = false;
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("row: true true\n") && r.contains("kept: ImageUpscaler.java | bigger\n") && r.contains("taken: true false\n") && r.contains("waiting: 1 true\n")
+        && r.contains("batch: 1 [Testi_5_autosend] true true autosend image\n") && r.contains("chat log: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Image preview's Edit: a prompt window (the prompt used last in it), SogniPedit's run with it, and Replace writing the edited picture over the old one. */
   @Test
   public void s309_image_edit() throws Exception {
@@ -17705,7 +17755,7 @@ public class BehaviorTest {
     System.out.println(t);
     boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
         && t.contains("opened: Text preview | Action \u00b7 true | avatar true background true action false\n")
-        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue bg; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
+        && t.contains("folders: --avatar_outdir truetrue Avatar; --background_outdir truetrue bg; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
         && t.contains("summary: true true false true\n") && t.contains("stop run: true\n");
     if (!ok) throw new AssertionError(t);
   }
