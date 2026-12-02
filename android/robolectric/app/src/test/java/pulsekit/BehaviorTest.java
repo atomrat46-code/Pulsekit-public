@@ -17453,6 +17453,32 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** Every Text preview has Render on its second row; an answer renders with the Params as they are, a background with the background ending. */
+  @Test
+  public void s308_render_every_text() throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (String n : new String[] {"Testi_9.txt", "Testi_9_Background1.txt", "Testi_9_Action1.txt"}) {
+      LogsScreen.textEditor(app, "Text preview: " + n, n, "A garden with roses.", "/x/" + n, true);
+      idle();
+      android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+      android.view.View r = tv.findViewWithTag("text-preview:render");
+      out.append(n).append(": ").append(r != null).append(' ').append(r != null && r.getParent() instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) r.getParent()).getParent() instanceof android.widget.HorizontalScrollView).append('\n');
+      LogsScreen.textPreview.dismiss();
+    }
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--width N]");
+    BatchQueue q = AutoRender.startTest("SogniPadd.java", ps, "--prompt \"Original\" --width 640", "Testi_9.txt", "A garden with roses.");
+    out.append("answer: ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--prompt")).append(" | ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--width")).append('\n');
+    BatchQueue.stop();
+    q = AutoRender.startTest("SogniPadd.java", ps, "--prompt \"Original\" --width 640", "Testi_9_Background1.txt", "A garden with roses.");
+    out.append("background: ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--prompt")).append('\n');
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("Testi_9.txt: true true\n") && r.contains("Testi_9_Background1.txt: true true\n") && r.contains("Testi_9_Action1.txt: true true\n")
+        && r.contains("answer: A garden with roses.") && r.contains("background: A garden with roses.");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** %g and %g% in a batch's folders (Batch folder, Avatar folder, Output folder): the Batch group's name; without one, gone. */
   @Test
   public void s307_group_in_folders() throws Exception {

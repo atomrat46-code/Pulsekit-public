@@ -194,7 +194,23 @@ public final class LogTools {
 
   /** Where a logged file is, as a person reads it (its folders, then its name): ".bck/kv/ai/del/Testi_5.png". */
   public static String shownPath(String name, String where) {
+    return withoutStorage(shownPath0(name, where));
+  }
+
+  /** A path without the phone's storage part, wherever it starts ("file:///storage/emulated/0/Download/a": "Download/a"). */
+  static String withoutStorage(String p) {
+    return p == null ? null : p.replaceFirst("^.*?/storage/emulated/\\d+/", "").replaceFirst("^.*?/sdcard/", "");
+  }
+
+  static String shownPath0(String name, String where) {
     if (where == null || where.trim().isEmpty()) return name;
+    if (where.startsWith("file:")) {
+      try {
+        where = java.net.URLDecoder.decode(where.replaceFirst("^file:/*", "/").replace("+", "%2B"), "UTF-8");
+      } catch (Exception ex) {
+        where = where.replaceFirst("^file:/*", "/");
+      }
+    }
     // A path: as it is, without the phone's storage part ("/storage/emulated/0/Download/x/a.txt": "Download/x/a.txt").
     if (!where.startsWith("content:") && !where.startsWith("file:")) {
       String p = where.replace('\\', '/').replaceFirst("^/storage/emulated/\\d+/", "").replaceFirst("^/sdcard/", "");

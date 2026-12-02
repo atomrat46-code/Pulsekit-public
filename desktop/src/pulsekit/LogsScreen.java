@@ -190,12 +190,13 @@ final class LogsScreen {
             entities.setName("text-entities");
             entities.addActionListener(e -> entitySelector(d, base, off, t));
             top.add(entities);
-            JButton render = new JButton(LogTools.RENDER);
-            render.setName("text-render");
-            render.setToolTipText("A test render of the text as it is now by SogniPadd (its Batch prompt and reference pictures left out)");
-            render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
-            top.add(render);
         }
+        // Render: the text as it is now, by SogniPadd (an avatar's or background's as their rounds render them; any other with its Params as they are).
+        JButton render = new JButton(LogTools.RENDER);
+        render.setName("text-render");
+        render.setToolTipText("The text as it is now rendered by SogniPadd; Picture ready shows it when it is made");
+        render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
+        top.add(render);
         // Action editor: the answer's action text (Create actions was on for it); an action text's Avatar editor and Background
         // editor: its answer's avatar and background texts (each only when there is one).
         String part = LogTools.partOf(name);

@@ -1129,9 +1129,6 @@ final class LogsScreen {
             });
             entities.setTag("text-preview:entities");
             buttons.add(entities);
-            TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
-            render.setTag("text-preview:render");
-            buttons.add(render);
         }
         // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
         if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
@@ -1184,7 +1181,7 @@ final class LogsScreen {
         final String[] actionFile = parts && !isAction ? LogTools.siblingAnywhere(name, "Action", here) : null;
         final String[] avatarFile = isAction ? LogTools.siblingAnywhere(name, "Avatar", here) : null;
         final String[] backgroundFile = isAction ? LogTools.siblingAnywhere(name, "Background", here) : null;
-        if (parts && !(isAvatar && isBackground) || actionFile != null || avatarFile != null || backgroundFile != null) {
+        {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
@@ -1212,12 +1209,18 @@ final class LogsScreen {
                 bg.setTag("text-preview:background");
                 eds.add(bg);
             }
+            // Render: the text as it is now, rendered by SogniPadd with its Params (off the screen; Picture ready when it is made).
+            TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
+            render.setTag("text-preview:render");
+            eds.add(render);
             for (TextView b : eds) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
                 row2.addView(b, lp);
             }
-            col.addView(row2);
+            android.widget.HorizontalScrollView row2Scroll = new android.widget.HorizontalScrollView(app);
+            row2Scroll.addView(row2);
+            col.addView(row2Scroll);
         }
         // The text takes the room left (it scrolls inside).
         col.addView(t, new LinearLayout.LayoutParams(-1, 0, 1f));
