@@ -92,6 +92,8 @@ public final class BatchQueue {
   /** Render, Clean up, Remove people: one run off the screen; its picture shown in Picture ready, no summary window, the program open before put back. */
   public boolean silent;
   public Object quietWas;
+  /** What the batch log calls it ("edit", "autosend: SogniVideo"); null: by how it runs. */
+  public String kind;
   /** Edit: the picture edited (its name and where it is), offered to be replaced by what the run made. */
   public String replaces, replacesName;
   /** Each run's own output name (null: the line's as it is). */

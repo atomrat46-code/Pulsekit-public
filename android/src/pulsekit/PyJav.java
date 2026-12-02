@@ -2929,17 +2929,17 @@ final class PyJav {
     void pkEdit(String name, String path, String prompt, String where) {
         String target = "SogniPedit.java";
         if (pulsekit.BatchQueue.current() != null) {
-            app.setNow("A batch is running: Edit waits until it is over");
+            this.pkSilentFailed(target, "edit", name, "a batch is running (Edit waits until it is over)");
             return;
         }
         String program = pulsekit.PyJavParams.programTextOf(app, target);
         if (program == null) {
-            app.setNow("Edit: " + target + " not found");
+            this.pkSilentFailed(target, "edit", name, target + " not found");
             return;
         }
         pulsekit.BatchQueue q = pulsekit.AutoRender.startEdit(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
         if (q == null) {
-            app.setNow("Edit: no prompt, or SogniPedit takes no picture here");
+            this.pkSilentFailed(target, "edit", name, "no prompt, or SogniPedit takes no picture here");
             return;
         }
         q.replaces = where;
@@ -2959,23 +2959,37 @@ final class PyJav {
     /** Autosend (Picture ready): `target` once on the picture with `prompt`, off the screen; Picture or Video ready shows what it made. */
     void pkAutosend(String target, String name, String path, String prompt) {
         if (pulsekit.BatchQueue.current() != null) {
-            app.setNow("A batch is running: Autosend waits until it is over");
+            this.pkSilentFailed(target, "autosend", name, "a batch is running (Autosend waits until it is over)");
             return;
         }
         String program = pulsekit.PyJavParams.programTextOf(app, target);
         if (program == null) {
-            app.setNow("Autosend: " + target + " not found");
+            this.pkSilentFailed(target, "autosend", name, target + " is not one of Pulsekit's own programs");
             return;
         }
         pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
         if (q == null) {
-            app.setNow("Autosend: " + target + " takes no picture");
+            this.pkSilentFailed(target, "autosend", name, target + " takes no picture");
             return;
         }
         testRenderSaid = "Sending " + name + " to " + target + "\u2026 (it shows what it made when it is ready)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
+    }
+
+    /** A silent run that could not start: said, and a batch log entry of its own (failed, and why). */
+    void pkSilentFailed(String program, String kind, String name, String why) {
+        String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
+        app.setNow(said);
+        this.pkAddLogLine(said);
+        try {
+            pulsekit.BatchLog.Entry e = pulsekit.BatchLog.begin(pulsekit.SogniSections.app(program) + ": " + kind + " (1 run)", java.util.Collections.singletonList(name), java.util.Collections.singletonList("Program: " + program));
+            e.run(0, pulsekit.BatchLog.FAILED, why);
+            e.state("failed: not started (" + why + ")", true);
+        } catch (Exception ignored) {
+            // the status line has it
+        }
     }
 
     /** A silent run's program set without showing it (once; put back when the batch is over). */

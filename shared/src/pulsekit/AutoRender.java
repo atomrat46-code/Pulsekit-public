@@ -113,6 +113,7 @@ public final class AutoRender {
     if (q == null) return null;
     q.chatAuto = false;
     q.silent = true;
+    q.kind = "render";
     q.notes.clear();
     String end = background ? AnswerParts.backgroundEnd : avatar ? avatarEnd() : "";
     q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (end.isEmpty() ? "" : ", ending \"" + end + "\"")
@@ -149,6 +150,7 @@ public final class AutoRender {
       if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
       else if (p.token.equals(slot)) values[i] = picture;
       else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
+      else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
     }
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>();
     params.add(ProgramParams.build(ps, values));
@@ -157,11 +159,20 @@ public final class AutoRender {
     if (q == null) return null;
     q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_" + program.replaceAll("\\.(java|py|jar)$", ""));
     q.silent = true;
+    q.kind = "autosend";
     q.notes.add(AUTOSEND + ": " + name + " to " + program + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
     return q;
   }
 
   public static final String AUTOSEND = "Autosend";
+
+  /** A silent run's Delete from Sogni switched on (when the program has it). */
+  static void deleteOnSogni(BatchQueue q) {
+    boolean has = false;
+    for (ProgramParams.Param p : q.ps) if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) has = true;
+    if (!has) return;
+    for (int i = 0; i < q.params.size(); i++) if (!JavaRun.split(q.params.get(i)).contains("--delete_from_sogni")) q.params.set(i, q.params.get(i) + " --delete_from_sogni");
+  }
 
   /** Edit (Image preview): SogniPedit once on the picture with the prompt given; the picture made named "<name>_edit". */
   public static final String EDIT = "Edit";
@@ -171,6 +182,9 @@ public final class AutoRender {
     BatchQueue q = cleanUpRun(program, ps, saved, picture, name, prompt.trim(), "_edit");
     if (q == null) return null;
     q.silent = true;
+    q.kind = "edit";
+    // Delete from Sogni: on (the picture is kept here).
+    deleteOnSogni(q);
     q.notes.add(EDIT + ": " + name + " with the prompt \"" + prompt.trim() + "\"; its Params put back after");
     return q;
   }
@@ -179,6 +193,7 @@ public final class AutoRender {
   public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, boolean people) {
     BatchQueue q = cleanUpRun(program, ps, saved, picture, name, people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT, people ? "_empty" : "_clean");
     if (q != null) q.silent = true;
+    if (q != null) q.kind = people ? "remove people" : "clean up";
     if (q != null) q.notes.add((people ? REMOVE_PEOPLE : CLEAN_UP) + ": " + name + " with the prompt \"" + (people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT) + "\"; its Params put back after");
     return q;
   }

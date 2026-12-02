@@ -301,13 +301,14 @@ final class PictureOffer {
     static void askAutosend(MainActivity app, String name, byte[] png) {
         java.util.List<PyJavRecent.Item> recent = PyJavRecent.load(app.getFilesDir());
         final java.util.List<String> programs = new ArrayList<String>();
+        // (Pulsekit's own programs: the ones it can run off the screen.)
         for (String p : ProcessAsRef.programs(recent, (n, items) -> {
             String b = app.programMenus.bundledSource(n);
             return b != null ? b : ProcessAsRef.keptSource(n, items);
-        })) if (p.endsWith(".java")) programs.add(p);
+        })) if (p.endsWith(".java") && PyJavParams.programTextOf(app, p) != null) programs.add(p);
         if (programs.isEmpty()) {
             autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND)
-                .setMessage("No program that takes pictures has been run yet. Run SogniPedit or SogniVideo once (PyJav), and it is listed here.")
+                .setMessage("No Pulsekit program that takes pictures has been run yet. Run SogniPedit or SogniVideo once (PyJav), and it is listed here.")
                 .setPositiveButton("OK", null).show();
             return;
         }
@@ -421,7 +422,8 @@ final class PictureOffer {
         }
         if (nav.length > 2 && nav[2] != null) shown.add(text);
         // Go to: another picture of the batch log by its number (76: Testi_76.png).
-        if (go != null) {
+        // (Only when the log has another picture or video: Previous or Next.)
+        if (go != null && (nav[0] != null || nav[1] != null)) {
             TextView goTo = app.pill(LogsScreen.GO_TO, false, v -> go.accept(self[0]));
             goTo.setTag("preview:go");
             shown.add(goTo);
