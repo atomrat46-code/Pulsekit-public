@@ -1260,7 +1260,7 @@ final class PyJav {
                     this.openParams();
                 }
                 // Pictures it made (SogniChat's tool results) are shown.
-                else if (!inBatch && !savedPictures.isEmpty() && result.code == 0) this.offerPictures(savedPictures);
+                else if ((!inBatch || batch.silent) && !savedPictures.isEmpty() && result.code == 0) this.offerPictures(savedPictures);
                 // A video it made (SogniVideo's clip, a SogniChat tool result) is offered for playing.
                 if (!inBatch && !savedVideos.isEmpty() && result.code == 0) {
                     // A joined clip (SogniVideo's Join with this video) is the one to watch.
@@ -3137,7 +3137,8 @@ final class PyJav {
         // Run sections: what each section's run made, in a window too.
         if (q.bySections()) {
             runSectionsSaid = q.summary();
-            if (runSectionsAnswer == null) {
+            // Render, Clean up: Picture ready shows what it made; no summary window.
+            if (runSectionsAnswer == null && !q.silent) {
                 javax.swing.JTextArea text = new javax.swing.JTextArea(q.summary(), Math.min(16, q.said.size() + 2), 60);
                 text.setEditable(false);
                 text.setLineWrap(true);

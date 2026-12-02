@@ -17453,7 +17453,7 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
-  /** Every Text preview has Render on its second row; an answer renders with the Params as they are, a background with the background ending. */
+  /** Every Text preview has Render on its second row, Entity selector and Cut into model; a Render ends without a summary window; an answer renders with the Params as they are, a background with the background ending. */
   @Test
   public void s308_render_every_text() throws Exception {
     StringBuilder out = new StringBuilder();
@@ -17463,6 +17463,7 @@ public class BehaviorTest {
       android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
       android.view.View r = tv.findViewWithTag("text-preview:render");
       out.append(n).append(": ").append(r != null).append(' ').append(r != null && r.getParent() instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) r.getParent()).getParent() instanceof android.widget.HorizontalScrollView).append('\n');
+      out.append(n).append(" entities ").append(tv.findViewWithTag("text-preview:entities") != null).append(" cut ").append(tv.findViewWithTag("text-preview:cut-model") != null).append('\n');
       LogsScreen.textPreview.dismiss();
     }
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--width N]");
@@ -17471,11 +17472,16 @@ public class BehaviorTest {
     BatchQueue.stop();
     q = AutoRender.startTest("SogniPadd.java", ps, "--prompt \"Original\" --width 640", "Testi_9_Background1.txt", "A garden with roses.");
     out.append("background: ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--prompt")).append('\n');
-    BatchQueue.stop();
+    PyJav.lastRunSections = null;
+    PyJav.runSectionsSaid = null;
+    app.pyJav.pkBatchOver(q);
+    idle();
+    out.append("silent: ").append(q.silent).append(" window ").append(PyJav.lastRunSections != null).append('\n');
     String r = out.toString();
     System.out.println(r);
     boolean ok = r.contains("Testi_9.txt: true true\n") && r.contains("Testi_9_Background1.txt: true true\n") && r.contains("Testi_9_Action1.txt: true true\n")
-        && r.contains("answer: A garden with roses.") && r.contains("background: A garden with roses.");
+        && r.contains("answer: A garden with roses.") && r.contains("background: A garden with roses.")
+        && r.contains("Testi_9.txt entities true cut true\n") && r.contains("Testi_9_Action1.txt entities true cut true\n") && r.contains("silent: true window false\n");
     if (!ok) throw new AssertionError(r);
   }
 

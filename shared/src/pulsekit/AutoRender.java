@@ -112,6 +112,7 @@ public final class AutoRender {
     BatchQueue q = start(program, ps, saved, one, avatar || background);
     if (q == null) return null;
     q.chatAuto = false;
+    q.silent = true;
     q.notes.clear();
     String end = background ? AnswerParts.backgroundEnd : avatar ? avatarEnd() : "";
     q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (end.isEmpty() ? "" : ", ending \"" + end + "\"")
@@ -134,6 +135,7 @@ public final class AutoRender {
   /** Remove people (`people`): as Clean up skin, with its own prompt; the picture made named "<name>_empty". */
   public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, boolean people) {
     BatchQueue q = cleanUpRun(program, ps, saved, picture, name, people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT, people ? "_empty" : "_clean");
+    if (q != null) q.silent = true;
     if (q != null) q.notes.add((people ? REMOVE_PEOPLE : CLEAN_UP) + ": " + name + " with the prompt \"" + (people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT) + "\"; its Params put back after");
     return q;
   }

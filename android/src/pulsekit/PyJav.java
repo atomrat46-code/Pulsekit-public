@@ -2165,7 +2165,7 @@ final class PyJav {
         final boolean toAvatars = ok && CollectionsScreen.afterUpscale != null && "ImageUpscaler.java".equals(program);
         if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
-        this.pkOffer("the pictures", ok && !upscaling && !inBatch && !toAvatars, () -> PictureOffer.offer(app, made));
+        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent) && !toAvatars, () -> PictureOffer.offer(app, made));
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
         this.pkOffer("the video", ok && !inBatch, () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
@@ -2765,6 +2765,11 @@ final class PyJav {
             app.handler.post(() -> this.pkStartChain(from, items));
         }
         // Run sections: what each section's run made, in a window too.
+        // Render, Clean up: the program open before back on the screen; Picture ready shows what it made (no summary window).
+        if (q.silent) {
+            if (q.backTo != null && !q.backTo.equals(app.pyName)) app.programMenus.selectProgram(q.backKind, q.backTo);
+            return;
+        }
         if (q.bySections()) {
             runSectionsSaid = q.summary();
             try {
@@ -2882,6 +2887,7 @@ final class PyJav {
             app.setNow("Render: nothing to render");
             return;
         }
+        this.pkSilent(q);
         testRenderSaid = "Rendering " + label + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
@@ -2905,10 +2911,18 @@ final class PyJav {
             app.setNow("Clean up: SogniPedit takes no picture here");
             return;
         }
+        this.pkSilent(q);
         testRenderSaid = (people ? "Removing people from " : "Cleaning up ") + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
+    }
+
+    /** A silent run (Render, Clean up): the program open now is put back on the screen when it is over. */
+    void pkSilent(pulsekit.BatchQueue q) {
+        if (app.programMenus == null || app.programMenus.runName == null) return;
+        q.backTo = app.programMenus.runName;
+        q.backKind = app.programMenus.runKind;
     }
 
     /** What Render said last (the tests). */
