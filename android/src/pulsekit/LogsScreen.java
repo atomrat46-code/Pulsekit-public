@@ -669,6 +669,11 @@ final class LogsScreen {
 
     /** Save: the edited text written back where it was read (its address, Download, a path), off the screen's thread. */
     static void saveBack(final MainActivity app, final String name, final String where, final String text) {
+        writeBack(app, name, where, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** The bytes written back where the file was read (a text's Save, an edited picture's Replace). */
+    static void writeBack(final MainActivity app, final String name, final String where, final byte[] bytes) {
         if (where == null) {
             app.setNow("Not saved: where " + name + " is is not known (use Save as)");
             return;
@@ -676,7 +681,6 @@ final class LogsScreen {
         new Thread(() -> {
             String said;
             try {
-                byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 String saved = ArtJava.SAVED.get(where);
                 String at = where.startsWith("content:") ? where : saved != null ? saved : where;
                 android.net.Uri uri = at.startsWith("content:") ? android.net.Uri.parse(at) : at.startsWith("Download/") ? DownloadsScreen.uriFor(app, at) : null;
@@ -1119,8 +1123,7 @@ final class LogsScreen {
         java.util.List<TextView> buttons = new java.util.ArrayList<TextView>(java.util.Arrays.asList(copy, send, group));
         if (picAt != null) buttons.add(0, picture);
         // Entity selector and Render (an avatar file's Text preview, the Avatar editor): its sections and fields ticked on and off; a test render of the text as it is now.
-        boolean avatarText = title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");
-        if (avatarText) {
+        {
             final String[] base = {null};
             final java.util.Set<Integer> off = new java.util.HashSet<Integer>();
             TextView entities = app.outline(ENTITY_SELECTOR, false, v -> {
@@ -1131,7 +1134,7 @@ final class LogsScreen {
             buttons.add(entities);
         }
         // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
-        if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
+        {
             TextView cut = app.outline(AnswerParts.CUT_INTO_MODEL, false, v -> cutIntoModel(app, name, t.getText().toString()));
             cut.setTag("text-preview:cut-model");
             buttons.add(cut);

@@ -56,7 +56,15 @@ final class PictureOffer {
             name.setPadding(0, app.dp(shown == 0 ? 0 : 12), 0, app.dp(4));
             col.addView(name);
             // Reference, Result, Save to file: under the name, above the picture (in view without scrolling).
-            col.addView(ReadySave.row(app, f.name, f.bytes, null));
+            android.view.View saves = ReadySave.row(app, f.name, f.bytes, null);
+            // Edit: a prompt for SogniPedit, run on this picture off the screen (the prompt used last offered again).
+            if (saves instanceof android.view.ViewGroup && ((android.view.ViewGroup) saves).getChildAt(0) instanceof LinearLayout) {
+                final JavaRun.FileOut toEdit = f;
+                TextView editB = app.outline(AutoRender.EDIT, false, v -> askEdit(app, toEdit.name, toEdit.bytes));
+                editB.setTag("picture-edit:" + f.name);
+                ((LinearLayout) ((android.view.ViewGroup) saves).getChildAt(0)).addView(editB);
+            }
+            col.addView(saves);
             boolean hidden = !AppSettings.shows("I");
             if (b == null && !hidden) continue;
             final android.view.View view;
@@ -91,6 +99,7 @@ final class PictureOffer {
                 base.add(UPSCALE);
                 base.add(CollectionsScreen.ADD_AVATARS_ITEM);
                 if (crop[0] != null) base.add(CollectionsScreen.CROP_ADD_AVATARS);
+                base.add(EDIT_IMAGE);
                 base.add(AutoRender.CLEAN_UP);
                 base.add(AutoRender.REMOVE_PEOPLE);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
@@ -102,6 +111,7 @@ final class PictureOffer {
                         else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
                         else if (it.equals(CollectionsScreen.CROP_ADD_AVATARS) && crop[0] != null) crop[0].startForAvatars();
                         else if (it.equals(CollectionsScreen.ADD_AVATARS_ITEM)) CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, addressOf(pic.name), pic.name, pic.bytes.length);
+                        else if (it.equals(EDIT_IMAGE)) askEdit(app, pic.name, pic.bytes);
                         else if (it.equals(AutoRender.CLEAN_UP)) cleanUp(app, pic.name, pic.bytes, false);
                         else if (it.equals(AutoRender.REMOVE_PEOPLE)) cleanUp(app, pic.name, pic.bytes, true);
                         else if (it.equals(Playlist.ADD)) PlaylistScreen.addReady(app, pic.name, pic.bytes, null);
@@ -116,12 +126,23 @@ final class PictureOffer {
                     .show();
                 return true;
             });
+            // Process as a reference: Picture ready closes only on its Open (Cancel there keeps it).
             TextView process = app.outline("Process as a reference", false, v -> {
-                if (last != null) last.dismiss();
-                RefImages.process(app, pic.name, pic.bytes, from);
+                if (from != null) {
+                    if (last != null) last.dismiss();
+                    RefImages.process(app, pic.name, pic.bytes, from);
+                } else ProcessRefDialog.open(app, pic.name, pic.bytes, last, null, null);
             });
             process.setTag("picture-ref:" + f.name);
-            col.addView(process);
+            // Autosend: the picture (and a prompt) to a recent program, run off the screen; what it made shown.
+            TextView autosend = app.outline(AutoRender.AUTOSEND, false, v -> askAutosend(app, pic.name, pic.bytes));
+            autosend.setTag("picture-autosend:" + f.name);
+            LinearLayout procRow = app.row();
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
+            plp.rightMargin = app.dp(6);
+            procRow.addView(process, plp);
+            procRow.addView(autosend, new LinearLayout.LayoutParams(-2, -2));
+            col.addView(procRow);
             shown++;
         }
         if (shown == 0) return false;
@@ -162,6 +183,168 @@ final class PictureOffer {
         if (name.equals(LogsScreen.previewed) && LogsScreen.previewedAt != null) return LogsScreen.previewedAt;
         for (java.util.Map.Entry<String, String> e : ArtJava.SAVED.entrySet()) if (e.getKey().endsWith("/" + name)) return e.getValue() != null ? e.getValue() : e.getKey();
         return name;
+    }
+
+    /** Edit's prompt window, the replace question, the load question and Autosend's window shown last (the tests). */
+    static AlertDialog editAsk, replaceAsk, loadAsk, autosendAsk;
+    static final String EDIT_PROMPT_KEY = "pk-edit-prompt", EDIT_FILE_KEY = "pk-edit-file", AUTOSEND_KEY = "pk-autosend-program", AUTOSEND_PROMPT_KEY = "pk-autosend-prompt";
+    static final String EDIT_IMAGE = "Edit image";
+    static final String[] LOAD_CHOICES = {"Replace the text", "Add to the beginning", "Add to the end"};
+
+    /** A saved edit text read into `prompt`: replacing it, before it or after it (asked; Cancel leaves it). */
+    static void loaded(MainActivity app, android.widget.EditText prompt, String text, String from) {
+        final String add = text == null ? "" : text.trim();
+        loadAsk = new AlertDialog.Builder(app).setTitle("Use " + from + "?")
+            .setItems(LOAD_CHOICES, (d, w) -> {
+                String now = prompt.getText().toString().trim();
+                prompt.setText(w == 0 || now.isEmpty() ? add : w == 1 ? add + "\n" + now : now + "\n" + add);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Edit: the prompt (the one used last in it), OK runs SogniPedit on the picture silently. */
+    static void askEdit(MainActivity app, String name, byte[] png) {
+        // Where it is (unknown: the edited picture is only saved, no replacing offered).
+        final String at = addressOf(name), where = at.equals(name) ? null : at;
+        final android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        final android.widget.EditText prompt = new android.widget.EditText(app);
+        prompt.setTag("picture-edit-prompt");
+        prompt.setMinLines(4);
+        prompt.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        prompt.setHint("What SogniPedit changes in the picture");
+        prompt.setText(prefs.getString(EDIT_PROMPT_KEY, ""));
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        // Diskette: a saved edit text (the Media browser on its Text files); asked how it goes in.
+        TextView load = app.outline("\uD83D\uDCBE", false, v -> {
+            MediaBrowser b = MediaBrowser.choose(app, (fname, file) -> {
+                try {
+                    String text = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                    if (MediaBrowser.chosenFrom != null) prefs.edit().putString(EDIT_FILE_KEY, MediaBrowser.chosenFrom).apply();
+                    loaded(app, prompt, text, fname);
+                } catch (Exception ex) {
+                    app.setNow("Could not read " + fname);
+                }
+            }, null);
+            if (b != null) {
+                b.searchType = "T";
+                b.refilter();
+            }
+        });
+        load.setTag("picture-edit-load");
+        LinearLayout loadRow = app.row();
+        loadRow.addView(load, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(loadRow);
+        box.addView(prompt, new LinearLayout.LayoutParams(-1, -2));
+        // Save (back into the text read last; none: as Save as) and Save as (a place picked).
+        LinearLayout saves = app.row();
+        TextView save = app.outline("Save", false, v -> {
+            String file = prefs.getString(EDIT_FILE_KEY, null);
+            String text = prompt.getText().toString();
+            if (file == null) SaveText.save(app, "edit-prompt.txt", text);
+            else LogsScreen.writeBack(app, file.replaceAll("^.*/", ""), file, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        });
+        save.setTag("picture-edit-save");
+        TextView saveAs = app.outline("Save as", false, v -> SaveText.save(app, "edit-prompt.txt", prompt.getText().toString()));
+        saveAs.setTag("picture-edit-save-as");
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+        slp.rightMargin = app.dp(6);
+        saves.addView(save, slp);
+        saves.addView(saveAs, new LinearLayout.LayoutParams(-2, -2));
+        saves.setPadding(0, app.dp(6), 0, 0);
+        box.addView(saves);
+        editAsk = new AlertDialog.Builder(app).setTitle(AutoRender.EDIT + " \u00b7 " + name).setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                String p = prompt.getText().toString().trim();
+                if (p.isEmpty()) {
+                    app.setNow("Edit: no prompt given");
+                    return;
+                }
+                prefs.edit().putString(EDIT_PROMPT_KEY, p).apply();
+                edit(app, name, png, p, where);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    static void edit(MainActivity app, String name, byte[] png, String prompt, String where) {
+        try {
+            java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+            if (!dir.isDirectory()) dir.mkdirs();
+            java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+            java.nio.file.Files.write(in.toPath(), png);
+            if (app.pyJav != null) app.pyJav.pkEdit(name, in.getAbsolutePath(), prompt, where);
+        } catch (Exception ex) {
+            app.setNow("Could not hand " + name + " to SogniPedit: " + ex.getMessage());
+        }
+    }
+
+    /** After Edit: the old picture (at `where`) replaced by the edited one, if wanted. */
+    static void askReplace(MainActivity app, String name, String where, JavaRun.Result made) {
+        if (made == null || made.files == null || where == null) return;
+        byte[] got = null;
+        for (JavaRun.FileOut f : made.files) if (isPicture(f.name) && f.bytes != null && f.bytes.length > 0) {
+            got = f.bytes;
+            break;
+        }
+        if (got == null) return;
+        final byte[] bytes = got;
+        replaceAsk = new AlertDialog.Builder(app).setTitle("Replace the picture?")
+            .setMessage("Replace " + name + " with the edited picture? (The edited one is saved on its own too.)")
+            .setPositiveButton("Replace", (d, w) -> LogsScreen.writeBack(app, name, where, bytes))
+            .setNegativeButton("Keep both", null).create();
+        // At the top: the edited picture under it stays in view.
+        if (replaceAsk.getWindow() != null) replaceAsk.getWindow().setGravity(android.view.Gravity.TOP);
+        replaceAsk.show();
+    }
+
+    /** Autosend: a recent program that takes pictures (the one picked last first) and a prompt; OK runs it on the picture off the screen. */
+    static void askAutosend(MainActivity app, String name, byte[] png) {
+        java.util.List<PyJavRecent.Item> recent = PyJavRecent.load(app.getFilesDir());
+        final java.util.List<String> programs = new ArrayList<String>();
+        for (String p : ProcessAsRef.programs(recent, (n, items) -> {
+            String b = app.programMenus.bundledSource(n);
+            return b != null ? b : ProcessAsRef.keptSource(n, items);
+        })) if (p.endsWith(".java")) programs.add(p);
+        if (programs.isEmpty()) {
+            autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND)
+                .setMessage("No program that takes pictures has been run yet. Run SogniPedit or SogniVideo once (PyJav), and it is listed here.")
+                .setPositiveButton("OK", null).show();
+            return;
+        }
+        final android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        final android.widget.Spinner pick = new android.widget.Spinner(app);
+        pick.setTag("picture-autosend-program");
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, programs);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        pick.setAdapter(adapter);
+        int at = programs.indexOf(prefs.getString(AUTOSEND_KEY, ""));
+        if (at >= 0) pick.setSelection(at);
+        final android.widget.EditText prompt = new android.widget.EditText(app);
+        prompt.setTag("picture-autosend-prompt");
+        prompt.setMinLines(3);
+        prompt.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        prompt.setHint("Prompt (left out if the program takes none)");
+        prompt.setText(prefs.getString(AUTOSEND_PROMPT_KEY, ""));
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        box.addView(pick, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(prompt, new LinearLayout.LayoutParams(-1, -2));
+        autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND + " \u00b7 " + name).setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                String program = programs.get(Math.max(0, pick.getSelectedItemPosition()));
+                String p = prompt.getText().toString().trim();
+                prefs.edit().putString(AUTOSEND_KEY, program).putString(AUTOSEND_PROMPT_KEY, p).apply();
+                try {
+                    java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+                    if (!dir.isDirectory()) dir.mkdirs();
+                    java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                    java.nio.file.Files.write(in.toPath(), png);
+                    if (app.pyJav != null) app.pyJav.pkAutosend(program, name, in.getAbsolutePath(), p);
+                } catch (Exception ex) {
+                    app.setNow("Could not hand " + name + " to " + program + ": " + ex.getMessage());
+                }
+            })
+            .setNegativeButton("Cancel", null).show();
     }
 
     /** Clean up skin: the picture to SogniPedit with the cleanup prompt, run in the background; Picture ready shows what it made. */

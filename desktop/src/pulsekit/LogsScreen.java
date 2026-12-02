@@ -182,7 +182,7 @@ final class LogsScreen {
             }
         });
         top.add(copy);
-        if (LogTools.avatarText(name)) {
+        {
             // Entity selector: the text as it opened, its sections and fields ticked on and off (the text changed at once).
             final String base = content;
             final java.util.Set<Integer> off = new java.util.TreeSet<Integer>();

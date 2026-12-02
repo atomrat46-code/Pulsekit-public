@@ -2165,9 +2165,14 @@ final class PyJav {
         final boolean toAvatars = ok && CollectionsScreen.afterUpscale != null && "ImageUpscaler.java".equals(program);
         if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
-        this.pkOffer("the pictures", ok && !upscaling && !inBatch && !toAvatars, () -> PictureOffer.offer(app, made));
+        final String replaces = inBatch && batch.silent ? batch.replaces : null, replacesName = inBatch && batch.silent ? batch.replacesName : null;
+        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent) && !toAvatars, () -> {
+            PictureOffer.offer(app, made);
+            // Edit: the picture edited replaced by the new one, if wanted.
+            if (replaces != null) PictureOffer.askReplace(app, replacesName, replaces, made);
+        });
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
-        this.pkOffer("the video", ok && !inBatch, () -> VideoOffer.offer(app, made));
+        this.pkOffer("the video", ok && (!inBatch || batch.silent), () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
         // and saved, into the output folder when one is given (ChatFolder); a folder's run shows no Document ready.
         // (Silent auto mode too: no Document ready, the answer saved, sent and rendered by itself.)
@@ -2709,11 +2714,13 @@ final class PyJav {
         app.handler.post(() -> {
             if (sectionParams != null) {
                 // Run sections: the run reads the Params with the section's entries; they are put back as they were at once.
-                app.programMenus.selectProgram("Java", program);
+                // (Render, Edit, Autosend: the program set without showing it; the argument line shown is another program's, so none.)
+                boolean quiet = this.pkQuiet(q, program);
+                if (!quiet) app.programMenus.selectProgram("Java", program);
                 String was = pulsekit.PyJavParams.load(app, program);
                 // The argument line's own switches (the prompt the Params wrote there) would win over the section's: left out for the run.
                 String line = this.pkPyArgs != null ? this.pkPyArgs.getText().toString() : null;
-                if (line != null) this.pkPyArgs.setText(q.withFile(pulsekit.ProgramParams.strip(q.ps, line)));
+                if (line != null) this.pkPyArgs.setText(q.withFile(quiet ? "" : pulsekit.ProgramParams.strip(q.ps, line)));
                 pulsekit.PyJavParams.store(app, program, sectionParams);
                 this.pkRunConfirmed = true;
                 this.pkFromBatch = true;
@@ -2765,6 +2772,11 @@ final class PyJav {
             app.handler.post(() -> this.pkStartChain(from, items));
         }
         // Run sections: what each section's run made, in a window too.
+        // Render, Clean up: the program open before back on the screen; Picture ready shows what it made (no summary window).
+        if (q.silent) {
+            if (q.quietWas != null && q.program.equals(app.pyName)) app.programMenus.quietBack((Object[]) q.quietWas);
+            return;
+        }
         if (q.bySections()) {
             runSectionsSaid = q.summary();
             try {
@@ -2882,6 +2894,7 @@ final class PyJav {
             app.setNow("Render: nothing to render");
             return;
         }
+        this.pkSilent(q);
         testRenderSaid = "Rendering " + label + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
@@ -2905,10 +2918,76 @@ final class PyJav {
             app.setNow("Clean up: SogniPedit takes no picture here");
             return;
         }
+        this.pkSilent(q);
         testRenderSaid = (people ? "Removing people from " : "Cleaning up ") + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
+    }
+
+    /** Edit (Image preview): SogniPedit once on the picture with `prompt`, off the screen; Picture ready shows it and asks to replace the picture at `where`. */
+    void pkEdit(String name, String path, String prompt, String where) {
+        String target = "SogniPedit.java";
+        if (pulsekit.BatchQueue.current() != null) {
+            app.setNow("A batch is running: Edit waits until it is over");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            app.setNow("Edit: " + target + " not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startEdit(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
+        if (q == null) {
+            app.setNow("Edit: no prompt, or SogniPedit takes no picture here");
+            return;
+        }
+        q.replaces = where;
+        q.replacesName = name;
+        this.pkSilent(q);
+        testRenderSaid = "Editing " + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
+        app.setNow(testRenderSaid);
+        this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** A silent run (Render, Clean up): the program open now is put back on the screen when it is over. */
+    void pkSilent(pulsekit.BatchQueue q) {
+        // (The program is set quietly when its run starts: pkBatchNext.)
+    }
+
+    /** Autosend (Picture ready): `target` once on the picture with `prompt`, off the screen; Picture or Video ready shows what it made. */
+    void pkAutosend(String target, String name, String path, String prompt) {
+        if (pulsekit.BatchQueue.current() != null) {
+            app.setNow("A batch is running: Autosend waits until it is over");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            app.setNow("Autosend: " + target + " not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
+        if (q == null) {
+            app.setNow("Autosend: " + target + " takes no picture");
+            return;
+        }
+        testRenderSaid = "Sending " + name + " to " + target + "\u2026 (it shows what it made when it is ready)";
+        app.setNow(testRenderSaid);
+        this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** A silent run's program set without showing it (once; put back when the batch is over). */
+    boolean pkQuiet(pulsekit.BatchQueue q, String program) {
+        if (!q.silent || !program.equals(q.program)) return false;
+        try {
+            Object[] was = app.programMenus.quietSelect("Java", program);
+            if (q.quietWas == null) q.quietWas = was;
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     /** What Render said last (the tests). */

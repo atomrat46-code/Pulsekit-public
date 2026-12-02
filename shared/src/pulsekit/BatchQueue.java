@@ -88,6 +88,12 @@ public final class BatchQueue {
   public final List<String> notes = new ArrayList<String>();
   /** Auto render of SogniChat's answers (its avatars rendered after, Auto render avatars); and that avatar round itself. */
   public boolean chatAuto, avatarRound;
+
+  /** Render, Clean up, Remove people: one run off the screen; its picture shown in Picture ready, no summary window, the program open before put back. */
+  public boolean silent;
+  public Object quietWas;
+  /** Edit: the picture edited (its name and where it is), offered to be replaced by what the run made. */
+  public String replaces, replacesName;
   /** Each run's own output name (null: the line's as it is). */
   public final List<String> outNames = new ArrayList<String>();
   /** Each run's own folder for its files (the avatar round's Avatar folder, Background folder), null or "": the batch's. */
