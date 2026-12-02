@@ -456,6 +456,8 @@ public final class AnswerParts {
     return act > 0 && act >= other;
   }
 
+  /** A sentence about the photograph itself (a selfie, the camera's angle, "the image"): in neither part. */
+  static final Pattern PHOTO_SENTENCE = Pattern.compile("(?i)\\b(?:selfie|(?:camera|slight|low|high|eye-level)\\s+angle|(?:the|this)\\s+(?:image|photo(?:graph)?|picture|shot)\\b)");
   static final Pattern HOLDING = Pattern.compile("(?i)\\b(?:fingers?|hands?|palms?|grip\\w*|grasp\\w*|wrap\\w*|support\\w*|hold\\w*|cradl\\w*|clutch\\w*|cups?|saucers?|glass(?:es)?|mugs?|bottles?)\\b");
   static final Pattern NAILS = Pattern.compile("(?i)\\b(?:nails?|fingernails?|manicured?|manicure)\\b");
 
@@ -505,7 +507,7 @@ public final class AnswerParts {
         String sentence = sm.group().trim();
         if (sentence.isEmpty()) continue;
         // (About the photo, a selfie, the camera's angle: in neither.)
-        if (ABOUT_PICTURE.matcher(sentence).find() && sectionActs && !lookSentence(sentence) && sentenceSection(sentence) == null) continue;
+        if (sectionActs && PHOTO_SENTENCE.matcher(sentence).find()) continue;
         StringBuilder to = (sectionActs ? !lookSentence(sentence) : actionSentence(sentence, twoPeople)) ? b : a;
         to.append(to.length() == 0 ? "" : " ").append(sentence);
       }
@@ -620,6 +622,7 @@ public final class AnswerParts {
     java.util.Map<String, StringBuilder> sorted = new java.util.LinkedHashMap<String, StringBuilder>();
     // An Action and Positioning section: only its sentences about the person (what they do, how they are placed, what they hold), not the camera's or the room's.
     boolean personOnly = false;
+    boolean generalSection = false;
     // ("**Exposed Area:** text" on one line: its heading, then its text.)
     text = INLINE_HEADING.matcher(text.replace("\r", "")).replaceAll("$1\n$2");
     for (String line : text.split("\n")) {
@@ -640,6 +643,12 @@ public final class AnswerParts {
         boolean overview = avatar && kind(h.group(1)) == 0 && !namesRoom(h.group(1)) && (words.contains(" composition ") || words.contains(" theme ") || words.contains(" overview ") || words.contains(" summary "));
         heading = line;
         headingKind = overview ? 1 : kind(h.group(1));
+        // "General Observations", "Notes": no part's own; the place's and the light's sentences to the background, hers sorted into the avatar's sections.
+        generalSection = !overview && kind(h.group(1)) == 0 && GENERAL_HEADING.matcher(h.group(1)).find() && !otherHeading(h.group(1));
+        if (generalSection) {
+          headingKind = avatar ? 1 : 2;
+          if (avatar) subject = true;
+        }
         // Create actions: a section of something else in the picture ("The Rooster" she rides) kept for the action text.
         if (avatar && keepOthers && headingKind == 0 && !overview && !mixed(h.group(1))) headingKind = 1;
         if (overview) personOnly = true;
@@ -674,6 +683,19 @@ public final class AnswerParts {
       }
       // (Text under a field, a sub-bullet or a paragraph, goes with the field it follows.)
       if (fieldKind != want) continue;
+      // A general section in the background: its sentences of the place and the light only.
+      if (!avatar && generalSection) {
+        Matcher s = SENTENCE.matcher(line);
+        StringBuilder kept = new StringBuilder();
+        while (s.find()) {
+          String sentence = s.group();
+          String bare = sentence.replaceAll("(?i),?\\s*(?:and\\s+)?(?:casting|creating|with|leaving)\\s+(?:only\\s+)?(?:minimal|soft|few|no|little|gentle|subtle|faint)\\s+shadows\\b", "");
+          if (PLACE_SENTENCE.matcher(bare).find() && !PERSON.matcher(bare).find()) kept.append(sentence);
+        }
+        String indent = line.replaceAll("^(\\s*).*$", "$1");
+        line = indent + kept.toString().replaceAll("^\\s+", "");
+        if (line.replaceAll("[*\\-+:\\s]", "").isEmpty()) continue;
+      }
       if (personOnly) {
         Matcher s = SENTENCE.matcher(line);
         StringBuilder kept = new StringBuilder();
@@ -761,6 +783,9 @@ public final class AnswerParts {
     return false;
   }
 
+  /** A section of no part's own ("General Observations", "Notes", "Description"): split between the avatar and the background. */
+  static final Pattern GENERAL_HEADING = Pattern.compile("(?i)\\b(?:general|observations?|notes?|description|overall|misc\\w*|additional)\\b");
+
   /** A sentence about the place or its light (a plain answer's background). */
   static final Pattern PLACE_SENTENCE = Pattern.compile("(?i)\\b(?:background|backdrop|setting|scene|environment|surroundings|lighting|light|lit|room|wall|walls|curtains?|drapes|window|sky|outdoors?|indoors?|interior|landscape|street|forest|beach|garden|park)\\b");
 
@@ -823,7 +848,7 @@ public final class AnswerParts {
   static final Pattern THIRD = Pattern.compile("(?i)\\b(?:attendants?|stewardess(?:es)?|bystanders?|passers?-?by|pedestrians?|crowds?|onlookers?|spectators?|waiters?|waitress(?:es)?|guards?|officers?|soldiers?|companions?|audience)\\b"
       + "|\\b(?:another|a\\s+second|the\\s+second|the\\s+other|other|second|third)\\s+(?:woman|women|girl|man|men|person|people|figure|figures|individual|character)\\b|\\b(?:people|persons|figures)\\s+in\\s+the\\s+background\\b");
   /** A heading about someone else ("The Attendant", "Second Figure", "The Man", "Other People"). */
-  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b");
+  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|secondary\\s+(?:figure|person|character|subject|woman|man)|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b");
   /** A heading about a creature or a thing in the picture, not her ("The Bird", "The Object", "Eagle", "The Rooster"). */
   static final Pattern THING_HEADING = Pattern.compile("(?i)\\b(?:objects?|items?|toys?|birds?|eagles?|owls?|hawks?|falcons?|parrots?|roosters?|chickens?|hens?|ducks?|swans?|dogs?|pupp(?:y|ies)|cats?|kittens?|horses?|ponies|pony|unicorns?|dragons?|animals?|creatures?|pets?|wolf|wolves|foxes|fox|bears?|rabbits?|bunn(?:y|ies)|deer|snakes?|fish|butterfl(?:y|ies)|monsters?|beasts?|vehicles?|cars?)\\b");
   static final Pattern HER_HEADING = Pattern.compile("(?i)\\b(?:woman|women|girl|lady|subject|fairy|figure|model|person|character|avatar|she|her|heroine|princess|mermaid|elf|witch|angel|goddess|nymph|queen|bride|dancer|rider|holding|holds|hands?|props?|accessor(?:y|ies)|clothing|attire|outfit)\\b");
@@ -886,6 +911,10 @@ public final class AnswerParts {
         while (f.find()) f.appendReplacement(sb, Matcher.quoteReplacement(f.group(1) + (f.group(2) == null ? "" : f.group(2)) + ","));
         f.appendTail(sb);
         sentence = NEXT_TO_HER.matcher(sb.toString()).replaceAll("").replaceAll("\\s+and\\s*(?=[.,;!?]|$)", "").replaceAll(",(\\s+and\\b)", "$1").replaceAll(",\\s*,", ",").replaceAll(",\\s*(?=\\s+(?:is|are|hangs|hang|stands|sits|lies|rises)\\b)", "").replaceAll("\\s+([.,;])", "$1").replaceAll(",+\\s*(?=[.;!?]|$)", "").trim();
+        // "...soft and bright, casting minimal shadows": the shadows' clause cut, the light kept.
+        sentence = sentence.replaceAll("(?i),?\\s*(?:and\\s+)?(?:casting|creating|with|leaving)\\s+(?:only\\s+)?(?:minimal|soft|few|no|little|gentle|subtle|faint)\\s+shadows\\b", "");
+        // "The lighting in the image is soft": the photo cut, the light kept.
+        sentence = sentence.replaceAll("(?i)\\s+(?:in|of|within|throughout)\\s+the\\s+(?:image|picture|photo(?:graph)?|shot)\\b", "");
         // "The background is completely out of focus, consisting of a park": the photo's words cut, the place kept.
         sentence = BLUR_WORDS.matcher(sentence.replaceAll("(?i),\\s*(?:very\\s+|slightly\\s+)?(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))(?=\\s+[a-z])", "")).replaceAll(BLUR_REPLACE).replaceAll("\\b(?:is|are)\\s*,\\s*consisting\\s+of\\b", "consists of")
             .replaceAll("\\b(?:is|are)\\s*,\\s*", "").replaceAll("\\b(?:is|are)\\s+and\\s+", "").replaceAll("\\s*\\(\\s*\\)", "").replaceAll("\\s+,", ",").replaceAll(" {2,}", " ").trim();
@@ -944,7 +973,9 @@ public final class AnswerParts {
         // ("on the left side of the image" and the like cut first: the sentence about her stays.)
         sentence = FRAME_WORDS.matcher(sentence).replaceAll("").replaceAll("\\s+([.,;])", "$1");
         // (Any blur in the avatar text: a render takes it as blur.)
-        if (sentence.isEmpty() || NOT_AVATAR.matcher(sentence).find() || TextReady.BLUR.matcher(sentence).find()) continue;
+        // (Another person's sentence, kept for Create actions' text, is not checked as hers: "A man stands behind her".)
+        boolean others = keepOthers && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence.replaceAll("(?i)\\b(?:behind|beside|next\\s+to|with|on|around)\\s+her\\b", "")).find() || THIRD.matcher(sentence).find());
+        if (sentence.isEmpty() || !others && NOT_AVATAR.matcher(sentence).find() || TextReady.BLUR.matcher(sentence).find()) continue;
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;

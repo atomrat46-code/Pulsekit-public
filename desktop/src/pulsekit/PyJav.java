@@ -3391,6 +3391,11 @@ final class PyJav {
                 empty++;
                 if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
                 ChatFolder.answerEmpty(f.name);
+                // Its file, when the run wrote one beside the chats: deleted, nothing left in it.
+                for (File d : new File[] {this.runOutDir, this.programFolder()}) {
+                    File raw = d == null ? null : new File(d, f.name);
+                    if (raw != null && raw.isFile()) raw.delete();
+                }
                 continue;
             }
             if (preset != null) {

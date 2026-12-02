@@ -1029,10 +1029,13 @@ final class LogsScreen {
             PictureOffer.titleNext = "Image preview";
             PictureOffer.navNext = nav(app, name);
             final String at = name.equals(previewed) ? previewedAt : null;
+            // Its path before its name.
+            PictureOffer.pathNext = at == null ? null : LogTools.shownPath(name, at);
             PictureOffer.deleteNext = openEntry == null ? null : () -> askDelete(app, name, at);
             PictureOffer.goNext = openEntry == null ? null : close -> askGoTo(app, false, close);
             if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
+            PictureOffer.pathNext = null;
             PictureOffer.navNext = null;
             PictureOffer.deleteNext = null;
             PictureOffer.goNext = null;
@@ -1071,6 +1074,14 @@ final class LogsScreen {
         t.setVerticalScrollBarEnabled(true);
         final AlertDialog[] self = {null};
         LinearLayout col = app.col();
+        // A batch log's text: "Text preview" as the title; its kind (Answer file, Avatar, Background, Action) and where it is in small type under it.
+        if (title != null && title.startsWith("Text preview: ") && name != null) {
+            title = "Text preview";
+            TextView about = app.text(LogTools.typeLabel(name) + " \u00b7 " + LogTools.shownPath(name, where), 12, false);
+            about.setTag("text-preview:about");
+            about.setPadding(app.dp(14), 0, app.dp(14), app.dp(2));
+            col.addView(about);
+        }
         LinearLayout row = app.row();
         row.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
         TextView copy = app.outline("Copy", false, v -> {
@@ -1089,8 +1100,17 @@ final class LogsScreen {
         TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, t.getText().toString()));
         group.setTag("text-preview:group");
         // Picture (or Video): the output made from this text (on its run line in the batch log).
-        final String pic = parts ? mate(name, false) : null;
-        final String picAt = pic == null ? null : entryFiles.get(pic);
+        String pic0 = parts ? mate(name, false) : null;
+        String picAt0 = pic0 == null ? null : entryFiles.get(pic0);
+        // (An avatar's, background's or action text's picture made in another batch, the avatar round's: found in the batch logs.)
+        if (pic0 == null && parts) {
+            String[] far = LogTools.pictureAnywhere(name, openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles);
+            if (far != null) {
+                pic0 = far[0];
+                picAt0 = far[1];
+            }
+        }
+        final String pic = pic0, picAt = picAt0;
         TextView picture = app.outline(pic != null && MediaDir.kind(pic) == MediaDir.VIDEO ? "Video" : "Picture", false, v -> {
             if (self[0] != null) self[0].dismiss();
             preview(app, pic, picAt);

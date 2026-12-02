@@ -185,6 +185,59 @@ public final class LogTools {
     return new String[] {at > 0 ? side.get(at - 1) : null, at + 1 < side.size() ? side.get(at + 1) : null};
   }
 
+  /** A text's kind, shown in its Text preview: Answer file, Avatar, Background or Action. */
+  public static String typeLabel(String name) {
+    String p = partOf(name);
+    if (p == null && name != null && name.matches("(?i)Random_Avatar\\d*\\.txt$")) p = "Avatar";
+    return p == null ? "Answer file" : p;
+  }
+
+  /** Where a logged file is, as a person reads it (its folders, then its name): ".bck/kv/ai/del/Testi_5.png". */
+  public static String shownPath(String name, String where) {
+    if (where == null || where.trim().isEmpty()) return name;
+    // A path: as it is, without the phone's storage part ("/storage/emulated/0/Download/x/a.txt": "Download/x/a.txt").
+    if (!where.startsWith("content:") && !where.startsWith("file:")) {
+      String p = where.replace('\\', '/').replaceFirst("^/storage/emulated/\\d+/", "").replaceFirst("^/sdcard/", "");
+      return name != null && !p.endsWith(name) ? p.replaceAll("/+$", "") + "/" + name : p;
+    }
+    String l = MediaDir.label(where);
+    if (name != null && l.endsWith(name)) return l;
+    // (Android's own Download list gives a number, not a path.)
+    if (where.startsWith("content://media") || l.matches("\\d+")) return "Download/" + name;
+    return l + "/" + name;
+  }
+
+  /**
+   * The picture made from a text, found by name in `files` (the batch open), else in the batch logs (the newest first): an
+   * avatar's or background's picture ("X_Background302.txt": "X_Background_img302.png"); an action text's, its answer's
+   * background picture. {name, where}, or null.
+   */
+  public static String[] pictureAnywhere(String name, Map<String, String> files) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)^(.*)_(Avatar|Background|Action)(\\d*)\\.txt$").matcher(name == null ? "" : name);
+    if (!m.matches()) return null;
+    String prefix = m.group(2).equalsIgnoreCase("Action") ? m.group(1) + "_Background_img" : m.group(1) + "_" + m.group(2) + "_img" + m.group(3) + ".";
+    boolean any = m.group(2).equalsIgnoreCase("Action");
+    String[] got = pictureIn(files, prefix, any);
+    if (got != null) return got;
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+      got = pictureIn(BatchLog.files(Logs.text(e)), prefix, any);
+      if (got != null) return got;
+    }
+    return null;
+  }
+
+  static String[] pictureIn(Map<String, String> files, String prefix, boolean any) {
+    if (files == null) return null;
+    String best = null;
+    for (String n : files.keySet()) {
+      if (MediaDir.kind(n) != MediaDir.PICTURE || !n.toLowerCase(java.util.Locale.ROOT).startsWith(prefix.toLowerCase(java.util.Locale.ROOT))) continue;
+      if (any && n.substring(prefix.length()).matches("\\d+\\..*") || !any) {
+        if (best == null || n.compareTo(best) > 0) best = n;
+      }
+    }
+    return best == null ? null : new String[] {best, files.get(best)};
+  }
+
   /** Whether a file is an avatar text (Entity selector and Render offered). */
   public static boolean avatarText(String name) {
     return name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");

@@ -232,7 +232,14 @@ final class LogsScreen {
         south.add(close);
         JPanel content2 = new JPanel(new BorderLayout(0, 4));
         content2.setBorder(BorderFactory.createEmptyBorder(6, 8, 4, 8));
-        content2.add(top, BorderLayout.NORTH);
+        // Its kind (Answer file, Avatar, Background, Action) and where it is, in small type above the buttons.
+        JLabel about = new JLabel(LogTools.typeLabel(name) + " \u00b7 " + f.getAbsolutePath());
+        about.setName("text-about");
+        about.setFont(about.getFont().deriveFont(about.getFont().getSize2D() - 1f));
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(about, BorderLayout.NORTH);
+        north.add(top, BorderLayout.CENTER);
+        content2.add(north, BorderLayout.NORTH);
         content2.add(new JScrollPane(t), BorderLayout.CENTER);
         content2.add(south, BorderLayout.SOUTH);
         d.setContentPane(content2);

@@ -17296,7 +17296,7 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("zip: [Testi_1.png, Testi_1_Avatar1.txt, Testi_2_Avatar2.txt, batch-log.txt, missing.txt] | Zipped 1 batch: 3 files, 1 not found (listed in missing.txt)")
-        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("find: \"batch\": 1 of ") && t.contains(" | \"batch\": 2 of ") && t.contains("refresh in row 2: true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("find: \"batch\": 1 of ") && t.contains(" | \"batch\": 2 of ") && t.contains("refresh in row 2: true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview true\n");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17463,6 +17463,11 @@ public class BehaviorTest {
     for (String n : new String[] {"1770872121824.jpg", a, "Testi_104.png", av, avi, bg, bgi, ac}) files.put(n, "/x/" + n);
     LogsScreen.mates = LogsScreen.matesOf(shown, files);
     LogsScreen.inputs = LogsScreen.inputsOf(shown, files);
+    // A part text's kind and path; an action text's picture: its answer's background picture.
+    java.util.Map<String, String> fm = new java.util.HashMap<String, String>(files);
+    String[] actPic = LogTools.pictureAnywhere("answer_Chat nassut-1770872121824_Action135.txt", fm), bgPic = LogTools.pictureAnywhere(bg, fm);
+    String kinds = LogTools.typeLabel(a) + "/" + LogTools.typeLabel(bg) + "/" + LogTools.typeLabel(ac) + " | " + LogTools.shownPath(bg, "/storage/emulated/0/Download/x/" + bg) + " | " + (actPic == null ? "none" : actPic[0]) + " | " + (bgPic == null ? "none" : bgPic[0]);
+    if (!kinds.equals("Answer file/Background/Action | Download/x/" + bg + " | " + bgi + " | " + bgi)) throw new AssertionError(kinds);
     String t = LogsScreen.mate(bgi, true) + " | " + LogsScreen.mate(avi, true) + " | " + LogsScreen.mate(bg, false) + " | " + LogsScreen.mate(av, false) + " | " + LogsScreen.mate(a, false) + " | " + LogsScreen.mate("Testi_104.png", true);
     System.out.println(t);
     if (!t.equals(bg + " | " + av + " | " + bgi + " | " + avi + " | Testi_104.png | " + a)) throw new AssertionError(t);
@@ -17526,7 +17531,8 @@ public class BehaviorTest {
       idle();
     }
     android.view.View ac = LogsScreen.textPreview.getWindow().getDecorView();
-    out.append("opened: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | avatar ").append(ac.findViewWithTag("text-preview:avatar") != null)
+    TextView about = (TextView) ac.findViewWithTag("text-preview:about");
+    out.append("opened: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | Action \u00b7 ").append(about != null && about.getText().toString().startsWith("Action \u00b7 ") && about.getText().toString().endsWith("mates/Testi_5_Action9.txt")).append(" | avatar ").append(ac.findViewWithTag("text-preview:avatar") != null)
         .append(" background ").append(ac.findViewWithTag("text-preview:background") != null).append(" action ").append(ac.findViewWithTag("text-preview:action") != null).append('\n');
     LogsScreen.textPreview.dismiss();
     av.dismiss();
@@ -17564,7 +17570,7 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
-        && t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true action false\n")
+        && t.contains("opened: Text preview | Action \u00b7 true | avatar true background true action false\n")
         && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue bg; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
         && t.contains("summary: true true false true\n") && t.contains("stop run: true\n");
     if (!ok) throw new AssertionError(t);
@@ -17684,6 +17690,15 @@ public class BehaviorTest {
     boolean alley = AnswerParts.plainIndoor("**Background**\nAn urban alleyway. The buildings are nondescript, grey and industrial.", AnswerParts.INTERESTING_DEFAULT);
     if (!lead.contains("A young woman with fair skin and shoulder-length blonde hair.") || chr.contains("character") || !chr.contains("A blue sky.") || !arm.contains("A cushion is visible behind. A wooden door.") || !alley)
       throw new AssertionError(lead + "|" + chr + "|" + arm + "|" + alley);
+    // The 2 Dec list: phrases out, Fusion out, a secondary figure and the point of view to actions, General Observations' light and room to the background.
+    String dec = "**Physical Details:**\n*   **Skin:** Her skin is fair. There is a slight indentation on her torso below her chest.\n\n**Fusion:**\n*   The bodies join.\n\n"
+        + "**Secondary Figure and Interaction**\nA man stands behind her with his hand on her shoulder.\n\n**Point of View and Interaction:**\nThe viewer looks down at her as she reaches toward the camera.\n\n"
+        + "**General Observations**\nThe lighting in the image is soft and bright, casting minimal shadows. The room is a bedroom with white walls.\n\nThe image you provided contains explicit sexual content.";
+    String decClean = TextReady.autoExclude(dec);
+    String[] decAct = AnswerParts.withActions(decClean);
+    String decBg = AnswerParts.part(decClean, false);
+    if (decClean.contains("indentation") || decClean.contains("Fusion") || decClean.contains("image you provided") || !decAct[0].contains("Her skin is fair.") || !decAct[1].contains("A man stands behind her")
+        || !decAct[1].contains("reaches toward the camera") || !decBg.contains("The lighting is soft and bright. The room is a bedroom with white walls.")) throw new AssertionError(decClean + "|" + decAct[0] + "|" + decAct[1] + "|" + decBg);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
@@ -18244,7 +18259,7 @@ public class BehaviorTest {
     if (!t.contains("part files' buttons: true true\n")) throw new AssertionError(t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
     ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second") && t.contains("refresh: true Batches: Batch N: SogniPadd: second");
-    ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
+    ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }
 

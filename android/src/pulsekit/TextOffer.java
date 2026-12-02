@@ -104,6 +104,10 @@ final class TextOffer {
                 empty++;
                 if (log != null) log.accept("Skipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
                 ChatFolder.answerEmpty(f.name);
+                // Its file, when the run wrote one (the raw chat beside the chats): deleted, nothing left in it.
+                for (java.util.Map.Entry<String, String> sv : ArtJava.SAVED.entrySet()) {
+                    if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
+                }
                 continue;
             }
             if (vault != null) {
