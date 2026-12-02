@@ -78,7 +78,7 @@ public final class AutoRender {
   static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("--(?:ref|image|reference|refimage|ref_image|persona)\\w*");
 
   static BatchQueue start(String program, List<ProgramParams.Param> ps, String saved, List<String[]> answers, boolean avatars) {
-    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>();
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), outs = new ArrayList<String>(), dirs = new ArrayList<String>();
     for (String[] a : answers) {
       if (a[1] == null || a[1].trim().isEmpty()) continue;
       // (A background text as it is: only the Background render ending after it, when ticked.)
@@ -86,11 +86,14 @@ public final class AutoRender {
       params.add(avatars ? paramsForAvatar(ps, saved, a[1], background ? AnswerParts.backgroundEnd : avatarEnd()) : paramsFor(ps, saved, a[1]));
       labels.add(a[0]);
       outs.add(a.length > 2 ? a[2] : null);
+      // Avatar folder / Background folder (the Avatars tab): the render's picture there.
+      dirs.add(avatars ? AnswerParts.outFor(!background) : "");
     }
     if (params.isEmpty()) return null;
     BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
     if (q != null) {
       q.outNames.addAll(outs);
+      q.outDirs.addAll(dirs);
       q.chatAuto = true;
       q.notes.add("Auto render: SogniChat's answer" + (labels.size() == 1 ? "" : "s") + " as " + SogniSections.app(program) + "'s prompt; its Params put back after each run");
     }
@@ -99,13 +102,20 @@ public final class AutoRender {
 
   /** Render (an avatar text's Text preview): the text rendered once by `program` as the avatar round renders it; null when it is empty. */
   public static BatchQueue startTest(String program, List<ProgramParams.Param> ps, String saved, String label, String text) {
+    // An avatar text as the avatar round renders it, a background text as Auto render backgrounds does; any other text
+    // (an answer, an action) as Auto render renders an answer: with the program's Params as they are.
+    String part = LogTools.partOf(label);
+    if (part == null && label != null && label.matches("(?i)Random_Avatar\\d*\\.txt$")) part = "Avatar";
+    boolean background = "Background".equals(part), avatar = "Avatar".equals(part) || part == null && label != null && label.endsWith("-avatar.txt");
     List<String[]> one = new ArrayList<String[]>();
-    one.add(new String[] {label, text, null, "avatar"});
-    BatchQueue q = start(program, ps, saved, one, true);
+    one.add(new String[] {label, text, null, background ? "background" : "avatar"});
+    BatchQueue q = start(program, ps, saved, one, avatar || background);
     if (q == null) return null;
     q.chatAuto = false;
     q.notes.clear();
-    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"") + " (its Batch prompt and reference pictures left out); its Params put back after");
+    String end = background ? AnswerParts.backgroundEnd : avatar ? avatarEnd() : "";
+    q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (end.isEmpty() ? "" : ", ending \"" + end + "\"")
+        + (avatar || background ? " (its Batch prompt and reference pictures left out)" : " (with its Params as they are)") + "; its Params put back after");
     return q;
   }
 

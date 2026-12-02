@@ -867,7 +867,7 @@ final class PyJav {
             }
         }
         if (inBatchQ != null && batchPattern.length() > 0 && inBatchQ.outFolder == null)
-            inBatchQ.outFolder = ProgramFolder.outdir(DownloadMove.sizeCodes(batchPattern, runArgs), this.programFolder()).getAbsolutePath();
+            inBatchQ.outFolder = ProgramFolder.outdir(DownloadMove.sizeCodes(BatchGroup.fillGroup(batchPattern, inBatchQ.group), runArgs), this.programFolder()).getAbsolutePath();
         final boolean savingRun = saving;
         // SogniChat: Auto render with no Send to program: run without it, or choose the program (kept in the Params).
         if (ChatFolder.autoWithoutProgram(name, runArgs)) {
@@ -1003,6 +1003,8 @@ final class PyJav {
             // SogniMusic --outdir: the run's tracks, WAVs and zip kept in that folder (% codes filled in, made when missing).
             String outdirArg = ProgramFolder.outdirArg(name, argv);
             this.runOutDir = outdirArg == null ? null : ProgramFolder.outdir(outdirArg, this.programFolder());
+            // The batch run's own folder (the avatar round's Avatar folder, Background folder) before the batch's.
+            if (this.runOutDir == null && inBatchQ != null && inBatchQ.runOutDir().length() > 0) this.runOutDir = ProgramFolder.outdir(DownloadMove.sizeCodes(BatchGroup.fillGroup(inBatchQ.runOutDir(), inBatchQ.group), argv), this.programFolder());
             if (this.runOutDir == null && inBatchQ != null && inBatchQ.outFolder != null && batchPattern.length() > 0) this.runOutDir = new File(inBatchQ.outFolder);
             if (this.runOutDir != null && !this.runOutDir.isDirectory()) this.runOutDir.mkdirs();
             // Where the run's files are kept: an output name's %n counts the files there too.
@@ -1434,6 +1436,9 @@ final class PyJav {
         // Made by a chain (Document ready's Send or Auto render, SogniPadd's Chain): Back to the screen that chained it.
         final Runnable back = readyBack;
         java.util.List<Object> opts = new java.util.ArrayList<Object>(java.util.Arrays.asList("Process as a reference", "Open"));
+        final java.util.List<Object[]> extras = extraNext;
+        extraNext = null;
+        if (extras != null) for (Object[] x : extras) opts.add(x[0]);
         if (multi) opts.add(BatchQueue.STOP_RUN);
         if (back != null) opts.add(READY_BACK);
         opts.add("Close");
@@ -1442,6 +1447,10 @@ final class PyJav {
             JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
         lastPictureOptions = opts;
         Object picked = ans >= 0 && ans < options.length ? options[ans] : "Close";
+        if (extras != null) for (Object[] x : extras) if (x[0].equals(picked)) {
+            ((Runnable) x[1]).run();
+            return;
+        }
         if (BatchQueue.STOP_RUN.equals(picked)) {
             this.stopMulti();
             return;
@@ -3382,6 +3391,11 @@ final class PyJav {
                 empty++;
                 if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
                 ChatFolder.answerEmpty(f.name);
+                // Its file, when the run wrote one beside the chats: deleted, nothing left in it.
+                for (File d : new File[] {this.runOutDir, this.programFolder()}) {
+                    File raw = d == null ? null : new File(d, f.name);
+                    if (raw != null && raw.isFile()) raw.delete();
+                }
                 continue;
             }
             if (preset != null) {
@@ -3408,11 +3422,7 @@ final class PyJav {
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
                     String piece = AnswerParts.part(text, avatar);
                     if (piece.trim().isEmpty()) continue;
-                    // Avatar folder / Background folder: its own folder when one is given, else beside the answer.
-                    String own = AnswerParts.outFor(avatar);
-                    File partDir = own.isEmpty() ? dir : ProgramFolder.outdir(TextReady.outDir(own, group), this.programFolder());
-                    partDir.mkdirs();
-                    File pf = new File(partDir, AnswerParts.fileName(to.getName(), avatar));
+                    File pf = new File(dir, AnswerParts.fileName(to.getName(), avatar));
                     Files.write(pf.toPath(), piece.getBytes(StandardCharsets.UTF_8));
                     made[part * 2] = pf.getName();
                     made[part * 2 + 1] = pf.getAbsolutePath();
@@ -4392,6 +4402,8 @@ final class PyJav {
      */
     /** The next ready dialog's title instead of "Picture ready" / "Video ready" (the batch log's previews), once. */
     static String titleNext;
+    /** The next ready dialog's buttons of its own ({label, Runnable}: the batch log's ◀ ▶, Text, Go to), after Open; once. */
+    static java.util.List<Object[]> extraNext;
 
     static String takeTitle(String usual) {
         String t = titleNext;

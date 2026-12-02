@@ -371,7 +371,7 @@ public final class ProgramParams {
       out.add(ax);
     }
     // SogniChat's Avatars tab: avatar and background texts made from each answer (Pulsekit's, taken off the run).
-    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS, AnswerParts.RENDER_BACKGROUNDS, AnswerParts.BACKGROUND_END_ON, AnswerParts.PLACE_ONLY, AnswerParts.NO_LORAS, AnswerParts.CLEAN_SKIN, AnswerParts.CREATE_ACTIONS}) {
+    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS, AnswerParts.RENDER_BACKGROUNDS, AnswerParts.BACKGROUND_END_ON, AnswerParts.PLACE_ONLY, AnswerParts.NO_INDOOR, AnswerParts.NO_LORAS, AnswerParts.CLEAN_SKIN, AnswerParts.CREATE_ACTIONS}) {
       if (has(out, t)) continue;
       Param av = new Param();
       av.token = t;
@@ -379,7 +379,7 @@ public final class ProgramParams {
       av.takesValue = false;
       av.optional = true;
       av.label = t.equals(AnswerParts.CREATE_AVATARS) ? AnswerParts.AVATARS_LABEL : t.equals(AnswerParts.RENDER_AVATARS) ? AnswerParts.RENDER_AVATARS_LABEL
-          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : AnswerParts.BACKGROUNDS_LABEL;
+          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : t.equals(AnswerParts.NO_INDOOR) ? AnswerParts.NO_INDOOR_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
     }
     // Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA picked in the program's Leave one LoRA out.
@@ -429,6 +429,17 @@ public final class ProgramParams {
       be.label = AnswerParts.BACKGROUND_END_LABEL;
       be.hint = AnswerParts.BACKGROUND_END_HINT;
       out.add(be);
+    }
+    // Interesting words (the Avatars tab): an indoor background with one of them kept.
+    if (chat && !has(out, AnswerParts.INTERESTING)) {
+      Param iw = new Param();
+      iw.token = AnswerParts.INTERESTING;
+      iw.flag = true;
+      iw.takesValue = true;
+      iw.optional = true;
+      iw.label = AnswerParts.INTERESTING_LABEL;
+      iw.hint = AnswerParts.INTERESTING_HINT;
+      out.add(iw);
     }
     // Model for avatar and background renders (the Avatars tab): SogniPadd's models.
     if (chat && !has(out, AnswerParts.AVATAR_MODEL)) {
@@ -1138,7 +1149,7 @@ public final class ProgramParams {
   public static final String HITS = "Hit model";
   /** The Sogni programs' Batch tab (Batch folder, group, usage warning, Chain, Batch prompt, Auto render). */
   public static final String BATCH = "Batch";
-  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, SETTINGS, FILES, MODEL, HITS};
+  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
 
   /** A Sogni program's row's tab: Input (what it starts from), Output (where its files go), Batch, else Settings. */
   static String sogniTab(Param p) {
@@ -1150,7 +1161,10 @@ public final class ProgramParams {
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
         "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY) || t.equals(AnswerParts.AVATAR_OUTDIR) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.TAB;
+    // The bg tab: the backgrounds' texts and renders.
+    if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
+        || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.AVATAR_OUTDIR)) return AnswerParts.TAB;
     return SETTINGS;
   }
 

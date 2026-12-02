@@ -25,6 +25,8 @@ final class PictureOffer {
     /** Shows the run's pictures; false when it made none that decode. */
     /** The next dialog's title instead of "Picture ready" (the batch log's "Image preview"), once. */
     static String titleNext;
+    /** The next dialog's picture shown with its path ("folder/name"), once (the batch log's Image preview). */
+    static String pathNext;
 
     static String takeTitle(String usual) {
         String t = titleNext;
@@ -49,7 +51,8 @@ final class PictureOffer {
         for (JavaRun.FileOut f : pictures) {
             // General settings > Show images off: the picture is not shown (its name and items still are).
             Bitmap b = AppSettings.shows("I") ? decode(f.bytes, width) : null;
-            TextView name = app.text(f.name + (b == null ? (AppSettings.shows("I") ? " (no preview)" : " (not shown: Show images is off)") : ""), 13, false);
+            String label = pathNext != null && pictures.size() == 1 ? pathNext : f.name;
+            TextView name = app.text(label + (b == null ? (AppSettings.shows("I") ? " (no preview)" : " (not shown: Show images is off)") : ""), 13, false);
             name.setPadding(0, app.dp(shown == 0 ? 0 : 12), 0, app.dp(4));
             col.addView(name);
             // Reference, Result, Save to file: under the name, above the picture (in view without scrolling).
@@ -306,6 +309,16 @@ final class PictureOffer {
 
     /** The dialog shown last (closed when a picture goes on to Process as a reference), and a picture's long press menu. */
     static AlertDialog last;
+
+    /** The run or batch over: an open Picture ready's or Video ready's Stop run hidden (nothing is left to stop). */
+    static void runOver(MainActivity app) {
+        if (app.pyJav != null && app.pyJav.pkMultiRunning()) return;
+        for (AlertDialog d : new AlertDialog[] {last, VideoOffer.lastReady}) {
+            if (d == null || !d.isShowing()) continue;
+            android.widget.Button b = d.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (b != null && BatchQueue.STOP_RUN.contentEquals(b.getText())) b.setVisibility(android.view.View.GONE);
+        }
+    }
     static AlertDialog menu;
 
     private static PromptVault vault(MainActivity app) {

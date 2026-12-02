@@ -91,9 +91,24 @@ final class MediaBrowser {
     /** Choose folder (a Params row's Browse): Use this folder hands the folder open to `got`; the Recent MB folder left as it is. */
     java.util.function.Consumer<File> folderGot;
     static final String USE_FOLDER = "Use this folder";
+    /** The tests: + (Add folder)'s name (null: asked). */
+    static String newFolderAnswer;
 
     void chooseFolder(java.util.function.Consumer<File> got, Runnable other) {
         this.folderGot = got;
+        // Where choosing a folder was last (its own memory; the Recent MB folder is left as it is): Browse opens there.
+        File[] was = chosenAt();
+        if (was != null) {
+            loadLoop();
+            this.chooser = f -> app.setNow("Choosing a folder: open it and click " + USE_FOLDER);
+            this.other = () -> {
+                this.folderGot = null;
+                if (other != null) other.run();
+            };
+            this.tab = "chosen";
+            this.show(was[0], was[1]);
+            return;
+        }
         this.chooseTabs(f -> app.setNow("Choosing a folder: open it and click " + USE_FOLDER), () -> {
             this.folderGot = null;
             if (other != null) other.run();
@@ -249,7 +264,36 @@ final class MediaBrowser {
     }
 
     /** The dialog's contents for `dir`; the thumbnails come in the background. */
+    /** Choose folder's memory: its root and the folder open ({root, folder}), or null. */
+    static File chooseFile() {
+        return new File(PromptDb.dir(), "choose-folder.txt");
+    }
+
+    static File[] chosenAt() {
+        try {
+            File f = chooseFile();
+            if (!f.isFile()) return null;
+            String[] l = new String(Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n");
+            if (l.length < 2 || !new File(l[0]).isDirectory()) return null;
+            File at = new File(l[1]);
+            return new File[] {new File(l[0]), at.isDirectory() ? at : new File(l[0])};
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /** Close while choosing a folder: the tests' answer (0 Use this folder, 1 Close without, 2 Cancel; null: asked). */
+    static Integer closeAnswer;
+
     private void fill(final JDialog dialog, final File root, final File dir) {
+        // Choosing a folder: where it is now, for Browse next time.
+        if (this.folderGot != null) {
+            try {
+                Files.write(chooseFile().toPath(), (root.getAbsolutePath() + "\n" + dir.getAbsolutePath()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception ignored) {
+                // not remembered this time
+            }
+        }
         this.shown = dir;
         this.shownRoot = root;
         // Remembered: the folder picked and the folders opened under it, for the next time.
@@ -334,6 +378,26 @@ final class MediaBrowser {
             }
         });
         loopRow.add(fav, 0);
+        // +: a new folder here (when choosing a folder too), shown in the list at once.
+        if (dir.canWrite()) {
+            JButton add = new JButton("+");
+            add.setName("media-new-folder");
+            add.setToolTipText("Add folder");
+            add.addActionListener(e -> {
+                String typed = newFolderAnswer != null ? newFolderAnswer : javax.swing.JOptionPane.showInputDialog(dialog, "Folder name", "Add folder", javax.swing.JOptionPane.PLAIN_MESSAGE);
+                if (typed == null) return;
+                String name = MediaDir.cleanName(typed.trim());
+                File made = name == null ? null : new File(dir, name);
+                boolean ok = made != null && (made.isDirectory() || made.mkdirs());
+                lastSaid = ok ? "Folder " + name + " added" : "Could not make the folder" + (name == null ? ": not a name" : " " + name);
+                app.setNow(lastSaid);
+                if (ok) {
+                    gone.set(true);
+                    this.fill(dialog, root, dir);
+                }
+            });
+            loopRow.add(add, 0);
+        }
         // File: Import file…, Import folder…, Import files from zip…, Send folder contents to zip, Copy
         // folder from…, and Move defined media types.
         if (this.chooser == null) {
@@ -665,9 +729,29 @@ final class MediaBrowser {
             make.addActionListener(e -> this.browserPreviews(videos, dialog, root, dir));
             bottom.add(make);
         }
+        // Choose folder: Use this folder before Close; Close asks whether to use the folder open (closing chooses none).
+        if (this.folderGot != null) {
+            JButton use = new JButton(USE_FOLDER);
+            use.setName("media-use-folder");
+            use.addActionListener(e -> this.useFolder(dialog));
+            bottom.add(use);
+        }
         JButton close = new JButton("Close");
         close.setName("media-close");
-        close.addActionListener(e -> dialog.dispose());
+        close.addActionListener(e -> {
+            if (this.folderGot == null) {
+                dialog.dispose();
+                return;
+            }
+            Object[] opts = {USE_FOLDER, "Close without", "Cancel"};
+            int a = closeAnswer != null ? closeAnswer.intValue() : javax.swing.JOptionPane.showOptionDialog(dialog, "Closing does not choose a folder. Use " + dir.getName() + "?", "Use this folder?",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+            if (a == 0) this.useFolder(dialog);
+            else if (a == 1) {
+                this.folderGot = null;
+                dialog.dispose();
+            }
+        });
         bottom.add(close);
         body.add(bottom, BorderLayout.SOUTH);
         dialog.addWindowListener(new java.awt.event.WindowAdapter() {
@@ -683,22 +767,19 @@ final class MediaBrowser {
         this.load(waiting, gone);
     }
 
+    /** Use this folder: the folder open handed to the row that asked, the browser closed. */
+    private void useFolder(JDialog dialog) {
+        java.util.function.Consumer<File> got = this.folderGot;
+        this.folderGot = null;
+        File at = this.shown;
+        dialog.dispose();
+        if (got != null && at != null) got.accept(at.getAbsoluteFile());
+    }
+
     /** Choose file's tabs: Recent MB folder, Download, the favourites (a right click takes one out), Other…. */
     private JPanel tabs(final JDialog dialog, final AtomicBoolean gone) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        // Choose folder: the folder open now goes to the row that asked.
-        if (this.folderGot != null) {
-            JButton use = new JButton(USE_FOLDER);
-            use.setName("media-use-folder");
-            use.addActionListener(e -> {
-                java.util.function.Consumer<File> got = this.folderGot;
-                this.folderGot = null;
-                File at = this.shown;
-                dialog.dispose();
-                if (got != null && at != null) got.accept(at.getAbsoluteFile());
-            });
-            row.add(use);
-        }
+        // (Choose folder's Use this folder is at the bottom, before Close.)
         java.util.List<String[]> all = new ArrayList<String[]>();
         if (MediaDir.lastRoot.length() > 0 && new File(MediaDir.lastRoot).isDirectory()) all.add(new String[] {"recent", "Recent MB folder"});
         all.add(new String[] {"download", "Download"});

@@ -29,6 +29,9 @@ import javax.swing.ListSelectionModel;
 final class LogsScreen {
     /** The files the entry shown names (a Batches entry's): name -> where. */
     static java.util.Map<String, String> shownFiles = java.util.Collections.<String, String>emptyMap();
+    /** The entry shown (as shown: its lines name the files that go together). */
+    static String shownText = "";
+    static final String PREV = "\u25c0", NEXT = "\u25b6", TEXT = "Text", PICTURE = "Picture";
     /** The preview last opened (the tests). */
     static String previewed;
 
@@ -42,6 +45,8 @@ final class LogsScreen {
         int kind = MediaDir.kind(name);
         if (kind == MediaDir.PICTURE) {
             PyJav.titleNext = "Image preview";
+            // A batch log's picture: ◀ ▶ (the pictures before and after it), Text (the text it was made from, or its answer), Go to.
+            if (shownFiles.containsKey(name)) PyJav.extraNext = pictureButtons(app, name);
             java.util.List<File> one = new java.util.ArrayList<File>();
             one.add(f);
             app.pyJav.offerPictures(one);
@@ -92,6 +97,23 @@ final class LogsScreen {
         }
     }
 
+    /** The batch log's buttons for its picture `name`: {label, what it does}. */
+    static java.util.List<Object[]> pictureButtons(final Pulsekit app, final String name) {
+        java.util.List<Object[]> out = new ArrayList<Object[]>();
+        java.util.Set<String> inputs = LogTools.inputsOf(shownText, shownFiles);
+        final String[] around = LogTools.mediaAround(shownFiles, inputs, name);
+        if (around[0] != null) out.add(new Object[] {PREV, (Runnable) () -> preview(app, around[0], new File(shownFiles.get(around[0])))});
+        if (around[1] != null) out.add(new Object[] {NEXT, (Runnable) () -> preview(app, around[1], new File(shownFiles.get(around[1])))});
+        final String text = LogTools.mate(name, true, LogTools.matesOf(shownText, shownFiles), inputs);
+        if (text != null) out.add(new Object[] {TEXT, (Runnable) () -> preview(app, text, new File(shownFiles.get(text)))});
+        out.add(new Object[] {LogTools.GO_TO, (Runnable) () -> askGoTo(app, null, false)});
+        lastPictureButtons = out;
+        return out;
+    }
+
+    /** The picture buttons made last (the tests). */
+    static java.util.List<Object[]> lastPictureButtons;
+
     /** The Text preview shown last, and its text (the tests). */
     static JDialog textDialog;
     static JTextArea textArea;
@@ -134,8 +156,20 @@ final class LogsScreen {
         if (!shownFiles.isEmpty()) {
             JButton go = new JButton(LogTools.GO_TO);
             go.setName("text-go-to");
-            go.addActionListener(e -> askGoTo(app, d));
+            go.addActionListener(e -> askGoTo(app, d, true));
             top.add(go);
+        }
+        // Picture: what was made from this text (its avatar's or background's picture by name; an answer's own picture).
+        final String pic = shownFiles.isEmpty() ? null : LogTools.mate(name, false, LogTools.matesOf(shownText, shownFiles), LogTools.inputsOf(shownText, shownFiles));
+        if (pic != null) {
+            JButton picture = new JButton(PICTURE);
+            picture.setName("text-picture");
+            picture.setToolTipText(pic);
+            picture.addActionListener(e -> {
+                d.dispose();
+                preview(app, pic, new File(shownFiles.get(pic)));
+            });
+            top.add(picture);
         }
         JButton copy = new JButton("Copy");
         copy.setName("text-copy");
@@ -156,12 +190,13 @@ final class LogsScreen {
             entities.setName("text-entities");
             entities.addActionListener(e -> entitySelector(d, base, off, t));
             top.add(entities);
-            JButton render = new JButton(LogTools.RENDER);
-            render.setName("text-render");
-            render.setToolTipText("A test render of the text as it is now by SogniPadd (its Batch prompt and reference pictures left out)");
-            render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
-            top.add(render);
         }
+        // Render: the text as it is now, by SogniPadd (an avatar's or background's as their rounds render them; any other with its Params as they are).
+        JButton render = new JButton(LogTools.RENDER);
+        render.setName("text-render");
+        render.setToolTipText("The text as it is now rendered by SogniPadd; Picture ready shows it when it is made");
+        render.addActionListener(e -> app.pyJav.testRender(name, t.getText()));
+        top.add(render);
         // Action editor: the answer's action text (Create actions was on for it); an action text's Avatar editor and Background
         // editor: its answer's avatar and background texts (each only when there is one).
         String part = LogTools.partOf(name);
@@ -198,7 +233,14 @@ final class LogsScreen {
         south.add(close);
         JPanel content2 = new JPanel(new BorderLayout(0, 4));
         content2.setBorder(BorderFactory.createEmptyBorder(6, 8, 4, 8));
-        content2.add(top, BorderLayout.NORTH);
+        // Its kind (Answer file, Avatar, Background, Action) and where it is, in small type above the buttons.
+        JLabel about = new JLabel(LogTools.typeLabel(name) + " \u00b7 " + f.getAbsolutePath());
+        about.setName("text-about");
+        about.setFont(about.getFont().deriveFont(about.getFont().getSize2D() - 1f));
+        JPanel north = new JPanel(new BorderLayout());
+        north.add(about, BorderLayout.NORTH);
+        north.add(top, BorderLayout.CENTER);
+        content2.add(north, BorderLayout.NORTH);
         content2.add(new JScrollPane(t), BorderLayout.CENTER);
         content2.add(south, BorderLayout.SOUTH);
         d.setContentPane(content2);
@@ -263,11 +305,12 @@ final class LogsScreen {
     static String goSaid, goAnswer;
 
     /** Go to: a number (SogniChat's Output name's prefix before it) or a name; the batch log's text by it opened. */
-    static void askGoTo(Pulsekit app, java.awt.Window close) {
-        String prefix = LogTools.prefixOf(app.pyJav.loadParams("SogniChat.java" + ProgramParams.OUTPUT_KEY));
-        String typed = goAnswer != null ? goAnswer : javax.swing.JOptionPane.showInputDialog(close, "Number or name (e.g. 76: " + prefix + "76)", LogTools.GO_TO, javax.swing.JOptionPane.PLAIN_MESSAGE);
+    static void askGoTo(Pulsekit app, java.awt.Window close, boolean textFile) {
+        // The number goes after the Output name's prefix: SogniChat's for texts, SogniPadd's for pictures.
+        String prefix = LogTools.prefixOf(app.pyJav.loadParams((textFile ? "SogniChat.java" : "SogniPadd.java") + ProgramParams.OUTPUT_KEY));
+        String typed = goAnswer != null ? goAnswer : javax.swing.JOptionPane.showInputDialog(close != null ? close : app, "Number or name (e.g. 76: " + prefix + "76)", LogTools.GO_TO, javax.swing.JOptionPane.PLAIN_MESSAGE);
         if (typed == null) return;
-        String found = LogTools.goFind(shownFiles.keySet(), typed, prefix, true);
+        String found = LogTools.goFind(shownFiles.keySet(), typed, prefix, textFile);
         if (found == null) {
             goSaid = "No " + (typed.trim().matches("\\d+") ? prefix + typed.trim() : typed.trim()) + " in this batch log";
             app.setNow(goSaid);
@@ -503,6 +546,7 @@ final class LogsScreen {
             String all = Logs.text(at);
             shownFiles = BatchLog.TYPE.equals(at.type) ? BatchLog.files(all) : java.util.Collections.<String, String>emptyMap();
             text.setText(BatchLog.TYPE.equals(at.type) ? BatchLog.shown(all) : all);
+            shownText = text.getText();
             text.setCaretPosition(0);
         });
         pick.addActionListener(e -> fill.run());

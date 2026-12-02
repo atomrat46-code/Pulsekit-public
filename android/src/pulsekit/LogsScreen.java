@@ -162,55 +162,19 @@ final class LogsScreen {
     static java.util.Map<String, java.util.List<String>> mates = new java.util.HashMap<String, java.util.List<String>>();
 
     static java.util.Map<String, java.util.List<String>> matesOf(String shown, java.util.Map<String, String> files) {
-        java.util.Map<String, java.util.List<String>> out = new java.util.HashMap<String, java.util.List<String>>();
-        for (String line : shown.split("\n")) {
-            java.util.List<String> on = new java.util.ArrayList<String>();
-            for (String n : files.keySet()) if (BatchLog.nameAt(line, n, 0) >= 0) on.add(n);
-            // In the line's order (source --> answer --> pictures).
-            final String l = line;
-            java.util.Collections.sort(on, (x, y) -> Integer.compare(BatchLog.nameAt(l, x, 0), BatchLog.nameAt(l, y, 0)));
-            for (String n : on) {
-                java.util.List<String> m = out.get(n);
-                if (m == null) out.put(n, m = new java.util.ArrayList<String>());
-                for (String o : on) if (!o.equals(n) && !m.contains(o)) m.add(o);
-            }
-        }
-        return out;
+        return LogTools.matesOf(shown, files);
     }
 
     /** The first mate of `name` of this kind (a text: MediaDir.TEXT or not a picture/video; else pictures and videos), after it on its line when there is one. */
     static String mate(String name, boolean text) {
-        java.util.List<String> m = mates.get(name);
-        if (m == null) return null;
-        String any = null;
-        for (String o : m) {
-            int k = MediaDir.kind(o);
-            boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
-            if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) {
-                // A text's picture: the output made from it (not the input it was asked about).
-                if (text || !inputs.contains(o)) return o;
-                if (any == null) any = o;
-            }
-        }
-        return any;
+        return LogTools.mate(name, text, mates, inputs);
     }
 
     /** The entry's input pictures and videos (a run line's sources: before its first " --> ", or alone on the line); the rest are outputs. */
     static java.util.Set<String> inputs = new java.util.HashSet<String>();
 
     static java.util.Set<String> inputsOf(String shown, java.util.Map<String, String> files) {
-        java.util.Set<String> out = new java.util.HashSet<String>();
-        for (String line : shown.split("\n")) {
-            int arrow = line.indexOf(BatchLog.ARROW);
-            int note = line.indexOf("  \u2192 ");
-            for (String n : files.keySet()) {
-                int at = BatchLog.nameAt(line, n, 0);
-                if (at < 0) continue;
-                // Before the trace's first arrow; or on a line without one, before its result note (a folder's file).
-                if (arrow >= 0 ? at < arrow : note < 0 || at < note) out.add(n);
-            }
-        }
-        return out;
+        return LogTools.inputsOf(shown, files);
     }
 
     /** Previous and Next for the preview of `name` among the entry's pictures and videos of its own side (inputs or outputs; null at the ends), and Text: its answer. */
@@ -1065,10 +1029,13 @@ final class LogsScreen {
             PictureOffer.titleNext = "Image preview";
             PictureOffer.navNext = nav(app, name);
             final String at = name.equals(previewed) ? previewedAt : null;
+            // Its path before its name.
+            PictureOffer.pathNext = at == null ? null : LogTools.shownPath(name, at);
             PictureOffer.deleteNext = openEntry == null ? null : () -> askDelete(app, name, at);
             PictureOffer.goNext = openEntry == null ? null : close -> askGoTo(app, false, close);
             if (!PictureOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
+            PictureOffer.pathNext = null;
             PictureOffer.navNext = null;
             PictureOffer.deleteNext = null;
             PictureOffer.goNext = null;
@@ -1107,6 +1074,14 @@ final class LogsScreen {
         t.setVerticalScrollBarEnabled(true);
         final AlertDialog[] self = {null};
         LinearLayout col = app.col();
+        // A batch log's text: "Text preview" as the title; its kind (Answer file, Avatar, Background, Action) and where it is in small type under it.
+        if (title != null && title.startsWith("Text preview: ") && name != null) {
+            title = "Text preview";
+            TextView about = app.text(LogTools.typeLabel(name) + " \u00b7 " + LogTools.shownPath(name, where), 12, false);
+            about.setTag("text-preview:about");
+            about.setPadding(app.dp(14), 0, app.dp(14), app.dp(2));
+            col.addView(about);
+        }
         LinearLayout row = app.row();
         row.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
         TextView copy = app.outline("Copy", false, v -> {
@@ -1125,8 +1100,17 @@ final class LogsScreen {
         TextView group = app.outline("Send to program's group", false, v -> TextOffer.customToGroup(app, t.getText().toString()));
         group.setTag("text-preview:group");
         // Picture (or Video): the output made from this text (on its run line in the batch log).
-        final String pic = parts ? mate(name, false) : null;
-        final String picAt = pic == null ? null : entryFiles.get(pic);
+        String pic0 = parts ? mate(name, false) : null;
+        String picAt0 = pic0 == null ? null : entryFiles.get(pic0);
+        // (An avatar's, background's or action text's picture made in another batch, the avatar round's: found in the batch logs.)
+        if (pic0 == null && parts) {
+            String[] far = LogTools.pictureAnywhere(name, openFiles != null && !openFiles.isEmpty() ? openFiles : entryFiles);
+            if (far != null) {
+                pic0 = far[0];
+                picAt0 = far[1];
+            }
+        }
+        final String pic = pic0, picAt = picAt0;
         TextView picture = app.outline(pic != null && MediaDir.kind(pic) == MediaDir.VIDEO ? "Video" : "Picture", false, v -> {
             if (self[0] != null) self[0].dismiss();
             preview(app, pic, picAt);
@@ -1145,9 +1129,6 @@ final class LogsScreen {
             });
             entities.setTag("text-preview:entities");
             buttons.add(entities);
-            TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
-            render.setTag("text-preview:render");
-            buttons.add(render);
         }
         // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
         if (title != null && title.startsWith(AnswerParts.AVATAR) || name != null && name.matches("(?i).*_Avatar\\d*\\.txt$")) {
@@ -1200,7 +1181,7 @@ final class LogsScreen {
         final String[] actionFile = parts && !isAction ? LogTools.siblingAnywhere(name, "Action", here) : null;
         final String[] avatarFile = isAction ? LogTools.siblingAnywhere(name, "Avatar", here) : null;
         final String[] backgroundFile = isAction ? LogTools.siblingAnywhere(name, "Background", here) : null;
-        if (parts && !(isAvatar && isBackground) || actionFile != null || avatarFile != null || backgroundFile != null) {
+        {
             // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own.
             LinearLayout row2 = app.row();
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
@@ -1228,12 +1209,18 @@ final class LogsScreen {
                 bg.setTag("text-preview:background");
                 eds.add(bg);
             }
+            // Render: the text as it is now, rendered by SogniPadd with its Params (off the screen; Picture ready when it is made).
+            TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
+            render.setTag("text-preview:render");
+            eds.add(render);
             for (TextView b : eds) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
                 row2.addView(b, lp);
             }
-            col.addView(row2);
+            android.widget.HorizontalScrollView row2Scroll = new android.widget.HorizontalScrollView(app);
+            row2Scroll.addView(row2);
+            col.addView(row2Scroll);
         }
         // The text takes the room left (it scrolls inside).
         col.addView(t, new LinearLayout.LayoutParams(-1, 0, 1f));

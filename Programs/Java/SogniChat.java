@@ -2320,17 +2320,17 @@ public final class SogniChat {
     }
 
     /**
-     * Sends a chat request (chatInput) and returns Sogni's reply as it came. A 502, 503 or 504 (Sogni's
-     * gateway got no answer from the model in time, or it is busy) is asked again twice, after 15 s and 30 s.
+     * Sends a chat request (chatInput) and returns Sogni's reply as it came. A 500, 502, 503 or 504 (the model's
+     * request failed, Sogni's gateway got no answer from it in time, or it is busy) is asked again twice, after 15 s and 30 s.
      */
     public Object chat(String inputJson) throws IOException {
       for (int attempt = 0; ; attempt++) {
         try {
           return this.request("POST", "/v1/chat/completions", inputJson);
         } catch (ApiException ex) {
-          if (attempt >= 2 || (ex.status != 502 && ex.status != 503 && ex.status != 504)) throw ex;
+          if (attempt >= 2 || (ex.status != 500 && ex.status != 502 && ex.status != 503 && ex.status != 504)) throw ex;
           int wait = 15 * (attempt + 1);
-          System.out.println("Sogni answered " + ex.status + (ex.status == 504 ? " (gateway timeout: the model did not answer in time)" : " (busy)") + "; asking again in " + wait + " s");
+          System.out.println("Sogni answered " + ex.status + (ex.status == 504 ? " (gateway timeout: the model did not answer in time)" : ex.status == 500 ? " (the model's request failed)" : " (busy)") + "; asking again in " + wait + " s");
           try {
             Thread.sleep(wait * 1000L);
           } catch (InterruptedException ie) {

@@ -17296,7 +17296,7 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("zip: [Testi_1.png, Testi_1_Avatar1.txt, Testi_2_Avatar2.txt, batch-log.txt, missing.txt] | Zipped 1 batch: 3 files, 1 not found (listed in missing.txt)")
-        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("find: \"batch\": 1 of ") && t.contains(" | \"batch\": 2 of ") && t.contains("refresh in row 2: true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview: Random_AvatarN.txt true\n");
+        && t.contains("texts only: Zipped 1 batch: 2 files\n") && t.contains("buttons: true true\n") && t.contains("find: \"batch\": 1 of ") && t.contains(" | \"batch\": 2 of ") && t.contains("refresh in row 2: true\n") && t.contains("props: truetruetruetrue\n") && t.contains("made: true true true false\n") && t.contains("preview: Text preview true\n");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17318,11 +17318,37 @@ public class BehaviorTest {
     use.performClick();
     idle();
     out.append("chosen: ").append(dir.getAbsolutePath().equals(got[0])).append(' ').append(MediaBrowser.folderChoose == null).append('\n');
+    // Use this folder at the bottom left (the window's own button); Close asks; Browse opens where choosing was last.
+    new File(dir, "deep").mkdirs();
+    MediaBrowser.chooseFolder(app, v -> got[0] = v, null);
+    idle();
+    MediaBrowser cb = MediaBrowser.last;
+    for (int i = 0; i < 100 && (cb.loading || cb.dialog.getWindow().getDecorView().findViewWithTag("media-folder:deep") == null); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("bottom left: ").append(cb.dialog.getButton(AlertDialog.BUTTON_NEUTRAL) != null && MediaBrowser.USE_FOLDER.contentEquals(cb.dialog.getButton(AlertDialog.BUTTON_NEUTRAL).getText())).append('\n');
+    cb.dialog.getWindow().getDecorView().findViewWithTag("media-folder:deep").performClick();
+    idle();
+    cb.dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("close asks: ").append(MediaBrowser.closeAsk != null && MediaBrowser.closeAsk.isShowing()).append(' ').append(cb.dialog.isShowing()).append('\n');
+    MediaBrowser.closeAsk.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    got[0] = null;
+    MediaBrowser.chooseFolder(app, v -> got[0] = v, null);
+    idle();
+    MediaBrowser cb2 = MediaBrowser.last;
+    cb2.dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    MediaBrowser.closeAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("remembered: ").append(new File(dir, "deep").getAbsolutePath().equals(got[0])).append(" | recent kept: ").append(MediaDir.lastRoot.equals(dir.getAbsolutePath()) && MediaDir.lastPath.isEmpty()).append('\n');
     android.net.Uri sub = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"), "primary:.bck/kv/ai/cartoon");
     out.append("start: ").append(MidiFolder.startDoc(sub)).append(" | ").append(MidiFolder.startDoc(android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A.bck%2Fkv"))).append(" | ").append(MediaDir.label(sub.toString())).append('\n');
     String t = out.toString();
     System.out.println(t);
-    if (!t.equals("button: true false\nchosen: true true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
+    if (!t.equals("button: true false\nchosen: true true\nbottom left: true\nclose asks: true true\nremembered: true | recent kept: true\nstart: primary:.bck/kv/ai/cartoon | primary:.bck/kv | .bck/kv/ai/cartoon\n")) throw new AssertionError(t);
   }
 
   /** SogniPadd's Leave one LoRA out: its choices from the LoRAs row (its default set when empty); SogniChat's Auto render uses it only when asked. */
@@ -17365,6 +17391,121 @@ public class BehaviorTest {
     boolean ok = t.contains("clean: true true false true Testi_5_Avatar_img9_clean\n") && t.contains("(none)=; krea2-mystic-x 0.5=krea2-mystic-x; realism-engine-v3 0.5=realism-engine-v3; \n") && t.contains("(none)=; Mystic X 1=Mystic X; Weight -1=Weight; \n")
         && t.contains("row: --lora_off true\n") && t.contains("empty: true Testi_5_Background_img2_empty\n") && t.contains("auto: false true true [--prompt, x]\n");
     if (!ok) throw new AssertionError(t);
+  }
+
+  /** The Media browser's + (Add folder): a name asked, the folder made in the folder open, the list shown again with it. */
+  @Test
+  public void s305_media_add_folder() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    File media = new File(app.getCacheDir(), "addfolder");
+    media.mkdirs();
+    MediaBrowser b = MediaBrowser.open(app, media.getAbsolutePath());
+    for (int i = 0; i < 100 && b.loading; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    idle();
+    View bv = b.dialog.getWindow().getDecorView();
+    View add = bv.findViewWithTag("media-new-folder");
+    StringBuilder out = new StringBuilder("plus: " + (add != null ? ((TextView) add).getText() : "none") + "\n");
+    add.performClick();
+    idle();
+    ((android.widget.EditText) MediaBrowser.lastAsk.getWindow().getDecorView().findViewWithTag("media-add-folder-field")).setText("Kits 2026");
+    MediaBrowser.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 100 && (b.loading || b.dialog.getWindow().getDecorView().findViewWithTag("media-folder:Kits 2026") == null); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("made: ").append(new File(media, "Kits 2026").isDirectory()).append(" | listed ").append(b.dialog.getWindow().getDecorView().findViewWithTag("media-folder:Kits 2026") != null).append(" | ").append(MediaBrowser.newFolderSaid).append('\n');
+    b.dialog.dismiss();
+    String t = out.toString();
+    System.out.println(t);
+    if (!t.equals("plus: +\nmade: true | listed true | Folder Kits 2026 added\n")) throw new AssertionError(t);
+  }
+
+  /** SogniChat's Params tabs (Input to Settings, bg among them) on one row, each name on one line. */
+  @Test
+  @org.robolectric.annotation.Config(qualifiers = "w411dp-h891dp")
+  public void s306_params_tabs_fit() throws Exception {
+    app.programMenus.selectProgram("Java", "SogniChat.java");
+    idle();
+    app.pyJav.pkOpenParams();
+    idle();
+    AlertDialog params = (AlertDialog) ShadowDialog.getLatestDialog();
+    View pv = params.getWindow().getDecorView();
+    pv.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST));
+    pv.layout(0, 0, 1000, pv.getMeasuredHeight());
+    StringBuilder out = new StringBuilder();
+    for (String t : ProgramParams.tabs(ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java")))) {
+      android.widget.Button b = (android.widget.Button) pv.findViewWithTag("params-tab:" + t);
+      out.append(t).append('=').append(b != null && b.getLineCount() <= 1).append(' ');
+    }
+    // The tabs first under the title; Reset to defaults last; no "Read from the program itself."
+    int[] tabsAt = new int[2], resetAt = new int[2];
+    pv.findViewWithTag("params-tabs").getLocationInWindow(tabsAt);
+    pv.findViewWithTag("params-defaults").getLocationInWindow(resetAt);
+    java.util.ArrayList<View> found = new java.util.ArrayList<View>();
+    pv.findViewsWithText(found, "Read from the program itself", View.FIND_VIEWS_WITH_TEXT);
+    out.append("| reset below tabs ").append(resetAt[1] > tabsAt[1]).append(", note ").append(found.size());
+    params.dismiss();
+    String r = out.toString().trim();
+    System.out.println(r);
+    if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
+  }
+
+  /** Every Text preview has Render on its second row; an answer renders with the Params as they are, a background with the background ending. */
+  @Test
+  public void s308_render_every_text() throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (String n : new String[] {"Testi_9.txt", "Testi_9_Background1.txt", "Testi_9_Action1.txt"}) {
+      LogsScreen.textEditor(app, "Text preview: " + n, n, "A garden with roses.", "/x/" + n, true);
+      idle();
+      android.view.View tv = LogsScreen.textPreview.getWindow().getDecorView();
+      android.view.View r = tv.findViewWithTag("text-preview:render");
+      out.append(n).append(": ").append(r != null).append(' ').append(r != null && r.getParent() instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) r.getParent()).getParent() instanceof android.widget.HorizontalScrollView).append('\n');
+      LogsScreen.textPreview.dismiss();
+    }
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text] [--width N]");
+    BatchQueue q = AutoRender.startTest("SogniPadd.java", ps, "--prompt \"Original\" --width 640", "Testi_9.txt", "A garden with roses.");
+    out.append("answer: ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--prompt")).append(" | ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--width")).append('\n');
+    BatchQueue.stop();
+    q = AutoRender.startTest("SogniPadd.java", ps, "--prompt \"Original\" --width 640", "Testi_9_Background1.txt", "A garden with roses.");
+    out.append("background: ").append(ChatFolder.arg(JavaRun.split(q.params.get(0)), "--prompt")).append('\n');
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("Testi_9.txt: true true\n") && r.contains("Testi_9_Background1.txt: true true\n") && r.contains("Testi_9_Action1.txt: true true\n")
+        && r.contains("answer: A garden with roses.") && r.contains("background: A garden with roses.");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** %g and %g% in a batch's folders (Batch folder, Avatar folder, Output folder): the Batch group's name; without one, gone. */
+  @Test
+  public void s307_group_in_folders() throws Exception {
+    String t = BatchGroup.fillGroup("Testit/%g", "Chat nassut") + " | " + BatchGroup.fillGroup("Testit/%g%/x", "Chat nassut") + " | " + BatchGroup.fillGroup("Testit/%g", "") + " | " + BatchGroup.fillGroup("Plain", "G")
+        + " | " + BatchGroup.withGroup(ProgramParams.parse("Usage: java X [--outdir folder]"), java.util.Arrays.asList("--outdir", "runs/%g"), "Chat nassut");
+    System.out.println(t);
+    if (!t.equals("Testit/Chat nassut | Testit/Chat nassut/x | Testit | Plain | [--outdir, runs/Chat nassut]")) throw new AssertionError(t);
+  }
+
+  /** Image and Text preview's mates on a SogniChat line: a background picture's Text is its background text (not the answer), a background text's Picture its own picture, the answer's Picture its own. */
+  @Test
+  public void s304_part_mates() throws Exception {
+    String a = "answer_Chat nassut-1770872121824 - Testi_104.txt", av = "answer_Chat nassut-1770872121824_Avatar1314.txt", avi = "answer_Chat nassut-1770872121824_Avatar_img1314.png",
+        bg = "answer_Chat nassut-1770872121824_Background302.txt", bgi = "answer_Chat nassut-1770872121824_Background_img302.png", ac = "answer_Chat nassut-1770872121824_Action135.txt";
+    String shown = " 1  done    18:10:08  1770872121824.jpg --> " + a + " --> Testi_104.png\n  " + a + " --> " + av + " --> " + avi + ", " + bg + " --> " + bgi + ", " + ac + "\n";
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"1770872121824.jpg", a, "Testi_104.png", av, avi, bg, bgi, ac}) files.put(n, "/x/" + n);
+    LogsScreen.mates = LogsScreen.matesOf(shown, files);
+    LogsScreen.inputs = LogsScreen.inputsOf(shown, files);
+    // A part text's kind and path; an action text's picture: its answer's background picture.
+    java.util.Map<String, String> fm = new java.util.HashMap<String, String>(files);
+    String[] actPic = LogTools.pictureAnywhere("answer_Chat nassut-1770872121824_Action135.txt", fm), bgPic = LogTools.pictureAnywhere(bg, fm);
+    String kinds = LogTools.typeLabel(a) + "/" + LogTools.typeLabel(bg) + "/" + LogTools.typeLabel(ac) + " | " + LogTools.shownPath(bg, "/storage/emulated/0/Download/x/" + bg) + " | " + (actPic == null ? "none" : actPic[0]) + " | " + (bgPic == null ? "none" : bgPic[0]);
+    if (!kinds.equals("Answer file/Background/Action | Download/x/" + bg + " | " + bgi + " | " + bgi)) throw new AssertionError(kinds);
+    String t = LogsScreen.mate(bgi, true) + " | " + LogsScreen.mate(avi, true) + " | " + LogsScreen.mate(bg, false) + " | " + LogsScreen.mate(av, false) + " | " + LogsScreen.mate(a, false) + " | " + LogsScreen.mate("Testi_104.png", true);
+    System.out.println(t);
+    if (!t.equals(bg + " | " + av + " | " + bgi + " | " + avi + " | Testi_104.png | " + a)) throw new AssertionError(t);
   }
 
   /** DK_Tool: its kits read off its output and logged as a Batches entry; DrumMidi's jar handed to it; its Params rows. */
@@ -17425,7 +17566,8 @@ public class BehaviorTest {
       idle();
     }
     android.view.View ac = LogsScreen.textPreview.getWindow().getDecorView();
-    out.append("opened: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | avatar ").append(ac.findViewWithTag("text-preview:avatar") != null)
+    TextView about = (TextView) ac.findViewWithTag("text-preview:about");
+    out.append("opened: ").append(org.robolectric.Shadows.shadowOf(LogsScreen.textPreview).getTitle()).append(" | Action \u00b7 ").append(about != null && about.getText().toString().startsWith("Action \u00b7 ") && about.getText().toString().endsWith("mates/Testi_5_Action9.txt")).append(" | avatar ").append(ac.findViewWithTag("text-preview:avatar") != null)
         .append(" background ").append(ac.findViewWithTag("text-preview:background") != null).append(" action ").append(ac.findViewWithTag("text-preview:action") != null).append('\n');
     LogsScreen.textPreview.dismiss();
     av.dismiss();
@@ -17436,8 +17578,24 @@ public class BehaviorTest {
     java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.AVATAR_OUTDIR, "avatars%ddmmyy", AnswerParts.BACKGROUND_OUTDIR, "/x/bg", "--prompt", "x"));
     AnswerParts.take("SogniChat.java", argv);
     out.append("folders: ").append(rows).append("| ").append(AnswerParts.outFor(true)).append(' ').append(AnswerParts.outFor(false)).append(' ').append(argv).append('\n');
+    // The avatar round: an avatar's render in the Avatar folder, a background's in the Background folder (the run in progress's own).
+    java.util.List<String[]> round = new java.util.ArrayList<String[]>();
+    round.add(new String[] {"T_Avatar1.txt", "Red hair.", null, "avatar"});
+    round.add(new String[] {"T_Background1.txt", "A park.", null, "background"});
+    BatchQueue rq = AutoRender.start("SogniPadd.java", ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text]"), "--prompt x", round, true);
+    rq.next = 1;
+    String first = rq.runOutDir();
+    rq.next = 2;
+    out.append("round dirs: ").append(rq.outDirs).append(' ').append(first).append(' ').append(rq.runOutDir()).append('\n');
+    BatchQueue.stop();
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     out.append("cleared: '").append(AnswerParts.outFor(true)).append("'\n");
+    // Picture ready's Stop run, the run over: hidden (nothing is left to stop).
+    AlertDialog ready = new AlertDialog.Builder(app).setTitle("Picture ready").setNegativeButton(BatchQueue.STOP_RUN, null).setPositiveButton("Close", null).show();
+    PictureOffer.last = ready;
+    PictureOffer.runOver(app);
+    out.append("stop run: ").append(ready.getButton(AlertDialog.BUTTON_NEGATIVE).getVisibility() == android.view.View.GONE).append('\n');
+    ready.dismiss();
     // vst_render's log: a summary, not every line.
     StringBuilder log = new StringBuilder("vst_render: 3 MIDI files in /m\n");
     for (int i = 0; i < 500; i++) log.append("Wrote /o/song").append(i).append(".wav: 12.0 s, 44100 Hz, 24-bit stereo\n");
@@ -17447,9 +17605,9 @@ public class BehaviorTest {
     String t = out.toString();
     System.out.println(t);
     boolean ok = t.contains("sibling: Testi_5_Action9.txt Testi_5_Background8.txt null\n") && t.contains("anywhere: Testi_5_Action9.txt\n") && t.contains("avatar's Action editor: true\n")
-        && t.contains("opened: Text preview: Testi_5_Action9.txt | avatar true background true action false\n")
-        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue Avatars; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n")
-        && t.contains("summary: true true false true\n");
+        && t.contains("opened: Text preview | Action \u00b7 true | avatar true background true action false\n")
+        && t.contains("folders: --avatar_outdir truetrue Avatars; --background_outdir truetrue bg; | avatars%ddmmyy /x/bg [--prompt, x]\n") && t.contains("cleared: ''\n") && t.contains("round dirs: [avatars%ddmmyy, /x/bg] avatars%ddmmyy /x/bg\n")
+        && t.contains("summary: true true false true\n") && t.contains("stop run: true\n");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -17522,6 +17680,60 @@ public class BehaviorTest {
     // Create actions: a Props and Action section to the action text; Props alone stays hers.
     String[] props = AnswerParts.withActions("**Hair**\nRed hair.\n\n**Props**\n*   **Umbrella:** A red umbrella.\n\n**Props and Action**\n*   **Basket:** A wicker basket.");
     if (!props[0].equals("**Hair**\nRed hair.\n\n**Props**\n*   **Umbrella:** A red umbrella.") || !props[1].equals("**Props and Action**\n*   **Basket:** A wicker basket.")) throw new AssertionError(props[0] + "|" + props[1]);
+    // Props and Action: her nails stay hers, the cup she holds goes; a blurred background keeps its place.
+    String[] cup = AnswerParts.withActions("**Props and Action**\n*   She is holding a coffee cup. Her fingers wrap around the cup.\n*   Her fingernails are manicured and painted pink.");
+    String park = AnswerParts.part("**Setting and Lighting**\n*   The background is completely out of focus, consisting of green tones, suggesting a park.", false);
+    if (!cup[0].equals("**Props and Action**\n*   Her fingernails are manicured and painted pink.") || !cup[1].equals("**Props and Action**\n*   She is holding a coffee cup. Her fingers wrap around the cup.")
+        || !park.equals("**Setting and Lighting**\n*   The background consists of green tones, suggesting a park.")) throw new AssertionError(cup[0] + "|" + cup[1] + "|" + park);
+    // Blur: about her, the sentence out; in a background, the word cut and the place kept; none in the avatar.
+    String blurred = TextReady.autoExclude("**Face**\nShe has blue eyes. Her face is slightly blurred. The edges are blurry.\n\n**Setting**\n*   There are blurred vertical shapes that indicate tree trunks.");
+    String blurBg = AnswerParts.part(blurred, false), blurAv = AnswerParts.part(blurred, true);
+    if (blurred.contains("face is slightly") || !blurBg.contains("There are vertical shapes that indicate tree trunks.") || blurAv.contains("blur") || !blurAv.contains("She has blue eyes."))
+      throw new AssertionError(blurred + "|" + blurBg + "|" + blurAv);
+    // Leave out plain indoor backgrounds: a plain room makes none; an Interesting word, or the outdoors, keeps it; a word of one's own too.
+    String room = "**Background**\n*   An empty room with white walls, brown curtains over a tall window and a chandelier above a wooden floor.";
+    String lib = "**Background**\n*   A cozy library room with bookshelves and a fireplace.";
+    java.util.List<String> ia = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.NO_INDOOR, "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", ia);
+    String indoor = AnswerParts.part(room, false).isEmpty() + " " + AnswerParts.part(lib, false).isEmpty();
+    ia = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.NO_INDOOR, AnswerParts.INTERESTING, "chandelier", "--prompt", "x"));
+    AnswerParts.take("SogniChat.java", ia);
+    indoor += " " + AnswerParts.part(room, false).isEmpty() + " " + AnswerParts.part(lib, false).isEmpty();
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
+    indoor += " " + AnswerParts.part(room, false).isEmpty();
+    if (!indoor.equals("true false false true false")) throw new AssertionError(indoor);
+    // A wardrobe's handle bar or a pool of light is no interesting place; a cocktail bar is.
+    String d = AnswerParts.INTERESTING_DEFAULT;
+    String ind = AnswerParts.plainIndoor("**Background**\n*   A plaster wall and a tall wooden wardrobe with paneled doors and a curved metal bar handle.", d) + " "
+        + AnswerParts.plainIndoor("**Background**\n*   A pool of warm light falls on the bare wall.", d) + " " + AnswerParts.plainIndoor("**Background**\n*   A cocktail bar room with neon signs.", d);
+    if (!ind.equals("true true false")) throw new AssertionError(ind);
+    // A plain answer (no headings): her sentences to the avatar, the place's to the background; "is out of focus" cut cleanly.
+    String plainAns = "She has light-colored eyes and pinkish-red lipstick. She has small stud earrings.\n\nThe background is out of focus and appears to consist of dark curtains. The overall lighting is soft and even.";
+    String plainAv = AnswerParts.part(plainAns, true), plainBg = AnswerParts.part(plainAns, false);
+    if (!plainAv.contains("lipstick") || !plainAv.contains("earrings") || !plainBg.contains("The background appears to consist of dark curtains.") || plainBg.contains("lipstick"))
+      throw new AssertionError(plainAv + "|" + plainBg);
+    // A selfie's sentence in neither; a top that hugs her torso stays hers.
+    String[] selfie = AnswerParts.withActions("**Pose**\n*   It appears to be a selfie, given the slight angle.\n*   She stands with her hands on her hips.\n\n**Clothing**\n*   **Top:** A tank top. It hugs her torso tightly.");
+    if (selfie[1].contains("selfie") || selfie[0].contains("selfie") || !selfie[0].contains("It hugs her torso tightly.")) throw new AssertionError(selfie[0] + "|" + selfie[1]);
+    // Highlights on her face or skin out; her hair's highlights stay.
+    String hl = TextReady.autoExclude("**Face**\nShe has a subtle highlight on the bridge of her nose. There is noticeable contouring and highlighting on her cheekbones. She has green eyes.\n\n**Hair**\nBlonde hair with lighter highlights.");
+    if (hl.contains("bridge") || hl.contains("cheekbones") || !hl.contains("green eyes") || !hl.contains("lighter highlights")) throw new AssertionError(hl);
+    // "The image features a young woman with blonde hair...": her sentence kept; a character in the background out; a bland alley a plain place; "behind her right arm" cut whole.
+    String lead = AnswerParts.part("**Subject and Pose**\nThe image features a young woman with fair skin and shoulder-length blonde hair. She is seated on a bed.", true);
+    String chr = AnswerParts.backgroundOnly("**Setting**\nThe character is framed by grand, carved stone architecture. A blue sky.\n");
+    String arm = AnswerParts.backgroundOnly("**Background**\nA cushion is visible behind her right arm. A wooden door.\n");
+    boolean alley = AnswerParts.plainIndoor("**Background**\nAn urban alleyway. The buildings are nondescript, grey and industrial.", AnswerParts.INTERESTING_DEFAULT);
+    if (!lead.contains("A young woman with fair skin and shoulder-length blonde hair.") || chr.contains("character") || !chr.contains("A blue sky.") || !arm.contains("A cushion is visible behind. A wooden door.") || !alley)
+      throw new AssertionError(lead + "|" + chr + "|" + arm + "|" + alley);
+    // The 2 Dec list: phrases out, Fusion out, a secondary figure and the point of view to actions, General Observations' light and room to the background.
+    String dec = "**Physical Details:**\n*   **Skin:** Her skin is fair. There is a slight indentation on her torso below her chest.\n\n**Fusion:**\n*   The bodies join.\n\n"
+        + "**Secondary Figure and Interaction**\nA man stands behind her with his hand on her shoulder.\n\n**Point of View and Interaction:**\nThe viewer looks down at her as she reaches toward the camera.\n\n"
+        + "**General Observations**\nThe lighting in the image is soft and bright, casting minimal shadows. The room is a bedroom with white walls.\n\nThe image you provided contains explicit sexual content.";
+    String decClean = TextReady.autoExclude(dec);
+    String[] decAct = AnswerParts.withActions(decClean);
+    String decBg = AnswerParts.part(decClean, false);
+    if (decClean.contains("indentation") || decClean.contains("Fusion") || decClean.contains("image you provided") || !decAct[0].contains("Her skin is fair.") || !decAct[1].contains("A man stands behind her")
+        || !decAct[1].contains("reaches toward the camera") || !decBg.contains("The lighting is soft and bright. The room is a bedroom with white walls.")) throw new AssertionError(decClean + "|" + decAct[0] + "|" + decAct[1] + "|" + decBg);
     // Create actions: The Rider is her (her look stays), The Rooster and her pose to the action text.
     String[] rider = AnswerParts.withActions("**The Rooster**\n*   **Size:** A giant rooster.\n\n**The Rider**\n*   **Appearance:** She has red hair.\n*   **Pose:** She sits astride the rooster.");
     if (!rider[0].equals("**The Rider**\n*   **Appearance:** She has red hair.") || !rider[1].contains("A giant rooster.") || !rider[1].contains("She sits astride")) throw new AssertionError(rider[0] + "|" + rider[1]);
@@ -17847,8 +18059,10 @@ public class BehaviorTest {
   public void s281_avatar_files() throws Exception {
     StringBuilder out = new StringBuilder();
     java.util.List<ProgramParams.Param> chat = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
-    String onTab = "";
+    String onTab = "", onBg = "";
     for (ProgramParams.Param p : chat) if (AnswerParts.TAB.equals(p.tab)) onTab += p.token + " ";
+    for (ProgramParams.Param p : chat) if (AnswerParts.BG_TAB.equals(p.tab)) onBg += p.token + " ";
+    out.append("bg tab: ").append(ProgramParams.tabs(chat).indexOf(AnswerParts.BG_TAB) == ProgramParams.tabs(chat).indexOf(AnswerParts.TAB) + 1).append(" | ").append(onBg.trim()).append('\n');
     out.append("tab: ").append(ProgramParams.tabs(chat).contains(AnswerParts.TAB)).append(" | ").append(onTab.trim()).append('\n');
     java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
     AnswerParts.take("SogniChat.java", argv);
@@ -17933,7 +18147,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --background_outdir --background_ending_text --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
@@ -18080,7 +18294,7 @@ public class BehaviorTest {
     if (!t.contains("part files' buttons: true true\n")) throw new AssertionError(t);
     boolean ok = t.contains("first line: Batch N <when>".replace("N", "")) || t.matches("(?s).*first line: Batch \\d+ <when> \\| title Batch N: SogniPadd: test.*");
     ok &= t.contains("next button: true | text button true") && t.contains("picture button: true") && t.contains("editor buttons: true true true true") && t.contains("avatar editor: Avatar editor: photo12.txt | **Physical Features:** / *   **Hair:** Blonde hair.") && t.contains("saved: A woman, edited.") && t.contains("inputs: [in1.png, in2.png]") && t.contains("after next: Testi_6.png") && t.contains("text buttons: true true true") && t.contains("entry next: Batches: Batch N: SogniPadd: second") && t.contains("refresh: true Batches: Batch N: SogniPadd: second");
-    ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview: photo12.txt;") && t.contains("Testi_5.png: Image preview;");
+    ok &= t.contains("links: 2 | hidden lines shown false") && t.contains("photo12.txt: Text preview;") && t.contains("Testi_5.png: Image preview;");
     if (!ok) throw new AssertionError(t);
   }
 
@@ -19270,7 +19484,7 @@ public class BehaviorTest {
     LogsScreen.entry = null;
     write("s199_clear_logs_tabs", out.toString());
     boolean ok = hiddenEmpty && shownFull && cleared && noTmp && menu.equals("Open,Delete") && afterDelete == before - 1 && asked.equals(Logs.clearAllAsk(Logs.RUNS, before - 1))
-        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
+        && runsLeft == 0 && errorsLeft >= 1 && tabs.equals("Input Output Plugins - - - Settings Files & locations Cymbal model Hit model ") && pluginHidden && pluginShown && "/vst/Artillery.vst3".equals(third)
         && model.equals("A 5 DrumMidi's own model (built-in) shown false | ticked: shown true, N shown false | first N kits: N shown true, value kits | Settings tab: N shown false");
     if (!ok) throw new AssertionError(out.toString());
   }

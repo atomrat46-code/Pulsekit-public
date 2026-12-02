@@ -97,6 +97,163 @@ public final class LogTools {
     return null;
   }
 
+  /**
+   * A picture's or text's own mate among `names` by its name: "X_Background_img302.png" and "X_Background302.txt" (an avatar's
+   * the same); null when it is not a part's, or its mate is not there.
+   */
+  public static String partMate(String name, java.util.Collection<String> names) {
+    if (name == null || names == null) return null;
+    java.util.regex.Matcher pic = java.util.regex.Pattern.compile("(?i)^(.*)_(Avatar|Background)_img(\\d+)\\.[A-Za-z0-9]+$").matcher(name);
+    java.util.regex.Matcher txt = java.util.regex.Pattern.compile("(?i)^(.*)_(Avatar|Background)(\\d+)\\.txt$").matcher(name);
+    String want = pic.matches() ? pic.group(1) + "_" + pic.group(2) + pic.group(3) + ".txt" : txt.matches() ? txt.group(1) + "_" + txt.group(2) + "_img" + txt.group(3) + "." : null;
+    if (want == null) return null;
+    for (String n : names) if (pic.matches() ? n.equalsIgnoreCase(want) : n.toLowerCase(java.util.Locale.ROOT).startsWith(want.toLowerCase(java.util.Locale.ROOT))) return n;
+    return null;
+  }
+
+  /** Whether a picture was made from an avatar or background text ("X_Avatar_img12.png"). */
+  public static boolean partPicture(String name) {
+    return name != null && name.matches("(?i).*_(?:Avatar|Background)_img\\d+\\.[A-Za-z0-9]+$");
+  }
+
+  /** Each file's mates: the files named on the same line of the log (its source, its answer, its pictures), in the line's order. */
+  public static Map<String, List<String>> matesOf(String shown, Map<String, String> files) {
+    Map<String, List<String>> out = new java.util.HashMap<String, List<String>>();
+    for (String line : shown.split("\n")) {
+      List<String> on = new ArrayList<String>();
+      for (String n : files.keySet()) if (BatchLog.nameAt(line, n, 0) >= 0) on.add(n);
+      final String l = line;
+      java.util.Collections.sort(on, (x, y) -> Integer.compare(BatchLog.nameAt(l, x, 0), BatchLog.nameAt(l, y, 0)));
+      for (String n : on) {
+        List<String> m = out.get(n);
+        if (m == null) out.put(n, m = new ArrayList<String>());
+        for (String o : on) if (!o.equals(n) && !m.contains(o)) m.add(o);
+      }
+    }
+    return out;
+  }
+
+  /** The log's input pictures and videos (a run line's sources: before its first arrow, or alone on the line); the rest are outputs. */
+  public static java.util.Set<String> inputsOf(String shown, Map<String, String> files) {
+    java.util.Set<String> out = new java.util.HashSet<String>();
+    for (String line : shown.split("\n")) {
+      int arrow = line.indexOf(BatchLog.ARROW);
+      int note = line.indexOf("  \u2192 ");
+      for (String n : files.keySet()) {
+        int at = BatchLog.nameAt(line, n, 0);
+        if (at < 0) continue;
+        if (arrow >= 0 ? at < arrow : note < 0 || at < note) out.add(n);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * `name`'s mate of this kind (`text`: a text, else a picture or video): an avatar's or background's picture and its text by
+   * their names; an answer's picture its own (not a part's); a text's picture an output, not the input it was asked about.
+   */
+  public static String mate(String name, boolean text, Map<String, List<String>> mates, java.util.Set<String> inputs) {
+    List<String> m = mates == null ? null : mates.get(name);
+    if (m == null) return null;
+    String own = partMate(name, m);
+    if (own != null) return own;
+    boolean answer = !text && partOf(name) == null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt");
+    String any = null;
+    for (String o : m) {
+      int k = MediaDir.kind(o);
+      boolean media = k == MediaDir.PICTURE || k == MediaDir.VIDEO;
+      if (answer && partPicture(o)) continue;
+      if (text && partPicture(name) && partOf(o) != null) continue;
+      if (text ? !media && o.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") : media) {
+        if (text || inputs == null || !inputs.contains(o)) return o;
+        if (any == null) any = o;
+      }
+    }
+    return any;
+  }
+
+  /** The log's pictures and videos of `name`'s side (inputs or outputs) before and after it ({previous, next}; null at the ends). */
+  public static String[] mediaAround(Map<String, String> files, java.util.Set<String> inputs, String name) {
+    boolean input = inputs != null && inputs.contains(name);
+    List<String> side = new ArrayList<String>();
+    for (String n : files.keySet()) {
+      int k = MediaDir.kind(n);
+      if ((k == MediaDir.PICTURE || k == MediaDir.VIDEO) && (inputs != null && inputs.contains(n)) == input) side.add(n);
+    }
+    int at = side.indexOf(name);
+    if (at < 0) return new String[] {null, null};
+    return new String[] {at > 0 ? side.get(at - 1) : null, at + 1 < side.size() ? side.get(at + 1) : null};
+  }
+
+  /** A text's kind, shown in its Text preview: Answer file, Avatar, Background or Action. */
+  public static String typeLabel(String name) {
+    String p = partOf(name);
+    if (p == null && name != null && name.matches("(?i)Random_Avatar\\d*\\.txt$")) p = "Avatar";
+    return p == null ? "Answer file" : p;
+  }
+
+  /** Where a logged file is, as a person reads it (its folders, then its name): ".bck/kv/ai/del/Testi_5.png". */
+  public static String shownPath(String name, String where) {
+    return withoutStorage(shownPath0(name, where));
+  }
+
+  /** A path without the phone's storage part, wherever it starts ("file:///storage/emulated/0/Download/a": "Download/a"). */
+  static String withoutStorage(String p) {
+    return p == null ? null : p.replaceFirst("^.*?/storage/emulated/\\d+/", "").replaceFirst("^.*?/sdcard/", "");
+  }
+
+  static String shownPath0(String name, String where) {
+    if (where == null || where.trim().isEmpty()) return name;
+    if (where.startsWith("file:")) {
+      try {
+        where = java.net.URLDecoder.decode(where.replaceFirst("^file:/*", "/").replace("+", "%2B"), "UTF-8");
+      } catch (Exception ex) {
+        where = where.replaceFirst("^file:/*", "/");
+      }
+    }
+    // A path: as it is, without the phone's storage part ("/storage/emulated/0/Download/x/a.txt": "Download/x/a.txt").
+    if (!where.startsWith("content:") && !where.startsWith("file:")) {
+      String p = where.replace('\\', '/').replaceFirst("^/storage/emulated/\\d+/", "").replaceFirst("^/sdcard/", "");
+      return name != null && !p.endsWith(name) ? p.replaceAll("/+$", "") + "/" + name : p;
+    }
+    String l = MediaDir.label(where);
+    if (name != null && l.endsWith(name)) return l;
+    // (Android's own Download list gives a number, not a path.)
+    if (where.startsWith("content://media") || l.matches("\\d+")) return "Download/" + name;
+    return l + "/" + name;
+  }
+
+  /**
+   * The picture made from a text, found by name in `files` (the batch open), else in the batch logs (the newest first): an
+   * avatar's or background's picture ("X_Background302.txt": "X_Background_img302.png"); an action text's, its answer's
+   * background picture. {name, where}, or null.
+   */
+  public static String[] pictureAnywhere(String name, Map<String, String> files) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)^(.*)_(Avatar|Background|Action)(\\d*)\\.txt$").matcher(name == null ? "" : name);
+    if (!m.matches()) return null;
+    String prefix = m.group(2).equalsIgnoreCase("Action") ? m.group(1) + "_Background_img" : m.group(1) + "_" + m.group(2) + "_img" + m.group(3) + ".";
+    boolean any = m.group(2).equalsIgnoreCase("Action");
+    String[] got = pictureIn(files, prefix, any);
+    if (got != null) return got;
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+      got = pictureIn(BatchLog.files(Logs.text(e)), prefix, any);
+      if (got != null) return got;
+    }
+    return null;
+  }
+
+  static String[] pictureIn(Map<String, String> files, String prefix, boolean any) {
+    if (files == null) return null;
+    String best = null;
+    for (String n : files.keySet()) {
+      if (MediaDir.kind(n) != MediaDir.PICTURE || !n.toLowerCase(java.util.Locale.ROOT).startsWith(prefix.toLowerCase(java.util.Locale.ROOT))) continue;
+      if (any && n.substring(prefix.length()).matches("\\d+\\..*") || !any) {
+        if (best == null || n.compareTo(best) > 0) best = n;
+      }
+    }
+    return best == null ? null : new String[] {best, files.get(best)};
+  }
+
   /** Whether a file is an avatar text (Entity selector and Render offered). */
   public static boolean avatarText(String name) {
     return name != null && name.matches("(?i).*_Avatar\\d*\\.txt$");

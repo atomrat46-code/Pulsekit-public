@@ -17,6 +17,9 @@ import java.util.List;
  * replaced by the next video.
  */
 final class VideoOffer {
+    /** Video ready shown last (its Stop run hidden when the run is over). */
+    static AlertDialog lastReady;
+
     /** The player's state: the last dialog's, for the tests too. */
     static final class Player {
         VideoView view;
@@ -506,6 +509,7 @@ final class VideoOffer {
         // Made by a chain (SogniPadd's Chain, Document ready's Auto render): Back to the screen that chained it.
         ReadyBack.addTo(vb);
         AlertDialog dialog = vb.create();
+        lastReady = dialog;
         // Turned sideways: the clip full screen from where it is (upright again: back here).
         final SidewaysVideo.Small wide = new SidewaysVideo.Small() {
             @Override

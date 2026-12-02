@@ -104,6 +104,10 @@ final class TextOffer {
                 empty++;
                 if (log != null) log.accept("Skipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
                 ChatFolder.answerEmpty(f.name);
+                // Its file, when the run wrote one (the raw chat beside the chats): deleted, nothing left in it.
+                for (java.util.Map.Entry<String, String> sv : ArtJava.SAVED.entrySet()) {
+                    if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
+                }
                 continue;
             }
             if (vault != null) {
@@ -131,9 +135,7 @@ final class TextOffer {
                     if (piece.trim().isEmpty()) continue;
                     stage = "answer " + k + " of " + answers.size() + ": writing its " + (avatar ? "avatar" : "background");
                     String name = AnswerParts.fileName(answerName, avatar);
-                    // Avatar folder / Background folder: its own folder when one is given, else beside the answer.
-                    String own = AnswerParts.outFor(avatar);
-                    String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), own.isEmpty() ? sub : ArtJava.subOf(TextReady.outDir(own, group)));
+                    String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
                     if (at == null) continue;
                     String addr = ArtJava.SAVED.get(at);
                     made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;

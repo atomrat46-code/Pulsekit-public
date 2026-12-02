@@ -336,7 +336,7 @@ public final class ChatFolder {
   }
 
   /** After an answer's name in a batch log: it was empty once processed (a refusal, all cut); the name shown red. */
-  public static final String EMPTY_MARK = " (empty: refused or all cut, not rendered)";
+  public static final String EMPTY_MARK = " (file empty and deleted: refused or all cut, not rendered)";
 
   /** An answer empty once processed: its folder run's line "source --> answer (empty...)", the file done. */
   public static void answerEmpty(String answer) {
@@ -345,7 +345,7 @@ public final class ChatFolder {
     int at = e == null || source == null ? -1 : e.indexOf(source);
     if (at < 0) return;
     e.label(at, source + BatchLog.ARROW + answer + EMPTY_MARK);
-    e.run(at, BatchLog.DONE, "answer empty once processed: skipped");
+    e.run(at, BatchLog.DONE, "file empty and deleted");
   }
 
   /** Auto render made pictures from `answer`: its folder run's line traced on ("source --> answer --> pictures"), the files named. */
