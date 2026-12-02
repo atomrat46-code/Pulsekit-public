@@ -56,7 +56,15 @@ final class PictureOffer {
             name.setPadding(0, app.dp(shown == 0 ? 0 : 12), 0, app.dp(4));
             col.addView(name);
             // Reference, Result, Save to file: under the name, above the picture (in view without scrolling).
-            col.addView(ReadySave.row(app, f.name, f.bytes, null));
+            android.view.View saves = ReadySave.row(app, f.name, f.bytes, null);
+            // Edit: a prompt for SogniPedit, run on this picture off the screen (the prompt used last offered again).
+            if (saves instanceof android.view.ViewGroup && ((android.view.ViewGroup) saves).getChildAt(0) instanceof LinearLayout) {
+                final JavaRun.FileOut toEdit = f;
+                TextView editB = app.outline(AutoRender.EDIT, false, v -> askEdit(app, toEdit.name, toEdit.bytes));
+                editB.setTag("picture-edit:" + f.name);
+                ((LinearLayout) ((android.view.ViewGroup) saves).getChildAt(0)).addView(editB);
+            }
+            col.addView(saves);
             boolean hidden = !AppSettings.shows("I");
             if (b == null && !hidden) continue;
             final android.view.View view;
@@ -162,6 +170,65 @@ final class PictureOffer {
         if (name.equals(LogsScreen.previewed) && LogsScreen.previewedAt != null) return LogsScreen.previewedAt;
         for (java.util.Map.Entry<String, String> e : ArtJava.SAVED.entrySet()) if (e.getKey().endsWith("/" + name)) return e.getValue() != null ? e.getValue() : e.getKey();
         return name;
+    }
+
+    /** Edit's prompt window and the replace question shown last (the tests). */
+    static AlertDialog editAsk, replaceAsk;
+    static final String EDIT_PROMPT_KEY = "pk-edit-prompt";
+
+    /** Edit: the prompt (the one used last in it), OK runs SogniPedit on the picture silently. */
+    static void askEdit(MainActivity app, String name, byte[] png) {
+        // Where it is (unknown: the edited picture is only saved, no replacing offered).
+        final String at = addressOf(name), where = at.equals(name) ? null : at;
+        final android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        final android.widget.EditText prompt = new android.widget.EditText(app);
+        prompt.setTag("picture-edit-prompt");
+        prompt.setMinLines(4);
+        prompt.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        prompt.setHint("What SogniPedit changes in the picture");
+        prompt.setText(prefs.getString(EDIT_PROMPT_KEY, ""));
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        box.addView(prompt, new LinearLayout.LayoutParams(-1, -2));
+        editAsk = new AlertDialog.Builder(app).setTitle(AutoRender.EDIT + " \u00b7 " + name).setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                String p = prompt.getText().toString().trim();
+                if (p.isEmpty()) {
+                    app.setNow("Edit: no prompt given");
+                    return;
+                }
+                prefs.edit().putString(EDIT_PROMPT_KEY, p).apply();
+                edit(app, name, png, p, where);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    static void edit(MainActivity app, String name, byte[] png, String prompt, String where) {
+        try {
+            java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+            if (!dir.isDirectory()) dir.mkdirs();
+            java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+            java.nio.file.Files.write(in.toPath(), png);
+            if (app.pyJav != null) app.pyJav.pkEdit(name, in.getAbsolutePath(), prompt, where);
+        } catch (Exception ex) {
+            app.setNow("Could not hand " + name + " to SogniPedit: " + ex.getMessage());
+        }
+    }
+
+    /** After Edit: the old picture (at `where`) replaced by the edited one, if wanted. */
+    static void askReplace(MainActivity app, String name, String where, JavaRun.Result made) {
+        if (made == null || made.files == null || where == null) return;
+        byte[] got = null;
+        for (JavaRun.FileOut f : made.files) if (isPicture(f.name) && f.bytes != null && f.bytes.length > 0) {
+            got = f.bytes;
+            break;
+        }
+        if (got == null) return;
+        final byte[] bytes = got;
+        replaceAsk = new AlertDialog.Builder(app).setTitle("Replace the picture?")
+            .setMessage("Replace " + name + " with the edited picture? (The edited one is saved on its own too.)")
+            .setPositiveButton("Replace", (d, w) -> LogsScreen.writeBack(app, name, where, bytes))
+            .setNegativeButton("Keep both", null).show();
     }
 
     /** Clean up skin: the picture to SogniPedit with the cleanup prompt, run in the background; Picture ready shows what it made. */

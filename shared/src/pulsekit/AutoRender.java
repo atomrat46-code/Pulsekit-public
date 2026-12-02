@@ -132,6 +132,18 @@ public final class AutoRender {
     return startCleanUp(program, ps, saved, picture, name, false);
   }
 
+  /** Edit (Image preview): SogniPedit once on the picture with the prompt given; the picture made named "<name>_edit". */
+  public static final String EDIT = "Edit";
+
+  public static BatchQueue startEdit(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt) {
+    if (prompt == null || prompt.trim().isEmpty()) return null;
+    BatchQueue q = cleanUpRun(program, ps, saved, picture, name, prompt.trim(), "_edit");
+    if (q == null) return null;
+    q.silent = true;
+    q.notes.add(EDIT + ": " + name + " with the prompt \"" + prompt.trim() + "\"; its Params put back after");
+    return q;
+  }
+
   /** Remove people (`people`): as Clean up skin, with its own prompt; the picture made named "<name>_empty". */
   public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, boolean people) {
     BatchQueue q = cleanUpRun(program, ps, saved, picture, name, people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT, people ? "_empty" : "_clean");

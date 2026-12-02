@@ -17453,6 +17453,50 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** Image preview's Edit: a prompt window (the prompt used last in it), SogniPedit's run with it, and Replace writing the edited picture over the old one. */
+  @Test
+  public void s309_image_edit() throws Exception {
+    StringBuilder out = new StringBuilder();
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    java.io.File old = new java.io.File(app.getFilesDir(), "Testi_138.png");
+    java.nio.file.Files.write(old.toPath(), new byte[] {1, 2, 3});
+    LogsScreen.previewed = "Testi_138.png";
+    LogsScreen.previewedAt = old.getAbsolutePath();
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString(PictureOffer.EDIT_PROMPT_KEY, "make the jacket red").apply();
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    files.add(new JavaRun.FileOut("Testi_138.png", png.toByteArray()));
+    PictureOffer.offer(app, new JavaRun.Result("Succeeded: Testi_138.png", files, 0));
+    idle();
+    View offer = PictureOffer.last.getWindow().getDecorView();
+    TextView edit = (TextView) offer.findViewWithTag("picture-edit:Testi_138.png");
+    out.append("button: ").append(edit == null ? "none" : edit.getText()).append('\n');
+    edit.performClick();
+    idle();
+    android.widget.EditText prompt = (android.widget.EditText) PictureOffer.editAsk.getWindow().getDecorView().findViewWithTag("picture-edit-prompt");
+    out.append("prompt: ").append(prompt.getText()).append('\n');
+    PictureOffer.editAsk.dismiss();
+    String pedit = ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java");
+    BatchQueue q = AutoRender.startEdit("SogniPedit.java", ProgramParams.parse(pedit), "", "/x/in.png", "Testi_138.png", "make the hat blue");
+    java.util.List<String> argv = JavaRun.split(q.params.get(0));
+    out.append("run: ").append(ChatFolder.arg(argv, "--prompt")).append(" | ").append(ChatFolder.arg(argv, "--image")).append(" | ").append(q.outNames).append(" | silent ").append(q.silent).append('\n');
+    BatchQueue.stop();
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    made.add(new JavaRun.FileOut("Testi_138_edit.png", new byte[] {9, 8, 7, 6}));
+    PictureOffer.askReplace(app, "Testi_138.png", old.getAbsolutePath(), new JavaRun.Result("Succeeded", made, 0));
+    idle();
+    PictureOffer.replaceAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int k = 0; k < 50 && old.length() != 4; k++) Thread.sleep(20);
+    idle();
+    out.append("replaced: ").append(java.util.Arrays.toString(java.nio.file.Files.readAllBytes(old.toPath()))).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("button: Edit\n") && r.contains("prompt: make the jacket red\n") && r.contains("run: make the hat blue | /x/in.png | [Testi_138_edit] | silent true\n")
+        && r.contains("replaced: [9, 8, 7, 6]\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Every Text preview has Render on its second row, Entity selector and Cut into model; a Render ends without a summary window; an answer renders with the Params as they are, a background with the background ending. */
   @Test
   public void s308_render_every_text() throws Exception {

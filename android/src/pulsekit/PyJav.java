@@ -2165,7 +2165,12 @@ final class PyJav {
         final boolean toAvatars = ok && CollectionsScreen.afterUpscale != null && "ImageUpscaler.java".equals(program);
         if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
-        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent) && !toAvatars, () -> PictureOffer.offer(app, made));
+        final String replaces = inBatch && batch.silent ? batch.replaces : null, replacesName = inBatch && batch.silent ? batch.replacesName : null;
+        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent) && !toAvatars, () -> {
+            PictureOffer.offer(app, made);
+            // Edit: the picture edited replaced by the new one, if wanted.
+            if (replaces != null) PictureOffer.askReplace(app, replacesName, replaces, made);
+        });
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
         this.pkOffer("the video", ok && !inBatch, () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
@@ -2913,6 +2918,32 @@ final class PyJav {
         }
         this.pkSilent(q);
         testRenderSaid = (people ? "Removing people from " : "Cleaning up ") + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
+        app.setNow(testRenderSaid);
+        this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** Edit (Image preview): SogniPedit once on the picture with `prompt`, off the screen; Picture ready shows it and asks to replace the picture at `where`. */
+    void pkEdit(String name, String path, String prompt, String where) {
+        String target = "SogniPedit.java";
+        if (pulsekit.BatchQueue.current() != null) {
+            app.setNow("A batch is running: Edit waits until it is over");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            app.setNow("Edit: " + target + " not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startEdit(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
+        if (q == null) {
+            app.setNow("Edit: no prompt, or SogniPedit takes no picture here");
+            return;
+        }
+        q.replaces = where;
+        q.replacesName = name;
+        this.pkSilent(q);
+        testRenderSaid = "Editing " + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
