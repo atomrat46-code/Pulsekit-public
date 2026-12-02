@@ -2172,7 +2172,7 @@ final class PyJav {
             if (replaces != null) PictureOffer.askReplace(app, replacesName, replaces, made);
         });
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
-        this.pkOffer("the video", ok && !inBatch, () -> VideoOffer.offer(app, made));
+        this.pkOffer("the video", ok && (!inBatch || batch.silent), () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
         // and saved, into the output folder when one is given (ChatFolder); a folder's run shows no Document ready.
         // (Silent auto mode too: no Document ready, the answer saved, sent and rendered by itself.)
@@ -2714,11 +2714,13 @@ final class PyJav {
         app.handler.post(() -> {
             if (sectionParams != null) {
                 // Run sections: the run reads the Params with the section's entries; they are put back as they were at once.
-                app.programMenus.selectProgram("Java", program);
+                // (Render, Edit, Autosend: the program set without showing it; the argument line shown is another program's, so none.)
+                boolean quiet = this.pkQuiet(q, program);
+                if (!quiet) app.programMenus.selectProgram("Java", program);
                 String was = pulsekit.PyJavParams.load(app, program);
                 // The argument line's own switches (the prompt the Params wrote there) would win over the section's: left out for the run.
                 String line = this.pkPyArgs != null ? this.pkPyArgs.getText().toString() : null;
-                if (line != null) this.pkPyArgs.setText(q.withFile(pulsekit.ProgramParams.strip(q.ps, line)));
+                if (line != null) this.pkPyArgs.setText(q.withFile(quiet ? "" : pulsekit.ProgramParams.strip(q.ps, line)));
                 pulsekit.PyJavParams.store(app, program, sectionParams);
                 this.pkRunConfirmed = true;
                 this.pkFromBatch = true;
@@ -2772,7 +2774,7 @@ final class PyJav {
         // Run sections: what each section's run made, in a window too.
         // Render, Clean up: the program open before back on the screen; Picture ready shows what it made (no summary window).
         if (q.silent) {
-            if (q.backTo != null && !q.backTo.equals(app.pyName)) app.programMenus.selectProgram(q.backKind, q.backTo);
+            if (q.quietWas != null && q.program.equals(app.pyName)) app.programMenus.quietBack((Object[]) q.quietWas);
             return;
         }
         if (q.bySections()) {
@@ -2951,9 +2953,41 @@ final class PyJav {
 
     /** A silent run (Render, Clean up): the program open now is put back on the screen when it is over. */
     void pkSilent(pulsekit.BatchQueue q) {
-        if (app.programMenus == null || app.programMenus.runName == null) return;
-        q.backTo = app.programMenus.runName;
-        q.backKind = app.programMenus.runKind;
+        // (The program is set quietly when its run starts: pkBatchNext.)
+    }
+
+    /** Autosend (Picture ready): `target` once on the picture with `prompt`, off the screen; Picture or Video ready shows what it made. */
+    void pkAutosend(String target, String name, String path, String prompt) {
+        if (pulsekit.BatchQueue.current() != null) {
+            app.setNow("A batch is running: Autosend waits until it is over");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            app.setNow("Autosend: " + target + " not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt);
+        if (q == null) {
+            app.setNow("Autosend: " + target + " takes no picture");
+            return;
+        }
+        testRenderSaid = "Sending " + name + " to " + target + "\u2026 (it shows what it made when it is ready)";
+        app.setNow(testRenderSaid);
+        this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** A silent run's program set without showing it (once; put back when the batch is over). */
+    boolean pkQuiet(pulsekit.BatchQueue q, String program) {
+        if (!q.silent || !program.equals(q.program)) return false;
+        try {
+            Object[] was = app.programMenus.quietSelect("Java", program);
+            if (q.quietWas == null) q.quietWas = was;
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     /** What Render said last (the tests). */

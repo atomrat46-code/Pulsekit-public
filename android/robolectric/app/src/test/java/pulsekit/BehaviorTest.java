@@ -9368,7 +9368,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + AutoRender.CLEAN_UP + " | " + AutoRender.REMOVE_PEOPLE) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + PictureOffer.EDIT_IMAGE + " | " + AutoRender.CLEAN_UP + " | " + AutoRender.REMOVE_PEOPLE) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
@@ -17474,18 +17474,54 @@ public class BehaviorTest {
     out.append("button: ").append(edit == null ? "none" : edit.getText()).append('\n');
     edit.performClick();
     idle();
-    android.widget.EditText prompt = (android.widget.EditText) PictureOffer.editAsk.getWindow().getDecorView().findViewWithTag("picture-edit-prompt");
+    View ev = PictureOffer.editAsk.getWindow().getDecorView();
+    android.widget.EditText prompt = (android.widget.EditText) ev.findViewWithTag("picture-edit-prompt");
     out.append("prompt: ").append(prompt.getText()).append('\n');
+    out.append("edit buttons: ").append(ev.findViewWithTag("picture-edit-load") != null).append(ev.findViewWithTag("picture-edit-save") != null).append(ev.findViewWithTag("picture-edit-save-as") != null).append('\n');
+    PictureOffer.loaded(app, prompt, "smooth skin", "skin.txt");
+    idle();
+    org.robolectric.Shadows.shadowOf(PictureOffer.loadAsk.getListView()).performItemClick(2);
+    idle();
+    out.append("added: ").append(prompt.getText().toString().replace("\n", " / ")).append('\n');
+    PictureOffer.loaded(app, prompt, "only this", "only.txt");
+    idle();
+    org.robolectric.Shadows.shadowOf(PictureOffer.loadAsk.getListView()).performItemClick(0);
+    idle();
+    out.append("replaced text: ").append(prompt.getText()).append('\n');
     PictureOffer.editAsk.dismiss();
+    // Process as a reference, then Cancel: Picture ready stays.
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt \"a red scarf\"", ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java"), null);
+    offer.findViewWithTag("picture-ref:Testi_138.png").performClick();
+    idle();
+    ProcessRefDialog.last.dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    out.append("after cancel: ").append(PictureOffer.last.isShowing()).append('\n');
+    offer.findViewWithTag("picture-autosend:Testi_138.png").performClick();
+    idle();
+    View av = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.Spinner sp = (android.widget.Spinner) av.findViewWithTag("picture-autosend-program");
+    out.append("autosend: ").append(sp.getSelectedItem()).append(' ').append(av.findViewWithTag("picture-autosend-prompt") != null).append('\n');
+    PictureOffer.autosendAsk.dismiss();
     String pedit = ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java");
     BatchQueue q = AutoRender.startEdit("SogniPedit.java", ProgramParams.parse(pedit), "", "/x/in.png", "Testi_138.png", "make the hat blue");
     java.util.List<String> argv = JavaRun.split(q.params.get(0));
     out.append("run: ").append(ChatFolder.arg(argv, "--prompt")).append(" | ").append(ChatFolder.arg(argv, "--image")).append(" | ").append(q.outNames).append(" | silent ").append(q.silent).append('\n');
     BatchQueue.stop();
+    BatchQueue sq = AutoRender.startSend("SogniPedit.java", ProgramParams.parse(pedit), "", "/x/in.png", "Testi_138.png", "a hat");
+    java.util.List<String> sv = JavaRun.split(sq.params.get(0));
+    out.append("send: ").append(ChatFolder.arg(sv, "--prompt")).append(" | ").append(ChatFolder.arg(sv, "--image")).append(" | ").append(sq.outNames).append(" | silent ").append(sq.silent).append('\n');
+    BatchQueue.stop();
+    out.append("no picture: ").append(AutoRender.startSend("X.java", ProgramParams.parse("Usage: java X [--prompt text]"), "", "/x/in.png", "a.png", "p") == null).append('\n');
+    String before = app.pyName;
+    Object[] was = ((ProgramMenus) get("programMenus")).quietSelect("Java", "SogniPedit.java");
+    String during = app.pyName;
+    ((ProgramMenus) get("programMenus")).quietBack(was);
+    out.append("quiet: ").append(during).append(' ').append(java.util.Objects.equals(before, app.pyName)).append('\n');
     java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
     made.add(new JavaRun.FileOut("Testi_138_edit.png", new byte[] {9, 8, 7, 6}));
     PictureOffer.askReplace(app, "Testi_138.png", old.getAbsolutePath(), new JavaRun.Result("Succeeded", made, 0));
     idle();
+    out.append("replace at top: ").append(PictureOffer.replaceAsk.getWindow().getAttributes().gravity == android.view.Gravity.TOP).append('\n');
     PictureOffer.replaceAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     for (int k = 0; k < 50 && old.length() != 4; k++) Thread.sleep(20);
     idle();
@@ -17493,7 +17529,9 @@ public class BehaviorTest {
     String r = out.toString();
     System.out.println(r);
     boolean ok = r.contains("button: Edit\n") && r.contains("prompt: make the jacket red\n") && r.contains("run: make the hat blue | /x/in.png | [Testi_138_edit] | silent true\n")
-        && r.contains("replaced: [9, 8, 7, 6]\n");
+        && r.contains("replaced: [9, 8, 7, 6]\n") && r.contains("edit buttons: truetruetrue\n") && r.contains("added: make the jacket red / smooth skin\n") && r.contains("replaced text: only this\n")
+        && r.contains("after cancel: true\n") && r.contains("autosend: SogniPedit.java true\n") && r.contains("send: a hat | /x/in.png | [Testi_138_SogniPedit] | silent true\n")
+        && r.contains("no picture: true\n") && r.contains("quiet: SogniPedit.java true\n") && r.contains("replace at top: true\n");
     if (!ok) throw new AssertionError(r);
   }
 

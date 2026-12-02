@@ -132,6 +132,37 @@ public final class AutoRender {
     return startCleanUp(program, ps, saved, picture, name, false);
   }
 
+  /**
+   * Autosend (Picture ready): `program` once on the picture (its first picture row) with `prompt` in its --prompt row
+   * (left out when it has none), its other Params as they are; null when it takes no picture.
+   */
+  public static BatchQueue startSend(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt) {
+    String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    String slot = null;
+    for (ProgramParams.Param p : ps) if (p.flag && p.takesValue && ProgramParams.previewsPicture(p)) {
+      slot = p.token;
+      break;
+    }
+    if (slot == null) return null;
+    for (int i = 0; i < ps.size() && i < values.length; i++) {
+      ProgramParams.Param p = ps.get(i);
+      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
+      else if (p.token.equals(slot)) values[i] = picture;
+      else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
+    }
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>();
+    params.add(ProgramParams.build(ps, values));
+    labels.add(name);
+    BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
+    if (q == null) return null;
+    q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_" + program.replaceAll("\\.(java|py|jar)$", ""));
+    q.silent = true;
+    q.notes.add(AUTOSEND + ": " + name + " to " + program + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
+    return q;
+  }
+
+  public static final String AUTOSEND = "Autosend";
+
   /** Edit (Image preview): SogniPedit once on the picture with the prompt given; the picture made named "<name>_edit". */
   public static final String EDIT = "Edit";
 

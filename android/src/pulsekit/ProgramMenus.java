@@ -113,6 +113,37 @@ final class ProgramMenus {
         }
     }
 
+    /**
+     * A silent run's program (Render, Edit, Autosend): set to run without being shown (the editor, the title and
+     * the page left as they are); what was set before, for quietBack.
+     */
+    Object[] quietSelect(String kind, String name) throws Exception {
+        Object[] was = {app.pyName, app.pkPyBytes, this.runName, this.runSource, this.runKind, this.runBytes, this.editorShowsRun};
+        byte[] data = this.read(kind, name);
+        String low = name.toLowerCase();
+        boolean binary = low.endsWith(".jar") || low.endsWith(".class");
+        app.pyName = name;
+        app.pkPyBytes = binary ? data : null;
+        this.runName = name;
+        this.runSource = binary ? "" : new String(data, StandardCharsets.UTF_8);
+        this.runKind = kind;
+        this.runBytes = app.pkPyBytes;
+        this.editorShowsRun = false;
+        return was;
+    }
+
+    /** The program shown before a silent run, set again. */
+    void quietBack(Object[] was) {
+        if (was == null) return;
+        app.pyName = (String) was[0];
+        app.pkPyBytes = (byte[]) was[1];
+        this.runName = (String) was[2];
+        this.runSource = (String) was[3];
+        this.runKind = (String) was[4];
+        this.runBytes = (byte[]) was[5];
+        this.editorShowsRun = (Boolean) was[6];
+    }
+
     byte[] read(String kind, String name) throws Exception {
         InputStream in = app.getAssets().open("Programs/" + kind + "/" + name);
         try {
