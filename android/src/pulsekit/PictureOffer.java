@@ -297,12 +297,32 @@ final class PictureOffer {
         replaceAsk.show();
     }
 
-    /** Autosend: a recent program that takes pictures (the one picked last first) and a prompt; OK runs it on the picture off the screen. */
+    /** Autosend: a program from PyJav's Select program list (the one picked last first) and a prompt; OK runs it on the picture off the screen. */
     static void askAutosend(MainActivity app, String name, byte[] png) {
-        java.util.List<PyJavRecent.Item> recent = PyJavRecent.load(app.getFilesDir());
-        final java.util.List<String> programs = new ArrayList<String>();
-        // PyJav's Select program list, as it is (one that takes no picture says so in the log).
-        programs.addAll(PyJavRecent.programs(recent));
+        autosendDialog(app, AutoRender.AUTOSEND + " \u00b7 " + name, AUTOSEND_KEY, AUTOSEND_PROMPT_KEY, (program, p) -> {
+            try {
+                java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
+                if (!dir.isDirectory()) dir.mkdirs();
+                java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                java.nio.file.Files.write(in.toPath(), png);
+                if (app.pyJav != null) app.pyJav.pkAutosend(program, name, in.getAbsolutePath(), p);
+            } catch (Exception ex) {
+                app.setNow("Could not hand " + name + " to " + program + ": " + ex.getMessage());
+            }
+        });
+    }
+
+    /** SogniChat's Autosend image: its program and prompt (remembered on their own). */
+    static final String CHAT_SEND_KEY = "pk-chat-autosend-program", CHAT_SEND_PROMPT_KEY = "pk-chat-autosend-prompt";
+
+    /** SogniChat's Params' Configure (after Autosend image): the program and prompt its pictures are sent on with. */
+    static void configureChatSend(MainActivity app) {
+        autosendDialog(app, AutoRender.AUTOSEND + " image \u00b7 Configure", CHAT_SEND_KEY, CHAT_SEND_PROMPT_KEY, (program, p) -> app.setNow("Autosend image: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
+    }
+
+    /** The program list (PyJav's Select program list) and the prompt; both remembered under the keys given; OK hands them on. */
+    static void autosendDialog(MainActivity app, String title, String programKey, String promptKey, java.util.function.BiConsumer<String, String> ok) {
+        final java.util.List<String> programs = new ArrayList<String>(PyJavRecent.programs(PyJavRecent.load(app.getFilesDir())));
         if (programs.isEmpty()) {
             autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND)
                 .setMessage("PyJav's Select program list is empty. Run a program once (PyJav), and it is listed here.")
@@ -315,32 +335,24 @@ final class PictureOffer {
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, programs);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         pick.setAdapter(adapter);
-        int at = programs.indexOf(prefs.getString(AUTOSEND_KEY, ""));
+        int at = programs.indexOf(prefs.getString(programKey, ""));
         if (at >= 0) pick.setSelection(at);
         final android.widget.EditText prompt = new android.widget.EditText(app);
         prompt.setTag("picture-autosend-prompt");
         prompt.setMinLines(3);
         prompt.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
         prompt.setHint("Prompt (left out if the program takes none)");
-        prompt.setText(prefs.getString(AUTOSEND_PROMPT_KEY, ""));
+        prompt.setText(prefs.getString(promptKey, ""));
         LinearLayout box = app.col();
         box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
         box.addView(pick, new LinearLayout.LayoutParams(-1, -2));
         box.addView(prompt, new LinearLayout.LayoutParams(-1, -2));
-        autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND + " \u00b7 " + name).setView(box)
+        autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(box)
             .setPositiveButton("OK", (d, w) -> {
                 String program = programs.get(Math.max(0, pick.getSelectedItemPosition()));
                 String p = prompt.getText().toString().trim();
-                prefs.edit().putString(AUTOSEND_KEY, program).putString(AUTOSEND_PROMPT_KEY, p).apply();
-                try {
-                    java.io.File dir = new java.io.File(app.getCacheDir(), "pyjav-in");
-                    if (!dir.isDirectory()) dir.mkdirs();
-                    java.io.File in = new java.io.File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
-                    java.nio.file.Files.write(in.toPath(), png);
-                    if (app.pyJav != null) app.pyJav.pkAutosend(program, name, in.getAbsolutePath(), p);
-                } catch (Exception ex) {
-                    app.setNow("Could not hand " + name + " to " + program + ": " + ex.getMessage());
-                }
+                prefs.edit().putString(programKey, program).putString(promptKey, p).apply();
+                ok.accept(program, p);
             })
             .setNegativeButton("Cancel", null).show();
     }

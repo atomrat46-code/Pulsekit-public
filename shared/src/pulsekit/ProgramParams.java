@@ -382,6 +382,16 @@ public final class ProgramParams {
           : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : t.equals(AnswerParts.NO_INDOOR) ? AnswerParts.NO_INDOOR_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
     }
+    // Autosend image (the Batch tab): Auto render's pictures sent on to a program (its Configure button).
+    if (chat && !has(out, AutoRender.AUTOSEND_IMAGE)) {
+      Param as = new Param();
+      as.token = AutoRender.AUTOSEND_IMAGE;
+      as.flag = true;
+      as.takesValue = false;
+      as.optional = true;
+      as.label = AutoRender.AUTOSEND_IMAGE_LABEL;
+      out.add(as);
+    }
     // Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA picked in the program's Leave one LoRA out.
     if (chat && !has(out, AutoRender.USE_LORA_OFF)) {
       Param ul = new Param();
@@ -1160,7 +1170,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", "--send_group", "--auto_render", "--silent_auto", "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+        "--send_program", "--send_group", "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;

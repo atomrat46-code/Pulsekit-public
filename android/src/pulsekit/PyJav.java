@@ -2166,13 +2166,13 @@ final class PyJav {
         if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
         final String replaces = inBatch && batch.silent ? batch.replaces : null, replacesName = inBatch && batch.silent ? batch.replacesName : null;
-        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent) && !toAvatars, () -> {
+        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent && !batch.noShow) && !toAvatars, () -> {
             PictureOffer.offer(app, made);
             // Edit: the picture edited replaced by the new one, if wanted.
             if (replaces != null) PictureOffer.askReplace(app, replacesName, replaces, made);
         });
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
-        this.pkOffer("the video", ok && (!inBatch || batch.silent), () -> VideoOffer.offer(app, made));
+        this.pkOffer("the video", ok && (!inBatch || batch.silent && !batch.noShow), () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
         // and saved, into the output folder when one is given (ChatFolder); a folder's run shows no Document ready.
         // (Silent auto mode too: no Document ready, the answer saved, sent and rendered by itself.)
@@ -2758,6 +2758,8 @@ final class PyJav {
             app.handler.post(() -> this.pkStartAvatarRound(target));
             return;
         }
+        // SogniChat's Autosend image: its pictures (waiting since Auto render made them) sent on, once nothing else runs.
+        if (!q.silent && !pulsekit.AutoRender.SEND_WAITING.isEmpty()) app.handler.post(this::pkStartChatSend);
         // Input folder and group both: the folder's runs after the group's (not after Stop batch).
         Runnable after = this.pkAfterBatch;
         this.pkAfterBatch = null;
@@ -2984,6 +2986,36 @@ final class PyJav {
         this.pkBatchNext(q);
     }
 
+    /** Autosend image: the pictures SogniChat's auto render made, one silent batch to the program and prompt in Configure. */
+    void pkStartChatSend() {
+        if (pulsekit.AutoRender.SEND_WAITING.isEmpty() || pulsekit.BatchQueue.current() != null) return;
+        java.util.List<Object[]> pics = pulsekit.AutoRender.takeWaiting();
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String target = prefs.getString(PictureOffer.CHAT_SEND_KEY, "");
+        String prompt = prefs.getString(PictureOffer.CHAT_SEND_PROMPT_KEY, "");
+        String what = pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        if (target.isEmpty()) {
+            this.pkSilentFailed("SogniChat.java", "autosend image", what, "no program set (Autosend image's Configure in SogniChat's Params)");
+            return;
+        }
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            String kept = pulsekit.ProcessAsRef.keptSource(target, pulsekit.PyJavRecent.load(app.getFilesDir()));
+            if (kept != null && kept.length() > 0) program = pulsekit.PyJavHints.programText(target, kept, null);
+        }
+        if (program == null || program.isEmpty()) {
+            this.pkSilentFailed(target, "autosend image", what, target + "'s source was not found");
+            return;
+        }
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), pics, prompt, pulsekit.PyJavHints.status(target, program, null));
+        if (q == null) {
+            this.pkSilentFailed(target, "autosend image", what, target + " takes no picture");
+            return;
+        }
+        this.pkAddLogLine("Autosend image: " + what + " to " + target);
+        this.pkBatchNext(q);
+    }
+
     /** A silent run that could not start: said, and a batch log entry of its own (failed, and why). */
     void pkSilentFailed(String program, String kind, String name, String why) {
         String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
@@ -3009,7 +3041,7 @@ final class PyJav {
             String hint = pulsekit.PyJavHints.status(program, app.programMenus.runSource, app.pkPyBytes);
             this.pkHintFull = hint;
             this.pkPyInputToken = pulsekit.PyJavHints.firstInput(hint);
-            this.pkPyInputPath = q.inputPath;
+            this.pkPyInputPath = q.inputNow();
             return true;
         } catch (Exception ex) {
             return false;
@@ -3031,6 +3063,7 @@ final class PyJav {
     static volatile String testRenderSaid;
 
     void pkStartAutoRender(String target, java.util.List<String[]> answers) {
+        pulsekit.AutoRender.sendDir = new java.io.File(app.getCacheDir(), "autosend");
         autoRenderSaid = null;
         this.pkEndStaleBatch("SogniChat.java");
         if (pulsekit.BatchQueue.current() != null) {

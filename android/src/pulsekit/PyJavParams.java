@@ -130,6 +130,20 @@ public final class PyJavParams {
         check.setChecked(DrumMidiArgs.on(values[i]));
         check.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
         checks[i] = check;
+        // SogniChat's Autosend image: Configure after it (the program and the prompt its pictures go on with).
+        if (p.token.equals(AutoRender.AUTOSEND_IMAGE) && activity instanceof MainActivity) {
+          LinearLayout row = new LinearLayout(activity);
+          row.setOrientation(LinearLayout.VERTICAL);
+          row.addView(check);
+          android.widget.Button conf = new android.widget.Button(activity);
+          conf.setText("Configure");
+          conf.setTag("params-autosend-configure");
+          conf.setAllCaps(false);
+          conf.setOnClickListener(v -> PictureOffer.configureChatSend((MainActivity) activity));
+          row.addView(conf, new LinearLayout.LayoutParams(-2, -2));
+          box.addView(row);
+          continue;
+        }
         if (p.more != null) {
           // The checkbox and its Word list button (a popup with the list, Close).
           LinearLayout row = new LinearLayout(activity);
@@ -157,6 +171,8 @@ public final class PyJavParams {
         LinearLayout withClip = new LinearLayout(activity);
         withClip.setOrientation(LinearLayout.HORIZONTAL);
         withClip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        // (The prompt's row a little lower: off the tabs.)
+        if (p.token.equals("--prompt")) withClip.setPadding(0, dp(activity, 10), 0, 0);
         withClip.addView(label);
         for (View b : clipButtons(activity, name, p.token, () -> fields[index])) withClip.addView(b);
         // The prompt's ★ (a favourite section) and G (a section in a group): the entries as they are now.

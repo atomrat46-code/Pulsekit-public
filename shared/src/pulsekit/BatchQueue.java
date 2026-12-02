@@ -94,6 +94,18 @@ public final class BatchQueue {
   public Object quietWas;
   /** A silent run's input file (a program whose picture is its first argument, ImageUpscaler's input.png). */
   public String inputPath;
+  /** Each run's input file (Autosend of SogniChat's pictures), when it has one. */
+  public final List<String> inputPaths = new ArrayList<String>();
+  /** No Picture ready or Video ready for what it makes (SogniChat's Autosend image). */
+  public boolean noShow;
+  /** Another batch log its results are written into too (the SogniChat batch whose pictures they were made from). */
+  public BatchLog.Entry alsoLog;
+
+  /** This run's input file (null: none). */
+  public String inputNow() {
+    if (this.next >= 1 && this.next <= this.inputPaths.size()) return this.inputPaths.get(this.next - 1);
+    return this.inputPath;
+  }
   /** What the batch log calls it ("edit", "autosend: SogniVideo"); null: by how it runs. */
   public String kind;
   /** Edit: the picture edited (its name and where it is), offered to be replaced by what the run made. */
@@ -331,6 +343,22 @@ public final class BatchQueue {
       }
       this.log.run(this.next - 1, good ? BatchLog.DONE : BatchLog.FAILED, good ? (trace != null ? "" : names.toString()) : status == null ? "no verdict" : status);
     }
+    if (this.next >= 1) {
+      boolean good = status != null && status.startsWith("Succeeded");
+      // SogniChat's Autosend image: what it made, in the SogniChat batch's log too.
+      if (this.alsoLog != null) {
+        String from = this.next <= this.labels.size() ? this.labels.get(this.next - 1) : "";
+        if (good && files != null) for (String f : files) {
+          String n = new File(f).getName();
+          this.alsoLog.file(n, this.savedAt.containsKey(n) ? this.savedAt.get(n) : this.savedAs.containsKey(n) ? this.savedAs.get(n) : f);
+          this.alsoLog.addAfter(AutoRender.AUTOSEND + ": " + from + " \u2192 " + n);
+        }
+        else if (!good) this.alsoLog.addAfter(AutoRender.AUTOSEND + ": " + from + " failed (" + (status == null ? "no verdict" : status) + ")");
+      }
+    }
+    // SogniChat's Autosend image: the pictures its auto render made, kept for the Autosend batch after it.
+    if (AutoRender.autosendImage && (this.chatAuto || this.avatarRound) && !this.silent && status != null && status.startsWith("Succeeded") && files != null)
+      for (String f : files) AutoRender.keepForSend(f, this.log);
     if (this.bySections() && this.said.size() < this.next) {
       StringBuilder sb = new StringBuilder(this.labels.get(this.next - 1)).append(": ");
       String v = status == null || status.isEmpty() ? "no verdict" : status.startsWith("Succeeded") && files != null && !files.isEmpty() ? "Succeeded" : status;
