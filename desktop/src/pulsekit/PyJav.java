@@ -867,7 +867,7 @@ final class PyJav {
             }
         }
         if (inBatchQ != null && batchPattern.length() > 0 && inBatchQ.outFolder == null)
-            inBatchQ.outFolder = ProgramFolder.outdir(DownloadMove.sizeCodes(batchPattern, runArgs), this.programFolder()).getAbsolutePath();
+            inBatchQ.outFolder = ProgramFolder.outdir(DownloadMove.sizeCodes(BatchGroup.fillGroup(batchPattern, inBatchQ.group), runArgs), this.programFolder()).getAbsolutePath();
         final boolean savingRun = saving;
         // SogniChat: Auto render with no Send to program: run without it, or choose the program (kept in the Params).
         if (ChatFolder.autoWithoutProgram(name, runArgs)) {
@@ -1004,7 +1004,7 @@ final class PyJav {
             String outdirArg = ProgramFolder.outdirArg(name, argv);
             this.runOutDir = outdirArg == null ? null : ProgramFolder.outdir(outdirArg, this.programFolder());
             // The batch run's own folder (the avatar round's Avatar folder, Background folder) before the batch's.
-            if (this.runOutDir == null && inBatchQ != null && inBatchQ.runOutDir().length() > 0) this.runOutDir = ProgramFolder.outdir(DownloadMove.sizeCodes(inBatchQ.runOutDir(), argv), this.programFolder());
+            if (this.runOutDir == null && inBatchQ != null && inBatchQ.runOutDir().length() > 0) this.runOutDir = ProgramFolder.outdir(DownloadMove.sizeCodes(BatchGroup.fillGroup(inBatchQ.runOutDir(), inBatchQ.group), argv), this.programFolder());
             if (this.runOutDir == null && inBatchQ != null && inBatchQ.outFolder != null && batchPattern.length() > 0) this.runOutDir = new File(inBatchQ.outFolder);
             if (this.runOutDir != null && !this.runOutDir.isDirectory()) this.runOutDir.mkdirs();
             // Where the run's files are kept: an output name's %n counts the files there too.

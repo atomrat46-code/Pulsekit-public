@@ -17453,6 +17453,15 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** %g and %g% in a batch's folders (Batch folder, Avatar folder, Output folder): the Batch group's name; without one, gone. */
+  @Test
+  public void s307_group_in_folders() throws Exception {
+    String t = BatchGroup.fillGroup("Testit/%g", "Chat nassut") + " | " + BatchGroup.fillGroup("Testit/%g%/x", "Chat nassut") + " | " + BatchGroup.fillGroup("Testit/%g", "") + " | " + BatchGroup.fillGroup("Plain", "G")
+        + " | " + BatchGroup.withGroup(ProgramParams.parse("Usage: java X [--outdir folder]"), java.util.Arrays.asList("--outdir", "runs/%g"), "Chat nassut");
+    System.out.println(t);
+    if (!t.equals("Testit/Chat nassut | Testit/Chat nassut/x | Testit | Plain | [--outdir, runs/Chat nassut]")) throw new AssertionError(t);
+  }
+
   /** Image and Text preview's mates on a SogniChat line: a background picture's Text is its background text (not the answer), a background text's Picture its own picture, the answer's Picture its own. */
   @Test
   public void s304_part_mates() throws Exception {

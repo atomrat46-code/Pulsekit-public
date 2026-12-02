@@ -25,15 +25,32 @@ public final class BatchGroup {
     return FileGroups.clean(name.replaceAll("[/\\\\]", "-"));
   }
 
+  /**
+   * A folder's pattern (the Batch folder, the Avatar folder...) with %g and %g% filled in with the batch's group ("Testit/%g":
+   * "Testit/Chat nassut"); without a group they go, the folders around them kept ("Testit").
+   */
+  public static String fillGroup(String pattern, String group) {
+    if (pattern == null || !pattern.toLowerCase(Locale.ROOT).contains("%g")) return pattern;
+    String g = group == null ? "" : FileGroups.clean(group).replaceAll("[/\\\\:*?\"<>|]", "-");
+    String out = pattern.replaceAll("(?i)%g%?", java.util.regex.Matcher.quoteReplacement(g));
+    return g.isEmpty() ? out.replaceAll("/{2,}", "/").replaceAll("(?<=.)/+$", "") : out;
+  }
+
   /** The run's arguments with %g (and %g%) in its output name filled in with the group. */
   public static List<String> withGroup(List<ProgramParams.Param> ps, List<String> argv, String group) {
     if (argv == null || group == null || group.isEmpty()) return argv;
-    String out = ChatFolder.outputName(ps, argv);
-    if (out == null || out.indexOf("%g") < 0) return argv;
     List<String> made = new ArrayList<String>(argv);
-    int at = made.indexOf(out);
-    if (at >= 0) made.set(at, DownloadMove.fillChoices(out, TextReady.choices(group)));
-    return made;
+    String out = ChatFolder.outputName(ps, argv);
+    if (out != null && out.indexOf("%g") >= 0) {
+      int at = made.indexOf(out);
+      if (at >= 0) made.set(at, DownloadMove.fillChoices(out, TextReady.choices(group)));
+    }
+    // A folder switch's %g too (the Output folder, the Zip folder): the batch's group.
+    for (int i = 0; i + 1 < made.size(); i++) {
+      String k = made.get(i);
+      if ((k.equals("--outdir") || k.equals("--zip_outdir") || k.equals("--hit_zip_outdir")) && made.get(i + 1).toLowerCase(Locale.ROOT).contains("%g")) made.set(i + 1, fillGroup(made.get(i + 1), group));
+    }
+    return made.equals(argv) ? argv : made;
   }
 
   /** The run's files ({name, size}) put in the group (made when missing); how many went in. */
