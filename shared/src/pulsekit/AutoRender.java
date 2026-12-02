@@ -113,6 +113,7 @@ public final class AutoRender {
     if (q == null) return null;
     q.chatAuto = false;
     q.silent = true;
+    q.kind = "render";
     q.notes.clear();
     String end = background ? AnswerParts.backgroundEnd : avatar ? avatarEnd() : "";
     q.notes.add("Test render: " + label + " as " + SogniSections.app(program) + "'s prompt" + (end.isEmpty() ? "" : ", ending \"" + end + "\"")
@@ -137,18 +138,26 @@ public final class AutoRender {
    * (left out when it has none), its other Params as they are; null when it takes no picture.
    */
   public static BatchQueue startSend(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt) {
+    return startSend(program, ps, saved, picture, name, prompt, null);
+  }
+
+  /** As above; `usage` (the program's usage line): a picture as its first argument (<input.png>) when it has no picture row. */
+  public static BatchQueue startSend(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt, String usage) {
     String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
     String slot = null;
     for (ProgramParams.Param p : ps) if (p.flag && p.takesValue && ProgramParams.previewsPicture(p)) {
       slot = p.token;
       break;
     }
-    if (slot == null) return null;
+    String first = PyJavHints.firstInput(usage);
+    boolean asInput = slot == null && first != null && first.replaceAll("[<>]", "").trim().toLowerCase().matches(".*\\.(png|jpe?g|webp|gif|bmp)|.*(image|picture|photo).*");
+    if (slot == null && !asInput) return null;
     for (int i = 0; i < ps.size() && i < values.length; i++) {
       ProgramParams.Param p = ps.get(i);
       if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
       else if (p.token.equals(slot)) values[i] = picture;
       else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
+      else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
     }
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>();
     params.add(ProgramParams.build(ps, values));
@@ -157,11 +166,21 @@ public final class AutoRender {
     if (q == null) return null;
     q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_" + program.replaceAll("\\.(java|py|jar)$", ""));
     q.silent = true;
+    q.kind = "autosend";
+    if (asInput) q.inputPath = picture;
     q.notes.add(AUTOSEND + ": " + name + " to " + program + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
     return q;
   }
 
   public static final String AUTOSEND = "Autosend";
+
+  /** A silent run's Delete from Sogni switched on (when the program has it). */
+  static void deleteOnSogni(BatchQueue q) {
+    boolean has = false;
+    for (ProgramParams.Param p : q.ps) if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) has = true;
+    if (!has) return;
+    for (int i = 0; i < q.params.size(); i++) if (!JavaRun.split(q.params.get(i)).contains("--delete_from_sogni")) q.params.set(i, q.params.get(i) + " --delete_from_sogni");
+  }
 
   /** Edit (Image preview): SogniPedit once on the picture with the prompt given; the picture made named "<name>_edit". */
   public static final String EDIT = "Edit";
@@ -171,6 +190,9 @@ public final class AutoRender {
     BatchQueue q = cleanUpRun(program, ps, saved, picture, name, prompt.trim(), "_edit");
     if (q == null) return null;
     q.silent = true;
+    q.kind = "edit";
+    // Delete from Sogni: on (the picture is kept here).
+    deleteOnSogni(q);
     q.notes.add(EDIT + ": " + name + " with the prompt \"" + prompt.trim() + "\"; its Params put back after");
     return q;
   }
@@ -179,6 +201,7 @@ public final class AutoRender {
   public static BatchQueue startCleanUp(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, boolean people) {
     BatchQueue q = cleanUpRun(program, ps, saved, picture, name, people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT, people ? "_empty" : "_clean");
     if (q != null) q.silent = true;
+    if (q != null) q.kind = people ? "remove people" : "clean up";
     if (q != null) q.notes.add((people ? REMOVE_PEOPLE : CLEAN_UP) + ": " + name + " with the prompt \"" + (people ? REMOVE_PEOPLE_PROMPT : CLEAN_UP_PROMPT) + "\"; its Params put back after");
     return q;
   }

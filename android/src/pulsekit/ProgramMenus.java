@@ -118,8 +118,19 @@ final class ProgramMenus {
      * the page left as they are); what was set before, for quietBack.
      */
     Object[] quietSelect(String kind, String name) throws Exception {
+        return this.quietSelect(kind, name, null);
+    }
+
+    /** As above; `kept`: the program's source when it is not one of Pulsekit's own (kept with its recent runs). */
+    Object[] quietSelect(String kind, String name, String kept) throws Exception {
         Object[] was = {app.pyName, app.pkPyBytes, this.runName, this.runSource, this.runKind, this.runBytes, this.editorShowsRun};
-        byte[] data = this.read(kind, name);
+        byte[] data;
+        try {
+            data = this.read(kind, name);
+        } catch (Exception ex) {
+            if (kept == null || kept.isEmpty()) throw ex;
+            data = kept.getBytes(StandardCharsets.UTF_8);
+        }
         String low = name.toLowerCase();
         boolean binary = low.endsWith(".jar") || low.endsWith(".class");
         app.pyName = name;

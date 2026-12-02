@@ -106,7 +106,8 @@ final class LogsScreen {
         if (around[1] != null) out.add(new Object[] {NEXT, (Runnable) () -> preview(app, around[1], new File(shownFiles.get(around[1])))});
         final String text = LogTools.mate(name, true, LogTools.matesOf(shownText, shownFiles), inputs);
         if (text != null) out.add(new Object[] {TEXT, (Runnable) () -> preview(app, text, new File(shownFiles.get(text)))});
-        out.add(new Object[] {LogTools.GO_TO, (Runnable) () -> askGoTo(app, null, false)});
+        // Go to: only when the log has another picture to go to.
+        if (around[0] != null || around[1] != null) out.add(new Object[] {LogTools.GO_TO, (Runnable) () -> askGoTo(app, null, false)});
         lastPictureButtons = out;
         return out;
     }

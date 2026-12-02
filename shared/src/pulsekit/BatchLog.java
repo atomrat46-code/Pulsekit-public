@@ -316,7 +316,7 @@ public final class BatchLog {
 
   static Entry beginPlain(BatchQueue q) {
     String app = SogniSections.app(q.program);
-    String kind = q.chained ? "chain" : q.byFiles() ? "input folder" + (q.folder != null ? " " + q.folder : "") : q.bySections() ? "sections" : "batch";
+    String kind = q.kind != null ? q.kind : q.chained ? "chain" : q.byFiles() ? "input folder" + (q.folder != null ? " " + q.folder : "") : q.bySections() ? "sections" : "batch";
     List<String> labels = new ArrayList<String>();
     for (int i = 0; i < q.runs.size(); i++) labels.add(i < q.labels.size() ? q.labels.get(i) : "");
     List<String> about = new ArrayList<String>();
