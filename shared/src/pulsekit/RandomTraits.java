@@ -98,12 +98,36 @@ public final class RandomTraits {
   }
 
   /** The character: each chosen property from one of the texts that have it, picked at random. */
+  /** Words that name the same part ("top" is clothing, "necklace" jewelry): a property of one is not written twice. */
+  static final String[][] SAME = {{"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
+      {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant"}, {"face", "facial", "complexion"}, {"hair", "hairstyle"}};
+  static final java.util.Set<String> FILLER = new java.util.HashSet<String>(java.util.Arrays.asList("and", "of", "the", "her", "details", "features", "detail", "other", "overall", "head"));
+
+  /** The parts a property names ("Nose and mouth": nose, mouth; "Top": clothing). */
+  static java.util.Set<String> parts(String property) {
+    java.util.Set<String> out = new java.util.HashSet<String>();
+    for (String w : property.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
+      if (w.isEmpty() || FILLER.contains(w)) continue;
+      String part = w;
+      for (String[] g : SAME) for (String x : g) if (x.equals(w)) part = g[0];
+      out.add(part);
+    }
+    return out;
+  }
+
   public static String create(List<Map<String, String>> texts, List<String> chosen, Random random) {
     StringBuilder sb = new StringBuilder("**").append(TITLE).append("**\n");
+    // (A property of a part written already left out: "Hair and Head" after Hair, "Mouth" after "Nose and mouth", "Top" after Clothing.)
+    java.util.Set<String> written = new java.util.HashSet<String>();
     for (String k : chosen) {
+      java.util.Set<String> ps = parts(k);
+      boolean twice = false;
+      for (String p : ps) twice |= written.contains(p);
+      if (twice) continue;
       List<String> have = new ArrayList<String>();
       for (Map<String, String> t : texts) if (t.containsKey(k)) have.add(t.get(k));
       if (have.isEmpty()) continue;
+      written.addAll(ps);
       sb.append("*   **").append(k).append(":** ").append(have.get(random.nextInt(have.size()))).append('\n');
     }
     return sb.toString().trim() + "\n";

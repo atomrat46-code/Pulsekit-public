@@ -106,6 +106,9 @@ final class TextOffer {
         // Random avatar's files ({name, where}), named in the batch log; its properties left out (Configure, Randomize).
         final java.util.List<String[]> randoms = new java.util.ArrayList<String[]>();
         int grouped = 0;
+        // Group by word list: {sent, there already} for each word, and the program's name (said in the log).
+        final java.util.Map<String, int[]> wordCounts = new java.util.TreeMap<String, int[]>();
+        String wordTo = null;
         LogsScreen.loadRandomOff(app);
         String partsNote = "";
         try {
@@ -165,7 +168,17 @@ final class TextOffer {
                                 PromptVault wv = wordVault;
                                 if (wv == null) throw new Exception("the database could not be opened");
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
-                                for (String w : words) if (TextReady.sendToGroup(wv, to, made[0], piece, w).startsWith("Sent")) grouped++;
+                                for (String w : words) {
+                                    String said = TextReady.sendToGroup(wv, to, made[0], piece, w);
+                                    // Each word's count: sent, or there already (the same text in a group: not added again).
+                                    int[] c = wordCounts.get(w);
+                                    if (c == null) wordCounts.put(w, c = new int[2]);
+                                    if (said.startsWith("Sent")) {
+                                        grouped++;
+                                        c[0]++;
+                                    } else c[1]++;
+                                    wordTo = to;
+                                }
                             } catch (Exception ex) {
                                 if (log != null) log.accept("Group by word list: could not send " + made[0] + " (" + ex.getMessage() + ")");
                             }
@@ -209,6 +222,17 @@ final class TextOffer {
             }
             partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)" + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.inUse + ")" : "");
             if (partsLog != null && grouped > 0) partsLog.addAfter("Group by word list (" + WordLists.inUse + "): " + grouped + (grouped == 1 ? " avatar text" : " avatar texts") + " sent to the groups of their words");
+            // Each word: how many avatar texts went into its group (and how many were there already).
+            for (java.util.Map.Entry<String, int[]> e : wordCounts.entrySet()) {
+                String line = e.getKey() + ": added to " + wordTo + "'s group " + e.getKey() + " " + e.getValue()[0] + (e.getValue()[0] == 1 ? " time" : " times")
+                    + (e.getValue()[1] > 0 ? " (" + e.getValue()[1] + " there already, not added again)" : "");
+                if (partsLog != null) partsLog.addAfter("Word list " + line);
+                if (log != null) log.accept("Word list " + line);
+            }
+            if (WordLists.inUse != null && wordCounts.isEmpty() && AnswerParts.avatarsOn) {
+                if (partsLog != null) partsLog.addAfter("Word list " + WordLists.inUse + ": no avatar text had one of its words");
+                if (log != null) log.accept("Word list " + WordLists.inUse + ": no avatar text had one of its words");
+            }
         }
         } finally {
             if (wordVault != null && wordVault != vault) {

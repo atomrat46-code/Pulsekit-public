@@ -505,6 +505,7 @@ public class MainActivity extends UiKit {
         this.addTab(linearLayout10, "py", "PyJav");
         this.addFileTab(linearLayout10);
         this.addMediaTab(linearLayout10);
+        this.addSettingsTab(linearLayout10);
         // The Drum Tracks page: its header, as PyJav has, and Pattern, Fillern and Fills below it.
         this.drumSubtabs = this.col();
         this.drumSubtabs.setTag("drum-subtabs");
@@ -748,6 +749,50 @@ public class MainActivity extends UiKit {
         textView.setLayoutParams((ViewGroup.LayoutParams)layoutParams);
         linearLayout.addView((View)textView);
         this.tabs.add(textView);
+    }
+
+    /** ⚙: the settings (General, Database, Drum Midi Settings, Back up / restore), a narrow tab after Media. */
+    static final String SETTINGS_TAB = "\u2699";
+
+    void addSettingsTab(LinearLayout linearLayout) {
+        TextView textView = this.text(SETTINGS_TAB, 15, true);
+        textView.setGravity(17);
+        textView.setTag((Object)"settings-menu");
+        textView.setOnClickListener(this::showSettingsMenu);
+        textView.setPadding(0, this.dp(6), 0, this.dp(6));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(0, this.dp(36), 0.4f);
+        layoutParams.setMargins(this.dp(2), 0, this.dp(2), 0);
+        textView.setLayoutParams((ViewGroup.LayoutParams)layoutParams);
+        linearLayout.addView((View)textView);
+        this.tabs.add(textView);
+    }
+
+    /** ⚙'s menu: General settings, Database settings, Drum Midi Settings, Back up Pulsekit / restore. */
+    void showSettingsMenu(View anchor) {
+        android.widget.LinearLayout menu = this.col();
+        android.graphics.drawable.GradientDrawable bg = this.round(SURFACE, 8);
+        bg.setStroke(this.dp(1), BORDER);
+        menu.setBackground(bg);
+        menu.setPadding(this.dp(4), this.dp(4), this.dp(4), this.dp(4));
+        android.widget.TextView general = this.menuItem(menu, "General settings", "file-general-settings", false);
+        android.widget.TextView db = this.menuItem(menu, DbSlots.TITLE, "file-db-settings", false);
+        android.widget.TextView midi = this.menuItem(menu, "Drum Midi Settings", "media-midi-settings", "midisettings".equals(this.view));
+        android.widget.TextView backup = this.menuItem(menu, AppBackup.BACKUP + " / restore", "file-backup", false);
+        android.widget.PopupWindow pop = this.menuPopup(menu);
+        general.setOnClickListener(v -> {
+            pop.dismiss();
+            GeneralSettings.show(this);
+        });
+        db.setOnClickListener(v -> {
+            pop.dismiss();
+            DbSettings.show(this);
+        });
+        midi.setOnClickListener(pulsekit.FileSetClicks.fileItem(this, pop, "midisettings"));
+        backup.setOnClickListener(v -> {
+            pop.dismiss();
+            BackupScreen.show(this);
+        });
+        pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }
 
     boolean grooveView() {
@@ -1407,11 +1452,9 @@ public class MainActivity extends UiKit {
         menu.addView(importResult);
         menu.addView(downloads);
         menu.addView(logs);
-        menu.addView(backup);
+        // (General settings, Database settings and Back up / restore: under ⚙.)
         menu.addView(collections);
         menu.addView(wordLists);
-        menu.addView(general);
-        menu.addView(dbSettings);
         menu.addView(help);
         // Exit: the editors' unsaved edits asked about first (ExitCheck).
         android.widget.TextView exit = this.text(ExitCheck.EXIT, 14, true);
@@ -1516,7 +1559,7 @@ public class MainActivity extends UiKit {
         // Playlists (.pls): the Editor and Viewer tabs.
         android.widget.TextView playlists = this.menuItem(menu, "Playlist viewer/editor", "media-playlists", false);
         android.widget.TextView compare = this.menuItem(menu, "Compare Hits", "media-compare-hits", "comparehits".equals(this.view));
-        android.widget.TextView midi = this.menuItem(menu, "Drum Midi Settings", "media-midi-settings", "midisettings".equals(this.view));
+        // (Drum Midi Settings: under ⚙.)
         android.widget.PopupWindow pop = this.menuPopup(menu);
         mixer.setOnClickListener(v -> {
             pop.dismiss();
@@ -1535,7 +1578,6 @@ public class MainActivity extends UiKit {
             PlaylistScreen.show(this, null);
         });
         compare.setOnClickListener(pulsekit.FileSetClicks.fileItem(this, pop, "comparehits"));
-        midi.setOnClickListener(pulsekit.FileSetClicks.fileItem(this, pop, "midisettings"));
         pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }
 
@@ -1548,7 +1590,8 @@ public class MainActivity extends UiKit {
             boolean on = this.view.equals(tag)
                     || (DRUM_TRACKS.equals(tag) && drumView(this.view))
                     || ("file".equals(tag) && ("import".equals(this.view) || "export".equals(this.view) || "help".equals(this.view) || "fsetinfo".equals(this.view)))
-                    || ("media".equals(tag) && ("midisettings".equals(this.view) || "comparehits".equals(this.view)));
+                    || ("media".equals(tag) && "comparehits".equals(this.view))
+                    || ("settings-menu".equals(tag) && "midisettings".equals(this.view));
             // General settings > Show DB/Prompts tab.
             if ("prompts".equals(tag)) tab.setVisibility(AppSettings.showPromptsTab() ? android.view.View.VISIBLE : android.view.View.GONE);
             tab.setBackground(this.round(on ? ELEV : 0, 8));

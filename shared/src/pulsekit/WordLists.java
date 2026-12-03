@@ -82,7 +82,9 @@ public final class WordLists {
     List<String> out = new ArrayList<String>();
     if (text == null) return out;
     for (String w : words(list)) {
-      if (java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?![\\w-])").matcher(text).find()) out.add(w.toLowerCase(Locale.ROOT));
+      String low = w.toLowerCase(Locale.ROOT);
+      // (A word in the list twice, "Brunette" and "brunette": once.)
+      if (!out.contains(low) && java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?![\\w-])").matcher(text).find()) out.add(low);
     }
     return out;
   }

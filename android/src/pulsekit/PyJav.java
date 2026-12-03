@@ -2639,7 +2639,9 @@ final class PyJav {
         if (!q.usageChecked && q.next == 0) {
             q.usageChecked = true;
             final int warnAt = pulsekit.SogniUsage.threshold(PyJavParams.load(app, q.program));
-            if (warnAt > 0) {
+            // (Read for every Sogni program's batch, chained ones and ImageUpscaler's too: its numbers in the log; asked only at the warning.)
+            boolean usesSogni = pulsekit.SogniDownloads.sogni(q.program) || "ImageUpscaler.java".equals(q.program) || "Sogni_RTV.java".equals(q.program);
+            if (warnAt > 0 || usesSogni) {
                 this.pkAddLogLine("Reading Sogni usage\u2026");
                 new Thread(() -> {
                     Object got;
@@ -2980,7 +2982,9 @@ final class PyJav {
             return;
         }
         String usage = pulsekit.PyJavHints.status(target, program, null);
-        pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt, usage);
+        String[] ref = PictureOffer.extraRef(app, PictureOffer.AUTOSEND_KEY);
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, prompt, usage,
+            ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]));
         if (q == null) {
             this.pkSilentFailed(target, "autosend", name, target + " takes no picture (no picture row, and its first argument is not a picture)");
             return;
@@ -3012,7 +3016,9 @@ final class PyJav {
             this.pkSilentFailed(target, "autosend image", what, target + "'s source was not found");
             return;
         }
-        pulsekit.BatchQueue q = pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), pics, prompt, pulsekit.PyJavHints.status(target, program, null));
+        String[] ref = PictureOffer.extraRef(app, PictureOffer.CHAT_SEND_KEY);
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), pics, prompt, pulsekit.PyJavHints.status(target, program, null),
+            ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]));
         if (q == null) {
             this.pkSilentFailed(target, "autosend image", what, target + " takes no picture");
             return;

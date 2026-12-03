@@ -674,7 +674,8 @@ public class BehaviorTest {
 
   @Test
   public void s19_drum_midi_settings() throws Exception {
-    TextView file = findText(root(), "Media");
+    // (Drum Midi Settings: under ⚙, after Media.)
+    TextView file = findText(root(), "\u2699");
     file.performClick();
     idle();
     android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
@@ -17453,6 +17454,70 @@ public class BehaviorTest {
     String r = out.toString().trim();
     System.out.println(r);
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
+  }
+
+  /** 03122026: sections compared by kept keys; Random avatar's overlapping properties once; a word in a list twice matched once; Autosend's extra reference (and Swap order); the Params tabs outside the scrolling rows, the prompt's 💾, the input folder's counts; ⚙ after Media; 🔍 in Text preview. */
+  @Test
+  public void s314_round_0312() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("same: ").append(SogniSections.same("prompt: a  b", "prompt: a b")).append(' ').append(SogniSections.same("prompt: a", "prompt: b")).append('\n');
+    java.util.List<java.util.Map<String, String>> texts = new java.util.ArrayList<java.util.Map<String, String>>();
+    texts.add(RandomTraits.properties("**S**\n*   **Hair:** Red.\n*   **Clothing:** A coat.\n*   **Nose and mouth:** Small.\n"));
+    texts.add(RandomTraits.properties("**S**\n*   **Hair and Head:** Copper.\n*   **Top:** A red top.\n*   **Mouth:** A smile.\n"));
+    String made = RandomTraits.create(texts, java.util.Arrays.asList("Hair", "Clothing", "Nose and mouth", "Hair and head", "Top", "Mouth"), new java.util.Random(1));
+    out.append("random: ").append(made.contains("**Hair:**")).append(made.contains("Hair and head")).append(made.contains("**Top:**")).append(made.contains("**Mouth:**")).append(made.contains("Nose and mouth")).append('\n');
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-0312");
+    WordLists.save("Hair", "Brunette\nbrunette\nblond\n");
+    out.append("matches: ").append(WordLists.matches("Hair", "A brunette woman.")).append('\n');
+    String pedit = ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(pedit);
+    BatchQueue q = AutoRender.startSend("SogniPedit.java", ps, "", "/x/pic.png", "pic.png", "p", null, "/x/ref.png", false);
+    java.util.List<String> a = JavaRun.split(q.params.get(0));
+    out.append("ref: ").append(ChatFolder.arg(a, "--image")).append(' ').append(ChatFolder.arg(a, "--image2")).append('\n');
+    BatchQueue.stop();
+    q = AutoRender.startSend("SogniPedit.java", ps, "", "/x/pic.png", "pic.png", "p", null, "/x/ref.png", true);
+    a = JavaRun.split(q.params.get(0));
+    out.append("swap: ").append(ChatFolder.arg(a, "--image")).append(' ').append(ChatFolder.arg(a, "--image2")).append('\n');
+    BatchQueue.stop();
+    // The Params: the tabs outside the scrolling rows; the prompt's 💾; the input folder's counts.
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "SogniChat.java");
+    call("pkOpenParams");
+    idle();
+    AlertDialog d = (AlertDialog) ShadowDialog.getLatestDialog();
+    View dv = d.getWindow().getDecorView();
+    View strip = dv.findViewWithTag("params-tabs");
+    boolean inScroll = false;
+    for (android.view.ViewParent up = strip.getParent(); up != null; up = up.getParent()) inScroll |= up instanceof android.widget.ScrollView;
+    out.append("tabs: ").append(strip != null).append(' ').append(inScroll).append(" | disk ").append(dv.findViewWithTag("params-save-prompt") != null).append(" | counts ").append(dv.findViewWithTag("params-dir-counts:--input_dir") != null).append('\n');
+    d.dismiss();
+    // ⚙ after Media.
+    TextView gear = findText(root(), "\u2699");
+    gear.performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("gear: ").append(findText(pop.getContentView(), "General settings") != null).append(findText(pop.getContentView(), "Drum Midi Settings") != null).append('\n');
+    pop.dismiss();
+    // 🔍 in Text preview: found, Add to word list shown.
+    LogsScreen.textEditor(app, "Text preview: a_Avatar1.txt", "a_Avatar1.txt", "She has brunette hair.", "/x/a_Avatar1.txt", true);
+    idle();
+    View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    tv.findViewWithTag("text-preview:find").performClick();
+    idle();
+    View fv = LogsScreen.textFind.getWindow().getDecorView();
+    ((android.widget.EditText) fv.findViewWithTag("text-find-field")).setText("brunette");
+    LogsScreen.textFind.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("find: ").append(LogsScreen.textFindSaid).append(' ').append(fv.findViewWithTag("text-find-add").getVisibility() == View.VISIBLE).append('\n');
+    LogsScreen.textFind.dismiss();
+    LogsScreen.textPreview.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("same: true false\n") && r.contains("random: truefalsefalsefalsetrue\n") && r.contains("matches: [brunette]\n")
+        && r.contains("ref: /x/pic.png /x/ref.png\n") && r.contains("swap: /x/ref.png /x/pic.png\n") && r.contains("tabs: true false | disk true | counts true\n")
+        && r.contains("gear: truetrue\n") && r.contains("find: \"brunette\": 1 find true\n");
+    if (!ok) throw new AssertionError(r);
   }
 
   /** 02122026 (2): Send to group's checkbox, the background ending only for a short or light-only text, Randomize's Uncheck all and its ticks kept, Random avatar after every 10 avatar texts, the editable Word list, File > Word lists and Group by word list. */

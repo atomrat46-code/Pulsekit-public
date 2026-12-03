@@ -233,12 +233,35 @@ public final class SogniSections {
 
   /** Whether two sections' texts hold the same entries (order and spacing aside). */
   public static boolean same(String a, String b) {
-    return normal(read(a)).equals(normal(read(b)));
+    return key(a).equals(key(b));
+  }
+
+  private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
+  /** Texts' keys made already (a group of hundreds of sections compared with each answer sent: each made once, not each time). */
+  private static final Map<String, String> KEYS = new LinkedHashMap<String, String>(256, 0.75f, true) {
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+      return size() > 20000;
+    }
+  };
+
+  /** A section's entries as one string (order and spacing aside): two sections with the same key hold the same entries. */
+  public static String key(String text) {
+    String t = text == null ? "" : text;
+    synchronized (KEYS) {
+      String k = KEYS.get(t);
+      if (k != null) return k;
+    }
+    String k = normal(read(t)).toString();
+    synchronized (KEYS) {
+      KEYS.put(t, k);
+    }
+    return k;
   }
 
   private static Map<String, String> normal(Map<String, String> m) {
     Map<String, String> out = new java.util.TreeMap<String, String>();
-    for (Map.Entry<String, String> e : m.entrySet()) out.put(e.getKey(), e.getValue().replaceAll("\\s+", " ").trim());
+    for (Map.Entry<String, String> e : m.entrySet()) out.put(e.getKey(), SPACES.matcher(e.getValue()).replaceAll(" ").trim());
     return out;
   }
 

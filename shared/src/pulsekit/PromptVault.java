@@ -1520,7 +1520,9 @@ public final class PromptVault {
 
   /** The program's section with the same entries (SogniSections.same), or null. */
   public synchronized SogniSection findSogniSection(String app, String text) {
-    for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && SogniSections.same(sec.text, text)) return sec;
+    // (The wanted key made once; each section's kept from the last time.)
+    String want = SogniSections.key(text);
+    for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && want.equals(SogniSections.key(sec.text))) return sec;
     return null;
   }
 

@@ -195,6 +195,13 @@ public final class PyJavParams {
           });
           withClip.addView(sc);
         }
+        // 💾: the prompt as it is now saved as a text file (a place picked).
+        if (p.token.equals("--prompt") && activity instanceof MainActivity) {
+          android.widget.Button disk = clipButton(activity, "\uD83D\uDCBE", "params-save-prompt");
+          disk.setContentDescription("Save the prompt as a text file");
+          disk.setOnClickListener(v -> SaveText.save((MainActivity) activity, SogniSections.app(name) + "-prompt.txt", fields[index] == null ? "" : fields[index].getText().toString()));
+          withClip.addView(disk);
+        }
         box.addView(withClip);
       } else {
         box.addView(label);
@@ -300,6 +307,15 @@ public final class PyJavParams {
           });
           row.addView(clear);
         }
+        // Input folder: its files counted (Files: 300, unprocessed: 80), off the screen's thread; again after Reset and Clear.
+        final TextView counts = p.token.equals("--input_dir") ? new TextView(activity) : null;
+        final Runnable recount = counts == null ? null : () -> countFiles(activity, name, values[index], counts);
+        if (counts != null) {
+          counts.setTag("params-dir-counts:" + p.token);
+          counts.setTextSize(12);
+          counts.setPadding(dp(activity, 12), 0, 0, dp(activity, 4));
+          recount.run();
+        }
         // Reset processed (Input folder): its files all unprocessed again, so Skip already processed runs them once more.
         if (p.token.equals("--input_dir")) {
           android.widget.Button reset = new android.widget.Button(activity);
@@ -321,6 +337,7 @@ public final class PyJavParams {
                   int gone = ChatFolder.clearDone(key);
                   resetSaid = "Reset processed: " + gone + (gone == 1 ? " file" : " files") + " of " + MediaDir.label(key) + " unprocessed again";
                   android.widget.Toast.makeText(activity, resetSaid, 0).show();
+                  recount.run();
                 })
                 .setNegativeButton(n == 0 ? null : "Cancel", null).show();
           });
@@ -330,6 +347,7 @@ public final class PyJavParams {
         spaced(activity, row);
         box.addView(row);
         box.addView(nameLine(activity, chosen));
+        if (counts != null) box.addView(counts);
         continue;
       }
       if (p.isFile()) {
@@ -767,6 +785,18 @@ public final class PyJavParams {
     box.addView(resets, rlp);
     ScrollView scroll = new ScrollView(activity);
     scroll.addView(box);
+    // The tabs above the rows, not among them: in view however far down the page is scrolled.
+    android.view.View content = scroll;
+    android.view.View tabStrip = box.findViewWithTag("params-tabs");
+    if (tabStrip != null && tabStrip.getParent() == box) {
+      box.removeView(tabStrip);
+      LinearLayout outer = new LinearLayout(activity);
+      outer.setOrientation(LinearLayout.VERTICAL);
+      tabStrip.setPadding(box.getPaddingLeft(), dp(activity, 4), box.getPaddingRight(), dp(activity, 4));
+      outer.addView(tabStrip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+      outer.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      content = outer;
+    }
     shownFor = name;
     final android.content.DialogInterface.OnClickListener save = new android.content.DialogInterface.OnClickListener() {
       @Override
@@ -838,7 +868,7 @@ public final class PyJavParams {
     }
     AlertDialog.Builder built = new AlertDialog.Builder(activity)
         .setTitle("Parameters · " + name)
-        .setView(scroll)
+        .setView(content)
         .setNegativeButton("Cancel", null)
         .setPositiveButton("OK", save);
     // Save (bottom left): the text rows kept as one of the program's sections; the Params stay open.
@@ -886,6 +916,45 @@ public final class PyJavParams {
   static Boolean sendYes;
   static volatile String clipSaid = "";
   static AlertDialog lastClip;
+
+  /** The input folder's files the program takes and how many are not processed yet ("Files: 300, unprocessed: 80"), counted off the screen's thread. */
+  static void countFiles(final Activity activity, final String program, final String folder, final TextView into) {
+    if (folder == null || folder.isEmpty()) {
+      into.setText("");
+      return;
+    }
+    into.setText("Counting the files\u2026");
+    new Thread(() -> {
+      String said;
+      try {
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        if (folder.startsWith("content://")) {
+          android.net.Uri tree = android.net.Uri.parse(folder);
+          java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+          java.util.function.Predicate<String> takes = n -> "SogniChat.java".equals(program) ? ChatFolder.kind(n) : FolderRuns.kind(program, n);
+          MidiFolder.listKids(activity, takes, tree, MidiFolder.startDoc(tree), "", false, kids, 0);
+          for (String[] k : kids) names.add(k[1]);
+        } else {
+          java.io.File[] fs = new java.io.File(folder).listFiles();
+          if (fs != null) for (java.io.File f : fs) if (f.isFile()) names.add(f.getName());
+        }
+        java.util.Set<String> done = ChatFolder.done(folder);
+        int left = 0;
+        for (String n : names) if (!done.contains(n) && !done.contains(n.replaceAll("^.*/", ""))) left++;
+        said = "Files: " + names.size() + ", unprocessed: " + left;
+      } catch (Throwable ex) {
+        said = "Files: could not be counted (" + ex.getMessage() + ")";
+      }
+      final String line = said;
+      activity.runOnUiThread(() -> {
+        into.setText(line);
+        countsSaid = line;
+      });
+    }, "pulsekit-count-files").start();
+  }
+
+  /** What the Input folder's count said last (the tests). */
+  static volatile String countsSaid;
   /** Auto-exclude's Word list editor shown last (the tests). */
   static android.app.AlertDialog wordEditor;
   static final String WORD_EDITS = "auto-exclude-edits.txt";

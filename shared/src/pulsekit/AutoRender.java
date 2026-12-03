@@ -144,11 +144,28 @@ public final class AutoRender {
 
   /** As above; `usage` (the program's usage line): a picture as its first argument (<input.png>) when it has no picture row. */
   public static BatchQueue startSend(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt, String usage) {
+    return startSend(program, ps, saved, picture, name, prompt, usage, null, false);
+  }
+
+  /** The program's picture rows (at most two: --image, --image2). */
+  static List<String> pictureSlots(List<ProgramParams.Param> ps) {
+    List<String> out = new ArrayList<String>();
+    for (ProgramParams.Param p : ps) if (p.flag && p.takesValue && ProgramParams.previewsPicture(p) && !out.contains(p.token) && out.size() < 2) out.add(p.token);
+    return out;
+  }
+
+  /**
+   * As above; `extraRef`: an extra reference file into the second picture row (the picture into the first), or with `swap`
+   * the other way round; left out when the program has one picture row.
+   */
+  public static BatchQueue startSend(String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String prompt, String usage, String extraRef, boolean swap) {
     String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
-    String slot = null;
-    for (ProgramParams.Param p : ps) if (p.flag && p.takesValue && ProgramParams.previewsPicture(p)) {
-      slot = p.token;
-      break;
+    List<String> slots = pictureSlots(ps);
+    String slot = slots.isEmpty() ? null : slots.get(0);
+    String refSlot = null;
+    if (extraRef != null && !extraRef.isEmpty() && slots.size() > 1) {
+      slot = slots.get(swap ? 1 : 0);
+      refSlot = slots.get(swap ? 0 : 1);
     }
     String first = PyJavHints.firstInput(usage);
     boolean asInput = slot == null && first != null && first.replaceAll("[<>]", "").trim().toLowerCase().matches(".*\\.(png|jpe?g|webp|gif|bmp)|.*(image|picture|photo).*");
@@ -157,6 +174,7 @@ public final class AutoRender {
       ProgramParams.Param p = ps.get(i);
       if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
       else if (p.token.equals(slot)) values[i] = picture;
+      else if (refSlot != null && p.token.equals(refSlot)) values[i] = extraRef;
       else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
       else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
     }
@@ -169,7 +187,8 @@ public final class AutoRender {
     q.silent = true;
     q.kind = "autosend";
     if (asInput) q.inputPath = picture;
-    q.notes.add(AUTOSEND + ": " + name + " to " + program + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
+    q.notes.add(AUTOSEND + ": " + name + " to " + program + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "")
+        + (refSlot != null ? "; extra reference " + new File(extraRef).getName() + " as " + refSlot : extraRef != null && !extraRef.isEmpty() ? "; the extra reference left out (" + program + " takes one picture)" : "") + "; its Params put back after");
     return q;
   }
 
@@ -210,11 +229,18 @@ public final class AutoRender {
 
   /** SogniChat's Autosend image: `program` once on each picture waiting with `prompt`; results "<picture>_autosend", no ready screens. */
   public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, null, false);
+  }
+
+  /** As above, with an extra reference file (as startSend takes it). */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap) {
     if (pictures == null || pictures.isEmpty()) return null;
-    String slot = null;
-    for (ProgramParams.Param p : ps) if (p.flag && p.takesValue && ProgramParams.previewsPicture(p)) {
-      slot = p.token;
-      break;
+    List<String> slots = pictureSlots(ps);
+    String slot = slots.isEmpty() ? null : slots.get(0);
+    String refSlot = null;
+    if (extraRef != null && !extraRef.isEmpty() && slots.size() > 1) {
+      slot = slots.get(swap ? 1 : 0);
+      refSlot = slots.get(swap ? 0 : 1);
     }
     String first = PyJavHints.firstInput(usage);
     boolean asInput = slot == null && first != null && first.replaceAll("[<>]", "").trim().toLowerCase().matches(".*\\.(png|jpe?g|webp|gif|bmp)|.*(image|picture|photo).*");
@@ -229,6 +255,7 @@ public final class AutoRender {
         ProgramParams.Param p = ps.get(i);
         if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
         else if (p.token.equals(slot)) values[i] = path;
+        else if (refSlot != null && p.token.equals(refSlot)) values[i] = extraRef;
         else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
         else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
       }

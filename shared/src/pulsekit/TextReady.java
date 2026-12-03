@@ -424,11 +424,29 @@ public final class TextReady {
   public static PromptVault.SogniSection sameText(PromptVault vault, String app, String text) {
     String want = plain(text);
     if (vault == null || want.isEmpty()) return null;
-    for (PromptVault.SogniSection s : vault.sogniSections(app)) {
-      String prompt = SectionCollection.formOf(s).prompt;
-      if (want.equals(plain(prompt))) return s;
-    }
+    for (PromptVault.SogniSection s : vault.sogniSections(app)) if (want.equals(plainOf(s))) return s;
     return null;
+  }
+
+  /** A section's prompt as plain() makes it, kept by its text (hundreds of sections compared with each answer sent: each made once). */
+  private static final java.util.Map<String, String> PLAINS = new java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
+    @Override
+    protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+      return size() > 20000;
+    }
+  };
+
+  static String plainOf(PromptVault.SogniSection s) {
+    String t = s.text == null ? "" : s.text;
+    synchronized (PLAINS) {
+      String p = PLAINS.get(t);
+      if (p != null) return p;
+    }
+    String p = plain(SectionCollection.formOf(s).prompt);
+    synchronized (PLAINS) {
+      PLAINS.put(t, p);
+    }
+    return p;
   }
 
   static String plain(String t) {
