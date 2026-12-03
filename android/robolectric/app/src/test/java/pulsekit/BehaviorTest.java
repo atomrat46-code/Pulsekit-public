@@ -17456,6 +17456,56 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** 0312.txt: synonyms groups in a word list; Folder import's scan into groups (and its log); File > Program Section Collections; Autosend's ★ G SC, Recent prompts, Browse sections, the reference's Preview, Crop, Recent, Save and Export. */
+  @Test
+  public void s315_synonyms_scan_collections() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-0312b");
+    // Synonyms: the ticked words into one line (the editor's text), then one group for them all.
+    android.widget.EditText words = new android.widget.EditText(app);
+    words.setText("blond\nredhead\nred-haired\nred head\n");
+    WordListsScreen.addSynonyms(words, "Red hair", java.util.Arrays.asList("redhead", "red-haired", "red head"));
+    out.append("text: ").append(words.getText().toString().replace("\n", " / ")).append('\n');
+    WordLists.save("Hair colors", words.getText().toString());
+    out.append("matches: ").append(WordLists.matches("Hair colors", "She is a red-haired woman with a blond friend.")).append('\n');
+    // The scan: two texts, one avatar file and one answer; into SogniPadd's groups.
+    final java.util.Iterator<String[]> texts = java.util.Arrays.asList(
+        new String[] {"a_Avatar1.txt", "**Hair**\n*   **Hair:** She is a redhead with curls.\n"},
+        new String[] {"b.txt", "**Subject**\n*   **Hair:** Long blond hair.\n"},
+        new String[] {"c.txt", "**Setting**\n*   **Room:** A kitchen.\n"}).iterator();
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    java.util.List<String> done = new java.util.ArrayList<String>();
+    WordLists.Scan sc = WordLists.scan("Hair colors", () -> texts.hasNext() ? texts.next() : null, vault, "SogniPadd", done::add, null);
+    out.append("scan: ").append(sc.files).append(' ').append(sc.matched).append(' ').append(sc.added).append(' ').append(sc.noAvatar).append(' ').append(done.size()).append('\n');
+    int inRed = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Red hair".equals(x.group)) inRed++;
+    out.append("group: ").append(inRed).append(" | ").append(sc.summary("Hair colors", "SogniPadd").contains("Red hair: added to SogniPadd's group Red hair 1 time")).append('\n');
+    out.append("log type: ").append(java.util.Arrays.asList(Logs.TYPES).contains(Logs.WORDS)).append('\n');
+    // File > Program Section Collections: the programs listed with their groups; the view under the list.
+    PyJavRecent.remember(app.getFilesDir(), "SogniPadd.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPadd.java"), null);
+    ProgramCollectionsScreen.show(app);
+    idle();
+    View pv = ProgramCollectionsScreen.last.getWindow().getDecorView();
+    android.widget.Spinner sp = (android.widget.Spinner) pv.findViewWithTag("program-collections-pick");
+    out.append("collections: ").append(String.valueOf(sp.getSelectedItem()).startsWith("SogniPadd (")).append(' ').append(pv.findViewWithTag("sc-add-group") != null).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    // Autosend's window: its new buttons.
+    PictureOffer.askAutosend(app, "x.png", new byte[] {1});
+    idle();
+    View av = PictureOffer.autosendAsk.getWindow().getDecorView();
+    StringBuilder tags = new StringBuilder();
+    for (String tag : new String[] {"params-star", "params-group", "autosend-collection", "autosend-recent-prompts", "autosend-browse-sections", "autosend-ref-preview", "autosend-ref-crop", "autosend-ref-recent", "autosend-export"})
+      tags.append(av.findViewWithTag(tag) != null ? "y" : "n");
+    out.append("autosend: ").append(tags).append(' ').append(PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("text: blond / Red hair = redhead, red-haired, red head / \n") && r.contains("matches: [blond, Red hair]\n") && r.contains("scan: 3 2 2 1 3\n")
+        && r.contains("group: 1 | true\n") && r.contains("log type: true\n") && r.contains("collections: true true\n") && r.contains("autosend: yyyyyyyyy Save\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 03122026: sections compared by kept keys; Random avatar's overlapping properties once; a word in a list twice matched once; Autosend's extra reference (and Swap order); the Params tabs outside the scrolling rows, the prompt's 💾, the input folder's counts; ⚙ after Media; 🔍 in Text preview. */
   @Test
   public void s314_round_0312() throws Exception {

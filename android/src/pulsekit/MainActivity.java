@@ -1436,6 +1436,11 @@ public class MainActivity extends UiKit {
         collections.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
         collections.setTextColor(FG);
         collections.setTag("file-collections");
+        // Program Section Collections: each recent program's groups and sections (as SC shows them).
+        android.widget.TextView progCollections = this.text(ProgramCollectionsScreen.TITLE, 14, true);
+        progCollections.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
+        progCollections.setTextColor(FG);
+        progCollections.setTag("file-program-collections");
         // Word lists: lists of words (SogniChat's Group by word list).
         android.widget.TextView wordLists = this.text(WordLists.TITLE, 14, true);
         wordLists.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
@@ -1454,6 +1459,7 @@ public class MainActivity extends UiKit {
         menu.addView(logs);
         // (General settings, Database settings and Back up / restore: under ⚙.)
         menu.addView(collections);
+        menu.addView(progCollections);
         menu.addView(wordLists);
         menu.addView(help);
         // Exit: the editors' unsaved edits asked about first (ExitCheck).
@@ -1506,6 +1512,10 @@ public class MainActivity extends UiKit {
         collections.setOnClickListener(v -> {
             pop.dismiss();
             CollectionsScreen.show(this);
+        });
+        progCollections.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.show(this);
         });
         wordLists.setOnClickListener(v -> {
             pop.dismiss();

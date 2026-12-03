@@ -28,7 +28,9 @@ public final class Logs {
   public static final String STARTS = "Pulsekit starts";
   /** SFZ and SF2 kits loaded onto the pads: which sample each pad took. */
   public static final String KITS = "Kits";
-  public static final String[] TYPES = {RUNS, BatchLog.TYPE, ERRORS, SOUND, KITS, STARTS};
+  /** Word lists' scans (Folder import) and their groups: files read, words matched, sections added. */
+  public static final String WORDS = "Words and groups";
+  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, ERRORS, SOUND, KITS, STARTS};
   /** The type list's first choice: the entries of every type. */
   public static final String ALL = "All logs";
   public static final String SETTING = "Logging on (File > Logs)";

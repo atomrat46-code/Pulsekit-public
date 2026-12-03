@@ -77,15 +77,121 @@ public final class WordLists {
     return dir != null && name != null && new File(dir, fileName(name)).delete();
   }
 
-  /** The list's words found in `text` (whole words, case aside), in the list's order. */
+  /**
+   * The list's entries: {group, its words...}. A plain line is a word and its own group ("blond"); a synonyms line
+   * "Red hair = redhead, red-head, red-haired" is a group of those words (the group's name matches too).
+   */
+  public static List<String[]> entries(String list) {
+    List<String[]> out = new ArrayList<String[]>();
+    for (String line : words(list)) {
+      int eq = line.indexOf('=');
+      if (eq <= 0) {
+        out.add(new String[] {line.toLowerCase(Locale.ROOT), line});
+        continue;
+      }
+      String name = line.substring(0, eq).trim();
+      List<String> ws = new ArrayList<String>();
+      ws.add(name);
+      for (String w : line.substring(eq + 1).split(",")) if (!w.trim().isEmpty()) ws.add(w.trim());
+      List<String> row = new ArrayList<String>();
+      row.add(name);
+      row.addAll(ws);
+      out.add(row.toArray(new String[0]));
+    }
+    return out;
+  }
+
+  /** A synonyms line ("Red hair = redhead, red-haired"). */
+  public static String synonymsLine(String name, List<String> words) {
+    StringBuilder sb = new StringBuilder(name.trim()).append(" = ");
+    for (int i = 0; i < words.size(); i++) sb.append(i == 0 ? "" : ", ").append(words.get(i).trim());
+    return sb.toString();
+  }
+
+  /** The groups of the list's words found in `text` (whole words, case aside), in the list's order: a word's own, or its synonyms' name. */
   public static List<String> matches(String list, String text) {
     List<String> out = new ArrayList<String>();
     if (text == null) return out;
-    for (String w : words(list)) {
-      String low = w.toLowerCase(Locale.ROOT);
-      // (A word in the list twice, "Brunette" and "brunette": once.)
-      if (!out.contains(low) && java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?![\\w-])").matcher(text).find()) out.add(low);
+    for (String[] e : entries(list)) {
+      // (A group once: "Brunette" and "brunette", or two synonyms in one text.)
+      boolean have = false;
+      for (String o : out) have |= o.equalsIgnoreCase(e[0]);
+      if (have) continue;
+      for (int k = 1; k < e.length; k++) {
+        if (java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(e[k]) + "(?![\\w-])").matcher(text).find()) {
+          out.add(e[0]);
+          break;
+        }
+      }
     }
     return out;
+  }
+
+  /** Folder import's (and a group's) scan: one text read ({name, text}); null when it could not be. */
+  public interface Source {
+    String[] next() throws Exception;
+  }
+
+  /** What a scan did: files read, matched and the group operations, as lines (the output and the log). */
+  public static final class Scan {
+    public int files, matched, added, there, noAvatar;
+    public final List<String> lines = new ArrayList<String>();
+    public final java.util.Map<String, int[]> perGroup = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);
+
+    public String summary(String list, String app) {
+      StringBuilder sb = new StringBuilder();
+      sb.append("Files processed: ").append(files).append(", with words of ").append(list).append(": ").append(matched)
+          .append(noAvatar > 0 ? ", without an avatar section: " + noAvatar : "").append('\n');
+      for (java.util.Map.Entry<String, int[]> e : perGroup.entrySet())
+        sb.append(e.getKey()).append(": added to ").append(app).append("'s group ").append(e.getKey()).append(' ').append(e.getValue()[0]).append(e.getValue()[0] == 1 ? " time" : " times")
+            .append(e.getValue()[1] > 0 ? " (" + e.getValue()[1] + " there already)" : "").append('\n');
+      return sb.toString();
+    }
+  }
+
+  /**
+   * Folder import: each text's avatar section (an avatar file as it is, else the answer's avatar part) looked through for
+   * the list's words; a text with one into `app`'s group of each (the same text there already: not again). `done` gets
+   * each text read (Skip already processed); `stop` asked between texts.
+   */
+  public static Scan scan(String list, Source source, PromptVault vault, String app, java.util.function.Consumer<String> done, java.util.function.BooleanSupplier stop) throws Exception {
+    Scan s = new Scan();
+    for (String[] t = source.next(); t != null; t = source.next()) {
+      if (stop != null && stop.getAsBoolean()) break;
+      s.files++;
+      String name = t[0], text = t[1] == null ? "" : t[1];
+      String avatar = name.matches("(?i).*_Avatar\\d*\\.txt$") || name.matches("(?i)Random_Avatar\\d*\\.txt$") ? text : AnswerParts.partWith(text, true, false);
+      if (avatar == null || avatar.trim().isEmpty()) {
+        s.noAvatar++;
+        if (done != null) done.accept(name);
+        continue;
+      }
+      List<String> groups = matches(list, avatar);
+      if (!groups.isEmpty()) s.matched++;
+      for (String g : groups) {
+        String said = TextReady.sendToGroup(vault, app, name, avatar, g);
+        int[] c = s.perGroup.get(g);
+        if (c == null) s.perGroup.put(g, c = new int[2]);
+        if (said.startsWith("Sent")) {
+          s.added++;
+          c[0]++;
+          s.lines.add(name + ": " + g + " \u2192 added to " + app + "'s group " + g);
+        } else {
+          s.there++;
+          c[1]++;
+          s.lines.add(name + ": " + g + " \u2192 there already");
+        }
+      }
+      if (groups.isEmpty()) s.lines.add(name + ": no word of " + list);
+      if (done != null) done.accept(name);
+    }
+    return s;
+  }
+
+  /** The scan written as a log of its own (File > Logs, Words and groups). */
+  public static void log(String list, String from, String app, Scan s) {
+    StringBuilder sb = new StringBuilder(s.summary(list, app)).append('\n');
+    for (String l : s.lines) sb.append(l).append('\n');
+    Logs.put(Logs.WORDS, "Word list " + list + ": " + from, sb.toString());
   }
 }

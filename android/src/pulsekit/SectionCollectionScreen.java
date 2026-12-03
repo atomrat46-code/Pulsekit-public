@@ -88,12 +88,24 @@ final class SectionCollectionScreen {
     lp.setMargins(dp(4), 0, dp(4), 0);
     root.addView(line, lp);
     root.addView(rightSide, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.4f));
+    this.root = root;
     this.dialog = new AlertDialog.Builder(activity).setTitle(SectionCollection.TITLE + " · " + app).setView(root)
         .setPositiveButton(SectionCollection.CLOSE, null).create();
     this.dialog.setOnDismissListener(d -> {
       if (closed != null) closed.run();
     });
     this.refresh();
+  }
+
+  /** The view (groups left, sections right), for a window of another's: File > Program Section Collections. */
+  LinearLayout root;
+
+  /** The program's Section Collection as a view (its window not shown), for File > Program Section Collections. */
+  static SectionCollectionScreen embedded(Activity activity, String app) {
+    String saved = PyJavParams.load(activity, app + ".java");
+    SectionCollectionScreen sc = new SectionCollectionScreen(activity, app, saved == null ? "" : SectionCollection.lorasIn(saved), null, null);
+    last = sc;
+    return sc;
   }
 
   /** Shows the program's Section Collection; `closed` runs when it closes (Browse sections listed again). */
