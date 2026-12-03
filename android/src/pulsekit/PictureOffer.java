@@ -312,6 +312,17 @@ final class PictureOffer {
         });
     }
 
+    /** The extra Reference file set in an Autosend window ({path, "swap" or ""}), or null when it is not used. */
+    static String[] extraRef(MainActivity app, String programKey) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String path = prefs.getString(programKey + "-ref", "");
+        if (!prefs.getBoolean(programKey + "-ref-on", false) || path.isEmpty() || !new java.io.File(path).isFile()) return null;
+        return new String[] {path, prefs.getBoolean(programKey + "-swap", false) ? "swap" : ""};
+    }
+
+    /** Autosend's ★, G, SC, Recent prompts and Browse sections: SogniChat's sections and groups. */
+    static final String CHAT_APP = "SogniChat";
+
     /** SogniChat's Autosend image: its program and prompt (remembered on their own). */
     static final String CHAT_SEND_KEY = "pk-chat-autosend-program", CHAT_SEND_PROMPT_KEY = "pk-chat-autosend-prompt";
 
@@ -346,15 +357,164 @@ final class PictureOffer {
         LinearLayout box = app.col();
         box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
         box.addView(pick, new LinearLayout.LayoutParams(-1, -2));
+        // The prompt's buttons, as a Params prompt has them: ⧉ copy, ⇩ paste, 💾 save as.
+        LinearLayout tools = app.row();
+        TextView copy = app.outline("\u29c9", false, v -> {
+            ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("prompt", prompt.getText().toString()));
+            app.setNow("Copied the prompt");
+        });
+        copy.setTag("autosend-copy");
+        TextView paste = app.outline("\u21e9", false, v -> {
+            android.content.ClipData c = ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).getPrimaryClip();
+            if (c != null && c.getItemCount() > 0 && c.getItemAt(0).getText() != null) prompt.setText(c.getItemAt(0).getText());
+        });
+        paste.setTag("autosend-paste");
+        TextView saveAs = app.outline("\uD83D\uDCBE", false, v -> SaveText.save(app, "autosend-prompt.txt", prompt.getText().toString()));
+        saveAs.setTag("autosend-save-as");
+        for (TextView b : new TextView[] {copy, paste, saveAs}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(6);
+            tools.addView(b, lp);
+        }
+        // ★ (a favourite section), G (a section in a group) and SC (Section Collection): SogniChat's sections and groups.
+        final java.util.List<ProgramParams.Param> promptRow = new java.util.ArrayList<ProgramParams.Param>();
+        ProgramParams.Param pp = new ProgramParams.Param();
+        pp.token = "--prompt";
+        pp.flag = true;
+        pp.takesValue = true;
+        pp.label = "Prompt";
+        promptRow.add(pp);
+        final android.widget.EditText[] promptField = {prompt};
+        for (android.view.View b : PyJavParams.markButtons(app, CHAT_APP, promptRow, promptField)) tools.addView(b);
+        android.widget.Button sc = PyJavParams.clipButton(app, SectionCollection.BUTTON, "autosend-collection");
+        sc.setOnClickListener(v -> SectionCollectionScreen.show(app, CHAT_APP, null));
+        tools.addView(sc);
+        tools.setPadding(0, app.dp(6), 0, 0);
+        android.widget.HorizontalScrollView toolStrip = new android.widget.HorizontalScrollView(app);
+        toolStrip.addView(tools);
+        box.addView(toolStrip);
         box.addView(prompt, new LinearLayout.LayoutParams(-1, -2));
-        autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(box)
+        // Under the prompt: Recent prompts and Browse sections (SogniChat's).
+        LinearLayout under = app.row();
+        TextView recentP = app.outline(PromptHistory.RECENT + " \u25be", false, v -> {
+            final java.util.List<String> got = PromptHistory.recent(app.getFilesDir(), CHAT_APP + ".java");
+            if (got.isEmpty()) {
+                app.setNow("No prompts run with SogniChat yet");
+                return;
+            }
+            String[] rows = new String[got.size()];
+            for (int k = 0; k < rows.length; k++) rows[k] = PromptHistory.label(got.get(k));
+            new AlertDialog.Builder(app).setTitle(PromptHistory.RECENT + " \u00b7 SogniChat").setItems(rows, (d, w) -> prompt.setText(got.get(w))).setNegativeButton("Cancel", null).show();
+        });
+        recentP.setTag("autosend-recent-prompts");
+        TextView browseS = app.outline(SogniSections.BROWSE, false, v -> PyJavParams.browseSections(app, CHAT_APP, promptRow, promptField));
+        browseS.setTag("autosend-browse-sections");
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
+        ulp.rightMargin = app.dp(6);
+        under.addView(recentP, ulp);
+        under.addView(browseS);
+        under.setPadding(0, app.dp(4), 0, app.dp(4));
+        box.addView(under);
+        // Use extra Reference file: Choose file, Browse DB, Clear; the file is Reference file 2 (Swap order: 1, the picture 2).
+        final android.widget.CheckBox useRef = new android.widget.CheckBox(app);
+        useRef.setText("Use extra Reference file");
+        useRef.setTag("autosend-ref-on");
+        useRef.setChecked(prefs.getBoolean(programKey + "-ref-on", false));
+        box.addView(useRef);
+        final String[] ref = {prefs.getString(programKey + "-ref", "")};
+        final TextView refName = app.text(ref[0].isEmpty() ? "(no file)" : new java.io.File(ref[0]).getName(), 12, false);
+        refName.setTag("autosend-ref-name");
+        final java.util.function.BiConsumer<String, java.io.File> took = (n, f) -> {
+            // Kept in Pulsekit's own folder (the input folder is emptied by runs).
+            try {
+                java.io.File dir = new java.io.File(app.getFilesDir(), "autosend-ref");
+                dir.mkdirs();
+                java.io.File to = new java.io.File(dir, n.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                java.nio.file.Files.copy(f.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                ref[0] = to.getAbsolutePath();
+            } catch (Exception ex) {
+                ref[0] = f.getAbsolutePath();
+            }
+            refName.setText(n);
+            useRef.setChecked(true);
+        };
+        LinearLayout refRow = app.row();
+        TextView choose = app.outline("Choose file", false, v -> MediaBrowser.choose(app, (n, f) -> took.accept(n, f), null));
+        choose.setTag("autosend-ref-choose");
+        TextView db = app.outline("Browse DB", false, v -> RefBrowser.browse(app, null, (n, f) -> took.accept(n, f)));
+        db.setTag("autosend-ref-db");
+        TextView clear = app.outline("Clear", false, v -> {
+            ref[0] = "";
+            refName.setText("(no file)");
+        });
+        clear.setTag("autosend-ref-clear");
+        for (TextView b : new TextView[] {choose, db, clear}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(6);
+            refRow.addView(b, lp);
+        }
+        box.addView(refRow);
+        box.addView(refName);
+        // Preview (with Crop in it), Crop and Recent: as a Params picture row has them.
+        LinearLayout refMore = app.row();
+        final Runnable cropRef = () -> {
+            if (ref[0].isEmpty()) return;
+            PyJavParams.cropPicture(app, ref[0], (cn, cf) -> took.accept(cn, cf));
+        };
+        TextView preview = app.outline("Preview", false, v -> {
+            if (!ref[0].isEmpty()) PyJavParams.previewPicture(app, ref[0], null, cropRef);
+        });
+        preview.setTag("autosend-ref-preview");
+        TextView crop = app.outline(CropBox.CROP_ROW, false, v -> cropRef.run());
+        crop.setTag("autosend-ref-crop");
+        TextView recentR = app.outline(RecentRefs.RECENT, false, v -> PyJavParams.recentRefs(app, ref, 0, refName));
+        recentR.setTag("autosend-ref-recent");
+        for (TextView b : new TextView[] {preview, crop, recentR}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(6);
+            refMore.addView(b, lp);
+        }
+        box.addView(refMore);
+        // (A recent picture picked: the extra reference is used.)
+        refName.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                if (!ref[0].isEmpty()) useRef.setChecked(true);
+            }
+        });
+        final android.widget.CheckBox swap = new android.widget.CheckBox(app);
+        swap.setText("Swap order (the file as Reference file 1, the picture as 2)");
+        swap.setTag("autosend-swap");
+        swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
+        box.addView(swap);
+        android.widget.ScrollView sv = new android.widget.ScrollView(app);
+        sv.addView(box);
+        // Save (bottom left): the settings kept, nothing run; Export: written into a file.
+        final Runnable keep = () -> prefs.edit().putString(programKey, programs.get(Math.max(0, pick.getSelectedItemPosition()))).putString(promptKey, prompt.getText().toString().trim())
+            .putBoolean(programKey + "-ref-on", useRef.isChecked()).putString(programKey + "-ref", ref[0]).putBoolean(programKey + "-swap", swap.isChecked()).apply();
+        autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
-                String program = programs.get(Math.max(0, pick.getSelectedItemPosition()));
-                String p = prompt.getText().toString().trim();
-                prefs.edit().putString(programKey, program).putString(promptKey, p).apply();
-                ok.accept(program, p);
+                keep.run();
+                ok.accept(programs.get(Math.max(0, pick.getSelectedItemPosition())), prompt.getText().toString().trim());
             })
-            .setNegativeButton("Cancel", null).show();
+            .setNeutralButton("Save", (d, w) -> {
+                keep.run();
+                app.setNow(AutoRender.AUTOSEND + ": settings saved");
+            })
+            .setNegativeButton("Cancel", null).create();
+        autosendAsk.setOnShowListener(d -> {
+            android.widget.Button saveB = autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (saveB == null || !(saveB.getParent() instanceof android.view.ViewGroup)) return;
+            android.widget.Button export = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
+            export.setText(ParamsClip.EXPORT);
+            export.setTag("autosend-export");
+            export.setOnClickListener(v -> SaveText.save(app, "autosend-settings.txt", "Program: " + programs.get(Math.max(0, pick.getSelectedItemPosition())) + "\nPrompt: " + prompt.getText().toString().trim()
+                + "\nExtra reference: " + (useRef.isChecked() && !ref[0].isEmpty() ? ref[0] : "(none)") + "\nSwap order: " + (swap.isChecked() ? "yes" : "no") + "\n"));
+            android.view.ViewGroup bar = (android.view.ViewGroup) saveB.getParent();
+            bar.addView(export, bar.indexOfChild(saveB) + 1);
+        });
+        autosendAsk.show();
     }
 
     /** Clean up skin: the picture to SogniPedit with the cleanup prompt, run in the background; Picture ready shows what it made. */

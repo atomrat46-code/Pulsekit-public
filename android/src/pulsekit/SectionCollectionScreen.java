@@ -88,12 +88,24 @@ final class SectionCollectionScreen {
     lp.setMargins(dp(4), 0, dp(4), 0);
     root.addView(line, lp);
     root.addView(rightSide, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.4f));
+    this.root = root;
     this.dialog = new AlertDialog.Builder(activity).setTitle(SectionCollection.TITLE + " · " + app).setView(root)
         .setPositiveButton(SectionCollection.CLOSE, null).create();
     this.dialog.setOnDismissListener(d -> {
       if (closed != null) closed.run();
     });
     this.refresh();
+  }
+
+  /** The view (groups left, sections right), for a window of another's: File > Program Section Collections. */
+  LinearLayout root;
+
+  /** The program's Section Collection as a view (its window not shown), for File > Program Section Collections. */
+  static SectionCollectionScreen embedded(Activity activity, String app) {
+    String saved = PyJavParams.load(activity, app + ".java");
+    SectionCollectionScreen sc = new SectionCollectionScreen(activity, app, saved == null ? "" : SectionCollection.lorasIn(saved), null, null);
+    last = sc;
+    return sc;
   }
 
   /** Shows the program's Section Collection; `closed` runs when it closes (Browse sections listed again). */
@@ -406,8 +418,23 @@ final class SectionCollectionScreen {
     if (groups.isEmpty()) this.left.addView(note(SectionCollection.NO_GROUPS));
     for (SectionCollection.Group g : groups) this.left.addView(this.groupRow(g));
     if (loose.isEmpty()) this.right.addView(note(SectionCollection.NO_SECTIONS));
-    for (PromptVault.SogniSection s : loose) this.right.addView(this.sectionBox(s));
+    // (A page at a time: thousands of text boxes at once kept the screen busy until Android closed Pulsekit.)
+    int shown = Math.min(loose.size(), this.looseShown);
+    for (int k = 0; k < shown; k++) this.right.addView(this.sectionBox(loose.get(k)));
+    if (loose.size() > shown) {
+      android.widget.Button more = button("Show " + Math.min(LOOSE_PAGE, loose.size() - shown) + " more (" + (loose.size() - shown) + " left)", "sc-loose-more");
+      more.setOnClickListener(v -> {
+        this.looseShown += LOOSE_PAGE;
+        this.refresh();
+      });
+      this.right.addView(more);
+    }
   }
+
+  /** How many sections an open group shows, and the loose ones, a page at a time (more with Show more). */
+  static final int GROUP_PAGE = 100, LOOSE_PAGE = 50;
+  final java.util.Map<String, Integer> groupShown = new java.util.HashMap<String, Integer>();
+  int looseShown = LOOSE_PAGE;
 
   TextView note(String text) {
     TextView t = new TextView(this.activity);
@@ -477,7 +504,11 @@ final class SectionCollectionScreen {
     };
     row.setOnDragListener(drop);
     if (isOpen) {
+      final String gk = g.name.toLowerCase(java.util.Locale.ROOT);
+      int limit = this.groupShown.containsKey(gk) ? this.groupShown.get(gk) : GROUP_PAGE;
+      int count = 0;
       for (final PromptVault.SogniSection s : g.sections) {
+        if (count++ >= limit) break;
         // Its ⋮ on a row above it, the text the row's whole width.
         LinearLayout one = new LinearLayout(this.activity);
         one.setOrientation(LinearLayout.VERTICAL);
@@ -499,6 +530,15 @@ final class SectionCollectionScreen {
         one.addView(more2, up);
         one.addView(label, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         row.addView(one);
+      }
+      if (g.sections.size() > limit) {
+        final int now = limit;
+        android.widget.Button showMore = button("Show " + Math.min(GROUP_PAGE, g.sections.size() - limit) + " more (" + (g.sections.size() - limit) + " left)", "sc-group-more:" + g.name);
+        showMore.setOnClickListener(v -> {
+          this.groupShown.put(gk, now + GROUP_PAGE);
+          this.refresh();
+        });
+        row.addView(showMore);
       }
     }
     return row;
@@ -719,6 +759,37 @@ final class SectionCollectionScreen {
     this.menu(SectionCollection.MOVE, items, does);
   }
 
+  static final String REMOVE_DUPLICATES = "Remove duplicate entries", EXPORT = "Export";
+  /** What the group menu's Remove duplicates or Export said last (the tests). */
+  static volatile String lastSaid;
+
+  /** The sections zipped (a folder for each group) into Download as <name>-sections.zip, off the screen's thread. */
+  void exportZip(final String name, final List<PromptVault.SogniSection> secs) {
+    exportZip(this.activity, this.app, name, secs);
+  }
+
+  static void exportZip(final Activity activity, final String app, final String name, final List<PromptVault.SogniSection> secs) {
+    if (!(activity instanceof MainActivity)) return;
+    final MainActivity m = (MainActivity) activity;
+    new Thread(() -> {
+      String said;
+      try {
+        byte[] z = SectionCollection.zip(secs);
+        String file = (app + "-" + name).replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-sections.zip";
+        String at = ArtJava.publish(m, file, z, null);
+        said = at == null ? "Could not save " + file : secs.size() + (secs.size() == 1 ? " section" : " sections") + " exported: " + at;
+      } catch (Exception ex) {
+        said = "Could not export: " + ex.getMessage();
+      }
+      final String line = said;
+      m.runOnUiThread(() -> {
+        lastSaid = line;
+        m.setNow(line);
+        android.widget.Toast.makeText(m, line, android.widget.Toast.LENGTH_LONG).show();
+      });
+    }, "pulsekit-sections-export").start();
+  }
+
   void groupMenu(View at, final SectionCollection.Group g) {
     List<String> items = new java.util.ArrayList<String>();
     List<Runnable> does = new java.util.ArrayList<Runnable>();
@@ -749,6 +820,35 @@ final class SectionCollectionScreen {
       }
       this.refresh();
     }));
+    // Remove duplicate entries: the group's sections with the same prompt as an earlier one, deleted (asked first).
+    items.add(REMOVE_DUPLICATES);
+    does.add(() -> {
+      final List<PromptVault.SogniSection> dups = SectionCollection.duplicates(g.sections);
+      if (dups.isEmpty()) {
+        this.say(g.name + ": no duplicate entries");
+        return;
+      }
+      this.confirm(g.name + " has " + dups.size() + (dups.size() == 1 ? " entry" : " entries") + " with the same prompt as another in it. Delete " + (dups.size() == 1 ? "it" : "them") + " (the first of each kept)?", () -> {
+        int gone = 0;
+        try {
+          PromptVault v = this.vault();
+          v.holdSaves();
+          try {
+            for (PromptVault.SogniSection x : dups) if (v.deleteSogniSection(x.id)) gone++;
+          } finally {
+            v.releaseSaves();
+          }
+        } catch (Exception ex) {
+          this.say("Could not delete: " + ex.getMessage());
+        }
+        lastSaid = g.name + ": " + gone + (gone == 1 ? " duplicate entry" : " duplicate entries") + " deleted";
+        this.say(lastSaid);
+        this.refresh();
+      });
+    });
+    // Export: the group's sections as text files in a zip (Download).
+    items.add(EXPORT);
+    does.add(() -> this.exportZip(g.name, g.sections));
     this.menu(g.name, items, does);
   }
 }

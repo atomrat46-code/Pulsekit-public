@@ -608,6 +608,94 @@ final class LogsScreen {
         textEditor(app, "Text preview: " + name, name, made, where, true);
     }
 
+    /** Text preview's 🔍 window and its Add to word list shown last (the tests). */
+    static AlertDialog textFind, wordListPick;
+    static volatile String textFindSaid;
+
+    /** 🔍 in a Text preview: the word typed found (case aside), the find selected and scrolled to; Next the next one; Add to word list. */
+    static void findInText(final MainActivity app, final android.widget.EditText t) {
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        final android.widget.EditText what = new android.widget.EditText(app);
+        what.setSingleLine(true);
+        what.setHint("Word to find");
+        what.setTag("text-find-field");
+        // (A word selected in the text is looked for first.)
+        int a = t.getSelectionStart(), b = t.getSelectionEnd();
+        if (a >= 0 && b > a) what.setText(t.getText().subSequence(a, b));
+        col.addView(what, new LinearLayout.LayoutParams(-1, -2));
+        final TextView said = app.text("", 12, false);
+        said.setTag("text-find-said");
+        col.addView(said);
+        final TextView add = app.outline("Add to word list", false, null);
+        add.setTag("text-find-add");
+        add.setVisibility(android.view.View.GONE);
+        col.addView(add);
+        final int[] from = {0};
+        final Runnable next = () -> {
+            String w = what.getText().toString().trim();
+            String text = t.getText().toString();
+            if (w.isEmpty()) return;
+            String low = text.toLowerCase(java.util.Locale.ROOT), lw = w.toLowerCase(java.util.Locale.ROOT);
+            int at = low.indexOf(lw, from[0]);
+            if (at < 0 && from[0] > 0) at = low.indexOf(lw);
+            int count = 0;
+            for (int k = low.indexOf(lw); k >= 0; k = low.indexOf(lw, k + lw.length())) count++;
+            if (at < 0) {
+                textFindSaid = "\"" + w + "\" not found";
+                add.setVisibility(android.view.View.GONE);
+            } else {
+                t.requestFocus();
+                t.setSelection(at, at + w.length());
+                from[0] = at + w.length();
+                textFindSaid = "\"" + w + "\": " + count + (count == 1 ? " find" : " finds");
+                add.setVisibility(android.view.View.VISIBLE);
+            }
+            said.setText(textFindSaid);
+        };
+        add.setOnClickListener(v -> addToWordList(app, what.getText().toString().trim()));
+        textFind = new AlertDialog.Builder(app).setTitle("Find").setView(col)
+            .setPositiveButton("Find / Next", null)
+            .setNegativeButton("Close", null).create();
+        textFind.setOnShowListener(d -> textFind.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> next.run()));
+        // (At the top: the text and its find stay in view under it.)
+        if (textFind.getWindow() != null) textFind.getWindow().setGravity(android.view.Gravity.TOP);
+        textFind.show();
+    }
+
+    /** Add to word list: the word into a list picked (File > Word lists'), or a new list named here. */
+    static void addToWordList(final MainActivity app, final String word) {
+        if (word.isEmpty()) return;
+        final java.util.List<String> names = WordLists.names();
+        final java.util.List<String> items = new java.util.ArrayList<String>(names);
+        items.add("New list\u2026");
+        wordListPick = new AlertDialog.Builder(app).setTitle("Add \"" + word + "\" to").setItems(items.toArray(new String[0]), (d, w) -> {
+            if (w < names.size()) {
+                String list = names.get(w);
+                java.util.List<String> have = WordLists.words(list);
+                boolean there = false;
+                for (String x : have) there |= x.equalsIgnoreCase(word);
+                if (!there) WordLists.save(list, WordLists.text(list) + word + "\n");
+                textFindSaid = there ? word + " is in " + list + " already" : word + " added to the word list " + list;
+                app.setNow(textFindSaid);
+                android.widget.Toast.makeText(app, textFindSaid, 0).show();
+                return;
+            }
+            final android.widget.EditText n = new android.widget.EditText(app);
+            n.setHint("List name, e.g. Hair colours");
+            n.setSingleLine(true);
+            new AlertDialog.Builder(app).setTitle("New word list").setView(n)
+                .setPositiveButton("Save", (d2, w2) -> {
+                    String list = n.getText().toString().trim();
+                    if (list.isEmpty()) return;
+                    WordLists.save(list, word + "\n");
+                    textFindSaid = word + " added to the new word list " + list;
+                    app.setNow(textFindSaid);
+                })
+                .setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
     /** 🔍's window shown last, and what it found (the tests). */
     static AlertDialog findDialog;
     static String findSaid;
@@ -1204,6 +1292,12 @@ final class LogsScreen {
             });
             entities.setTag("text-preview:entities");
             buttons.add(entities);
+        }
+        // 🔍: a word looked for in the text (each find selected in turn); found, Add to word list.
+        {
+            TextView find = app.outline("\uD83D\uDD0D", false, v -> findInText(app, t));
+            find.setTag("text-preview:find");
+            buttons.add(0, find);
         }
         // Cut into model (Avatar editor, an avatar file's Text preview): a section's text into the Model collection.
         {

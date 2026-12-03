@@ -468,4 +468,60 @@ public final class SectionCollection {
       return -1;
     }
   }
+  /** Remove duplicate entries: a group's sections whose prompt is the same as an earlier one's (case, spaces and quotes aside). */
+  public static List<PromptVault.SogniSection> duplicates(List<PromptVault.SogniSection> secs) {
+    List<PromptVault.SogniSection> out = new java.util.ArrayList<PromptVault.SogniSection>();
+    java.util.Set<String> seen = new java.util.HashSet<String>();
+    for (PromptVault.SogniSection x : secs) if (!seen.add(TextReady.plainOf(x))) out.add(x);
+    return out;
+  }
+
+  /** A file name of a section (its label and id), for a zip. */
+  static String fileOf(PromptVault.SogniSection x) {
+    String n = SogniSections.label(x).replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+    if (n.length() > 60) n = n.substring(0, 60);
+    return n + "-" + x.id + ".txt";
+  }
+
+  public static final String NO_GROUP_FOLDER = "(no group)";
+
+  /** Export: the sections (each group's in a folder of its name, the rest in "(no group)") as text files in one zip. */
+  public static byte[] zip(List<PromptVault.SogniSection> secs) throws java.io.IOException {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes);
+    java.util.Set<String> names = new java.util.HashSet<String>();
+    for (PromptVault.SogniSection x : secs) {
+      String g = x.group == null || x.group.isEmpty() ? NO_GROUP_FOLDER : x.group.replaceAll("[\\\\/:*?\"<>|]", "_");
+      String entry = g + "/" + fileOf(x);
+      if (!names.add(entry)) continue;
+      z.putNextEntry(new java.util.zip.ZipEntry(entry));
+      z.write(formOf(x).prompt.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      z.closeEntry();
+    }
+    z.close();
+    return bytes.toByteArray();
+  }
+
+  /** Import: a zip's text files as the program's sections, each into the group of its folder (none: no group); the same text there already: not again. {added, there}. */
+  public static int[] unzip(PromptVault vault, String app, java.io.InputStream in) throws Exception {
+    int[] out = new int[2];
+    java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(in);
+    for (java.util.zip.ZipEntry e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+      if (e.isDirectory() || !e.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+      java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      for (int r; (r = z.read(buf)) > 0; ) b.write(buf, 0, r);
+      String text = new String(b.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).trim();
+      if (text.isEmpty()) continue;
+      String name = e.getName();
+      int slash = name.lastIndexOf('/');
+      String group = slash > 0 ? name.substring(name.lastIndexOf('/', slash - 1) + 1, slash) : null;
+      if (NO_GROUP_FOLDER.equals(group)) group = null;
+      String file = name.substring(slash + 1).replaceAll("-\\d+\\.txt$", "").replaceAll("\\.txt$", "").replace('_', ' ');
+      String said = TextReady.toGroup(vault, app, file, text, group);
+      if (said.startsWith("Sent")) out[0]++;
+      else out[1]++;
+    }
+    return out;
+  }
 }

@@ -674,7 +674,8 @@ public class BehaviorTest {
 
   @Test
   public void s19_drum_midi_settings() throws Exception {
-    TextView file = findText(root(), "Media");
+    // (Drum Midi Settings: under ⚙, after Media.)
+    TextView file = findText(root(), "\u2699");
     file.performClick();
     idle();
     android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
@@ -16067,13 +16068,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Rename",
+        "group menu: Delete | Rename | Remove duplicate entries | Export",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Paste | Rename | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Paste | Rename | Remove duplicate entries | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -17453,6 +17454,171 @@ public class BehaviorTest {
     String r = out.toString().trim();
     System.out.println(r);
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
+  }
+
+  /** A big group shown a page at a time (Show more); Remove duplicate entries; groups exported and imported as a zip; word lists exported and imported as a zip; Export and Import buttons. */
+  @Test
+  public void s316_big_groups_zips() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (int k = 0; k < 150; k++) TextReady.toGroup(vault, "SogniPadd", "s" + k, "Prompt number " + k + " of the big group.", "Big");
+    // Two duplicates: the same prompts again (added as copies past the same-text check).
+    for (int k = 0; k < 2; k++) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniPadd", "prompt: Prompt number " + k + " of the big group.", true);
+      vault.groupSogniSection(x.id, "Big");
+    }
+    vault.releaseSaves();
+    SectionCollectionScreen sc = SectionCollectionScreen.show(app, "SogniPadd", null);
+    idle();
+    sc.open.add("big");
+    sc.refresh();
+    idle();
+    View root = sc.dialog.getWindow().getDecorView();
+    int rows = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if (root.findViewWithTag("sc-in:" + x.id) != null) rows++;
+    out.append("page: ").append(rows).append(' ').append(root.findViewWithTag("sc-group-more:Big") != null).append('\n');
+    java.util.List<PromptVault.SogniSection> big = new java.util.ArrayList<PromptVault.SogniSection>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Big".equals(x.group)) big.add(x);
+    out.append("duplicates: ").append(SectionCollection.duplicates(big).size()).append('\n');
+    // The zip: back into another program's groups.
+    byte[] z = SectionCollection.zip(big);
+    PromptVault v2 = PromptVault.open(app.getFilesDir());
+    int[] n = SectionCollection.unzip(v2, "SogniPedit", new java.io.ByteArrayInputStream(z));
+    int inBig = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPedit")) if ("Big".equals(x.group)) inBig++;
+    out.append("zip: ").append(n[0]).append(' ').append(n[1]).append(' ').append(inBig).append('\n');
+    sc.dialog.dismiss();
+    // Word lists: all in a zip and back.
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-zip");
+    WordLists.save("Hair colors", "Red hair = redhead, auburn\nblond\n");
+    WordLists.save("Eyes", "blue eyes\n");
+    byte[] wz = WordLists.zipAll();
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-zip-back");
+    out.append("lists: ").append(WordLists.unzipAll(new java.io.ByteArrayInputStream(wz))).append(' ').append(WordLists.matches("Hair colors", "auburn waves")).append('\n');
+    WordListsScreen.show(app);
+    idle();
+    out.append("buttons: ").append(WordListsScreen.last.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append(' ').append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlists-import") != null).append('\n');
+    WordListsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("page: 100 true\n") && r.contains("duplicates: 2\n") && r.contains("zip: 150 2 150\n") && r.contains("lists: [Eyes, Hair colors] [Red hair]\n") && r.contains("buttons: Export true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0312.txt: synonyms groups in a word list; Folder import's scan into groups (and its log); File > Program Section Collections; Autosend's ★ G SC, Recent prompts, Browse sections, the reference's Preview, Crop, Recent, Save and Export. */
+  @Test
+  public void s315_synonyms_scan_collections() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-0312b");
+    // Synonyms: the ticked words into one line (the editor's text), then one group for them all.
+    android.widget.EditText words = new android.widget.EditText(app);
+    words.setText("blond\nredhead\nred-haired\nred head\n");
+    WordListsScreen.addSynonyms(words, "Red hair", java.util.Arrays.asList("redhead", "red-haired", "red head"));
+    out.append("text: ").append(words.getText().toString().replace("\n", " / ")).append('\n');
+    WordLists.save("Hair colors", words.getText().toString());
+    out.append("matches: ").append(WordLists.matches("Hair colors", "She is a red-haired woman with a blond friend.")).append('\n');
+    // The scan: two texts, one avatar file and one answer; into SogniPadd's groups.
+    final java.util.Iterator<String[]> texts = java.util.Arrays.asList(
+        new String[] {"a_Avatar1.txt", "**Hair**\n*   **Hair:** She is a redhead with curls.\n"},
+        new String[] {"b.txt", "**Subject**\n*   **Hair:** Long blond hair.\n"},
+        new String[] {"c.txt", "**Setting**\n*   **Room:** A kitchen.\n"}).iterator();
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    java.util.List<String> done = new java.util.ArrayList<String>();
+    WordLists.Scan sc = WordLists.scan("Hair colors", () -> texts.hasNext() ? texts.next() : null, vault, "SogniPadd", done::add, null);
+    out.append("scan: ").append(sc.files).append(' ').append(sc.matched).append(' ').append(sc.added).append(' ').append(sc.noAvatar).append(' ').append(done.size()).append('\n');
+    int inRed = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Red hair".equals(x.group)) inRed++;
+    out.append("group: ").append(inRed).append(" | ").append(sc.summary("Hair colors", "SogniPadd").contains("Red hair: added to SogniPadd's group Red hair 1 time")).append('\n');
+    out.append("log type: ").append(java.util.Arrays.asList(Logs.TYPES).contains(Logs.WORDS)).append('\n');
+    // File > Program Section Collections: the programs listed with their groups; the view under the list.
+    PyJavRecent.remember(app.getFilesDir(), "SogniPadd.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPadd.java"), null);
+    ProgramCollectionsScreen.show(app);
+    idle();
+    View pv = ProgramCollectionsScreen.last.getWindow().getDecorView();
+    android.widget.Spinner sp = (android.widget.Spinner) pv.findViewWithTag("program-collections-pick");
+    out.append("collections: ").append(String.valueOf(sp.getSelectedItem()).startsWith("SogniPadd (")).append(' ').append(pv.findViewWithTag("sc-add-group") != null).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    // Autosend's window: its new buttons.
+    PictureOffer.askAutosend(app, "x.png", new byte[] {1});
+    idle();
+    View av = PictureOffer.autosendAsk.getWindow().getDecorView();
+    StringBuilder tags = new StringBuilder();
+    for (String tag : new String[] {"params-star", "params-group", "autosend-collection", "autosend-recent-prompts", "autosend-browse-sections", "autosend-ref-preview", "autosend-ref-crop", "autosend-ref-recent", "autosend-export"})
+      tags.append(av.findViewWithTag(tag) != null ? "y" : "n");
+    out.append("autosend: ").append(tags).append(' ').append(PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("text: blond / Red hair = redhead, red-haired, red head / \n") && r.contains("matches: [blond, Red hair]\n") && r.contains("scan: 3 2 2 1 3\n")
+        && r.contains("group: 1 | true\n") && r.contains("log type: true\n") && r.contains("collections: true true\n") && r.contains("autosend: yyyyyyyyy Save\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 03122026: sections compared by kept keys; Random avatar's overlapping properties once; a word in a list twice matched once; Autosend's extra reference (and Swap order); the Params tabs outside the scrolling rows, the prompt's 💾, the input folder's counts; ⚙ after Media; 🔍 in Text preview. */
+  @Test
+  public void s314_round_0312() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("same: ").append(SogniSections.same("prompt: a  b", "prompt: a b")).append(' ').append(SogniSections.same("prompt: a", "prompt: b")).append('\n');
+    java.util.List<java.util.Map<String, String>> texts = new java.util.ArrayList<java.util.Map<String, String>>();
+    texts.add(RandomTraits.properties("**S**\n*   **Hair:** Red.\n*   **Clothing:** A coat.\n*   **Nose and mouth:** Small.\n"));
+    texts.add(RandomTraits.properties("**S**\n*   **Hair and Head:** Copper.\n*   **Top:** A red top.\n*   **Mouth:** A smile.\n"));
+    String made = RandomTraits.create(texts, java.util.Arrays.asList("Hair", "Clothing", "Nose and mouth", "Hair and head", "Top", "Mouth"), new java.util.Random(1));
+    out.append("random: ").append(made.contains("**Hair:**")).append(made.contains("Hair and head")).append(made.contains("**Top:**")).append(made.contains("**Mouth:**")).append(made.contains("Nose and mouth")).append('\n');
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-0312");
+    WordLists.save("Hair", "Brunette\nbrunette\nblond\n");
+    out.append("matches: ").append(WordLists.matches("Hair", "A brunette woman.")).append('\n');
+    String pedit = ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(pedit);
+    BatchQueue q = AutoRender.startSend("SogniPedit.java", ps, "", "/x/pic.png", "pic.png", "p", null, "/x/ref.png", false);
+    java.util.List<String> a = JavaRun.split(q.params.get(0));
+    out.append("ref: ").append(ChatFolder.arg(a, "--image")).append(' ').append(ChatFolder.arg(a, "--image2")).append('\n');
+    BatchQueue.stop();
+    q = AutoRender.startSend("SogniPedit.java", ps, "", "/x/pic.png", "pic.png", "p", null, "/x/ref.png", true);
+    a = JavaRun.split(q.params.get(0));
+    out.append("swap: ").append(ChatFolder.arg(a, "--image")).append(' ').append(ChatFolder.arg(a, "--image2")).append('\n');
+    BatchQueue.stop();
+    // The Params: the tabs outside the scrolling rows; the prompt's 💾; the input folder's counts.
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "SogniChat.java");
+    call("pkOpenParams");
+    idle();
+    AlertDialog d = (AlertDialog) ShadowDialog.getLatestDialog();
+    View dv = d.getWindow().getDecorView();
+    View strip = dv.findViewWithTag("params-tabs");
+    boolean inScroll = false;
+    for (android.view.ViewParent up = strip.getParent(); up != null; up = up.getParent()) inScroll |= up instanceof android.widget.ScrollView;
+    out.append("tabs: ").append(strip != null).append(' ').append(inScroll).append(" | disk ").append(dv.findViewWithTag("params-save-prompt") != null).append(" | counts ").append(dv.findViewWithTag("params-dir-counts:--input_dir") != null).append('\n');
+    d.dismiss();
+    // ⚙ after Media.
+    TextView gear = findText(root(), "\u2699");
+    gear.performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("gear: ").append(findText(pop.getContentView(), "General settings") != null).append(findText(pop.getContentView(), "Drum Midi Settings") != null).append('\n');
+    pop.dismiss();
+    // 🔍 in Text preview: found, Add to word list shown.
+    LogsScreen.textEditor(app, "Text preview: a_Avatar1.txt", "a_Avatar1.txt", "She has brunette hair.", "/x/a_Avatar1.txt", true);
+    idle();
+    View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    tv.findViewWithTag("text-preview:find").performClick();
+    idle();
+    View fv = LogsScreen.textFind.getWindow().getDecorView();
+    ((android.widget.EditText) fv.findViewWithTag("text-find-field")).setText("brunette");
+    LogsScreen.textFind.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("find: ").append(LogsScreen.textFindSaid).append(' ').append(fv.findViewWithTag("text-find-add").getVisibility() == View.VISIBLE).append('\n');
+    LogsScreen.textFind.dismiss();
+    LogsScreen.textPreview.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("same: true false\n") && r.contains("random: truefalsefalsefalsetrue\n") && r.contains("matches: [brunette]\n")
+        && r.contains("ref: /x/pic.png /x/ref.png\n") && r.contains("swap: /x/ref.png /x/pic.png\n") && r.contains("tabs: true false | disk true | counts true\n")
+        && r.contains("gear: truetrue\n") && r.contains("find: \"brunette\": 1 find true\n");
+    if (!ok) throw new AssertionError(r);
   }
 
   /** 02122026 (2): Send to group's checkbox, the background ending only for a short or light-only text, Randomize's Uncheck all and its ticks kept, Random avatar after every 10 avatar texts, the editable Word list, File > Word lists and Group by word list. */
