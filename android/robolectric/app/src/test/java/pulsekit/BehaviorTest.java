@@ -16068,13 +16068,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Rename",
+        "group menu: Delete | Rename | Remove duplicate entries | Export",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Paste | Rename | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Paste | Rename | Remove duplicate entries | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -17454,6 +17454,57 @@ public class BehaviorTest {
     String r = out.toString().trim();
     System.out.println(r);
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
+  }
+
+  /** A big group shown a page at a time (Show more); Remove duplicate entries; groups exported and imported as a zip; word lists exported and imported as a zip; Export and Import buttons. */
+  @Test
+  public void s316_big_groups_zips() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (int k = 0; k < 150; k++) TextReady.toGroup(vault, "SogniPadd", "s" + k, "Prompt number " + k + " of the big group.", "Big");
+    // Two duplicates: the same prompts again (added as copies past the same-text check).
+    for (int k = 0; k < 2; k++) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniPadd", "prompt: Prompt number " + k + " of the big group.", true);
+      vault.groupSogniSection(x.id, "Big");
+    }
+    vault.releaseSaves();
+    SectionCollectionScreen sc = SectionCollectionScreen.show(app, "SogniPadd", null);
+    idle();
+    sc.open.add("big");
+    sc.refresh();
+    idle();
+    View root = sc.dialog.getWindow().getDecorView();
+    int rows = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if (root.findViewWithTag("sc-in:" + x.id) != null) rows++;
+    out.append("page: ").append(rows).append(' ').append(root.findViewWithTag("sc-group-more:Big") != null).append('\n');
+    java.util.List<PromptVault.SogniSection> big = new java.util.ArrayList<PromptVault.SogniSection>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Big".equals(x.group)) big.add(x);
+    out.append("duplicates: ").append(SectionCollection.duplicates(big).size()).append('\n');
+    // The zip: back into another program's groups.
+    byte[] z = SectionCollection.zip(big);
+    PromptVault v2 = PromptVault.open(app.getFilesDir());
+    int[] n = SectionCollection.unzip(v2, "SogniPedit", new java.io.ByteArrayInputStream(z));
+    int inBig = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPedit")) if ("Big".equals(x.group)) inBig++;
+    out.append("zip: ").append(n[0]).append(' ').append(n[1]).append(' ').append(inBig).append('\n');
+    sc.dialog.dismiss();
+    // Word lists: all in a zip and back.
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-zip");
+    WordLists.save("Hair colors", "Red hair = redhead, auburn\nblond\n");
+    WordLists.save("Eyes", "blue eyes\n");
+    byte[] wz = WordLists.zipAll();
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-zip-back");
+    out.append("lists: ").append(WordLists.unzipAll(new java.io.ByteArrayInputStream(wz))).append(' ').append(WordLists.matches("Hair colors", "auburn waves")).append('\n');
+    WordListsScreen.show(app);
+    idle();
+    out.append("buttons: ").append(WordListsScreen.last.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append(' ').append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlists-import") != null).append('\n');
+    WordListsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("page: 100 true\n") && r.contains("duplicates: 2\n") && r.contains("zip: 150 2 150\n") && r.contains("lists: [Eyes, Hair colors] [Red hair]\n") && r.contains("buttons: Export true\n");
+    if (!ok) throw new AssertionError(r);
   }
 
   /** 0312.txt: synonyms groups in a word list; Folder import's scan into groups (and its log); File > Program Section Collections; Autosend's ★ G SC, Recent prompts, Browse sections, the reference's Preview, Crop, Recent, Save and Export. */

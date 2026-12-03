@@ -16,6 +16,35 @@ final class ProgramCollectionsScreen {
     /** The window shown last, and the list's program names (the tests). */
     static AlertDialog last;
     static java.util.List<String> shownApps;
+    static volatile String importSaid;
+
+    /** Import: a zip of sections (Export's: a folder for each group) into the program's groups, off the screen's thread; the same text there already: not again. */
+    static void importZip(final MainActivity app, final String a, final java.io.File zip, final Runnable after) {
+        app.setNow("Importing " + zip.getName() + "\u2026");
+        new Thread(() -> {
+            String said;
+            try {
+                PromptVault vault = PromptVault.open(app.getFilesDir());
+                vault.holdSaves();
+                int[] n;
+                try (java.io.InputStream in = new java.io.FileInputStream(zip)) {
+                    n = SectionCollection.unzip(vault, a, in);
+                } finally {
+                    vault.releaseSaves();
+                }
+                said = zip.getName() + " into " + a + ": " + n[0] + " added, " + n[1] + " there already";
+            } catch (Exception ex) {
+                said = "Could not import " + zip.getName() + ": " + ex.getMessage();
+            }
+            final String line = said;
+            app.runOnUiThread(() -> {
+                importSaid = line;
+                app.setNow(line);
+                android.widget.Toast.makeText(app, line, android.widget.Toast.LENGTH_LONG).show();
+                if (after != null) after.run();
+            });
+        }, "pulsekit-sections-import").start();
+    }
 
     static void show(final MainActivity app) {
         java.util.List<String> apps = new java.util.ArrayList<String>();
@@ -78,7 +107,30 @@ final class ProgramCollectionsScreen {
             }
         });
         fill[0].run();
-        last = new AlertDialog.Builder(app).setTitle(TITLE).setView(col).setPositiveButton("Close", null).show();
+        // Export (all the program's sections, a folder for each group, in a zip) and Import (such a zip back): bottom left.
+        last = new AlertDialog.Builder(app).setTitle(TITLE).setView(col).setPositiveButton("Close", null)
+            .setNeutralButton("Export", null).create();
+        last.setOnShowListener(d -> {
+            android.widget.Button export = last.getButton(AlertDialog.BUTTON_NEUTRAL);
+            export.setTag("program-collections-export");
+            export.setOnClickListener(v -> {
+                String a = appsF.get(Math.max(0, pick.getSelectedItemPosition()));
+                try {
+                    SectionCollectionScreen.exportZip(app, a, "all", PromptVault.open(app.getFilesDir()).sogniSections(a));
+                } catch (Exception ex) {
+                    app.setNow("Could not export: " + ex.getMessage());
+                }
+            });
+            if (export.getParent() instanceof android.view.ViewGroup) {
+                android.widget.Button imp = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
+                imp.setText("Import");
+                imp.setTag("program-collections-import");
+                imp.setOnClickListener(v -> MediaBrowser.choose(app, (n, f) -> importZip(app, appsF.get(Math.max(0, pick.getSelectedItemPosition())), f, fill[0]), null));
+                android.view.ViewGroup bar = (android.view.ViewGroup) export.getParent();
+                bar.addView(imp, bar.indexOfChild(export) + 1);
+            }
+        });
+        last.show();
         android.util.DisplayMetrics m = app.getResources().getDisplayMetrics();
         if (last.getWindow() != null) last.getWindow().setLayout((int) (m.widthPixels * 0.98), (int) (m.heightPixels * 0.9));
     }

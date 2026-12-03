@@ -13,6 +13,8 @@ final class WordListsScreen {
 
     /** The list window and the editor shown last (the tests). */
     static AlertDialog last, editor;
+    /** What Export or Import said last (the tests). */
+    static volatile String listsSaid;
 
     static void show(final MainActivity app) {
         LinearLayout col = app.col();
@@ -33,9 +35,45 @@ final class WordListsScreen {
         }
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
+        // Export (all the lists in a zip, Download) and Import (such a zip: the lists of the same name replaced): bottom left.
         last = new AlertDialog.Builder(app).setTitle(WordLists.TITLE).setView(sv)
             .setPositiveButton("New list", (d, w) -> edit(app, null))
-            .setNegativeButton("Close", null).show();
+            .setNeutralButton("Export", null)
+            .setNegativeButton("Close", null).create();
+        last.setOnShowListener(d -> {
+            android.widget.Button export = last.getButton(AlertDialog.BUTTON_NEUTRAL);
+            export.setTag("wordlists-export");
+            export.setOnClickListener(v -> {
+                try {
+                    String at = ArtJava.publish(app, "word-lists.zip", WordLists.zipAll(), null);
+                    listsSaid = at == null ? "Could not save word-lists.zip" : WordLists.names().size() + " word lists exported: " + at;
+                } catch (Exception ex) {
+                    listsSaid = "Could not export: " + ex.getMessage();
+                }
+                app.setNow(listsSaid);
+                android.widget.Toast.makeText(app, listsSaid, 1).show();
+            });
+            if (export.getParent() instanceof android.view.ViewGroup) {
+                android.widget.Button imp = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
+                imp.setText("Import");
+                imp.setTag("wordlists-import");
+                imp.setOnClickListener(v -> MediaBrowser.choose(app, (n, f) -> {
+                    try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                        java.util.List<String> got = WordLists.unzipAll(in);
+                        listsSaid = got.size() + " word lists imported: " + String.join(", ", got);
+                    } catch (Exception ex) {
+                        listsSaid = "Could not import " + n + ": " + ex.getMessage();
+                    }
+                    app.setNow(listsSaid);
+                    android.widget.Toast.makeText(app, listsSaid, 1).show();
+                    if (last != null) last.dismiss();
+                    show(app);
+                }, null));
+                android.view.ViewGroup bar = (android.view.ViewGroup) export.getParent();
+                bar.addView(imp, bar.indexOfChild(export) + 1);
+            }
+        });
+        last.show();
     }
 
     /** Synonyms' window and its name question, Folder import's window and what it said (the tests). */

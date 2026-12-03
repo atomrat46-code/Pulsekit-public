@@ -194,4 +194,33 @@ public final class WordLists {
     for (String l : s.lines) sb.append(l).append('\n');
     Logs.put(Logs.WORDS, "Word list " + list + ": " + from, sb.toString());
   }
+
+  /** Export: every list (its words, synonyms lines and groupings) as <name>.txt in one zip. */
+  public static byte[] zipAll() throws java.io.IOException {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes);
+    for (String n : names()) {
+      z.putNextEntry(new java.util.zip.ZipEntry(fileName(n)));
+      z.write(text(n).getBytes(StandardCharsets.UTF_8));
+      z.closeEntry();
+    }
+    z.close();
+    return bytes.toByteArray();
+  }
+
+  /** Import: a zip's lists (<name>.txt each) saved, the ones of the same name replaced; their names. */
+  public static List<String> unzipAll(java.io.InputStream in) throws java.io.IOException {
+    List<String> out = new ArrayList<String>();
+    java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(in);
+    for (java.util.zip.ZipEntry e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+      String n = e.getName().replaceAll("^.*/", "");
+      if (e.isDirectory() || !n.toLowerCase(Locale.ROOT).endsWith(".txt")) continue;
+      java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      for (int r; (r = z.read(buf)) > 0; ) b.write(buf, 0, r);
+      String name = n.substring(0, n.length() - 4);
+      if (save(name, new String(b.toByteArray(), StandardCharsets.UTF_8))) out.add(name);
+    }
+    return out;
+  }
 }
