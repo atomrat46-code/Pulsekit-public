@@ -136,6 +136,8 @@ public final class WordLists {
   public static final class Scan {
     public int files, matched, added, there, noAvatar;
     public final List<String> lines = new ArrayList<String>();
+    /** The texts with an avatar section but no word of the list (they need a word or a rule). */
+    public final List<String> unmatched = new ArrayList<String>();
     public final java.util.Map<String, int[]> perGroup = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);
 
     public String summary(String list, String app) {
@@ -182,7 +184,10 @@ public final class WordLists {
           s.lines.add(name + ": " + g + " \u2192 there already");
         }
       }
-      if (groups.isEmpty()) s.lines.add(name + ": no word of " + list);
+      if (groups.isEmpty()) {
+        s.lines.add(name + ": no word of " + list);
+        s.unmatched.add(t.length > 2 && t[2] != null ? t[2] : name);
+      }
       if (done != null) done.accept(name);
     }
     return s;
@@ -192,6 +197,10 @@ public final class WordLists {
   public static void log(String list, String from, String app, Scan s) {
     StringBuilder sb = new StringBuilder(s.summary(list, app)).append('\n');
     for (String l : s.lines) sb.append(l).append('\n');
+    if (!s.unmatched.isEmpty()) {
+      sb.append("\nUnmatched files (").append(s.unmatched.size()).append("):\n");
+      for (String u : s.unmatched) sb.append(u).append('\n');
+    }
     Logs.put(Logs.WORDS, "Word list " + list + ": " + from, sb.toString());
   }
 

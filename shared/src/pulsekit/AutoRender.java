@@ -186,6 +186,7 @@ public final class AutoRender {
     q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_" + program.replaceAll("\\.(java|py|jar)$", ""));
     q.silent = true;
     q.kind = "autosend";
+    q.sentPictures.add(picture);
     if (asInput) q.inputPath = picture;
     q.notes.add(AUTOSEND + ": " + name + " to " + program + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "")
         + (refSlot != null ? "; extra reference " + new File(extraRef).getName() + " as " + refSlot : extraRef != null && !extraRef.isEmpty() ? "; the extra reference left out (" + program + " takes one picture)" : "") + "; its Params put back after");
@@ -268,6 +269,7 @@ public final class AutoRender {
     if (q == null) return null;
     q.outNames.addAll(outs);
     q.inputPaths.addAll(inputs);
+    for (Object[] pic : pictures) q.sentPictures.add((String) pic[1]);
     q.silent = true;
     q.noShow = true;
     q.kind = "autosend image";

@@ -98,6 +98,13 @@ public final class BatchQueue {
   public String inputPath;
   /** Each run's input file (Autosend of SogniChat's pictures), when it has one. */
   public final List<String> inputPaths = new ArrayList<String>();
+  /** Autosend's pictures sent, one for each run (what came back is compared with it: unaltered is said). */
+  public final List<String> sentPictures = new ArrayList<String>();
+
+  /** This run's picture sent (Autosend), or null. */
+  public String sentNow() {
+    return this.next >= 1 && this.next <= this.sentPictures.size() ? this.sentPictures.get(this.next - 1) : null;
+  }
   /** No Picture ready or Video ready for what it makes (SogniChat's Autosend image). */
   public boolean noShow;
   /** Another batch log its results are written into too (the SogniChat batch whose pictures they were made from). */

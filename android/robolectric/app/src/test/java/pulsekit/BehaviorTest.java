@@ -17456,6 +17456,48 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** 0412 round 2: sections and fields to delete (their fields too); the Word list's conversions, wildcards and Off; its editor's Edit, On / Off and backups; Unmatched files in a scan. */
+  @Test
+  public void s318_exclude_round2() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String cleaned = TextReady.autoExclude("**Subject**\n*   **Hair:** Blonde.\n*   **On the face:** A dark line.\n\n**User Interface Elements**\n*   **Top Bar:** Icons.\n*   **Battery:** 80%.\n\n**Clothing**\n*   **Top:** A red top.\n*   **Bottom Black Bar:** Black.\n*   **The Extra Figure:** A man.\n");
+    out.append("deleted: ").append(cleaned.replace("\n", " / ")).append('\n');
+    TextReady.readEdits("+ugly=beautiful\n+horr*=\n+grim*\n~sad\n");
+    out.append("converted: ").append(TextReady.autoExclude("**Face**\n*   **Look:** She has an ugly smile. Her look is horribly tense. She looks grim. She is sad.\n").replace("\n", " / ")).append('\n');
+    out.append("edits: ").append(TextReady.editsText().replace("\n", " ")).append('\n');
+    TextReady.readEdits("");
+    // The editor: Off for an added word, Edit, Save (a backup of the list before).
+    java.io.File dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(dir, PyJavParams.WORD_EDITS).delete();
+    TextReady.readEdits("+gloomy\n");
+    PyJavParams.saveWordEdits(app);
+    PyJavParams.wordListEditor(app);
+    idle();
+    View ev = PyJavParams.wordEditor.getWindow().getDecorView();
+    ev.findViewWithTag("words-toggle:gloomy").performClick();
+    idle();
+    ev.findViewWithTag("words-toggle:mark").performClick();
+    idle();
+    PyJavParams.wordEditor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("saved: ").append(TextReady.editsText().replace("\n", " ")).append(" backups ").append(PyJavParams.wordBackups(app).size()).append(' ').append(ev.findViewWithTag("words-restore-backup") != null).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    TextReady.readEdits("");
+    // Unmatched files in a scan.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-0412b");
+    WordLists.save("Hair", "blond\n");
+    final java.util.Iterator<String[]> texts = java.util.Arrays.asList(new String[] {"a_Avatar1.txt", "**Hair**\n*   **Hair:** Blond.\n"}, new String[] {"b_Avatar1.txt", "**Hair**\n*   **Hair:** Auburn.\n", "sub/b_Avatar1.txt"}).iterator();
+    WordLists.Scan sc = WordLists.scan("Hair", () -> texts.hasNext() ? texts.next() : null, PromptVault.open(app.getFilesDir()), "SogniPadd", null, null);
+    out.append("unmatched: ").append(sc.unmatched).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("deleted: **Subject** / *   **Hair:** Blonde. /  / **Clothing** / *   **Top:** A red top.")
+        && r.contains("converted: **Face** / * **Look:** She has an beautiful smile. Her look is. She is sad.") && r.contains("edits: +ugly=beautiful +horr*= +grim* ~sad \n")
+        && r.contains("saved: ~gloomy -mark  backups 1 true\n") && r.contains("unmatched: [sub/b_Avatar1.txt]\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 errors: the recent list keeps one copy of a source and every program (its file cut short or not); groups sorted fast; a batch between runs is not stale; Stop batch drops what would follow. */
   @Test
   public void s317_errors_0412() throws Exception {
@@ -17726,7 +17768,7 @@ public class BehaviorTest {
     TextReady.readEdits("");
     PyJavParams.wordListEditor(app);
     idle();
-    out.append("editor: ").append(PyJavParams.wordEditor.getWindow().getDecorView().findViewWithTag("words-delete:mark") != null).append('\n');
+    out.append("editor: ").append(PyJavParams.wordEditor.getWindow().getDecorView().findViewWithTag("words-toggle:mark") != null).append('\n');
     PyJavParams.wordEditor.dismiss();
     // Word lists: saved, matched by whole words.
     WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-test");

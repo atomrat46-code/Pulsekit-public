@@ -2353,6 +2353,9 @@ final class PyJav {
             }
             // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
             if (ok && !batch.joining && batch.next >= 1 && batch.next <= batch.labels.size()) TextOffer.renameWithPictures(app, batch.labels.get(batch.next - 1), copies, this::pkAddLogLine, batch);
+            // Autosend: a picture that came back (nearly) as it was sent is said (a failure Sogni did not report).
+            String sent = batch.sentNow();
+            if (ok && sent != null) for (String c : copies) if (pkSamePicture(sent, c)) this.pkAddLogLine(pulsekit.AutoRender.AUTOSEND + ": " + new java.io.File(c).getName() + " came back unaltered (as " + new java.io.File(sent).getName() + " was sent)");
             batch.done(status, copies);
             // No connection to Sogni (the phone offline, its name not found): the batch pauses, kept from this run on.
             if (!ok && !batch.joining && pulsekit.BatchSave.offline(status + "\n" + (madeLog == null ? "" : madeLog))) {
@@ -3091,6 +3094,35 @@ final class PyJav {
         }
         this.pkAddLogLine("Autosend image: " + what + " to " + target);
         this.pkBatchNext(q);
+    }
+
+    /** Whether two pictures look the same (shrunk to 32 x 32: their pixels differ by under 3 in 255 on average). */
+    static boolean pkSamePicture(String a, String b) {
+        try {
+            android.graphics.Bitmap x = pkTiny(a), y = pkTiny(b);
+            if (x == null || y == null) return false;
+            long diff = 0;
+            for (int i = 0; i < 32; i++) for (int j = 0; j < 32; j++) {
+                int p = x.getPixel(i, j), q = y.getPixel(i, j);
+                diff += Math.abs(((p >> 16) & 255) - ((q >> 16) & 255)) + Math.abs(((p >> 8) & 255) - ((q >> 8) & 255)) + Math.abs((p & 255) - (q & 255));
+            }
+            return diff / (32.0 * 32 * 3) < 3;
+        } catch (Throwable ex) {
+            return false;
+        }
+    }
+
+    static android.graphics.Bitmap pkTiny(String path) {
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(path, o);
+        if (o.outWidth <= 0) return null;
+        int sample = 1;
+        while (o.outWidth / (sample * 2) >= 64 && o.outHeight / (sample * 2) >= 64) sample *= 2;
+        o = new android.graphics.BitmapFactory.Options();
+        o.inSampleSize = sample;
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(path, o);
+        return b == null ? null : android.graphics.Bitmap.createScaledBitmap(b, 32, 32, true);
     }
 
     /** Autosend image is waiting for a run to finish (said once). */

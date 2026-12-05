@@ -106,6 +106,8 @@ final class TextOffer {
         // Random avatar's files ({name, where}), named in the batch log; its properties left out (Configure, Randomize).
         final java.util.List<String[]> randoms = new java.util.ArrayList<String[]>();
         int grouped = 0;
+        // Group by word list: the avatar texts with none of its words ({name, where}).
+        final java.util.List<String[]> unmatched = new java.util.ArrayList<String[]>();
         // Group by word list: {sent, there already} for each word, and the program's name (said in the log).
         final java.util.Map<String, int[]> wordCounts = new java.util.TreeMap<String, int[]>();
         String wordTo = null;
@@ -163,6 +165,8 @@ final class TextOffer {
                     // Group by word list: the avatar text into the Send to program's group of each word of the list it has.
                     if (avatar && WordLists.inUse != null) {
                         java.util.List<String> words = WordLists.matches(WordLists.inUse, piece);
+                        // No word of the list in it: named under Unmatched files (it needs a word or a rule).
+                        if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1]});
                         if (!words.isEmpty()) {
                             try {
                                 PromptVault wv = wordVault;
@@ -228,6 +232,21 @@ final class TextOffer {
                     + (e.getValue()[1] > 0 ? " (" + e.getValue()[1] + " there already, not added again)" : "");
                 if (partsLog != null) partsLog.addAfter("Word list " + line);
                 if (log != null) log.accept("Word list " + line);
+            }
+            // Unmatched files: each named (a tap on the name opens it in Text preview), and in the Words and groups log.
+            if (WordLists.inUse != null && !unmatched.isEmpty()) {
+                if (partsLog != null) {
+                    partsLog.addAfter("Unmatched files (no word of " + WordLists.inUse + "): " + unmatched.size());
+                    for (String[] u : unmatched) {
+                        partsLog.file(u[0], u[1]);
+                        partsLog.addAfter("  " + u[0]);
+                    }
+                }
+                StringBuilder wl = new StringBuilder();
+                for (java.util.Map.Entry<String, int[]> e : wordCounts.entrySet()) wl.append(e.getKey()).append(": ").append(e.getValue()[0]).append(" added").append(e.getValue()[1] > 0 ? ", " + e.getValue()[1] + " there already" : "").append('\n');
+                wl.append("\nUnmatched files (").append(unmatched.size()).append("):\n");
+                for (String[] u : unmatched) wl.append(u[0]).append("  ").append(u[1]).append('\n');
+                Logs.put(Logs.WORDS, "Word list " + WordLists.inUse + ": SogniChat's answers", wl.toString());
             }
             if (WordLists.inUse != null && wordCounts.isEmpty() && AnswerParts.avatarsOn) {
                 if (partsLog != null) partsLog.addAfter("Word list " + WordLists.inUse + ": no avatar text had one of its words");

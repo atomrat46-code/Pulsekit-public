@@ -1021,8 +1021,25 @@ final class LogsScreen {
         cannotSaid = permission ? name + " cannot be read: Pulsekit lost its permission to read its folder. Browse for the folder it is in to give it again."
             : missing ? name + " is not where the log says. Browse for the folder it is in (or one above it): it is looked for there and in its subfolders, and the log keeps where it is."
             : name + " is there but could not be read.";
-        cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot find " + name).setMessage(cannotSaid).setNegativeButton("Cancel", null)
-            .setPositiveButton(PICK_FOLDER, (d, w) -> pickFolder(app, name, where)).show();
+        // Next: the batch log's next file of the same kind (the next picture, the next text), when there is one.
+        Runnable next = null;
+        try {
+            if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
+                String[] around = openEntry == null ? null : textsAround(name);
+                final String n = around == null ? null : around[1];
+                if (n != null) next = () -> preview(app, n, entryFiles.get(n));
+            } else {
+                Runnable[] nv = media == null ? null : nav(app, name);
+                if (nv != null) next = nv[1];
+            }
+        } catch (Exception ignored) {
+            // no next
+        }
+        final Runnable goNext = next;
+        AlertDialog.Builder b = new AlertDialog.Builder(app).setTitle("Cannot find " + name).setMessage(cannotSaid).setNegativeButton("Cancel", null)
+            .setPositiveButton(PICK_FOLDER, (d, w) -> pickFolder(app, name, where));
+        if (goNext != null) b.setNeutralButton("Next", (d, w) -> goNext.run());
+        cannotDialog = b.show();
     }
 
     /** A file named `name` in `dir` or its subfolders (at most 6 deep), or null. */
