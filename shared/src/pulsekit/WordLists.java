@@ -101,6 +101,43 @@ public final class WordLists {
     return out;
   }
 
+  /** The list's synonym groups' names ("Red hair" of "Red hair = redhead, red-haired"), in order. */
+  public static List<String> groups(String list) {
+    List<String> out = new ArrayList<String>();
+    for (String line : words(list)) {
+      int eq = line.indexOf('=');
+      if (eq > 0) out.add(line.substring(0, eq).trim());
+    }
+    return out;
+  }
+
+  /**
+   * `word` into the list: into the synonym group `group` (its line), as a group of its own named `group` when there is no
+   * such group yet, or as a word of its own (`group` null). What was done, said; null when it was there already.
+   */
+  public static String add(String list, String group, String word) {
+    String w = word.replaceAll("\\s+", " ").trim();
+    if (w.isEmpty()) return null;
+    List<String> lines = new ArrayList<String>(words(list));
+    for (String[] e : entries(list)) for (int i = 1; i < e.length; i++) if (e[i].equalsIgnoreCase(w)) return null;
+    boolean done = false;
+    if (group != null) {
+      for (int i = 0; i < lines.size() && !done; i++) {
+        String line = lines.get(i);
+        int eq = line.indexOf('=');
+        if (eq > 0 && line.substring(0, eq).trim().equalsIgnoreCase(group.trim())) {
+          lines.set(i, line.trim() + (line.substring(eq + 1).trim().isEmpty() ? " " : ", ") + w);
+          done = true;
+        }
+      }
+      if (!done) lines.add(group.trim() + " = " + w);
+    } else lines.add(w);
+    StringBuilder sb = new StringBuilder();
+    for (String l : lines) sb.append(l).append('\n');
+    save(list, sb.toString());
+    return group == null ? w + " added to the word list " + list : w + " added to " + list + "'s group " + group.trim();
+  }
+
   /** A synonyms line ("Red hair = redhead, red-haired"). */
   public static String synonymsLine(String name, List<String> words) {
     StringBuilder sb = new StringBuilder(name.trim()).append(" = ");

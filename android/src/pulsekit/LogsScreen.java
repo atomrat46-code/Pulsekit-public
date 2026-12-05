@@ -847,6 +847,95 @@ final class LogsScreen {
     }
 
     /** Add to word list: the word into a list picked (File > Word lists'), or a new list named here. */
+    /** Text preview's buttons: the part editors' short names, Excl and 📖. */
+    static final String SHORT_AVATAR = "Avatar", SHORT_BACKGROUND = "Background", SHORT_ACTION = "Action", EXCL = "Excl", BOOK = "\uD83D\uDCD6";
+    static final String EXCL_SENTENCE = "Remove the whole sentence", EXCL_END = "Remove it and the rest of its sentence";
+    /** Excl's and 📖's questions shown last, and what they said (the tests). */
+    static AlertDialog exclAsk, bookAsk, bookGroupAsk;
+    static volatile String exclSaid = "";
+
+    /** The text selected in `t` (trimmed), or "". */
+    static String selected(android.widget.EditText t) {
+        int a = Math.max(0, Math.min(t.getSelectionStart(), t.getSelectionEnd())), b = Math.max(t.getSelectionStart(), t.getSelectionEnd());
+        if (b <= a || b > t.length()) return "";
+        return t.getText().subSequence(a, b).toString().replaceAll("\\s+", " ").trim();
+    }
+
+    /** Excl: the selected text into Auto-exclude's list, asked first: the whole sentence left out, or from there to its end. */
+    static void excludeSelected(final MainActivity app, final String text) {
+        if (text.isEmpty()) {
+            exclSaid = "Select the text to exclude first";
+            android.widget.Toast.makeText(app, exclSaid, 0).show();
+            return;
+        }
+        exclAsk = new AlertDialog.Builder(app).setTitle("Exclude \"" + (text.length() > 60 ? text.substring(0, 60) + "\u2026" : text) + "\"")
+            .setItems(new String[] {EXCL_SENTENCE, EXCL_END}, (d, w) -> {
+                String item = w == 0 ? text : text + "=";
+                boolean there = false;
+                for (String x : TextReady.ADDED_WORDS) there |= x.equalsIgnoreCase(item);
+                if (!there) {
+                    TextReady.ADDED_WORDS.add(item);
+                    PyJavParams.saveWordEdits(app);
+                }
+                exclSaid = there ? "\"" + text + "\" is in the excluded list already"
+                    : "Excluded: \"" + text + "\" (" + (w == 0 ? "its whole sentence" : "it and the rest of its sentence") + " left out from now on)";
+                app.setNow(exclSaid);
+                android.widget.Toast.makeText(app, exclSaid, 0).show();
+            }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** 📖: the selected text into a word list: the list, then its synonym group (or a new one, or a word of its own). */
+    static void toWordList(final MainActivity app, final String text) {
+        if (text.isEmpty()) {
+            exclSaid = "Select the text to add first";
+            android.widget.Toast.makeText(app, exclSaid, 0).show();
+            return;
+        }
+        final java.util.List<String> names = WordLists.names();
+        final java.util.List<String> items = new java.util.ArrayList<String>(names);
+        items.add("New list\u2026");
+        bookAsk = new AlertDialog.Builder(app).setTitle("Add \"" + text + "\" to which word list?").setItems(items.toArray(new String[0]), (d, w) -> {
+            if (w >= names.size()) {
+                final android.widget.EditText n = new android.widget.EditText(app);
+                n.setHint("List name, e.g. Hair colours");
+                n.setSingleLine(true);
+                new AlertDialog.Builder(app).setTitle("New word list").setView(n).setPositiveButton("Save", (d2, w2) -> {
+                    String list = n.getText().toString().trim();
+                    if (list.isEmpty()) return;
+                    WordLists.save(list, text + "\n");
+                    exclSaid = text + " added to the new word list " + list;
+                    app.setNow(exclSaid);
+                }).setNegativeButton("Cancel", null).show();
+                return;
+            }
+            final String list = names.get(w);
+            final java.util.List<String> groups = WordLists.groups(list);
+            final java.util.List<String> rows = new java.util.ArrayList<String>(groups);
+            rows.add("A word of its own");
+            rows.add("New synonym group\u2026");
+            bookGroupAsk = new AlertDialog.Builder(app).setTitle(list + ": which synonym group?").setItems(rows.toArray(new String[0]), (d2, w2) -> {
+                if (w2 < groups.size()) wordAdded(app, list, groups.get(w2), text);
+                else if (w2 == groups.size()) wordAdded(app, list, null, text);
+                else {
+                    final android.widget.EditText g = new android.widget.EditText(app);
+                    g.setHint("Group name, e.g. Red hair");
+                    g.setSingleLine(true);
+                    new AlertDialog.Builder(app).setTitle("New synonym group in " + list).setView(g).setPositiveButton("OK", (d3, w3) -> {
+                        String group = g.getText().toString().trim();
+                        if (!group.isEmpty()) wordAdded(app, list, group, text);
+                    }).setNegativeButton("Cancel", null).show();
+                }
+            }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    static void wordAdded(MainActivity app, String list, String group, String text) {
+        String s = WordLists.add(list, group, text);
+        exclSaid = s == null ? text + " is in " + list + " already" : s;
+        app.setNow(exclSaid);
+        android.widget.Toast.makeText(app, exclSaid, 0).show();
+    }
+
     static void addToWordList(final MainActivity app, final String word) {
         if (word.isEmpty()) return;
         final java.util.List<String> names = WordLists.names();
@@ -1567,25 +1656,25 @@ final class LogsScreen {
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
             java.util.List<TextView> eds = new java.util.ArrayList<TextView>();
             if (parts && !(isAvatar && isBackground)) {
-                TextView avatar = app.outline(AnswerParts.AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
+                TextView avatar = app.outline(SHORT_AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
                 avatar.setTag("text-preview:avatar");
-                TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
+                TextView background = app.outline(SHORT_BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
                 background.setTag("text-preview:background");
                 if (!isAvatar) eds.add(avatar);
                 if (!isBackground) eds.add(background);
             }
             if (actionFile != null) {
-                TextView action = app.outline(AnswerParts.ACTION, false, v -> preview(app, actionFile[0], actionFile[1]));
+                TextView action = app.outline(SHORT_ACTION, false, v -> preview(app, actionFile[0], actionFile[1]));
                 action.setTag("text-preview:action");
                 eds.add(action);
             }
             if (avatarFile != null) {
-                TextView av = app.outline(AnswerParts.AVATAR, false, v -> preview(app, avatarFile[0], avatarFile[1]));
+                TextView av = app.outline(SHORT_AVATAR, false, v -> preview(app, avatarFile[0], avatarFile[1]));
                 av.setTag("text-preview:avatar");
                 eds.add(av);
             }
             if (backgroundFile != null) {
-                TextView bg = app.outline(AnswerParts.BACKGROUND, false, v -> preview(app, backgroundFile[0], backgroundFile[1]));
+                TextView bg = app.outline(SHORT_BACKGROUND, false, v -> preview(app, backgroundFile[0], backgroundFile[1]));
                 bg.setTag("text-preview:background");
                 eds.add(bg);
             }
@@ -1593,6 +1682,14 @@ final class LogsScreen {
             TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
             render.setTag("text-preview:render");
             eds.add(render);
+            // Excl: the text selected into Auto-exclude's list (its whole sentence left out, or from there to the sentence's end).
+            TextView excl = app.outline(EXCL, false, v -> excludeSelected(app, selected(t)));
+            excl.setTag("text-preview:exclude");
+            eds.add(excl);
+            // 📖: the text selected into a word list (a synonym group of it, or a word of its own).
+            TextView book = app.outline(BOOK, false, v -> toWordList(app, selected(t)));
+            book.setTag("text-preview:wordlist");
+            eds.add(book);
             for (TextView b : eds) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);

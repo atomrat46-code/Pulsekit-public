@@ -17517,6 +17517,55 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Text preview: Avatar and Background (short names); Excl puts the selected text into Auto-exclude (whole sentence or the rest); 📖 into a word list's synonym group. */
+  @Test
+  public void s329_excl_and_wordlist() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists");
+    WordLists.save("Eyes", "Blue eyes = azure eyes\nbrown\n");
+    TextReady.readEdits("");
+    String body = "**Face**\n*   **Eyes:** Below the eye, there is a soft, mauve-toned shadow. She smiles.";
+    LogsScreen.textEditor(app, "Text preview: answer_X_Avatar1.txt", "answer_X_Avatar1.txt", body, "/x/answer_X_Avatar1.txt", true);
+    idle();
+    View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    StringBuilder labels = new StringBuilder();
+    for (String tag : new String[] {"text-preview:background", "text-preview:exclude", "text-preview:wordlist"}) labels.append(tv.findViewWithTag(tag) == null ? "-" : ((TextView) tv.findViewWithTag(tag)).getText()).append(" | ");
+    out.append("buttons: ").append(labels).append('\n');
+    android.widget.EditText t = (android.widget.EditText) tv.findViewWithTag("logs-text-preview");
+    int a = body.indexOf("mauve-toned shadow");
+    t.setSelection(a, a + "mauve-toned shadow".length());
+    tv.findViewWithTag("text-preview:exclude").performClick();
+    idle();
+    out.append("excl ask: ").append(listItems(LogsScreen.exclAsk)).append('\n');
+    LogsScreen.exclAsk.getListView().performItemClick(null, 1, 1);
+    idle();
+    out.append("excluded: ").append(TextReady.ADDED_WORDS).append(" | ").append(TextReady.autoExclude(body).replace("\n", " / ")).append('\n');
+    // 📖: the list, then its synonym group.
+    t.setSelection(body.indexOf("soft"), body.indexOf("soft") + 4);
+    tv.findViewWithTag("text-preview:wordlist").performClick();
+    idle();
+    int eyes = -1;
+    for (int i = 0; i < LogsScreen.bookAsk.getListView().getCount(); i++) if ("Eyes".equals(String.valueOf(LogsScreen.bookAsk.getListView().getItemAtPosition(i)))) eyes = i;
+    LogsScreen.bookAsk.getListView().performItemClick(null, eyes, eyes);
+    idle();
+    out.append("groups: ").append(listItems(LogsScreen.bookGroupAsk)).append('\n');
+    LogsScreen.bookGroupAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    out.append("list: ").append(WordLists.text("Eyes").trim().replace("\n", " / ")).append(" | ").append(LogsScreen.exclSaid).append('\n');
+    // Nothing selected: said.
+    t.setSelection(0);
+    tv.findViewWithTag("text-preview:exclude").performClick();
+    out.append("none: ").append(LogsScreen.exclSaid).append('\n');
+    LogsScreen.textPreview.dismiss();
+    TextReady.readEdits("");
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("buttons: Background | Excl | \uD83D\uDCD6 | \n") && r.contains("excl ask: Remove the whole sentence | Remove it and the rest of its sentence")
+        && r.contains("excluded: [mauve-toned shadow=] | ") && r.contains("there is a soft,. She smiles.") == false && r.contains("groups: Blue eyes | A word of its own | New synonym group")
+        && r.contains("list: Blue eyes = azure eyes, soft / brown | soft added to Eyes's group Blue eyes\n") && r.contains("none: Select the text to exclude first\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Image preview's row: Inp.im. and Inp.txt for an autosend picture only; short words (◀ Prev). */
   @Test
   public void s328_preview_row() throws Exception {
