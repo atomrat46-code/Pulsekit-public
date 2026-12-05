@@ -17517,6 +17517,60 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0512 (2): Stop batch asks to cancel the whole job and stops it at once; Autosend switched off in SogniChat's Params while a batch goes is not sent; a video from Browse DB stays a video; the new exclusions. */
+  @Test
+  public void s327_stop_batch_now() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // Stop batch: Cancel the whole job? (Cancel job, After this run, Go on); Cancel job with no run going ends it at once.
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("in" + i + ".png"));
+    BatchQueue q = BatchQueue.restore("vst_render.py", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    app.pyJav.pkAskStopBatch();
+    idle();
+    AlertDialog ask = PyJav.pkStopAsk;
+    out.append("ask: ").append(ask.getButton(AlertDialog.BUTTON_POSITIVE).getText()).append(" | ").append(ask.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append(" | ")
+        .append(ask.getButton(AlertDialog.BUTTON_NEGATIVE).getText()).append('\n');
+    ask.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("cancelled: ").append(BatchQueue.current() == null).append(' ').append(q.stopping).append('\n');
+    // Autosend image switched off in SogniChat's Params: the pictures waiting are not sent.
+    PyJavParams.store(app, "SogniChat.java", "--prompt hi");
+    java.io.File pic = new java.io.File(app.getFilesDir(), "p_1.png");
+    Files.write(pic.toPath(), plainPng(10, 10));
+    synchronized (AutoRender.class) {
+      AutoRender.SEND_WAITING.clear();
+      AutoRender.SEND_WAITING.add(new Object[] {"p_1.png", pic.getPath(), null});
+    }
+    app.pyJav.pkStartChatSend();
+    idle();
+    out.append("autosend off: ").append(AutoRender.SEND_WAITING.size()).append(' ').append(BatchQueue.current() == null).append(' ')
+        .append(((TextView) get("pkPyLog")).getText().toString().contains("Autosend image is off now (SogniChat's Params): 1 picture not sent")).append('\n');
+    // A video from Browse DB in SogniJoin's video row: the video itself (not its first frame).
+    java.io.File clip = new java.io.File(app.getCacheDir(), "pyjav-in");
+    clip.mkdirs();
+    clip = new java.io.File(clip, "walk.mp4");
+    Files.write(clip.toPath(), new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'});
+    PyJavParams.open(app, "SogniJoin.java", "", PyJavParams.programTextOf(app, "SogniJoin.java"));
+    idle();
+    View pv = PyJavParams.shown.getWindow().getDecorView();
+    TextView chosen = (TextView) pv.findViewWithTag("params-chosen:input.mp4");
+    int at = -1;
+    for (int i = 0; i < PyJavParams.shownParams.size(); i++) if (PyJavParams.shownParams.get(i).token.equals("input.mp4")) at = i;
+    PyJavParams.assign(app, PyJavParams.shownValues, at, chosen, clip.getPath(), " \u00b7 from DB");
+    idle();
+    for (Thread t : new java.util.ArrayList<Thread>(PyJavParams.THUMB_THREADS)) t.join(5000);
+    PyJavParams.THUMB_THREADS.clear();
+    out.append("db video: ").append(PyJavParams.shownValues[at].endsWith("walk.mp4")).append(' ').append(chosen.getText()).append('\n');
+    PyJavParams.shown.dismiss();
+    // The exclusions: the Stylistic Rendering section, the uneven-textures sentence.
+    out.append("excluded: ").append(TextReady.autoExclude("**Subject**\n*   **Hair:** Red curls. The textures are uneven, wavy, and lack the sharp resolution of a photograph. She smiles.\n\n**Stylistic Rendering (Visual Effects)**\n*   **Glow:** Soft.\n").replace("\n", " / ")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("ask: Cancel job | After this run | Go on\n") && r.contains("cancelled: true true\n") && r.contains("autosend off: 0 true true\n")
+        && r.contains("db video: true walk.mp4 \u00b7 from DB\n") && r.contains("excluded: **Subject** / * **Hair:** Red curls. She smiles.");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0512: video rows pick videos (Recent lists videos), Video ready's Extend, the output's newest lines first, the code hidden while a run goes, Java menu favourites. */
   @Test
   public void s326_video_rows_and_0512() throws Exception {

@@ -1285,6 +1285,8 @@ final class PyJav {
         // Stop at once (not after the first tick), on the app's handler (not the log view's: a page built again
         // while the run starts, SogniPadd's with its Chain and Input rows, took the tick with it, and Stop never showed).
         if (this.pkStopBtn != null && !live.done && !live.aborted()) this.pkStopBtn.setVisibility(0);
+        // The program this run is: its running line is kept up while it is the one shown (a batch's lines added meanwhile stopped the clock).
+        final String prog = app.pyName;
         app.handler.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -1311,10 +1313,18 @@ final class PyJav {
                         })
                         .setNegativeButton("Keep waiting", (d, w) -> live.askedAt = System.currentTimeMillis()).show();
                 }
-                if (pkPyLog != null && pkLiveShown != null && pkLiveShown.equals(pkPyLog.getText().toString())) {
-                    String line = head + pulsekit.JavaRun.runningLog(live, System.currentTimeMillis());
-                    pkPyLog.setText(line);
-                    pkLiveShown = line;
+                if (pkPyLog != null) {
+                    String shownNow = pkPyLog.getText().toString();
+                    // Still the running line (lines added after it kept), or this program shown in a run of its own (not a silent one).
+                    boolean mine = pkLiveShown != null && shownNow.startsWith(pkLiveShown);
+                    pulsekit.BatchQueue bq = pulsekit.BatchQueue.current();
+                    boolean ours = prog != null && prog.equals(app.pyName) && (bq == null || !bq.silent);
+                    if (mine || ours) {
+                        String line = head + pulsekit.JavaRun.runningLog(live, System.currentTimeMillis());
+                        String rest = mine ? shownNow.substring(pkLiveShown.length()) : "";
+                        pkPyLog.setText(line + rest);
+                        pkLiveShown = line;
+                    }
                 }
                 // The top line and the hint show the same time and news (while nothing else was put there).
                 String top = pulsekit.JavaRun.runningTop(app.pyName, live, System.currentTimeMillis());
@@ -3298,6 +3308,14 @@ final class PyJav {
             return;
         }
         pkChatSendWaiting = false;
+        // Switched off in SogniChat's Params while the batch went on: not sent.
+        String chatSaved = PyJavParams.load(app, "SogniChat.java");
+        if (chatSaved != null && !pulsekit.JavaRun.split(chatSaved).contains(pulsekit.AutoRender.AUTOSEND_IMAGE)) {
+            int n = pulsekit.AutoRender.takeWaiting().size();
+            pulsekit.AutoRender.autosendImage = false;
+            this.pkAddLogLine("Autosend image is off now (SogniChat's Params): " + n + (n == 1 ? " picture" : " pictures") + " not sent");
+            return;
+        }
         java.util.List<Object[]> pics = pulsekit.AutoRender.takeWaiting();
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
         String target = prefs.getString(PictureOffer.CHAT_SEND_KEY, "");
@@ -3519,6 +3537,22 @@ final class PyJav {
     }
 
     /** Stop batch: no run after the one in progress (JoinVideo is left out too); with no run going, the batch ends now. */
+    static final String CANCEL_JOB = "Cancel job", AFTER_RUN = "After this run";
+
+    /** Stop batch's Cancel job: the batch stopped, and the run in progress with it (its result ends the batch). */
+    void pkStopBatchNow() {
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
+        if (q == null) return;
+        q.stopping = true;
+        if (this.pkRunGoing()) {
+            this.pkAddLogLine("Batch: cancelled; the run in progress is stopped now");
+            this.pkStopRun();
+            return;
+        }
+        this.pkAddLogLine("Batch: cancelled (no run of it was going)");
+        this.pkBatchOver(q);
+    }
+
     void pkStopBatch() {
         pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
         if (this.pkBatchStopBtn != null && q == null) this.pkBatchStopBtn.setVisibility(8);
@@ -3619,8 +3653,14 @@ final class PyJav {
             return;
         }
         String what = q.runs.size() > 0 ? " (" + Math.min(q.next, q.runs.size()) + " of " + q.runs.size() + " runs started)" : "";
-        pkStopAsk = new android.app.AlertDialog.Builder(app).setTitle("Stop batch?").setMessage("Stop the batch of " + pulsekit.SogniSections.app(q.program) + what + " after the run in progress?")
-            .setPositiveButton("Stop batch", (d, w) -> this.pkStopBatch()).setNegativeButton("Go on", null).show();
+        // Cancel the whole job: the run in progress stopped now, nothing after it (Autosend, the avatar round, a chain);
+        // what was left is kept in Batch files. After this run: the run in progress finishes first.
+        pkStopAsk = new android.app.AlertDialog.Builder(app).setTitle("Cancel the whole batch job?")
+            .setMessage("The batch of " + pulsekit.SogniSections.app(q.program) + what + " is stopped now, the run in progress too, and nothing after it runs "
+                + "(Autosend, the avatar round, a chain). What was left is kept in File > Batch files, to resume later.")
+            .setPositiveButton(CANCEL_JOB, (d, w) -> this.pkStopBatchNow())
+            .setNeutralButton(AFTER_RUN, (d, w) -> this.pkStopBatch())
+            .setNegativeButton("Go on", null).show();
     }
 
     /** Input folder and group both set: the choice made (Both, Folder only, Group only), the question, and what runs after the group's batch. */
