@@ -17523,8 +17523,14 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     // (A key of the tests' own: Robolectric has no AndroidKeyStore.)
     PromptVault.Keys own = PromptVault.keys;
-    PromptVault.keys = () -> new javax.crypto.spec.SecretKeySpec(new byte[32], "AES");
-    PromptVault.forget();
+    boolean testKey = false;
+    try {
+      PromptVault.open(app.getFilesDir());
+    } catch (Exception ex) {
+      PromptVault.keys = () -> new javax.crypto.spec.SecretKeySpec(new byte[32], "AES");
+      PromptVault.forget();
+      testKey = true;
+    }
     try {
     PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java"), null);
     PyJavRecent.remember(app.getFilesDir(), "ImageUpscaler.java", "", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null);
@@ -17566,8 +17572,10 @@ public class BehaviorTest {
         && r.contains("Autosend (virtual program) (0);") && r.contains("Autosend2 (virtual program) (0);");
     if (!ok) throw new AssertionError(r);
     } finally {
-      PromptVault.keys = own;
-      PromptVault.forget();
+      if (testKey) {
+        PromptVault.keys = own;
+        PromptVault.forget();
+      }
     }
   }
 
