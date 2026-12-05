@@ -17517,6 +17517,38 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0412 round 9: SogniJoin (MiniMax H3 Extend Video): its Params, and a chain step giving it the clips (a picture program the pictures). */
+  @Test
+  public void s325_sogni_join() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String src = new String(Files.readAllBytes(new File("../../../Programs/Java/SogniJoin.java").toPath()), StandardCharsets.UTF_8);
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(src);
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("input.mp4", "--prompt", "--extend_output", "--model", "--arg").contains(p.token)) out.append(p.token).append('=').append(p.label).append('/').append(p.tab).append("; ");
+    out.append('\n');
+    String usage = PyJavHints.status("SogniJoin.java", src, null);
+    out.append("takes video: ").append(Chains.takesVideo(usage)).append(Chains.takesVideo(PyJavHints.status("ImageUpscaler.java", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null))).append('\n');
+    Chains.dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(Chains.dir, Chains.FILE).delete();
+    Chains.add("Longer", "");
+    Chains.setSteps("Longer", java.util.Arrays.asList("SogniJoin.java"));
+    java.io.File clip = new java.io.File(app.getFilesDir(), "Testi_3.mp4"), pic = new java.io.File(app.getFilesDir(), "Testi_3.png");
+    Files.write(clip.toPath(), new byte[] {1});
+    Files.write(pic.toPath(), new byte[] {1});
+    java.util.List<Object[]> both = new java.util.ArrayList<Object[]>();
+    both.add(new Object[] {"Testi_3.png", pic.getPath(), null});
+    both.add(new Object[] {"Testi_3.mp4", clip.getPath(), null});
+    BatchQueue q = Chains.startStep(Chains.get("Longer"), 0, ps, "--prompt \"She walks on.\"", both, usage);
+    out.append("step: ").append(q.runs.size()).append(' ').append(q.labels).append(' ').append(q.outNames).append(' ').append(q.inputPaths.get(0).endsWith("Testi_3.mp4")).append(' ')
+        .append(q.params.get(0).contains("She walks on.")).append('\n');
+    BatchQueue.stop();
+    out.append("usable: ").append(Chains.usable(clip.getPath())).append(Chains.usable(pic.getPath())).append(Chains.usable("/x/none.mp4")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("input.mp4=Video to carry on/Input; --prompt=What happens next/Input; --extend_output=Result/Settings; --model=Model/Settings; --arg=Extra argument for Sogni (name=value; - removes one)/Settings; \n")
+        && r.contains("takes video: truefalse\n") && r.contains("step: 1 [Testi_3.mp4] [Testi_3_SogniJoin] true true\n") && r.contains("usable: truetruefalse\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 8: the Avatar editor's Scan (a folder, a batch log's files, a group), its Results (type, search, load, favourite), Open in Avatar editor. */
   @Test
   public void s324_avatar_scan() throws Exception {

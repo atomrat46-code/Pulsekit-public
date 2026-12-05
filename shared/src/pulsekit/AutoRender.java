@@ -240,8 +240,17 @@ public final class AutoRender {
 
   /** As above, with an extra reference file (as startSend takes it). */
   public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, false);
+  }
+
+  /** As above; `clips`: video clips as the program's first input (<input.mp4>: SogniJoin), its picture rows left as they are. */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, boolean clips) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, null, false, clips);
+  }
+
+  static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips) {
     if (pictures == null || pictures.isEmpty()) return null;
-    List<String> slots = pictureSlots(ps);
+    List<String> slots = clips ? new ArrayList<String>() : pictureSlots(ps);
     String slot = slots.isEmpty() ? null : slots.get(0);
     String refSlot = null;
     if (extraRef != null && !extraRef.isEmpty() && slots.size() > 1) {
@@ -249,7 +258,7 @@ public final class AutoRender {
       refSlot = slots.get(swap ? 0 : 1);
     }
     String first = PyJavHints.firstInput(usage);
-    boolean asInput = slot == null && first != null && first.replaceAll("[<>]", "").trim().toLowerCase().matches(".*\\.(png|jpe?g|webp|gif|bmp)|.*(image|picture|photo).*");
+    boolean asInput = slot == null && first != null && (clips ? Chains.takesVideo(usage) : first.replaceAll("[<>]", "").trim().toLowerCase().matches(".*\\.(png|jpe?g|webp|gif|bmp)|.*(image|picture|photo).*"));
     if (slot == null && !asInput) return null;
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), inputs = new ArrayList<String>(), outs = new ArrayList<String>();
     BatchLog.Entry from = null;

@@ -174,18 +174,37 @@ public final class Chains {
     DownloadMove.takeValue(argv, NAME);
   }
 
-  /** A picture (or video: its first frame is taken by a picture program) a step can go on with. */
+  /** A picture or a video clip a step can go on with (pictures to a picture program, clips to a video program such as SogniJoin). */
   public static boolean usable(String path) {
-    return path != null && path.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(png|jpe?g|webp)") && new File(path).isFile();
+    return path != null && (picture(path) || video(path)) && new File(path).isFile();
+  }
+
+  public static boolean picture(String path) {
+    return path != null && path.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(png|jpe?g|webp)");
+  }
+
+  public static boolean video(String path) {
+    return path != null && path.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(mp4|m4v|mov|webm)");
+  }
+
+  /** A program whose input is a video (its usage's first input: <input.mp4>, <video>): it gets the clips, not the pictures. */
+  public static boolean takesVideo(String usage) {
+    String first = PyJavHints.firstInput(usage);
+    return first != null && first.replaceAll("[<>]", "").trim().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm)|.*video.*|.*clip.*");
   }
 
   /**
    * Step `step` of `chain`: its program once on each picture ({name, path}), its own Params as they are (its prompt
    * kept), the results named "<picture>_<program>"; null when the program takes no picture.
    */
-  public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String usage) {
+  public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> all, String usage) {
     String program = chain.steps.get(step);
-    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, "", usage);
+    // A video program gets the clips, a picture program the pictures.
+    boolean clips = takesVideo(usage);
+    List<Object[]> pictures = new ArrayList<Object[]>();
+    for (Object[] p : all) if (clips ? video(String.valueOf(p[1])) : picture(String.valueOf(p[1]))) pictures.add(p);
+    if (pictures.isEmpty()) return null;
+    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, "", usage, clips);
     if (q == null) return null;
     q.outNames.clear();
     String suffix = "_" + SogniSections.app(program).replaceAll("[^A-Za-z0-9]+", "");
@@ -196,7 +215,7 @@ public final class Chains {
     q.noShow = true;
     q.notes.clear();
     q.notes.add(TITLE + " \"" + chain.name + "\": step " + (step + 1) + " of " + chain.steps.size() + " (" + SogniSections.app(program) + ") on " + pictures.size()
-        + (pictures.size() == 1 ? " picture" : " pictures") + "; its Params as they are, put back after");
+        + (clips ? (pictures.size() == 1 ? " clip" : " clips") : pictures.size() == 1 ? " picture" : " pictures") + "; its Params as they are, put back after");
     return q;
   }
 }

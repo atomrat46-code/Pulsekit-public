@@ -3119,7 +3119,7 @@ final class PyJav {
             : pulsekit.Chains.startStep(c, step, pulsekit.ProgramParams.parse(program), PyJavParams.load(app, target), pkPictures(pics, log), pulsekit.PyJavHints.status(target, program, null));
         if (q == null) {
             chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: "
-                + (program == null ? "its source was not found" : "it takes no picture");
+                + (program == null ? "its source was not found" : "it takes none of these files (a picture program takes pictures, a video program clips)");
             this.pkAddLogLine(chainingSaid);
             if (log != null) log.addAfter(chainingSaid);
             if (step + 1 < c.steps.size()) this.pkStartChainStep(c, step + 1, pics, log);
