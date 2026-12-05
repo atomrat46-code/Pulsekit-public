@@ -668,6 +668,13 @@ final class SectionCollectionScreen {
     does.add(() -> this.moveMenu(s));
     items.add(SectionCollection.EDIT_NAME);
     does.add(() -> this.editData(s));
+    // Avatar data (a person's fields): Open in Avatar editor.
+    final java.util.Map<String, String> f = SogniSections.read(s.text == null ? "" : s.text);
+    final String prompt = f.containsKey("--prompt") ? f.get("--prompt") : s.text;
+    if (this.activity instanceof MainActivity && AvatarScan.looksAvatar(prompt)) {
+      items.add(LogsScreen.AVATAR_EDITOR);
+      does.add(() -> AvatarEditorScreen.show((MainActivity) this.activity, AvatarScan.fromSection(s, prompt)));
+    }
     this.menu(SogniSections.label(s), items, does);
   }
 

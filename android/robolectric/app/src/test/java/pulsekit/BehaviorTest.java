@@ -17517,6 +17517,95 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0412 round 8: the Avatar editor's Scan (a folder, a batch log's files, a group), its Results (type, search, load, favourite), Open in Avatar editor. */
+  @Test
+  public void s324_avatar_scan() throws Exception {
+    StringBuilder out = new StringBuilder();
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    java.io.File dir = new java.io.File(app.getFilesDir(), "avatar-in");
+    dir.mkdirs();
+    Files.write(new File(dir, "answer_X_Avatar12.txt").toPath(), "**Subject**\n*   **Hair:** Red curls.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X_Action5.txt").toPath(), "She dances.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X_Background9.txt").toPath(), "A beach at dusk.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X - Testi_5.txt").toPath(), "The answer.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X_Avatar_img120.png").toPath(), plainPng(40, 40));
+    Files.write(new File(dir, "answer_X_Avatar_img12.png").toPath(), plainPng(200, 300));
+    Files.write(new File(dir, "answer_X_Action_img5.png").toPath(), plainPng(300, 200));
+    Files.write(new File(dir, "answer_X_Avatar_img12_autosend.png").toPath(), plainPng(100, 100));
+    Files.write(new File(dir, "answer_Y_Action7.txt").toPath(), "He jumps.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "Random_Avatar3.txt").toPath(), "Hair: grey. Eyes: blue.".getBytes(StandardCharsets.UTF_8));
+    java.util.Map<String, String> files = AvatarEditorScreen.folderFiles(app, dir.getPath(), false);
+    java.util.List<AvatarDb.Entry> got = AvatarScan.fromFiles(files, w -> AvatarEditorScreen.read(app, w));
+    for (AvatarDb.Entry e : got) {
+      out.append("found: ").append(e.name).append(' ').append(e.type).append(" | ");
+      for (String k : AvatarDb.KINDS) if (!e.get(k).isEmpty()) out.append(k).append('=').append(e.orig.containsKey(k) ? new File(e.orig.get(k)).getName() : "-").append(' ');
+      out.append("| autosend ").append(e.autosend.size()).append('\n');
+    }
+    out.append("filter: ").append(AvatarScan.filter(got, "action", "").size()).append(AvatarScan.filter(got, "random_avatar", "").size()).append(AvatarScan.filter(got, "all", "red*").size())
+        .append(AvatarScan.filter(got, "avatar", "").size()).append('\n');
+    out.append("looks: ").append(AvatarScan.looksAvatar("**Hair:** red")).append(AvatarScan.looksAvatar("slow camera pan")).append('\n');
+    // The window: the folder as the source, Scan (off the screen's thread), Results, a tap loads the profile (its thumbnails made).
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString(AvatarEditorScreen.KEY + "folder", dir.getPath()).putInt(AvatarEditorScreen.KEY + "source", 0).apply();
+    AvatarEditorScreen.lastScan = new java.util.ArrayList<AvatarDb.Entry>();
+    AvatarEditorScreen.show(app, null);
+    idle();
+    View ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    ev.findViewWithTag("avatar-scan").performClick();
+    for (int i = 0; i < 60 && AvatarEditorScreen.lastScan.isEmpty(); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("scan: ").append(((TextView) ev.findViewWithTag("avatar-scan-status")).getText()).append('\n');
+    ev.findViewWithTag("avatar-scan-results").performClick();
+    idle();
+    View rv = AvatarEditorScreen.scanResults.getWindow().getDecorView();
+    ((android.widget.Spinner) rv.findViewWithTag("avatar-results-type")).setSelection(2);
+    idle();
+    out.append("action rows: ").append(rv.findViewWithTag("avatar-scan-result:0") != null).append(rv.findViewWithTag("avatar-scan-result:2") != null).append('\n');
+    ((android.widget.Spinner) rv.findViewWithTag("avatar-results-type")).setSelection(0);
+    ((android.widget.EditText) rv.findViewWithTag("avatar-results-term")).setText("dances");
+    rv.findViewWithTag("avatar-results-search").performClick();
+    idle();
+    rv.findViewWithTag("avatar-scan-result:0").performClick();
+    for (int i = 0; i < 60 && (AvatarEditorScreen.shown.thumb.get("avatar") == null || AvatarEditorScreen.shown.thumb.get("action") == null); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    out.append("loaded: ").append(((android.widget.EditText) ev.findViewWithTag("avatar-editor-name")).getText()).append(" | ")
+        .append(((android.widget.EditText) ev.findViewWithTag("avatar-editor-text:action")).getText()).append(" | thumbs ").append(AvatarEditorScreen.shown.thumb.get("avatar")).append(' ')
+        .append(AvatarEditorScreen.shown.thumb.get("action")).append(" | background ").append(((android.widget.CheckBox) ev.findViewWithTag("avatar-editor-with-background")).isChecked()).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    // A long press in Results: a favourite, saved.
+    AvatarEditorScreen.scanResults(app, got);
+    idle();
+    AvatarEditorScreen.scanResults.getWindow().getDecorView().findViewWithTag("avatar-scan-result:1").performLongClick();
+    for (int i = 0; i < 60 && AvatarDb.search("", "favourites").isEmpty(); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("favourite: ").append(AvatarDb.search("", "favourites").size()).append(' ').append(AvatarDb.search("", "favourites").isEmpty() ? "" : AvatarDb.search("", "favourites").get(0).name).append('\n');
+    AvatarEditorScreen.scanResults.dismiss();
+    // Open in Avatar editor (a batch log's files): one profile straight into the editor.
+    java.util.Map<String, String> one = new java.util.LinkedHashMap<String, String>();
+    one.put("answer_Y_Action7.txt", new File(dir, "answer_Y_Action7.txt").getPath());
+    AvatarEditorScreen.openFiles(app, one, "Batch 9");
+    for (int i = 0; i < 60 && (AvatarEditorScreen.last == null || !AvatarEditorScreen.last.isShowing() || !"Y".equals(AvatarEditorScreen.shown.name)); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("open: ").append(AvatarEditorScreen.shown.name).append(' ').append(AvatarEditorScreen.shown.type).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("found: X avatar | avatar=answer_X_Avatar_img12.png action=answer_X_Action_img5.png background=- | autosend 1\n")
+        && r.contains("found: Y action | action=- | autosend 0\n") && r.contains("found: Random_Avatar3 random_avatar | avatar=- | autosend 0\n")
+        && r.contains("filter: 2111\n") && r.contains("looks: truefalse\n") && r.contains("scan: Scanned ") && r.contains(": 3 profiles\n") && r.contains("action rows: truefalse\n")
+        && r.contains("loaded: X | She dances. | thumbs answer_X_Avatar_img12_thumb.jpg answer_X_Action_img5_thumb.jpg | background true\n")
+        && r.contains("favourite: 1 X\n") && r.contains("open: Y action\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 7: the Avatar editor's own database (save, search, profile file, zip), its window (Utils), Render's picture as a thumbnail; Thumbs. */
   @Test
   public void s323_avatar_editor() throws Exception {

@@ -53,6 +53,7 @@ final class AvatarEditorScreen {
         THUMBS.clear();
         LinearLayout col = app.col();
         col.setPadding(app.dp(12), app.dp(6), app.dp(12), app.dp(6));
+        sources(app, col);
         nameField = new EditText(app);
         nameField.setHint("Profile name");
         nameField.setSingleLine(true);
@@ -131,6 +132,51 @@ final class AvatarEditorScreen {
             bar.addView(exp, bar.indexOfChild(imp) + 1);
         });
         last.show();
+        // A scanned profile's pictures: their thumbnails made now (only thumbnails are kept).
+        fillThumbs(app, entry);
+    }
+
+    /** Thumbnails of the profile's pictures that have none yet (a scanned profile's). */
+    static void fillThumbs(MainActivity app, AvatarDb.Entry e) {
+        for (String kind : AvatarDb.KINDS) {
+            String o = e.orig.get(kind);
+            if (o != null && !o.isEmpty() && AvatarDb.thumbFile(e.thumb.get(kind)) == null) attach(app, e, kind, o);
+        }
+        for (final String[] a : e.autosend) if (a[0] == null || a[0].isEmpty()) attachAutosend(app, a);
+    }
+
+    /** A picture somewhere (a path, or an address such as content://) as a file to read: an address copied into the cache. */
+    static String localPath(MainActivity app, String where) {
+        if (where == null || !where.startsWith("content://")) return where;
+        try {
+            java.io.File dir = new java.io.File(app.getCacheDir(), "avatar-scan");
+            dir.mkdirs();
+            String n = android.net.Uri.parse(where).getLastPathSegment();
+            n = n == null ? "picture" : n.replaceAll("^.*[/:]", "").replaceAll("[\\\\/:*?\"<>|]", "_");
+            java.io.File to = new java.io.File(dir, n);
+            java.io.InputStream in = app.getContentResolver().openInputStream(android.net.Uri.parse(where));
+            if (in == null) return null;
+            try {
+                java.nio.file.Files.copy(in, to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                in.close();
+            }
+            return to.getAbsolutePath();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    static void attachAutosend(final MainActivity app, final String[] a) {
+        new Thread(() -> {
+            try {
+                String local = localPath(app, a[1]);
+                byte[] jpg = local == null ? null : Thumbs.thumb(local, 256);
+                if (jpg != null) a[0] = AvatarDb.keepThumb(a[1], jpg);
+            } catch (Exception ignored) {
+                // no thumbnail
+            }
+        }, "pulsekit-avatar-thumb").start();
     }
 
     /** A section: its heading, thumbnail (Render, Picture…), text, and the text's tools. */
@@ -197,6 +243,343 @@ final class AvatarEditorScreen {
         col.addView(strip);
     }
 
+    /** The scan's results (the tests); what Scan found last. */
+    static volatile java.util.List<AvatarDb.Entry> lastScan = new java.util.ArrayList<AvatarDb.Entry>();
+    static AlertDialog scanResults;
+    static final String[] SOURCES = {"Input folder", "Program group", "Batch log"};
+    static final String KEY = "pk-avatar-scan-";
+
+    /** Above the sections: the source (an input folder, a program's group, a batch log entry), Scan and Results. */
+    static void sources(final MainActivity app, LinearLayout col) {
+        final android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        final android.widget.Spinner source = spinner(app, java.util.Arrays.asList(SOURCES), "avatar-scan-source");
+        source.setSelection(Math.min(SOURCES.length - 1, prefs.getInt(KEY + "source", 0)));
+        col.addView(source);
+        // The folder.
+        final LinearLayout folderPart = app.col();
+        final String[] folder = {prefs.getString(KEY + "folder", "")};
+        final TextView folderName = app.text(folder[0].isEmpty() ? "(no folder)" : MediaDir.label(folder[0]), 13, false);
+        folderName.setTag("avatar-scan-folder-name");
+        final CheckBox deep = new CheckBox(app);
+        deep.setText("Include subfolders");
+        deep.setTag("avatar-scan-subfolders");
+        deep.setChecked(prefs.getBoolean(KEY + "deep", false));
+        TextView browse = app.outline("Browse", false, v -> MediaBrowser.chooseFolder(app, got -> {
+            folder[0] = got == null ? "" : got;
+            folderName.setText(folder[0].isEmpty() ? "(no folder)" : MediaDir.label(folder[0]));
+            prefs.edit().putString(KEY + "folder", folder[0]).apply();
+        }, null));
+        browse.setTag("avatar-scan-browse");
+        LinearLayout frow = app.row();
+        frow.addView(browse);
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1f);
+        fl.leftMargin = app.dp(8);
+        frow.addView(folderName, fl);
+        folderPart.addView(frow);
+        folderPart.addView(deep);
+        col.addView(folderPart);
+        // The group: a program and one of its groups.
+        final LinearLayout groupPart = app.col();
+        final java.util.List<String> apps = new java.util.ArrayList<String>();
+        try {
+            apps.addAll(PromptVault.open(app.getFilesDir()).sogniSectionApps());
+        } catch (Exception ignored) {
+            // none
+        }
+        if (!apps.contains("SogniPadd")) apps.add(0, "SogniPadd");
+        final android.widget.Spinner fromApp = spinner(app, apps, "avatar-scan-program");
+        final android.widget.Spinner fromGroup = spinner(app, new java.util.ArrayList<String>(), "avatar-scan-group");
+        final Runnable groupsOf = () -> {
+            java.util.List<String> gs = new java.util.ArrayList<String>();
+            try {
+                gs.addAll(SogniSections.groupNames(PromptVault.open(app.getFilesDir()).sogniSections(apps.get(Math.max(0, fromApp.getSelectedItemPosition())))));
+            } catch (Exception ignored) {
+                // none
+            }
+            fill(app, fromGroup, gs);
+        };
+        fromApp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v, int i, long id) {
+                groupsOf.run();
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
+        groupsOf.run();
+        groupPart.addView(fromApp);
+        groupPart.addView(fromGroup);
+        col.addView(groupPart);
+        // The batch log: its entries, newest first.
+        final LinearLayout logPart = app.col();
+        final java.util.List<Logs.Entry> logs = new java.util.ArrayList<Logs.Entry>();
+        try {
+            for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+                logs.add(e);
+                if (logs.size() >= 60) break;
+            }
+        } catch (Exception ignored) {
+            // none
+        }
+        java.util.List<String> titles = new java.util.ArrayList<String>();
+        for (Logs.Entry e : logs) titles.add(e.title);
+        if (titles.isEmpty()) titles.add("(no batch logs)");
+        final android.widget.Spinner fromLog = spinner(app, titles, "avatar-scan-log");
+        logPart.addView(fromLog);
+        col.addView(logPart);
+        final Runnable showPart = () -> {
+            int s = source.getSelectedItemPosition();
+            folderPart.setVisibility(s == 0 ? 0 : 8);
+            groupPart.setVisibility(s == 1 ? 0 : 8);
+            logPart.setVisibility(s == 2 ? 0 : 8);
+        };
+        source.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v, int i, long id) {
+                prefs.edit().putInt(KEY + "source", i).apply();
+                showPart.run();
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
+        showPart.run();
+        // Scan and Results.
+        LinearLayout row = app.row();
+        final TextView status = app.text(lastScan.isEmpty() ? "" : "Last scan: " + lastScan.size() + " found", 12, false);
+        status.setTag("avatar-scan-status");
+        final TextView results = app.outline("Results", false, v -> scanResults(app, lastScan));
+        results.setTag("avatar-scan-results");
+        results.setAlpha(lastScan.isEmpty() ? 0.4f : 1f);
+        TextView scan = app.outline("Scan", false, v -> {
+            int s = source.getSelectedItemPosition();
+            prefs.edit().putBoolean(KEY + "deep", deep.isChecked()).apply();
+            String what;
+            if (s == 0) {
+                if (folder[0].isEmpty()) {
+                    say(app, "Browse for a folder first");
+                    return;
+                }
+                what = MediaDir.label(folder[0]);
+            } else if (s == 1) {
+                if (fromGroup.getSelectedItem() == null) {
+                    say(app, "The program has no groups");
+                    return;
+                }
+                what = apps.get(Math.max(0, fromApp.getSelectedItemPosition())) + "'s group " + fromGroup.getSelectedItem();
+            } else {
+                if (logs.isEmpty()) {
+                    say(app, "No batch logs yet");
+                    return;
+                }
+                what = logs.get(Math.max(0, fromLog.getSelectedItemPosition())).title;
+            }
+            status.setText("Scanning " + what + "\u2026");
+            final String app0 = s == 1 ? apps.get(Math.max(0, fromApp.getSelectedItemPosition())) : null;
+            final String group0 = s == 1 ? String.valueOf(fromGroup.getSelectedItem()) : null;
+            final Logs.Entry log0 = s == 2 ? logs.get(Math.max(0, fromLog.getSelectedItemPosition())) : null;
+            final String folder0 = folder[0];
+            final boolean deep0 = deep.isChecked();
+            final String what0 = what;
+            new Thread(() -> {
+                java.util.List<AvatarDb.Entry> got;
+                try {
+                    if (app0 != null) {
+                        java.util.List<PromptVault.SogniSection> in = new java.util.ArrayList<PromptVault.SogniSection>();
+                        for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(app0)) if (group0.equals(x.group)) in.add(x);
+                        got = AvatarScan.fromSections(in);
+                    } else if (log0 != null) got = AvatarScan.fromFiles(BatchLog.files(Logs.text(log0)), w -> read(app, w));
+                    else got = AvatarScan.fromFiles(folderFiles(app, folder0, deep0), w -> read(app, w));
+                } catch (Exception ex) {
+                    got = new java.util.ArrayList<AvatarDb.Entry>();
+                }
+                final java.util.List<AvatarDb.Entry> found = got;
+                app.runOnUiThread(() -> {
+                    lastScan = found;
+                    status.setText("Scanned " + what0 + ": " + found.size() + (found.size() == 1 ? " profile" : " profiles"));
+                    results.setAlpha(found.isEmpty() ? 0.4f : 1f);
+                    say(app, status.getText().toString());
+                });
+            }, "pulsekit-avatar-scan").start();
+        });
+        scan.setTag("avatar-scan");
+        row.addView(scan);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+        rl.leftMargin = app.dp(8);
+        row.addView(results, rl);
+        col.addView(row);
+        col.addView(status);
+    }
+
+    static android.widget.Spinner spinner(MainActivity app, java.util.List<String> items, String tag) {
+        android.widget.Spinner s = new android.widget.Spinner(app);
+        s.setTag(tag);
+        fill(app, s, items);
+        return s;
+    }
+
+    static void fill(MainActivity app, android.widget.Spinner s, java.util.List<String> items) {
+        android.widget.ArrayAdapter<String> a = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, items);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(a);
+    }
+
+    /** A text where it is (a path or an address). */
+    static String read(MainActivity app, String where) throws Exception {
+        if (where == null) return null;
+        if (!where.startsWith("content://")) {
+            java.io.File f = new java.io.File(where);
+            return f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8") : null;
+        }
+        java.io.InputStream in = app.getContentResolver().openInputStream(android.net.Uri.parse(where));
+        if (in == null) return null;
+        try {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            for (int r; (r = in.read(b)) > 0; ) o.write(b, 0, r);
+            return new String(o.toByteArray(), "UTF-8");
+        } finally {
+            in.close();
+        }
+    }
+
+    /** A folder's texts and pictures: name (under it) → where. */
+    static java.util.Map<String, String> folderFiles(MainActivity app, String folder, boolean deep) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+        if (folder.startsWith("content://")) {
+            android.net.Uri tree = android.net.Uri.parse(folder);
+            java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+            MidiFolder.listKids(app, n -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") || AvatarScan.picture(n), tree, MidiFolder.startDoc(tree), "", deep, kids, 0);
+            for (String[] k : kids) out.put(k[1], android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, k[0]).toString());
+        } else walk(new java.io.File(folder), "", deep, out);
+        return out;
+    }
+
+    static void walk(java.io.File dir, String under, boolean deep, java.util.Map<String, String> out) {
+        java.io.File[] fs = dir.listFiles();
+        if (fs == null) return;
+        java.util.Arrays.sort(fs);
+        for (java.io.File f : fs) {
+            if (f.isDirectory()) {
+                if (deep) walk(f, under + f.getName() + "/", true, out);
+            } else if (f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".txt") || AvatarScan.picture(f.getName())) out.put(under + f.getName(), f.getAbsolutePath());
+        }
+    }
+
+    /** A batch log entry's (or other) files opened in the editor: one profile straight in, several listed in Results. */
+    static void openFiles(final MainActivity app, final java.util.Map<String, String> files, final String title) {
+        init(app);
+        app.setNow("Avatar editor: reading " + title + "\u2026");
+        new Thread(() -> {
+            final java.util.List<AvatarDb.Entry> got = AvatarScan.fromFiles(files, w -> read(app, w));
+            app.runOnUiThread(() -> {
+                lastScan = got;
+                if (got.isEmpty()) say(app, "No avatar or action texts in " + title);
+                else if (got.size() == 1) show(app, got.get(0));
+                else scanResults(app, got);
+            });
+        }, "pulsekit-avatar-open").start();
+    }
+
+    static final String[] RESULT_TYPES = {"all", "avatar", "action", "random_avatar"};
+
+    /** Results: the profiles found, a type to show (All, avatar, action, random avatar) and a search; a tap loads one, a long press makes it a favourite (saved). */
+    static void scanResults(final MainActivity app, final java.util.List<AvatarDb.Entry> all) {
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(12), app.dp(6), app.dp(12), app.dp(6));
+        LinearLayout bar = app.row();
+        final android.widget.Spinner type = spinner(app, java.util.Arrays.asList(RESULT_TYPES), "avatar-results-type");
+        bar.addView(type, new LinearLayout.LayoutParams(0, -2, 1f));
+        final EditText term = new EditText(app);
+        term.setHint("Search");
+        term.setSingleLine(true);
+        term.setTag("avatar-results-term");
+        bar.addView(term, new LinearLayout.LayoutParams(0, -2, 1.2f));
+        final LinearLayout list = app.col();
+        TextView go = app.outline("\uD83D\uDD0D", false, null);
+        go.setTag("avatar-results-search");
+        bar.addView(go);
+        col.addView(bar);
+        col.addView(list);
+        final Runnable fill = () -> rows(app, list, AvatarScan.filter(all, RESULT_TYPES[Math.max(0, type.getSelectedItemPosition())], term.getText().toString()));
+        go.setOnClickListener(v -> fill.run());
+        type.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v, int i, long id) {
+                fill.run();
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
+        fill.run();
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        scanResults = new AlertDialog.Builder(app).setTitle("Results \u00b7 " + all.size()).setView(sv).setNegativeButton("Close", null).show();
+    }
+
+    /** The results' rows: a thumbnail (made off the screen's thread from the original), the name and the first line. */
+    static void rows(final MainActivity app, LinearLayout list, java.util.List<AvatarDb.Entry> shownList) {
+        list.removeAllViews();
+        if (shownList.isEmpty()) list.addView(app.text("None.", 13, false));
+        for (int i = 0; i < shownList.size() && i < 300; i++) {
+            final AvatarDb.Entry e = shownList.get(i);
+            LinearLayout r = app.row();
+            r.setTag("avatar-scan-result:" + i);
+            final ImageView iv = new ImageView(app);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackgroundColor(0xFF2A2A2A);
+            final String o = e.orig.containsKey("avatar") ? e.orig.get("avatar") : e.orig.get("action");
+            if (o != null && i < 60) new Thread(() -> {
+                String local = localPath(app, o);
+                byte[] jpg = local == null ? null : Thumbs.thumb(local, 96);
+                if (jpg == null) return;
+                final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length);
+                app.runOnUiThread(() -> iv.setImageBitmap(bm));
+            }, "pulsekit-avatar-result-thumb").start();
+            r.addView(iv, new LinearLayout.LayoutParams(app.dp(48), app.dp(48)));
+            final TextView n = app.text(e.said() + " (" + e.type + ")", 13, false);
+            n.setPadding(app.dp(8), 0, 0, 0);
+            r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+            r.setOnClickListener(v -> {
+                if (scanResults != null) scanResults.dismiss();
+                show(app, e);
+            });
+            r.setOnLongClickListener(v -> {
+                favourite(app, e, n);
+                return true;
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = app.dp(4);
+            list.addView(r, lp);
+        }
+    }
+
+    /** A result's long press: a favourite (saved in the database with its thumbnails), or not any more. */
+    static void favourite(final MainActivity app, final AvatarDb.Entry e, final TextView n) {
+        e.favourite = !e.favourite;
+        n.setText(e.said() + " (" + e.type + ")");
+        final AvatarDb.Entry c = e.copy();
+        new Thread(() -> {
+            String s;
+            try {
+                for (String kind : AvatarDb.KINDS) {
+                    String o = c.orig.get(kind);
+                    if (o == null || AvatarDb.thumbFile(c.thumb.get(kind)) != null) continue;
+                    String local = localPath(app, o);
+                    byte[] jpg = local == null ? null : Thumbs.thumb(local, 256);
+                    if (jpg != null) c.thumb.put(kind, AvatarDb.keepThumb(o, jpg));
+                }
+                AvatarDb.Entry kept = AvatarDb.save(c);
+                e.id = kept.id;
+                e.thumb.putAll(kept.thumb);
+                s = (c.favourite ? "A favourite now: " : "Not a favourite now: ") + (c.name.isEmpty() ? "the profile" : c.name);
+            } catch (Exception ex) {
+                s = "Could not save: " + ex.getMessage();
+            }
+            final String m = s;
+            app.runOnUiThread(() -> say(app, m));
+        }, "pulsekit-avatar-favourite").start();
+    }
+
     static void setThumb(ImageView iv, String name) {
         java.io.File f = AvatarDb.thumbFile(name);
         if (f == null) {
@@ -215,7 +598,8 @@ final class AvatarEditorScreen {
     /** A picture taken as the kind's: its thumbnail kept (made off the screen's thread), linked to the original. */
     static void attach(final MainActivity app, final AvatarDb.Entry e, final String kind, final String path) {
         new Thread(() -> {
-            byte[] jpg = Thumbs.thumb(path, 256);
+            String local = localPath(app, path);
+            byte[] jpg = local == null ? null : Thumbs.thumb(local, 256);
             String name = null;
             try {
                 if (jpg != null) name = AvatarDb.keepThumb(path, jpg);
@@ -247,7 +631,7 @@ final class AvatarEditorScreen {
             say(app, "No picture for the " + kind + " yet: Render or Picture…");
             return;
         }
-        if (o != null && new java.io.File(o).isFile()) {
+        if (o != null && (o.startsWith("content://") || new java.io.File(o).isFile())) {
             LogsScreen.preview(app, new java.io.File(o).getName(), o);
             return;
         }
