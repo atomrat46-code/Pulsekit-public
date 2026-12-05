@@ -2395,6 +2395,8 @@ public final class PyJavParams {
 
   /** A video row's Recent: the videos picked last, each with its first frame and name; a tap puts it in the row. */
   static AlertDialog lastRecentVideos;
+  /** The thumbnail threads Recent videos started (the tests wait for them). */
+  static final java.util.List<Thread> THUMB_THREADS = java.util.Collections.synchronizedList(new java.util.ArrayList<Thread>());
 
   static void recentVideos(final Activity activity, final String[] values, final int index, final TextView label) {
     final List<java.io.File> vids = RecentRefs.videos(activity.getFilesDir());
@@ -2426,12 +2428,14 @@ public final class PyJavParams {
         if (shown[0] != null) shown[0].dismiss();
       });
       col.addView(row);
-      new Thread(() -> {
+      Thread t = new Thread(() -> {
         byte[] jpg = Thumbs.thumb(f.getAbsolutePath(), 112);
         if (jpg == null) return;
         final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length);
         thumb.post(() -> thumb.setImageBitmap(bm));
-      }, "pulsekit-recent-video-thumb").start();
+      }, "pulsekit-recent-video-thumb");
+      THUMB_THREADS.add(t);
+      t.start();
     }
     ScrollView sv = new ScrollView(activity);
     sv.addView(col);
@@ -3020,7 +3024,9 @@ public final class PyJavParams {
         new Thread(() -> RecentRefs.add(base, new java.io.File(path)), "pulsekit-recent-ref").start();
       } else if (path != null && MediaDir.kind(path) == MediaDir.VIDEO) {
         final java.io.File base = activity.getFilesDir();
-        new Thread(() -> RecentRefs.addVideo(base, new java.io.File(path)), "pulsekit-recent-video").start();
+        Thread t = new Thread(() -> RecentRefs.addVideo(base, new java.io.File(path)), "pulsekit-recent-video");
+        THUMB_THREADS.add(t);
+        t.start();
       }
       return;
     }

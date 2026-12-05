@@ -17541,6 +17541,9 @@ public class BehaviorTest {
     PyJavParams.lastRecentVideos.getWindow().getDecorView().findViewWithTag("params-recent-video-item:walk.mp4").performClick();
     idle();
     out.append("picked: ").append(((TextView) pv.findViewWithTag("params-chosen:input.mp4")).getText()).append('\n');
+    // (Its thumbnail and copy threads over before the test ends: none left running into the next test.)
+    for (Thread t : new java.util.ArrayList<Thread>(PyJavParams.THUMB_THREADS)) t.join(5000);
+    PyJavParams.THUMB_THREADS.clear();
     PyJavParams.shown.dismiss();
     // Video ready: Extend opens SogniJoin with the clip.
     java.util.List<JavaRun.FileOut> clips = new java.util.ArrayList<JavaRun.FileOut>();
