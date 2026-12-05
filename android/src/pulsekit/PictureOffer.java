@@ -344,6 +344,13 @@ final class PictureOffer {
     static final String CHAT_SEND_KEY = "pk-chat-autosend-program", CHAT_SEND_PROMPT_KEY = "pk-chat-autosend-prompt";
 
     /** SogniChat's Params' Configure (after Autosend image): the program and prompt its pictures are sent on with. */
+    /** Secondary autosend's program and prompt (and its extra reference, under the same key). */
+    static final String CHAT_SEND2_KEY = "pk-chat-autosend2-program", CHAT_SEND2_PROMPT_KEY = "pk-chat-autosend2-prompt";
+
+    static void configureChatSend2(MainActivity app) {
+        autosendDialog(app, "Secondary autosend \u00b7 Configure", CHAT_SEND2_KEY, CHAT_SEND2_PROMPT_KEY, (program, p) -> app.setNow("Secondary autosend: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
+    }
+
     static void configureChatSend(MainActivity app) {
         autosendDialog(app, AutoRender.AUTOSEND + " image \u00b7 Configure", CHAT_SEND_KEY, CHAT_SEND_PROMPT_KEY, (program, p) -> app.setNow("Autosend image: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
     }

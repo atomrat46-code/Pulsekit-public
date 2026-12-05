@@ -1555,6 +1555,7 @@ final class PyJav {
         // Chain and Batch prompt: Pulsekit's (the chain starts when the run or batch is over).
         pulsekit.Chain.forChat(name, argv);
         pulsekit.Chain.strip(argv);
+        pulsekit.Chains.strip(argv);
         pulsekit.InputGroup.strip(argv);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), name, argv);
@@ -2739,6 +2740,7 @@ final class PyJav {
         final String program;
         java.util.List<String> args;
         this.pkLastStopped = false;
+        if (q.next == 0 && !q.collect) q.collect = this.pkCollects(q);
         int passed = q.passSkipped();
         if (passed > 0) this.pkAddLogLine("Batch: " + passed + (passed == 1 ? " run" : " runs") + " cancelled in Batch files passed over");
         if (q.hasNext()) {
@@ -2817,6 +2819,8 @@ final class PyJav {
         // Nothing left to stop: an open Picture ready's Stop run goes (unless the avatar round or a chain starts after this).
         app.handler.postDelayed(() -> PictureOffer.runOver(app), 1500);
         this.pkAddLogLine(q.summary());
+        // What comes after (not after Stop batch): the second autosend, a Chaining list's next step.
+        if (!q.stopping && !q.kept) this.pkAfterChain(q);
         // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
         if (q.chatAuto && !q.avatarRound && !q.stopping && pulsekit.AnswerParts.roundWaiting()) {
             final String target = q.program;
@@ -3009,6 +3013,159 @@ final class PyJav {
         testRenderSaid = (people ? "Removing people from " : "Cleaning up ") + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** SogniChat's saved Params: its Chaining list's chain (null: none), and whether the second autosend is on. */
+    pulsekit.Chains.Chain pkChatChain() {
+        return pulsekit.Chains.picked(PyJavParams.load(app, "SogniChat.java"));
+    }
+
+    boolean pkSecondSend() {
+        String saved = PyJavParams.load(app, "SogniChat.java");
+        if (saved == null) return false;
+        java.util.List<String> a = pulsekit.JavaRun.split(saved);
+        return a.contains(pulsekit.AutoRender.AUTOSEND2) && a.contains(pulsekit.AutoRender.AUTOSEND_IMAGE);
+    }
+
+    /** Whether the batch's pictures are kept for what comes after it (a chain step, the second autosend). */
+    boolean pkCollects(pulsekit.BatchQueue q) {
+        if (q.chainName != null) return true;
+        if (pulsekit.AutoRender.KIND1.equals(q.kind)) return this.pkSecondSend() || this.pkChatChain() != null;
+        if (pulsekit.AutoRender.KIND2.equals(q.kind)) return this.pkChatChain() != null;
+        if (q.chatAuto || q.avatarRound) return !pulsekit.AutoRender.autosendImage && this.pkChatChain() != null;
+        return !q.silent && !q.chained && pulsekit.Chains.picked(PyJavParams.load(app, q.program)) != null;
+    }
+
+    /** SogniChat's pictures waiting for its chain (Auto render without Autosend image: until its avatar round is over too). */
+    static final java.util.List<String> CHAT_CHAIN_WAITING = new java.util.ArrayList<String>();
+    /** What Chaining did last (the tests). */
+    static volatile String chainingSaid = "";
+
+    /** A batch over (not stopped): autosend 1 → autosend 2 → the chain picked; a chain's step → its next step. */
+    void pkAfterChain(pulsekit.BatchQueue q) {
+        final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
+        final pulsekit.BatchLog.Entry log = q.alsoLog != null ? q.alsoLog : q.log;
+        if (pulsekit.AutoRender.KIND1.equals(q.kind)) {
+            final pulsekit.Chains.Chain chat = this.pkChatChain();
+            if (this.pkSecondSend() && !pics.isEmpty()) app.handler.post(() -> this.pkStartChatSend2(pics, log));
+            else if (chat != null && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(chat, 0, pics, log));
+            return;
+        }
+        if (pulsekit.AutoRender.KIND2.equals(q.kind)) {
+            final pulsekit.Chains.Chain chat = this.pkChatChain();
+            if (chat != null && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(chat, 0, pics, log));
+            return;
+        }
+        if (q.chainName != null) {
+            final pulsekit.Chains.Chain c = pulsekit.Chains.get(q.chainName);
+            final int next = q.chainStep + 1;
+            if (c != null && next < c.steps.size() && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(c, next, pics, log));
+            else {
+                chainingSaid = pulsekit.Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + pics.size() + (pics.size() == 1 ? " picture" : " pictures") + " made last)";
+                this.pkAddLogLine(chainingSaid);
+                if (log != null) log.addAfter(chainingSaid);
+            }
+            return;
+        }
+        if (q.chatAuto || q.avatarRound) {
+            final pulsekit.Chains.Chain chat = this.pkChatChain();
+            if (chat == null || pulsekit.AutoRender.autosendImage) return;
+            CHAT_CHAIN_WAITING.addAll(pics);
+            // The avatar round comes after this one: the chain waits for its pictures too.
+            if (q.chatAuto && !q.avatarRound && pulsekit.AnswerParts.roundWaiting()) return;
+            final java.util.List<String> all = new java.util.ArrayList<String>(CHAT_CHAIN_WAITING);
+            CHAT_CHAIN_WAITING.clear();
+            if (!all.isEmpty()) app.handler.post(() -> this.pkStartChainStep(chat, 0, all, log));
+            return;
+        }
+        if (q.silent || q.chained || pics.isEmpty()) return;
+        final pulsekit.Chains.Chain own = pulsekit.Chains.picked(PyJavParams.load(app, q.program));
+        if (own != null) app.handler.post(() -> this.pkStartChainStep(own, 0, pics, log));
+    }
+
+    /** Kept copies' paths as pictures to send: {name (as made), path, the batch log entry}. */
+    static java.util.List<Object[]> pkPictures(java.util.List<String> paths, pulsekit.BatchLog.Entry log) {
+        java.util.List<Object[]> out = new java.util.ArrayList<Object[]>();
+        for (String p : paths) {
+            String n = new java.io.File(p).getName().replaceFirst("^\\d{6,}-", "");
+            out.add(new Object[] {n, p, log});
+        }
+        return out;
+    }
+
+    /** A program's source for a silent run: Pulsekit's own, else the one kept with its recent runs; null: none. */
+    String pkSourceOf(String target) {
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            String kept = pulsekit.ProcessAsRef.keptSource(target, pulsekit.PyJavRecent.load(app.getFilesDir()));
+            if (kept != null && kept.length() > 0) program = pulsekit.PyJavHints.programText(target, kept, null);
+        }
+        return program == null || program.isEmpty() ? null : program;
+    }
+
+    /** Step `step` of chain `c` on the pictures (its program's Params as they are); a step that cannot run is passed over. */
+    void pkStartChainStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log) {
+        if (step >= c.steps.size() || pics.isEmpty()) return;
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
+            app.handler.postDelayed(() -> this.pkStartChainStep(c, step, pics, log), 10000);
+            return;
+        }
+        String target = c.steps.get(step);
+        String program = this.pkSourceOf(target);
+        pulsekit.BatchQueue q = program == null ? null
+            : pulsekit.Chains.startStep(c, step, pulsekit.ProgramParams.parse(program), PyJavParams.load(app, target), pkPictures(pics, log), pulsekit.PyJavHints.status(target, program, null));
+        if (q == null) {
+            chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: "
+                + (program == null ? "its source was not found" : "it takes no picture");
+            this.pkAddLogLine(chainingSaid);
+            if (log != null) log.addAfter(chainingSaid);
+            if (step + 1 < c.steps.size()) this.pkStartChainStep(c, step + 1, pics, log);
+            return;
+        }
+        q.alsoLog = log;
+        q.collect = true;
+        chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + pics.size()
+            + (pics.size() == 1 ? " picture" : " pictures");
+        this.pkAddLogLine(chainingSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** Secondary autosend: the first autosend's pictures sent on to the program set in its own Configure (results <picture>_autosend2). */
+    void pkStartChatSend2(java.util.List<String> pics, pulsekit.BatchLog.Entry log) {
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
+            app.handler.postDelayed(() -> this.pkStartChatSend2(pics, log), 10000);
+            return;
+        }
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String target = prefs.getString(PictureOffer.CHAT_SEND2_KEY, "");
+        String prompt = prefs.getString(PictureOffer.CHAT_SEND2_PROMPT_KEY, "");
+        String what = pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        final pulsekit.Chains.Chain chat = this.pkChatChain();
+        if (target.isEmpty()) {
+            this.pkSilentFailed("SogniChat.java", "secondary autosend", what, "no program set (Secondary autosend's Configure in SogniChat's Params)");
+            if (chat != null) this.pkStartChainStep(chat, 0, pics, log);
+            return;
+        }
+        String program = this.pkSourceOf(target);
+        java.util.List<Object[]> list = pkPictures(pics, log);
+        String[] ref = PictureOffer.extraRef(app, PictureOffer.CHAT_SEND2_KEY);
+        pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]));
+        if (q == null) {
+            this.pkSilentFailed(target, "secondary autosend", what, program == null ? target + "'s source was not found" : target + " takes no picture");
+            if (chat != null) this.pkStartChainStep(chat, 0, pics, log);
+            return;
+        }
+        q.kind = pulsekit.AutoRender.KIND2;
+        q.outNames.clear();
+        for (Object[] p : list) {
+            String stem = String.valueOf(p[0]).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+            q.outNames.add(stem.endsWith("_autosend") ? stem + "2" : stem + "_autosend2");
+        }
+        q.notes.add("Secondary autosend: the first autosend's pictures sent on to " + target);
+        q.alsoLog = log;
+        this.pkAddLogLine("Secondary autosend: " + what + " to " + target);
         this.pkBatchNext(q);
     }
 
@@ -3230,6 +3387,7 @@ final class PyJav {
 
     void pkStartAutoRender(String target, java.util.List<String[]> answers) {
         pulsekit.AutoRender.sendDir = new java.io.File(app.getCacheDir(), "autosend");
+        pulsekit.BatchQueue.keepDir = new java.io.File(app.getCacheDir(), "chain-pictures");
         autoRenderSaid = null;
         this.pkEndStaleBatch("SogniChat.java");
         if (pulsekit.BatchQueue.current() != null) {

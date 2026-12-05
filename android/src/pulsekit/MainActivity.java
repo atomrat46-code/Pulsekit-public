@@ -774,7 +774,12 @@ public class MainActivity extends UiKit {
         menu.setPadding(this.dp(4), this.dp(4), this.dp(4), this.dp(4));
         android.widget.TextView words = this.menuItem(menu, WordLists.TITLE, "file-wordlists", false);
         android.widget.TextView collections = this.menuItem(menu, ProgramCollectionsScreen.TITLE, "file-program-collections", false);
+        android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
         android.widget.PopupWindow pop = this.menuPopup(menu);
+        chaining.setOnClickListener(v -> {
+            pop.dismiss();
+            ChainingScreen.show(this, null);
+        });
         words.setOnClickListener(v -> {
             pop.dismiss();
             WordListsScreen.show(this);

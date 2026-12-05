@@ -199,6 +199,11 @@ public final class AutoRender {
   public static final String AUTOSEND_IMAGE = "--autosend_image";
   public static final String AUTOSEND_IMAGE_LABEL = "Autosend image: each picture Auto render makes is sent on, when the batch is over, to the program and prompt set in Configure (off the screen; the results named <picture>_autosend, in the batch log)";
   public static volatile boolean autosendImage;
+  /** Secondary autosend (SogniChat's Batch tab): the first autosend's pictures sent on again, to the program set in its own Configure. */
+  public static final String AUTOSEND2 = "--secondary_autosend";
+  public static final String AUTOSEND2_LABEL = "Secondary autosend: once Autosend image is over, each picture it made is sent on again, to the program and prompt set in this Configure (results <picture>_autosend2)";
+  /** The kinds of the two autosend batches (Batch files and the batch log tell them apart). */
+  public static final String KIND1 = "autosend image", KIND2 = "autosend image 2";
   /** Where the pictures wait (set by the app); the pictures waiting: {name, path, the batch log entry they were made in}. */
   public static volatile File sendDir;
   public static final List<Object[]> SEND_WAITING = new ArrayList<Object[]>();
@@ -272,7 +277,7 @@ public final class AutoRender {
     for (Object[] pic : pictures) q.sentPictures.add((String) pic[1]);
     q.silent = true;
     q.noShow = true;
-    q.kind = "autosend image";
+    q.kind = KIND1;
     q.alsoLog = from;
     q.notes.add(AUTOSEND + " image: " + pictures.size() + (pictures.size() == 1 ? " picture" : " pictures") + " from SogniChat's batch to " + program
         + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");

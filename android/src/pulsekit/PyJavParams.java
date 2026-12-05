@@ -131,17 +131,18 @@ public final class PyJavParams {
         check.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
         checks[i] = check;
         // SogniChat's Autosend image: Configure after it (the program and the prompt its pictures go on with).
-        if ((p.token.equals(AutoRender.AUTOSEND_IMAGE) || p.token.equals(AnswerParts.RANDOM_AVATAR)) && activity instanceof MainActivity) {
+        if ((p.token.equals(AutoRender.AUTOSEND_IMAGE) || p.token.equals(AutoRender.AUTOSEND2) || p.token.equals(AnswerParts.RANDOM_AVATAR)) && activity instanceof MainActivity) {
           LinearLayout row = new LinearLayout(activity);
           row.setOrientation(LinearLayout.VERTICAL);
           row.addView(check);
           android.widget.Button conf = new android.widget.Button(activity);
           conf.setText("Configure");
-          final boolean random = p.token.equals(AnswerParts.RANDOM_AVATAR);
-          conf.setTag(random ? "params-random-configure" : "params-autosend-configure");
+          final boolean random = p.token.equals(AnswerParts.RANDOM_AVATAR), second = p.token.equals(AutoRender.AUTOSEND2);
+          conf.setTag(random ? "params-random-configure" : second ? "params-autosend2-configure" : "params-autosend-configure");
           conf.setAllCaps(false);
           conf.setOnClickListener(v -> {
             if (random) LogsScreen.configureRandom((MainActivity) activity);
+            else if (second) PictureOffer.configureChatSend2((MainActivity) activity);
             else PictureOffer.configureChatSend((MainActivity) activity);
           });
           row.addView(conf, new LinearLayout.LayoutParams(-2, -2));

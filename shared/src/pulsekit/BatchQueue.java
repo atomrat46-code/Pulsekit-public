@@ -59,6 +59,15 @@ public final class BatchQueue {
   /** Cancelled (Batch files): stopped, and nothing of it kept to go on with. */
   public boolean discard;
 
+  /** A Chaining list step's chain and step (null / -1: not one). */
+  public String chainName;
+  public int chainStep = -1;
+  /** The pictures its runs made, copied aside for what comes after (a chain's next step, the second autosend): set `collect` first. */
+  public boolean collect;
+  public final List<String> pictures = new ArrayList<String>();
+  /** Where those copies go (set by the app). */
+  public static volatile File keepDir;
+
   /** When the batch was made (Batch files). */
   public final long started = System.currentTimeMillis();
 
@@ -328,6 +337,20 @@ public final class BatchQueue {
   /** A run of the batch is over: its verdict and the files it saved (paths). */
   public synchronized void done(String status, List<String> files) {
     this.touched = System.currentTimeMillis();
+    if (this.collect && status != null && status.startsWith("Succeeded") && files != null) for (String f : files) {
+      if (!Chains.usable(f)) continue;
+      File from = new File(f), to = from;
+      if (keepDir != null) {
+        try {
+          keepDir.mkdirs();
+          to = new File(keepDir, System.nanoTime() + "-" + from.getName());
+          java.nio.file.Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception ex) {
+          to = from;
+        }
+      }
+      this.pictures.add(to.getAbsolutePath());
+    }
     if (this.next >= 1 && !this.joining && this.outcomes.size() < this.next) {
       while (this.outcomes.size() < this.next - 1) this.outcomes.add(Boolean.TRUE);
       this.outcomes.add(Boolean.valueOf(status != null && status.startsWith("Succeeded")));

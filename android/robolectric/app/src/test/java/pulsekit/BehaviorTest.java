@@ -17517,6 +17517,94 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0412 round 5: Utils > Chaining (chains of programs), the Batch tab's Chaining list, Secondary autosend, a chain's steps. */
+  @Test
+  public void s321_chaining() throws Exception {
+    StringBuilder out = new StringBuilder();
+    Chains.dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(Chains.dir, Chains.FILE).delete();
+    // Utils > Chaining: none yet; Add new chain; Add chain programs (twice), Close saves them in order.
+    findText(root(), "Utils").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    findText(pop.getContentView(), Chains.TITLE).performClick();
+    idle();
+    View cv = ChainingScreen.last.getWindow().getDecorView();
+    out.append("empty: ").append(((android.widget.Spinner) cv.findViewWithTag("chaining-list")).getSelectedItem()).append('\n');
+    cv.findViewWithTag("chaining-add").performClick();
+    idle();
+    View av = ChainingScreen.addAsk.getWindow().getDecorView();
+    ((android.widget.EditText) av.findViewWithTag("chaining-new-name")).setText("Polish");
+    ((android.widget.EditText) av.findViewWithTag("chaining-new-about")).setText("Edit, then upscale");
+    ChainingScreen.addAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    cv = ChainingScreen.last.getWindow().getDecorView();
+    cv.findViewWithTag("chaining-programs").performClick();
+    idle();
+    View pv = ChainingScreen.programsWin.getWindow().getDecorView();
+    android.widget.Spinner pick = (android.widget.Spinner) pv.findViewWithTag("chaining-program-pick");
+    java.util.List<String> items = new java.util.ArrayList<String>();
+    for (int i = 0; i < pick.getAdapter().getCount(); i++) items.add(String.valueOf(pick.getAdapter().getItem(i)));
+    pick.setSelection(items.indexOf("SogniPedit.java"));
+    pv.findViewWithTag("chaining-add-to-chain").performClick();
+    pick.setSelection(items.indexOf("ImageUpscaler.java"));
+    pv.findViewWithTag("chaining-add-to-chain").performClick();
+    out.append("added: ").append(((TextView) pv.findViewWithTag("chaining-added")).getText()).append('\n');
+    ChainingScreen.programsWin.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    cv = ChainingScreen.last.getWindow().getDecorView();
+    out.append("order: ").append(((TextView) cv.findViewWithTag("chaining-order")).getText()).append(" | ").append(Chains.get("Polish").about).append('\n');
+    cv.findViewWithTag("chaining-up:1").performClick();
+    idle();
+    out.append("moved: ").append(Chains.get("Polish").said()).append('\n');
+    Chains.setSteps("Polish", java.util.Arrays.asList("SogniPedit.java", "ImageUpscaler.java"));
+    ChainingScreen.last.dismiss();
+    // The Batch tab: Chaining list and the chain (SogniPadd); SogniChat's Secondary autosend.
+    java.util.List<ProgramParams.Param> padd = ProgramParams.parse(new String(Files.readAllBytes(new File("../../../Programs/Java/SogniPadd.java").toPath()), StandardCharsets.UTF_8));
+    String tabs = "";
+    for (ProgramParams.Param p : padd) if (p.token.equals(Chains.LIST) || p.token.equals(Chains.NAME)) tabs += p.token + "=" + p.tab + (p.choices != null ? java.util.Arrays.toString(p.choices) : "") + " ";
+    out.append("padd rows: ").append(tabs.trim()).append('\n');
+    java.util.List<ProgramParams.Param> chat = ProgramParams.parse(new String(Files.readAllBytes(new File("../../../Programs/Java/SogniChat.java").toPath()), StandardCharsets.UTF_8));
+    String two = "";
+    for (ProgramParams.Param p : chat) if (p.token.equals(AutoRender.AUTOSEND2)) two = p.tab + " " + p.showWhen;
+    out.append("chat: ").append(two).append('\n');
+    out.append("picked: ").append(Chains.picked("--pk-chain-list --pk-chain-name Polish") == null ? null : Chains.picked("--pk-chain-list --pk-chain-name Polish").said()).append(' ')
+        .append(Chains.picked("--pk-chain-name Polish")).append('\n');
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", Chains.LIST, Chains.NAME, "Polish"));
+    Chains.strip(argv);
+    out.append("stripped: ").append(argv).append('\n');
+    // A step: SogniPedit on each picture, results <picture>_SogniPedit; then the last step over: done said.
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Testi_7.png");
+    Files.write(pic.toPath(), new byte[] {1, 2});
+    java.util.List<ProgramParams.Param> pedit = ProgramParams.parse(new String(Files.readAllBytes(new File("../../../Programs/Java/SogniPedit.java").toPath()), StandardCharsets.UTF_8));
+    java.util.List<Object[]> pics = new java.util.ArrayList<Object[]>();
+    pics.add(new Object[] {"Testi_7.png", pic.getPath(), null});
+    BatchQueue step = Chains.startStep(Chains.get("Polish"), 0, pedit, "", pics, null);
+    out.append("step: ").append(step.kind).append(' ').append(step.outNames).append(' ').append(step.chainStep).append(' ').append(step.noShow).append(' ').append(step.params.get(0).contains(pic.getPath())).append('\n');
+    BatchQueue.stop();
+    BatchQueue.keepDir = new java.io.File(app.getCacheDir(), "chain-pictures");
+    BatchQueue last = Chains.startStep(Chains.get("Polish"), 0, pedit, "", pics, null);
+    last.chainStep = 1;
+    last.collect = true;
+    last.nextArgs();
+    last.done("Succeeded", java.util.Collections.singletonList(pic.getPath()));
+    BatchQueue.stop();
+    out.append("collected: ").append(last.pictures.size()).append(' ').append(new java.io.File(last.pictures.get(0)).isFile()).append('\n');
+    app.pyJav.pkAfterChain(last);
+    out.append("done: ").append(PyJav.chainingSaid).append('\n');
+    out.append("names: ").append(PyJav.pkPictures(last.pictures, null).get(0)[0]).append('\n');
+    out.append("collects: ").append(app.pyJav.pkCollects(last)).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("empty: None, add new\n") && r.contains("added: Added: SogniPedit \u2192 ImageUpscaler\n")
+        && r.contains("order: Order: SogniPedit \u2192 ImageUpscaler | Edit, then upscale\n") && r.contains("moved: ImageUpscaler \u2192 SogniPedit\n")
+        && r.contains("padd rows: --pk-chain-list=Batch --pk-chain-name=Batch[(none), Polish]\n") && r.contains("chat: Batch --autosend_image\n")
+        && r.contains("picked: SogniPedit \u2192 ImageUpscaler null\n") && r.contains("stripped: [--prompt, x]\n")
+        && r.contains("step: chain: Polish [Testi_7_SogniPedit] 0 true true\n") && r.contains("collected: 1 true\n")
+        && r.contains("done: Chaining \"Polish\": done (2 of 2 steps, 1 picture made last)\n") && r.contains("names: Testi_7.png\n") && r.contains("collects: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 4: Sogni clean-up of stopped runs; stopped batches kept as jobs (Batch files, Params' Resume), their files cancelled with their later steps. */
   @Test
   public void s320_batch_files() throws Exception {

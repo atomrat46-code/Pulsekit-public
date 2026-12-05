@@ -54,6 +54,7 @@ final class DrumMidiSettingsPage {
         // Auto-exclude's Word list as edited (words added, built-in ones deleted).
         PyJavParams.loadWordEdits(app);
         WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists");
+        Chains.dir = new java.io.File(app.getFilesDir(), "sogni");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo).
         FirstFrames.dir = new java.io.File(app.getCacheDir(), "first-frames");
         FirstFrames.grab = VideoFirstFrame::jpeg;

@@ -428,6 +428,17 @@ public final class ProgramParams {
       as.label = AutoRender.AUTOSEND_IMAGE_LABEL;
       out.add(as);
     }
+    // Secondary autosend: the first autosend's pictures sent on once more (its own Configure).
+    if (chat && !has(out, AutoRender.AUTOSEND2)) {
+      Param a2 = new Param();
+      a2.token = AutoRender.AUTOSEND2;
+      a2.flag = true;
+      a2.takesValue = false;
+      a2.optional = true;
+      a2.label = AutoRender.AUTOSEND2_LABEL;
+      a2.showWhen = AutoRender.AUTOSEND_IMAGE;
+      out.add(a2);
+    }
     // Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA picked in the program's Leave one LoRA out.
     if (chat && !has(out, AutoRender.USE_LORA_OFF)) {
       Param ul = new Param();
@@ -531,6 +542,8 @@ public final class ProgramParams {
     // SogniPadd's Chain (and Chain to); the Sogni prompt programs' Batch prompt (and its text).
     String chainName = padd ? "SogniPadd.java" : textVideo ? "SogniTextVideo.java" : video ? "SogniVideo.java" : pic ? "SogniPedit.java" : sogniMusic ? "SogniMusic.java" : chat ? "SogniChat.java" : null;
     if (chainName != null) for (Param r : Chain.rows(chainName)) if (!has(out, r.token)) out.add(r);
+    // Chaining list (Utils > Chaining's chains): the batch's pictures through a chain of programs when it is over.
+    if (chainName != null) for (Param r : Chains.rows()) if (!has(out, r.token)) out.add(r);
     // Any program without a --saveprompt of its own: Save this run into DB (PyJav takes the switch off and stores the run).
     if (!out.isEmpty() && !has(out, "--saveprompt") && !has(out, PromptKeep.SAVE_RUN)) {
       Param save = new Param();
@@ -1206,7 +1219,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;

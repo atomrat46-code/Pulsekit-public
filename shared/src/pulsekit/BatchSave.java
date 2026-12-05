@@ -370,6 +370,7 @@ public final class BatchSave {
     String d = outDir == null ? "" : outDir.toLowerCase(java.util.Locale.ROOT);
     if (k.startsWith("autosend") || n.contains("_autosend")) return n.contains("_autosend2") || k.contains("2") ? "autosend2" : "autosend";
     if (k.startsWith("edit")) return "edit";
+    if (k.startsWith("chain")) return "chain";
     if (n.contains("random_avatar") || n.contains("random avatar")) return "random_avatar";
     if (avatarRound) {
       if (d.contains("background") || n.contains("background")) return "background";

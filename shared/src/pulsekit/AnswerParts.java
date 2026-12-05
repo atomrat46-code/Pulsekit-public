@@ -178,6 +178,8 @@ public final class AnswerParts {
     TextReady.sendGroupOn = sg;
     boolean as = false;
     while (argv.remove(AutoRender.AUTOSEND_IMAGE)) as = true;
+    while (argv.remove(AutoRender.AUTOSEND2)) {}
+    Chains.strip(argv);
     AutoRender.autosendImage = as;
     backgroundsOn = b;
     renderAvatarsOn = r && a;
