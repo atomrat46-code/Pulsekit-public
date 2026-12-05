@@ -208,6 +208,8 @@ public final class TextReady {
   public static final List<String> DELETED_WORDS = new java.util.concurrent.CopyOnWriteArrayList<String>();
   /** Added words switched off (kept in the list, not used: to test what one does). */
   public static final List<String> OFF_WORDS = new java.util.concurrent.CopyOnWriteArrayList<String>();
+  /** Built-in words taken out of the list with ✕ (not used, as deleted ones, and not listed): "x" lines. */
+  public static final List<String> REMOVED_WORDS = new java.util.concurrent.CopyOnWriteArrayList<String>();
 
   /**
    * An added word as a pattern: "*" any letters ("horr*": horrible, horrid), whole words only, case aside.
@@ -269,6 +271,7 @@ public final class TextReady {
     for (String w : ADDED_WORDS) sb.append('+').append(w).append('\n');
     for (String w : OFF_WORDS) sb.append('~').append(w).append('\n');
     for (String w : DELETED_WORDS) sb.append('-').append(w).append('\n');
+    for (String w : REMOVED_WORDS) sb.append('x').append(w).append('\n');
     return sb.toString();
   }
 
@@ -276,6 +279,7 @@ public final class TextReady {
     ADDED_WORDS.clear();
     DELETED_WORDS.clear();
     OFF_WORDS.clear();
+    REMOVED_WORDS.clear();
     if (text == null) return;
     for (String line : text.split("\n")) {
       String w = line.trim();
@@ -283,6 +287,12 @@ public final class TextReady {
       if (w.charAt(0) == '+') ADDED_WORDS.add(w.substring(1).trim());
       else if (w.charAt(0) == '-') DELETED_WORDS.add(w.substring(1).trim());
       else if (w.charAt(0) == '~') OFF_WORDS.add(w.substring(1).trim());
+      else if (w.charAt(0) == 'x' && w.length() > 1) {
+        // Removed: not used (as a deleted one) and not listed.
+        String r = w.substring(1).trim();
+        REMOVED_WORDS.add(r);
+        if (!DELETED_WORDS.contains(r)) DELETED_WORDS.add(r);
+      }
     }
   }
 

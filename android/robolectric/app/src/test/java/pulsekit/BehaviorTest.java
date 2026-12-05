@@ -17517,6 +17517,38 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Auto-exclude's list: ✕ on every entry (a built-in word too: taken out of the list, not used), apart from Off. */
+  @Test
+  public void s330_words_delete_all() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(dir, PyJavParams.WORD_EDITS).delete();
+    TextReady.readEdits("+gloomy\n");
+    PyJavParams.saveWordEdits(app);
+    PyJavParams.wordListEditor(app);
+    idle();
+    View ev = PyJavParams.wordEditor.getWindow().getDecorView();
+    View delMark = ev.findViewWithTag("words-delete:mark"), delGloomy = ev.findViewWithTag("words-delete:gloomy");
+    out.append("x on: ").append(delMark != null).append(delGloomy != null).append(ev.findViewWithTag("words-delete:spot") != null).append(" | gap ")
+        .append(((android.widget.LinearLayout.LayoutParams) delMark.getLayoutParams()).leftMargin > 0).append('\n');
+    delMark.performClick();
+    idle();
+    out.append("after x: ").append(ev.findViewWithTag("words-item:mark") == null).append(ev.findViewWithTag("words-delete:spot") != null).append('\n');
+    PyJavParams.wordEditor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String saved = new String(Files.readAllBytes(new java.io.File(dir, PyJavParams.WORD_EDITS).toPath()), StandardCharsets.UTF_8);
+    out.append("saved: ").append(saved.replace("\n", " ")).append(" | removed ").append(TextReady.REMOVED_WORDS).append('\n');
+    out.append("not used: ").append(TextReady.autoExclude("**Face**\n*   **Skin:** A small mark on her cheek. She smiles.").replace("\n", " / ")).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    TextReady.readEdits("");
+    PyJavParams.saveWordEdits(app);
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("x on: truetruetrue | gap true\n") && r.contains("after x: truetrue\n") && r.contains("+gloomy") && r.contains("-mark") && r.contains("xmark")
+        && r.contains("removed [mark]") && r.contains("A small mark on her cheek.");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Text preview: Avatar and Background (short names); Excl puts the selected text into Auto-exclude (whole sentence or the rest); 📖 into a word list's synonym group. */
   @Test
   public void s329_excl_and_wordlist() throws Exception {

@@ -1077,6 +1077,7 @@ public final class PyJavParams {
     final java.util.List<String> added = new java.util.ArrayList<String>(TextReady.ADDED_WORDS);
     final java.util.List<String> off = new java.util.ArrayList<String>(TextReady.OFF_WORDS);
     final java.util.List<String> deleted = new java.util.ArrayList<String>(TextReady.DELETED_WORDS);
+    final java.util.List<String> removed = new java.util.ArrayList<String>(TextReady.REMOVED_WORDS);
     LinearLayout col = new LinearLayout(app);
     col.setOrientation(LinearLayout.VERTICAL);
     col.setPadding(dp(app, 16), dp(app, 8), dp(app, 16), 0);
@@ -1107,7 +1108,7 @@ public final class PyJavParams {
       java.util.List<String[]> items = new java.util.ArrayList<String[]>();
       for (String w : added) items.add(new String[] {w, "+"});
       for (String w : off) items.add(new String[] {w, "~"});
-      for (String w : TextReady.builtInWords()) items.add(new String[] {w, deleted.contains(w) ? "-" : ""});
+      for (String w : TextReady.builtInWords()) if (!removed.contains(w)) items.add(new String[] {w, deleted.contains(w) ? "-" : ""});
       int onCount = 0;
       for (String[] it : items) if (it[1].equals("+") || it[1].isEmpty()) onCount++;
       TextView count = new TextView(app);
@@ -1142,9 +1143,10 @@ public final class PyJavParams {
               .setNegativeButton("Cancel", null).show();
         });
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Button toggle = new android.widget.Button(app);
-        toggle.setText(isOn ? "Off" : "On");
-        toggle.setAllCaps(false);
+        // Off / On and ✕: outlined buttons apart from each other (they sat touching), on every entry.
+        TextView toggle = app.outline(isOn ? "Off" : "On", false, null);
+        toggle.setGravity(android.view.Gravity.CENTER);
+        toggle.setMinWidth(dp(app, 52));
         toggle.setTag("words-toggle:" + it[0]);
         toggle.setOnClickListener(v -> {
           if (it[1].equals("+")) {
@@ -1157,19 +1159,29 @@ public final class PyJavParams {
           else deleted.remove(it[0]);
           fill[0].run();
         });
-        row.addView(toggle);
-        if (mine) {
-          android.widget.Button del = new android.widget.Button(app);
-          del.setText("\u2715");
-          del.setTag("words-delete:" + it[0]);
-          del.setOnClickListener(v -> {
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.leftMargin = dp(app, 8);
+        row.addView(toggle, tl);
+        // ✕: an added word deleted; a built-in one taken out of the list (not used; Restore brings a backup back).
+        TextView del = app.outline("\u2715", false, v -> {
+          if (mine) {
             added.remove(it[0]);
             off.remove(it[0]);
-            fill[0].run();
-          });
-          row.addView(del);
-        }
-        list.addView(row);
+          } else {
+            if (!deleted.contains(it[0])) deleted.add(it[0]);
+            if (!removed.contains(it[0])) removed.add(it[0]);
+          }
+          fill[0].run();
+        });
+        del.setGravity(android.view.Gravity.CENTER);
+        del.setMinWidth(dp(app, 44));
+        del.setTag("words-delete:" + it[0]);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.leftMargin = dp(app, 16);
+        row.addView(del, dl);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+        rl.topMargin = dp(app, 4);
+        list.addView(row, rl);
       }
     };
     add.setOnClickListener(v -> {
@@ -1191,6 +1203,8 @@ public final class PyJavParams {
       TextReady.OFF_WORDS.addAll(off);
       TextReady.DELETED_WORDS.clear();
       TextReady.DELETED_WORDS.addAll(deleted);
+      TextReady.REMOVED_WORDS.clear();
+      TextReady.REMOVED_WORDS.addAll(removed);
     };
     wordEditor = new android.app.AlertDialog.Builder(app).setTitle(TextReady.AUTO_WORDS_TITLE).setView(sv)
         .setPositiveButton("Save", null)
@@ -1223,7 +1237,8 @@ public final class PyJavParams {
           for (int k = 0; k < rows.length; k++) rows[k] = bs.get(k).getName().replace("auto-exclude-", "").replace(".txt", "");
           new android.app.AlertDialog.Builder(app).setTitle("Restore a backup").setItems(rows, (d2, w) -> {
             try {
-              java.util.List<String> a0 = new java.util.ArrayList<String>(TextReady.ADDED_WORDS), o0 = new java.util.ArrayList<String>(TextReady.OFF_WORDS), d0 = new java.util.ArrayList<String>(TextReady.DELETED_WORDS);
+              java.util.List<String> a0 = new java.util.ArrayList<String>(TextReady.ADDED_WORDS), o0 = new java.util.ArrayList<String>(TextReady.OFF_WORDS), d0 = new java.util.ArrayList<String>(TextReady.DELETED_WORDS),
+                  r0 = new java.util.ArrayList<String>(TextReady.REMOVED_WORDS);
               TextReady.readEdits(new String(java.nio.file.Files.readAllBytes(bs.get(w).toPath()), "UTF-8"));
               added.clear();
               added.addAll(TextReady.ADDED_WORDS);
@@ -1231,6 +1246,8 @@ public final class PyJavParams {
               off.addAll(TextReady.OFF_WORDS);
               deleted.clear();
               deleted.addAll(TextReady.DELETED_WORDS);
+              removed.clear();
+              removed.addAll(TextReady.REMOVED_WORDS);
               // (Not used until Save.)
               TextReady.ADDED_WORDS.clear();
               TextReady.ADDED_WORDS.addAll(a0);
@@ -1238,6 +1255,8 @@ public final class PyJavParams {
               TextReady.OFF_WORDS.addAll(o0);
               TextReady.DELETED_WORDS.clear();
               TextReady.DELETED_WORDS.addAll(d0);
+              TextReady.REMOVED_WORDS.clear();
+              TextReady.REMOVED_WORDS.addAll(r0);
               fill[0].run();
             } catch (Exception ex) {
               android.widget.Toast.makeText(app, "Could not read the backup", 0).show();
