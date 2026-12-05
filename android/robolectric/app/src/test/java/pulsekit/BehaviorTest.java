@@ -17456,6 +17456,67 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** 0412 round 3: Autosend's lines' outputs; Input image and text; the batch logs' Search; Utils and DB/Prompts in the menus; the favourite stars. */
+  @Test
+  public void s319_find_round3() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"src_5.jpg", "Testi_5.txt", "Testi_5.png", "Testi_5_autosend.png"}) files.put(n, "/x/" + n);
+    String shown = "Batch 140 03122026 10:00:00\nState: finished\n\n1  done  10:01:00  src_5.jpg --> Testi_5.txt --> Testi_5.png\n\nAutosend: Testi_5.png \u2192 Testi_5_autosend.png\n";
+    java.util.Set<String> ins = LogTools.inputsOf(shown, files);
+    out.append("inputs: ").append(new java.util.TreeSet<String>(ins)).append('\n');
+    out.append("input of: ").append(LogTools.inputOf(shown, files, "Testi_5_autosend.png")).append(' ').append(LogTools.inputOf(shown, files, "Testi_5.png")).append('\n');
+    String[] txt = LogTools.textOf("Testi_5.png", files, shown);
+    out.append("text of: ").append(txt == null ? null : txt[0]).append('\n');
+    out.append("terms: ").append(LogTools.termMatches("330", "Testi_330.png")).append(LogTools.termMatches("Testi_3*", "Testi_330.png")).append(LogTools.termMatches("*_Avatar?.txt", "a_Avatar1.txt")).append(LogTools.termMatches("331", "Testi_330.png")).append('\n');
+    out.append("kind: ").append(LogTools.batchKind("Batches: Batch 131: SogniPedit: input folder (1 run)")).append(" | ").append(LogTools.batchNumber("Batch 131: SogniPedit")).append('\n');
+    // Search over real batch logs: one written here.
+    Logs.setDir(new java.io.File(app.getFilesDir(), "logs-0412c"));
+    BatchLog.Entry e = BatchLog.begin("SogniPadd: Auto render (2 runs)", java.util.Arrays.asList("Testi_330.txt", "Testi_331.txt"), new java.util.ArrayList<String>());
+    e.file("Testi_330.png", "/x/Testi_330.png");
+    e.file("Testi_331.png", "/x/Testi_331.png");
+    e.file("Testi_330.txt", "/x/Testi_330.txt");
+    e.run(0, BatchLog.DONE, null);
+    LogTools.Search c = new LogTools.Search();
+    c.term = "330";
+    c.type = "images";
+    java.util.List<String[]> got = LogTools.search(c);
+    out.append("search: ").append(got.size()).append(' ').append(got.isEmpty() ? "" : got.get(0)[0]).append('\n');
+    c = new LogTools.Search();
+    c.fileFrom = 331;
+    c.fileTo = 331;
+    out.append("range: ").append(LogTools.search(c).size()).append('\n');
+    // Utils (Word lists, Program Section Collections) and DB/Prompts in Media.
+    findText(root(), "Utils").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("utils: ").append(findText(pop.getContentView(), WordLists.TITLE) != null).append(findText(pop.getContentView(), ProgramCollectionsScreen.TITLE) != null).append('\n');
+    pop.dismiss();
+    findText(root(), "Media").performClick();
+    idle();
+    pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("media: ").append(findText(pop.getContentView(), "DB/Prompts") != null).append('\n');
+    pop.dismiss();
+    // The stars: Text preview's and Image preview's.
+    LogsScreen.textEditor(app, "Text preview: a.txt", "a.txt", "Text.", "/x/a.txt", true);
+    idle();
+    out.append("stars: ").append(LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("text-preview:favourite") != null);
+    LogsScreen.textPreview.dismiss();
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    PictureOffer.offer(app, new JavaRun.Result("Succeeded", java.util.Collections.singletonList(new JavaRun.FileOut("p.png", png.toByteArray())), 0));
+    idle();
+    out.append(' ').append(PictureOffer.last.getWindow().getDecorView().findViewWithTag("picture-favourite:p.png") != null).append('\n');
+    PictureOffer.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("inputs: [src_5.jpg]\n") && r.contains("input of: Testi_5.png src_5.jpg\n") && r.contains("text of: Testi_5.txt\n")
+        && r.contains("terms: truetruetruefalse\n") && r.contains("kind: SogniPedit: input folder | 131\n") && r.contains("search: 1 Testi_330.png\n") && r.contains("range: 1\n")
+        && r.contains("utils: truetrue\n") && r.contains("media: true\n") && r.contains("stars: true true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 2: sections and fields to delete (their fields too); the Word list's conversions, wildcards and Off; its editor's Edit, On / Off and backups; Unmatched files in a scan. */
   @Test
   public void s318_exclude_round2() throws Exception {

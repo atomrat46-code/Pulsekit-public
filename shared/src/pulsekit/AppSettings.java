@@ -86,7 +86,8 @@ public final class AppSettings {
   public static final String SHOW_PROMPTS_TAB = "Show DB/Prompts tab";
 
   public static boolean showPromptsTab() {
-    return flag("promptsTab", true);
+    // (Off unless asked for: DB/Prompts is in the Media menu; Utils has its place in the tabs.)
+    return flag("promptsTab", false);
   }
 
   public static void setShowPromptsTab(boolean on) {

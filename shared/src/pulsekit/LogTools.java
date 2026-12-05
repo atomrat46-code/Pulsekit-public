@@ -135,16 +135,18 @@ public final class LogTools {
 
   /** The log's input pictures and videos (a run line's sources: before its first arrow, or alone on the line); the rest are outputs. */
   public static java.util.Set<String> inputsOf(String shown, Map<String, String> files) {
-    java.util.Set<String> out = new java.util.HashSet<String>();
+    java.util.Set<String> out = new java.util.HashSet<String>(), made = new java.util.HashSet<String>();
     for (String line : shown.split("\n")) {
-      int arrow = line.indexOf(BatchLog.ARROW);
-      int note = line.indexOf("  \u2192 ");
+      int arrow = arrowAt(line);
       for (String n : files.keySet()) {
         int at = BatchLog.nameAt(line, n, 0);
         if (at < 0) continue;
-        if (arrow >= 0 ? at < arrow : note < 0 || at < note) out.add(n);
+        if (arrow < 0 || at < arrow) out.add(n);
+        else made.add(n);
       }
     }
+    // (A picture made on its run's line and sent on, on Autosend's line: an output, not an input.)
+    out.removeAll(made);
     return out;
   }
 
@@ -183,6 +185,56 @@ public final class LogTools {
     int at = side.indexOf(name);
     if (at < 0) return new String[] {null, null};
     return new String[] {at > 0 ? side.get(at - 1) : null, at + 1 < side.size() ? side.get(at + 1) : null};
+  }
+
+  /** The arrow a line's outputs come after (" --> ", or " → " of a note or Autosend's line), or -1. */
+  static int arrowAt(String line) {
+    int a = line.indexOf(BatchLog.ARROW), b = line.indexOf(" \u2192 ");
+    return a < 0 ? b : b < 0 ? a : Math.min(a, b);
+  }
+
+  /** The picture (or video) `name` was made from: on its line, before the arrow it comes after; null when it is no output. */
+  public static String inputOf(String shown, Map<String, String> files, String name) {
+    if (shown == null || files == null || name == null) return null;
+    for (String line : shown.split("\n")) {
+      int at = BatchLog.nameAt(line, name, 0), arrow = arrowAt(line);
+      if (at < 0 || arrow < 0 || at < arrow) continue;
+      String best = null;
+      int bestAt = Integer.MAX_VALUE;
+      for (String n : files.keySet()) {
+        int k = MediaDir.kind(n);
+        if (n.equals(name) || k != MediaDir.PICTURE && k != MediaDir.VIDEO) continue;
+        int p = BatchLog.nameAt(line, n, 0);
+        if (p >= 0 && p < arrow && p < bestAt) {
+          best = n;
+          bestAt = p;
+        }
+      }
+      if (best != null) return best;
+    }
+    return null;
+  }
+
+  /** Where a file is that a batch log names ({where, that log's text}), this one's files first, then every batch log; null when none. */
+  public static String[] findAnywhere(String name, Map<String, String> files, String shown) {
+    if (name == null) return null;
+    if (files != null && files.containsKey(name)) return new String[] {files.get(name), shown};
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+      String text = Logs.text(e);
+      Map<String, String> f = BatchLog.files(text);
+      if (f.containsKey(name)) return new String[] {f.get(name), text};
+    }
+    return null;
+  }
+
+  /** A picture's own text (the answer or part it was made from), found in the log that names it: {name, where}, or null. */
+  public static String[] textOf(String picture, Map<String, String> files, String shown) {
+    String[] at = findAnywhere(picture, files, shown);
+    if (at == null || at[1] == null) return null;
+    Map<String, String> f = BatchLog.files(at[1]);
+    if (files != null && shown != null && at[1].equals(shown)) f = files;
+    String t = mate(picture, true, matesOf(at[1], f), inputsOf(at[1], f));
+    return t == null ? null : new String[] {t, f.get(t)};
   }
 
   /** A text's kind, shown in its Text preview: Answer file, Avatar, Background or Action. */
@@ -425,5 +477,81 @@ public final class LogTools {
     zip.putNextEntry(new java.util.zip.ZipEntry(n));
     zip.write(data);
     zip.closeEntry();
+  }
+
+  /** Search's criteria (the Logs page): null or empty fields take everything. */
+  public static final class Search {
+    /** A batch kind ("SogniPadd: Auto render"); null: all batches. */
+    public String kind;
+    /** Batch numbers, file numbers (from, to); 0: no limit. */
+    public int batchFrom, batchTo, fileFrom, fileTo;
+    /** "all", "text", "images". */
+    public String type = "all";
+    /** The name: wildcards * and ?, else any name holding it ("330": Testi_330.png). */
+    public String term = "";
+    /** At most this many results; 0: no limit. */
+    public int limit;
+  }
+
+  /** A batch log's number ("Batch 131: SogniPedit..."), or -1. */
+  public static int batchNumber(String title) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("Batch\\s+(\\d+)").matcher(title == null ? "" : title);
+    return m.find() ? Integer.parseInt(m.group(1)) : -1;
+  }
+
+  /** A batch log's kind: its title without "Batch 131: " and "(5 runs)" ("SogniPedit: input folder"). */
+  public static String batchKind(String title) {
+    String t = title == null ? "" : title.replaceFirst("^.*?Batch\\s+\\d+:\\s*", "").replaceAll("\\s*\\(\\d+\\s+runs?\\)\\s*$", "").trim();
+    return t.replaceAll("\\s+input folder\\s+.*$", " input folder");
+  }
+
+  /** The batch kinds there are, A to Z. */
+  public static List<String> batchKinds() {
+    java.util.TreeSet<String> out = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) out.add(batchKind(e.title));
+    return new ArrayList<String>(out);
+  }
+
+  /** Whether a name matches the term: * any letters, ? one; without them, holding it (case aside). */
+  public static boolean termMatches(String term, String name) {
+    if (term == null || term.trim().isEmpty()) return true;
+    String t = term.trim().toLowerCase(java.util.Locale.ROOT), n = name.toLowerCase(java.util.Locale.ROOT);
+    if (t.indexOf('*') < 0 && t.indexOf('?') < 0) return n.contains(t);
+    StringBuilder re = new StringBuilder();
+    for (char c : t.toCharArray()) re.append(c == '*' ? ".*" : c == '?' ? "." : java.util.regex.Pattern.quote(String.valueOf(c)));
+    // (Its stem or the whole name: "330" style terms with a wildcard match Testi_330.png too.)
+    return n.matches(re.toString()) || n.replaceAll("\\.[a-z0-9]{1,5}$", "").matches(re.toString()) || n.matches(".*" + re + ".*");
+  }
+
+  /** The files the batch logs name that match ({name, where, the log's title, the log's file path}), the newest logs first. */
+  public static List<String[]> search(Search c) {
+    List<String[]> out = new ArrayList<String[]>();
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+      int num = batchNumber(e.title);
+      if (c.kind != null && !c.kind.isEmpty() && !batchKind(e.title).equalsIgnoreCase(c.kind)) continue;
+      if (c.batchFrom > 0 && num >= 0 && num < c.batchFrom || c.batchTo > 0 && num > c.batchTo) continue;
+      Map<String, String> files = BatchLog.files(Logs.text(e));
+      for (Map.Entry<String, String> f : files.entrySet()) {
+        String n = f.getKey();
+        int kind = MediaDir.kind(n);
+        if ("text".equals(c.type) && !n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+        if ("images".equals(c.type) && kind != MediaDir.PICTURE) continue;
+        if (!termMatches(c.term, n)) continue;
+        if (c.fileFrom > 0 || c.fileTo > 0) {
+          int[] at = numberIn(n);
+          if (at == null) continue;
+          long v;
+          try {
+            v = Long.parseLong(n.substring(at[0], at[1]));
+          } catch (Exception ex) {
+            continue;
+          }
+          if (c.fileFrom > 0 && v < c.fileFrom || c.fileTo > 0 && v > c.fileTo) continue;
+        }
+        out.add(new String[] {n, f.getValue(), e.title, e.file.getAbsolutePath()});
+        if (c.limit > 0 && out.size() >= c.limit) return out;
+      }
+    }
+    return out;
   }
 }

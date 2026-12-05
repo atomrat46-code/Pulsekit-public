@@ -26,7 +26,8 @@ final class LogsScreen {
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         if (last != null && last.isShowing()) last.dismiss();
-        last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null).create();
+        last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null)
+            .setNeutralButton("\uD83D\uDD0D Search", (d, w) -> searchWindow(app)).create();
         fill(app, col);
         // Kept while it shows: Pulsekit closed on it opens it again (its type, and the entry open there).
         remember(app, SCREEN, "logs");
@@ -35,6 +36,164 @@ final class LogsScreen {
             if (last == shown && !app.isFinishing()) remember(app, SCREEN, null);
         });
         last.show();
+    }
+
+    /** Search's window and what it found last (the tests). */
+    static AlertDialog searchDialog;
+    static java.util.List<String[]> searchFound;
+
+    /**
+     * Search (the Logs page): the batch logs' files by batch type (all or one), batch numbers, file numbers, file type (all,
+     * texts, images), a name with wildcards (330: Testi_330.png), at most N; each found opens in its preview (pictures with
+     * thumbnails), with its batch log as when it is opened there.
+     */
+    static void searchWindow(final MainActivity app) {
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        final java.util.List<String> kinds = new java.util.ArrayList<String>();
+        kinds.add("All batches");
+        kinds.addAll(LogTools.batchKinds());
+        final android.widget.Spinner kind = spinnerOf(app, kinds, "search-kind");
+        col.addView(app.text("Batch type", 12, false));
+        col.addView(kind);
+        final android.widget.EditText bFrom = number(app, "from", "search-batch-from"), bTo = number(app, "to", "search-batch-to");
+        col.addView(app.text("Batch numbers", 12, false));
+        col.addView(pair(app, bFrom, bTo));
+        final android.widget.EditText fFrom = number(app, "from", "search-file-from"), fTo = number(app, "to", "search-file-to");
+        col.addView(app.text("File numbers (Testi_330: 330)", 12, false));
+        col.addView(pair(app, fFrom, fTo));
+        final java.util.List<String> types = java.util.Arrays.asList("All files", "Text files", "Images");
+        final android.widget.Spinner type = spinnerOf(app, types, "search-type");
+        col.addView(app.text("File type", 12, false));
+        col.addView(type);
+        final android.widget.EditText term = new android.widget.EditText(app);
+        term.setSingleLine(true);
+        term.setHint("Name: 330, Testi_3*, *_Avatar?.txt");
+        term.setTag("search-term");
+        col.addView(term);
+        LinearLayout lim = app.row();
+        final android.widget.CheckBox limit = new android.widget.CheckBox(app);
+        limit.setText("Limit results to");
+        limit.setChecked(true);
+        limit.setTag("search-limit");
+        final android.widget.EditText limitN = number(app, "50", "search-limit-n");
+        limitN.setText("50");
+        lim.addView(limit);
+        lim.addView(limitN, new LinearLayout.LayoutParams(app.dp(80), -2));
+        col.addView(lim);
+        final LinearLayout results = app.col();
+        results.setTag("search-results");
+        col.addView(results);
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        searchDialog = new AlertDialog.Builder(app).setTitle("Search the batch logs").setView(sv)
+            .setPositiveButton("Search", null).setNegativeButton("Close", null).create();
+        searchDialog.setOnShowListener(d -> searchDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            final LogTools.Search c = new LogTools.Search();
+            c.kind = kind.getSelectedItemPosition() > 0 ? kinds.get(kind.getSelectedItemPosition()) : null;
+            c.batchFrom = intOf(bFrom);
+            c.batchTo = intOf(bTo);
+            c.fileFrom = intOf(fFrom);
+            c.fileTo = intOf(fTo);
+            c.type = type.getSelectedItemPosition() == 1 ? "text" : type.getSelectedItemPosition() == 2 ? "images" : "all";
+            c.term = term.getText().toString();
+            c.limit = limit.isChecked() ? Math.max(1, intOf(limitN)) : 0;
+            results.removeAllViews();
+            results.addView(app.text("Searching\u2026", 12, false));
+            new Thread(() -> {
+                final java.util.List<String[]> got = LogTools.search(c);
+                app.runOnUiThread(() -> {
+                    searchFound = got;
+                    showResults(app, results, got);
+                });
+            }, "pulsekit-log-search").start();
+        }));
+        searchDialog.show();
+    }
+
+    static void showResults(final MainActivity app, LinearLayout results, java.util.List<String[]> got) {
+        results.removeAllViews();
+        results.addView(app.text(got.isEmpty() ? "Nothing found" : got.size() + (got.size() == 1 ? " file" : " files"), 12, false));
+        final int px = app.dp(48);
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        for (final String[] f : got) {
+            LinearLayout row = app.row();
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, app.dp(4), 0, app.dp(4));
+            row.setTag("search-found:" + f[0]);
+            final android.widget.ImageView thumb = new android.widget.ImageView(app);
+            thumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            row.addView(thumb, new LinearLayout.LayoutParams(px, px));
+            TextView t = app.text(f[0] + "\n" + f[2], 13, false);
+            t.setPadding(app.dp(8), 0, 0, 0);
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.setOnClickListener(v -> openFound(app, f));
+            results.addView(row);
+            // A picture's thumbnail, read off the screen's thread (where the log says it is).
+            if (MediaDir.kind(f[0]) == MediaDir.PICTURE) new Thread(() -> {
+                byte[] data = BatchZip.read(app, f[0], f[1]);
+                if (data == null) return;
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                int sample = 1;
+                while (o.outWidth / (sample * 2) >= px && o.outHeight / (sample * 2) >= px) sample *= 2;
+                o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = sample;
+                final android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                if (b != null) main.post(() -> thumb.setImageBitmap(b));
+            }, "pulsekit-search-thumb").start();
+        }
+    }
+
+    /** A file found: its preview, with its batch log as the open one (◀ ▶, Text, Input image work as from the log). */
+    static void openFound(MainActivity app, String[] f) {
+        for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+            if (!e.file.getAbsolutePath().equals(f[3])) continue;
+            String shown = Logs.text(e);
+            java.util.Map<String, String> files = BatchLog.files(shown);
+            openEntry = e;
+            entryFiles = files;
+            media = mediaOf(files);
+            mates = matesOf(shown, files);
+            inputs = inputsOf(shown, files);
+            entryShown = shown;
+            break;
+        }
+        preview(app, f[0], f[1]);
+    }
+
+    static android.widget.Spinner spinnerOf(MainActivity app, java.util.List<String> items, String tag) {
+        android.widget.Spinner s = new android.widget.Spinner(app);
+        s.setTag(tag);
+        android.widget.ArrayAdapter<String> a = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, items);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(a);
+        return s;
+    }
+
+    static android.widget.EditText number(MainActivity app, String hint, String tag) {
+        android.widget.EditText e = new android.widget.EditText(app);
+        e.setSingleLine(true);
+        e.setHint(hint);
+        e.setTag(tag);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        return e;
+    }
+
+    static LinearLayout pair(MainActivity app, android.view.View a, android.view.View b) {
+        LinearLayout r = app.row();
+        r.addView(a, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        return r;
+    }
+
+    static int intOf(android.widget.EditText e) {
+        try {
+            return Integer.parseInt(e.getText().toString().trim());
+        } catch (Exception ex) {
+            return 0;
+        }
     }
 
     /** Where Pulsekit was over its tab (in the UI preferences): the Logs screen, and the entry open there. */
@@ -172,6 +331,8 @@ final class LogsScreen {
 
     /** The entry's input pictures and videos (a run line's sources: before its first " --> ", or alone on the line); the rest are outputs. */
     static java.util.Set<String> inputs = new java.util.HashSet<String>();
+    /** The open batch log's text (Input image and Input text read its lines). */
+    static String entryShown;
 
     static java.util.Set<String> inputsOf(String shown, java.util.Map<String, String> files) {
         return LogTools.inputsOf(shown, files);
@@ -187,9 +348,28 @@ final class LogsScreen {
         final String[] prev = at > 0 ? side.get(at - 1) : null, next = at >= 0 && at + 1 < side.size() ? side.get(at + 1) : null;
         final String text = mate(name, true);
         final String textAt = text == null ? null : entryFiles.get(text);
-        if (prev == null && next == null && textAt == null) return null;
+        // Input image: the picture this one was made from (this log, else another batch's); Input text: that picture's own text.
+        final String source = LogTools.inputOf(entryShown, entryFiles, name);
+        Runnable inImage = null, inText = null;
+        if (source != null) {
+            inImage = () -> new Thread(() -> {
+                String[] found = LogTools.findAnywhere(source, entryFiles, entryShown);
+                app.runOnUiThread(() -> {
+                    if (found == null) app.setNow(source + ": not found in the batch logs");
+                    else preview(app, source, found[0]);
+                });
+            }, "pulsekit-input-image").start();
+            inText = () -> new Thread(() -> {
+                String[] t = LogTools.textOf(source, entryFiles, entryShown);
+                app.runOnUiThread(() -> {
+                    if (t == null || t[1] == null) app.setNow(source + ": its text not found in the batch logs");
+                    else preview(app, t[0], t[1]);
+                });
+            }, "pulsekit-input-text").start();
+        }
+        if (prev == null && next == null && textAt == null && inImage == null) return null;
         return new Runnable[] {prev == null ? null : () -> preview(app, prev[0], prev[1]), next == null ? null : () -> preview(app, next[0], next[1]),
-            textAt == null ? null : () -> preview(app, text, textAt)};
+            textAt == null ? null : () -> preview(app, text, textAt), inImage, inText};
     }
 
     /**
@@ -1310,6 +1490,17 @@ final class LogsScreen {
             entities.setTag("text-preview:entities");
             buttons.add(entities);
         }
+        // ☆ / ★: the text a favourite file (or not).
+        {
+            final long size = content == null ? 0 : content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            final TextView star = app.outline(PictureOffer.isFavourite(app, name, size) ? "\u2605" : "\u2606", false, null);
+            star.setTag("text-preview:favourite");
+            star.setOnClickListener(v -> {
+                PictureOffer.toggleFavourite(app, name, size);
+                star.setText(PictureOffer.isFavourite(app, name, size) ? "\u2605" : "\u2606");
+            });
+            buttons.add(0, star);
+        }
         // 🔍: a word looked for in the text (each find selected in turn); found, Add to word list.
         {
             TextView find = app.outline("\uD83D\uDD0D", false, v -> findInText(app, t));
@@ -1606,6 +1797,7 @@ final class LogsScreen {
                             entryFiles = files;
                             mates = matesOf(shown, files);
                             inputs = inputsOf(shown, files);
+                            entryShown = shown;
                             preview(app, f.getKey(), files.containsKey(f.getKey()) ? files.get(f.getKey()) : f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

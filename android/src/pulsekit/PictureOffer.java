@@ -63,6 +63,16 @@ final class PictureOffer {
                 TextView editB = app.outline(AutoRender.EDIT, false, v -> askEdit(app, toEdit.name, toEdit.bytes));
                 editB.setTag("picture-edit:" + f.name);
                 ((LinearLayout) ((android.view.ViewGroup) saves).getChildAt(0)).addView(editB);
+                // ☆ / ★: the picture a favourite file (or not).
+                final TextView star = app.outline(isFavourite(app, f.name, f.bytes.length) ? "\u2605" : "\u2606", false, null);
+                star.setTag("picture-favourite:" + f.name);
+                star.setOnClickListener(v -> {
+                    toggleFavourite(app, toEdit.name, toEdit.bytes.length);
+                    star.setText(isFavourite(app, toEdit.name, toEdit.bytes.length) ? "\u2605" : "\u2606");
+                });
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+                slp.leftMargin = app.dp(6);
+                ((LinearLayout) ((android.view.ViewGroup) saves).getChildAt(0)).addView(star, slp);
             }
             col.addView(saves);
             boolean hidden = !AppSettings.shows("I");
@@ -599,6 +609,21 @@ final class PictureOffer {
             shown.add(next);
         }
         if (nav.length > 2 && nav[2] != null) shown.add(text);
+        // Input image and Input text: the picture this one was made from, and its text (maybe in an earlier batch's log).
+        if (nav.length > 4 && nav[3] != null) {
+            TextView inImg = app.pill("Input image", false, v -> {
+                if (self[0] != null) self[0].dismiss();
+                nav[3].run();
+            });
+            inImg.setTag("preview:input-image");
+            shown.add(inImg);
+            TextView inTxt = app.pill("Input text", false, v -> {
+                if (self[0] != null) self[0].dismiss();
+                nav[4].run();
+            });
+            inTxt.setTag("preview:input-text");
+            shown.add(inTxt);
+        }
         // Go to: another picture of the batch log by its number (76: Testi_76.png).
         // (Only when the log has another picture or video: Previous or Next.)
         if (go != null && (nav[0] != null || nav[1] != null)) {

@@ -505,6 +505,7 @@ public class MainActivity extends UiKit {
         this.addTab(linearLayout10, "py", "PyJav");
         this.addFileTab(linearLayout10);
         this.addMediaTab(linearLayout10);
+        this.addUtilsTab(linearLayout10);
         this.addSettingsTab(linearLayout10);
         // The Drum Tracks page: its header, as PyJav has, and Pattern, Fillern and Fills below it.
         this.drumSubtabs = this.col();
@@ -749,6 +750,40 @@ public class MainActivity extends UiKit {
         textView.setLayoutParams((ViewGroup.LayoutParams)layoutParams);
         linearLayout.addView((View)textView);
         this.tabs.add(textView);
+    }
+
+    /** Utils: Word lists and Program Section Collections (the tools around the programs' texts). */
+    void addUtilsTab(LinearLayout linearLayout) {
+        TextView textView = this.text("Utils", 13, true);
+        textView.setGravity(17);
+        textView.setTag((Object)"utils-menu");
+        textView.setOnClickListener(this::showUtilsMenu);
+        textView.setPadding(0, this.dp(8), 0, this.dp(8));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(0, this.dp(36), 1.0f);
+        layoutParams.setMargins(this.dp(2), 0, this.dp(2), 0);
+        textView.setLayoutParams((ViewGroup.LayoutParams)layoutParams);
+        linearLayout.addView((View)textView);
+        this.tabs.add(textView);
+    }
+
+    void showUtilsMenu(View anchor) {
+        android.widget.LinearLayout menu = this.col();
+        android.graphics.drawable.GradientDrawable bg = this.round(SURFACE, 8);
+        bg.setStroke(this.dp(1), BORDER);
+        menu.setBackground(bg);
+        menu.setPadding(this.dp(4), this.dp(4), this.dp(4), this.dp(4));
+        android.widget.TextView words = this.menuItem(menu, WordLists.TITLE, "file-wordlists", false);
+        android.widget.TextView collections = this.menuItem(menu, ProgramCollectionsScreen.TITLE, "file-program-collections", false);
+        android.widget.PopupWindow pop = this.menuPopup(menu);
+        words.setOnClickListener(v -> {
+            pop.dismiss();
+            WordListsScreen.show(this);
+        });
+        collections.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.show(this);
+        });
+        pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }
 
     /** ⚙: the settings (General, Database, Drum Midi Settings, Back up / restore), a narrow tab after Media. */
@@ -1458,9 +1493,8 @@ public class MainActivity extends UiKit {
         menu.addView(downloads);
         menu.addView(logs);
         // (General settings, Database settings and Back up / restore: under ⚙.)
+        // (Program Section Collections and Word lists: under Utils.)
         menu.addView(collections);
-        menu.addView(progCollections);
-        menu.addView(wordLists);
         menu.addView(help);
         // Exit: the editors' unsaved edits asked about first (ExitCheck).
         android.widget.TextView exit = this.text(ExitCheck.EXIT, 14, true);
@@ -1569,6 +1603,8 @@ public class MainActivity extends UiKit {
         // Playlists (.pls): the Editor and Viewer tabs.
         android.widget.TextView playlists = this.menuItem(menu, "Playlist viewer/editor", "media-playlists", false);
         android.widget.TextView compare = this.menuItem(menu, "Compare Hits", "media-compare-hits", "comparehits".equals(this.view));
+        // DB/Prompts: the prompt library's page (its tab is off unless General settings shows it).
+        android.widget.TextView prompts = this.menuItem(menu, "DB/Prompts", "media-prompts", "prompts".equals(this.view));
         // (Drum Midi Settings: under ⚙.)
         android.widget.PopupWindow pop = this.menuPopup(menu);
         mixer.setOnClickListener(v -> {
@@ -1588,6 +1624,10 @@ public class MainActivity extends UiKit {
             PlaylistScreen.show(this, null);
         });
         compare.setOnClickListener(pulsekit.FileSetClicks.fileItem(this, pop, "comparehits"));
+        prompts.setOnClickListener(v -> {
+            pop.dismiss();
+            pulsekit.FileSetClicks.prompts(this).onClick(v);
+        });
         pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }
 
@@ -1600,7 +1640,7 @@ public class MainActivity extends UiKit {
             boolean on = this.view.equals(tag)
                     || (DRUM_TRACKS.equals(tag) && drumView(this.view))
                     || ("file".equals(tag) && ("import".equals(this.view) || "export".equals(this.view) || "help".equals(this.view) || "fsetinfo".equals(this.view)))
-                    || ("media".equals(tag) && "comparehits".equals(this.view))
+                    || ("media".equals(tag) && ("comparehits".equals(this.view) || "prompts".equals(this.view) && !AppSettings.showPromptsTab()))
                     || ("settings-menu".equals(tag) && "midisettings".equals(this.view));
             // General settings > Show DB/Prompts tab.
             if ("prompts".equals(tag)) tab.setVisibility(AppSettings.showPromptsTab() ? android.view.View.VISIBLE : android.view.View.GONE);
