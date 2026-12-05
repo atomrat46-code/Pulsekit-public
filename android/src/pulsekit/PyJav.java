@@ -564,6 +564,12 @@ final class PyJav {
         stopRow.addView(this.pkBatchStopBtn, pkHalf(true));
         app.pyPane.addView(stopRow, slot);
         slot = slot + 1;
+        // Show the run: another program looked at (SogniChat's Params) while a run or a batch goes; a tap shows it again.
+        this.pkShowRunBtn = app.action("Show the run", ELEV, FG, v -> this.pkShowTheRun());
+        this.pkShowRunBtn.setTag("pyjav-show-run");
+        this.pkShowRunBtn.setVisibility(8);
+        app.pyPane.addView(this.pkShowRunBtn, slot);
+        slot = slot + 1;
         // Return: back to what opened this program (the Media browser, for Upscale/resize image).
         this.pkReturnBtn = app.action("Return to Media browser", ELEV, FG, v -> this.pkDoReturn());
         this.pkReturnBtn.setTag("pyjav-return");
@@ -1297,6 +1303,7 @@ final class PyJav {
                     return;
                 }
                 if (pkStopBtn != null && pkStopBtn.getVisibility() != 0) pkStopBtn.setVisibility(0);
+                pkPaintShowRun();
                 // SogniChat on a folder: its batch log kept up, each file answered kept for Skip already processed as it comes.
                 pulsekit.ChatFolder.runProgress(live.text());
                 // Its workflow id, once printed: Copy workflow id.
@@ -1873,6 +1880,7 @@ final class PyJav {
 
     /** A program picked while a silent batch runs: it is the one put back when the batch is over (not the one before it). */
     void pkShownChanged() {
+        this.pkPaintShowRun();
         pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
         if (q == null || !q.silent || !(q.quietWas instanceof Object[])) return;
         Object[] was = (Object[]) q.quietWas;
@@ -2852,6 +2860,7 @@ final class PyJav {
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
         if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
         if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);
+        app.handler.post(this::pkPaintShowRun);
         // Nothing left to stop: an open Picture ready's Stop run goes (unless the avatar round or a chain starts after this).
         app.handler.postDelayed(() -> PictureOffer.runOver(app), 1500);
         this.pkAddLogLine(q.summary());
@@ -3672,6 +3681,44 @@ final class PyJav {
     boolean pkFromBatch;
 
     /** A program run going on now. */
+    android.widget.TextView pkShowRunBtn;
+
+    /** The program running now (a run going, else a batch's between its runs; not a silent one), or null. */
+    String pkRunningProgram() {
+        pulsekit.JavaRun.Live live = this.pkLive;
+        if (live != null && !live.done && !live.aborted()) {
+            for (java.util.Map.Entry<String, Object[]> e : PK_RUNNING.entrySet()) if (e.getValue()[0] == live) {
+                pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
+                return q != null && q.silent && q.takes(e.getKey()) ? null : e.getKey();
+            }
+        }
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
+        return q == null || q.silent ? null : q.program;
+    }
+
+    /** Show the run: shown while another program is on the page and a run or a batch goes. */
+    void pkPaintShowRun() {
+        if (this.pkShowRunBtn == null) return;
+        String p = this.pkRunningProgram();
+        boolean show = p != null && !p.equals(app.pyName);
+        this.pkShowRunBtn.setVisibility(show ? 0 : 8);
+        if (show) {
+            String count = pulsekit.BatchQueue.runCount();
+            this.pkShowRunBtn.setText("\u25b6 Show the run: " + pulsekit.SogniSections.app(p) + (count == null ? "" : " (" + count + ")"));
+        }
+    }
+
+    /** The running program on the page again, its running line kept up. */
+    void pkShowTheRun() {
+        String p = this.pkRunningProgram();
+        if (p == null) {
+            this.pkPaintShowRun();
+            return;
+        }
+        app.programMenus.selectProgram(p.toLowerCase(java.util.Locale.ROOT).endsWith(".py") ? "Python" : "Java", p);
+        this.pkPaintShowRun();
+    }
+
     boolean pkRunGoing() {
         pulsekit.JavaRun.Live live = this.pkLive;
         return live != null && !live.done && !live.aborted();

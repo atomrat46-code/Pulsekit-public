@@ -17517,6 +17517,36 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A batch going while another program is looked at (SogniChat's Params): Show the run brings it back on the page. */
+  @Test
+  public void s331_show_the_run() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("--prompt", "p" + i));
+    BatchQueue q = BatchQueue.restore("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    q.next = 1;
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniPadd.java");
+    idle();
+    TextView btn = (TextView) app.pyPane.findViewWithTag("pyjav-show-run");
+    out.append("own: ").append(btn.getVisibility() == View.VISIBLE).append('\n');
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniChat.java");
+    idle();
+    out.append("other: ").append(btn.getVisibility() == View.VISIBLE).append(' ').append(btn.getText()).append('\n');
+    btn.performClick();
+    idle();
+    out.append("back: ").append(app.pyName).append(' ').append(btn.getVisibility() == View.VISIBLE).append('\n');
+    BatchQueue.stop();
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniChat.java");
+    idle();
+    out.append("none: ").append(btn.getVisibility() == View.VISIBLE).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("own: false\n") && r.contains("other: true \u25b6 Show the run: SogniPadd") && r.contains("back: SogniPadd.java false\n") && r.contains("none: false\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Auto-exclude's list: ✕ on every entry (a built-in word too: taken out of the list, not used), apart from Off. */
   @Test
   public void s330_words_delete_all() throws Exception {
