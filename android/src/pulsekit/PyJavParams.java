@@ -395,7 +395,7 @@ public final class PyJavParams {
           // DrumMidi's input also lists MIDI files: one is played with the kit to a WAV for it.
           final boolean midiAsAudio = p.midiAsAudio;
           final String only = midiAsAudio ? RefBrowser.SOUNDS_OR_MIDIS
-              : p.join || "mp4".equals(p.ext) ? RefBrowser.VIDEOS
+              : p.join || p.video || "mp4".equals(p.ext) ? RefBrowser.VIDEOS
               : ProgramParams.isAudio(p) ? RefBrowser.SOUNDS : "mid".equals(p.ext) ? RefBrowser.MIDIS : null;
           db.setEnabled(!RefBrowser.allFiles(activity, only).isEmpty());
           db.setOnClickListener(v -> {
@@ -458,6 +458,17 @@ public final class PyJavParams {
         useBox(activity, p, i, row, chosen, uses, off);
         box.addView(spaced(activity, row));
         box.addView(nameLine(activity, chosen));
+        if (p.video) {
+          // A video row: Recent lists the videos picked last (a first-frame thumbnail each).
+          android.widget.Button recentV = new android.widget.Button(activity);
+          recentV.setText(RecentRefs.RECENT);
+          recentV.setTag("params-recent-video:" + p.token);
+          recentV.setOnClickListener(v -> recentVideos(activity, values, index, chosen));
+          LinearLayout vr = new LinearLayout(activity);
+          vr.setOrientation(LinearLayout.HORIZONTAL);
+          vr.addView(recentV);
+          box.addView(vr);
+        }
         if (ProgramParams.previewsPicture(p)) {
           // Preview: a thumbnail of the picked picture pops up; greyed while no picture is picked.
           final android.widget.Button preview = new android.widget.Button(activity);
@@ -2382,6 +2393,51 @@ public final class PyJavParams {
     else MediaBrowser.choose((MainActivity) activity, put, system);
   }
 
+  /** A video row's Recent: the videos picked last, each with its first frame and name; a tap puts it in the row. */
+  static AlertDialog lastRecentVideos;
+
+  static void recentVideos(final Activity activity, final String[] values, final int index, final TextView label) {
+    final List<java.io.File> vids = RecentRefs.videos(activity.getFilesDir());
+    if (vids.isEmpty()) {
+      android.widget.Toast.makeText(activity, "No recent videos yet: the videos picked here are listed", android.widget.Toast.LENGTH_LONG).show();
+      return;
+    }
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    col.setPadding(dp(activity, 12), dp(activity, 6), dp(activity, 12), dp(activity, 6));
+    final int px = dp(activity, 56);
+    final AlertDialog[] shown = new AlertDialog[1];
+    for (final java.io.File f : vids) {
+      LinearLayout row = new LinearLayout(activity);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      row.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
+      row.setTag("params-recent-video-item:" + f.getName());
+      final android.widget.ImageView thumb = new android.widget.ImageView(activity);
+      thumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+      thumb.setBackgroundColor(0xFF2A2A2A);
+      row.addView(thumb, new LinearLayout.LayoutParams(px, px));
+      TextView name = new TextView(activity);
+      name.setText(f.getName() + "  (" + (f.length() / (1024 * 1024)) + " MB)");
+      name.setPadding(dp(activity, 10), 0, 0, 0);
+      row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+      row.setOnClickListener(v -> {
+        assign(activity, values, index, label, f.getAbsolutePath(), " \u00b7 recent");
+        if (shown[0] != null) shown[0].dismiss();
+      });
+      col.addView(row);
+      new Thread(() -> {
+        byte[] jpg = Thumbs.thumb(f.getAbsolutePath(), 112);
+        if (jpg == null) return;
+        final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length);
+        thumb.post(() -> thumb.setImageBitmap(bm));
+      }, "pulsekit-recent-video-thumb").start();
+    }
+    ScrollView sv = new ScrollView(activity);
+    sv.addView(col);
+    shown[0] = lastRecentVideos = new AlertDialog.Builder(activity).setTitle("Recent videos").setView(sv).setNegativeButton("Cancel", null).show();
+  }
+
   /** Recent's list shown last (for the tests). */
   static AlertDialog lastRecentRefs;
 
@@ -2958,10 +3014,13 @@ public final class PyJavParams {
     if (frames.length == 0) {
       values[index] = path;
       label.setText(from == null ? fileLabel(path) : new java.io.File(path).getName() + from);
-      // A picture: among the recent references (Recent beside a picture row).
+      // A picture: among the recent references (Recent beside a picture row); a video among the recent videos.
       if (path != null && MediaDir.kind(path) == MediaDir.PICTURE) {
         final java.io.File base = activity.getFilesDir();
         new Thread(() -> RecentRefs.add(base, new java.io.File(path)), "pulsekit-recent-ref").start();
+      } else if (path != null && MediaDir.kind(path) == MediaDir.VIDEO) {
+        final java.io.File base = activity.getFilesDir();
+        new Thread(() -> RecentRefs.addVideo(base, new java.io.File(path)), "pulsekit-recent-video").start();
       }
       return;
     }

@@ -46,6 +46,8 @@ public final class ProgramParams {
     }
     /** A file that can also come from the prompt library's reference files (Browse DB, on the phone). */
     public boolean refs;
+    /** A video input row (SogniJoin's, SogniVideoUpscale's): a video tapped in Choose file is picked (not played), Recent lists videos. */
+    public boolean video;
     /**
      * An audio input that a MIDI file can stand in for (DrumMidi's): a MIDI picked with Browse DB is
      * rendered with the kit's sounds to a WAV, which the program gets.
@@ -1973,6 +1975,7 @@ public final class ProgramParams {
       p.ext = "any";
       p.refs = true;
       p.label = "Video to upscale";
+      p.video = true;
       p.hint = "an MP4, MOV or WebM of up to 100 MB";
     } else if (!p.flag) {
       p.label = "Output name";
@@ -2017,6 +2020,7 @@ public final class ProgramParams {
       p.ext = "any";
       p.refs = true;
       p.label = "Video to carry on";
+      p.video = true;
       p.hint = "an MP4, MOV or WebM of at least a second, up to 100 MB";
     } else if (!p.flag) {
       p.label = "Output name";
@@ -2163,7 +2167,7 @@ public final class ProgramParams {
    * Preview button, which works while the file picked is a picture.
    */
   public static boolean previewsPicture(Param p) {
-    if (p == null || !p.isFile() || p.output || p.dir || p.join || p.newChat || p.plugin || p.midiAsAudio) return false;
+    if (p == null || !p.isFile() || p.output || p.dir || p.join || p.newChat || p.plugin || p.midiAsAudio || p.video) return false;
     if (isAudio(p) || "mid".equals(p.ext) || "mp4".equals(p.ext)) return false;
     return p.refs || p.ext != null && p.ext.toLowerCase().matches("png|jpe?g|webp|gif|bmp|image");
   }

@@ -589,7 +589,14 @@ final class PyJav {
         this.pkCopyWorkflowBtn.setVisibility(this.pkWorkflowId == null ? 8 : 0);
         app.pyPane.addView(this.pkCopyWorkflowBtn, slot);
         slot = slot + 1;
-        this.pkPyLog = app.text("Output appears here.", 12, false);
+        // The newest lines first (LogView: its text stays in the order written).
+        LogView.load(app);
+        LogView out = new LogView(app);
+        out.setText("Output appears here.");
+        out.setTextSize(2, 12f);
+        out.setTypeface(android.graphics.Typeface.SANS_SERIF, 0);
+        out.setIncludeFontPadding(false);
+        this.pkPyLog = out;
         this.pkPyLog.setTextColor(FG);
         this.pkPyLog.setMinLines(4);
         // Long press: Open in editor window, Save text as, and a run's results file.
@@ -630,6 +637,15 @@ final class PyJav {
     static android.app.AlertDialog lastOutputMenu;
 
     /** Output's long-press menu: Open in editor window, Save as the results file (after a run), Save text as. */
+    /** The Code area (its caption and the editor): hidden while a program runs, back when the run is over. */
+    void pkCodeShown(boolean on) {
+        int v = on ? 0 : 8;
+        if (this.pkEditorCaption != null) this.pkEditorCaption.setVisibility(v);
+        if (app.pyEditor != null) app.pyEditor.setVisibility(v);
+    }
+
+    static final String OLDEST_FIRST = "Show the oldest lines first", NEWEST_FIRST = "Show the newest lines first";
+
     void pkOutputMenu() {
         final String text = this.pkPyLog.getText() == null ? "" : this.pkPyLog.getText().toString();
         final String results = this.pkLogIsRun() ? pulsekit.PyJavHints.resultsFileName(app.pyName) : null;
@@ -637,9 +653,13 @@ final class PyJav {
         rows.add("Open in editor window");
         if (results != null && text.trim().length() > 0) rows.add("Save as " + results);
         rows.add("Save text as\u2026");
+        rows.add(LogView.newestFirst ? OLDEST_FIRST : NEWEST_FIRST);
         lastOutputMenu = new android.app.AlertDialog.Builder(app).setItems(rows.toArray(new String[0]), (d, w) -> {
             String row = rows.get(w);
-            if (row.startsWith("Open")) this.pkOpenInEditor(false);
+            if (row.equals(OLDEST_FIRST) || row.equals(NEWEST_FIRST)) {
+                LogView.set(app, row.equals(NEWEST_FIRST));
+                if (this.pkPyLog instanceof LogView) ((LogView) this.pkPyLog).repaint();
+            } else if (row.startsWith("Open")) this.pkOpenInEditor(false);
             else if (row.startsWith("Save as ")) pulsekit.SaveText.save(app, results, text);
             else pulsekit.SaveText.save(app, this.pkOutputFileName(), text);
         }).setNegativeButton("Cancel", null).show();
@@ -1045,6 +1065,7 @@ final class PyJav {
             return;
         }
         live.abort();
+        this.pkCodeShown(true);
         app.setNow("Stopping " + app.pyName + "\u2026");
         this.pkAddLogLine("Stopped by Stop.");
         if (this.pkStopBtn != null) this.pkStopBtn.setVisibility(8);
@@ -1695,6 +1716,8 @@ final class PyJav {
         if (note != null) live.add(note + "\n");
         String head = note == null ? (this.pkPromptReport != null && this.pkPromptReport.length() > 0 ? this.pkPromptReport + "\n" : "") : note + "\n";
         this.pkLive = live;
+        // The code is not needed while it runs: the page is the run's (shown again when the run is over).
+        this.pkCodeShown(false);
         // Kept by the program: shown again when it is picked after another (SogniPedit's Params looked at meanwhile).
         PK_RUNNING.put(name, new Object[] {live, head});
         if (this.pkPyLog != null) {
@@ -1980,6 +2003,7 @@ final class PyJav {
     }
 
     public void pkShowPyResult(pulsekit.JavaRun.Result result) {
+        this.pkCodeShown(true);
         String status = "Import failed: no result";
         String log = "";
         // The run's entry (PendingOps), for a failure below after the field is cleared; left alone

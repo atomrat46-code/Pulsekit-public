@@ -17517,6 +17517,80 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0512: video rows pick videos (Recent lists videos), Video ready's Extend, the output's newest lines first, the code hidden while a run goes, Java menu favourites. */
+  @Test
+  public void s326_video_rows_and_0512() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // SogniJoin's and SogniVideoUpscale's video rows: not picture rows; Recent keeps the videos picked.
+    for (String prog : new String[] {"SogniJoin.java", "SogniVideoUpscale.java"})
+      for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, prog))) if (!p.flag && !p.output)
+        out.append(prog).append(' ').append(p.video).append(ProgramParams.previewsPicture(p)).append("; ");
+    out.append('\n');
+    java.io.File clip = new java.io.File(app.getCacheDir(), "walk.mp4");
+    Files.write(clip.toPath(), new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'});
+    RecentRefs.addVideo(app.getFilesDir(), clip);
+    RecentRefs.addVideo(app.getFilesDir(), clip);
+    out.append("recent videos: ").append(RecentRefs.videos(app.getFilesDir()).size()).append(' ').append(RecentRefs.videos(app.getFilesDir()).get(0).getName()).append(" | pictures ")
+        .append(RecentRefs.add(app.getFilesDir(), clip) == null).append('\n');
+    PyJavParams.open(app, "SogniJoin.java", "", PyJavParams.programTextOf(app, "SogniJoin.java"));
+    idle();
+    View pv = PyJavParams.shown.getWindow().getDecorView();
+    out.append("row: recent ").append(pv.findViewWithTag("params-recent-video:input.mp4") != null).append(" preview ").append(pv.findViewWithTag("params-preview:input.mp4") != null).append('\n');
+    pv.findViewWithTag("params-recent-video:input.mp4").performClick();
+    idle();
+    PyJavParams.lastRecentVideos.getWindow().getDecorView().findViewWithTag("params-recent-video-item:walk.mp4").performClick();
+    idle();
+    out.append("picked: ").append(((TextView) pv.findViewWithTag("params-chosen:input.mp4")).getText()).append('\n');
+    PyJavParams.shown.dismiss();
+    // Video ready: Extend opens SogniJoin with the clip.
+    java.util.List<JavaRun.FileOut> clips = new java.util.ArrayList<JavaRun.FileOut>();
+    clips.add(new JavaRun.FileOut("walk.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'}));
+    VideoOffer.offer(app, new JavaRun.Result("Wrote walk.mp4", clips, 0));
+    idle();
+    AlertDialog ready = (AlertDialog) ShadowDialog.getLatestDialog();
+    ready.getWindow().getDecorView().findViewWithTag("video-offer:extend").performClick();
+    idle();
+    if (PyJavParams.shown != null && PyJavParams.shown.isShowing()) PyJavParams.shown.dismiss();
+    idle();
+    out.append("extend: ").append(app.pyName).append(' ').append(((TextView) get("pkPyArgs")).getText().toString().contains("walk.mp4")).append('\n');
+    // The output: shown newest first, its text in the order written.
+    TextView log = (TextView) get("pkPyLog");
+    LogView.set(app, true);
+    log.setText("first\nsecond\nthird");
+    out.append("log: ").append(log.getText().toString().replace("\n", "/")).append(" | shown ").append(log.getLayout() == null ? LogView.reversed(log.getText()).replace("\n", "/") : "").append(" | ")
+        .append(log instanceof LogView).append('\n');
+    // The code: hidden while a run goes, back after it.
+    app.pyJav.pkCodeShown(false);
+    out.append("code: ").append(app.pyEditor.getVisibility() == View.GONE);
+    app.pyJav.pkCodeShown(true);
+    out.append(app.pyEditor.getVisibility() == View.VISIBLE).append('\n');
+    // Java menu: a long press, Add to favourites: a star before its name.
+    ProgramStars.load(app.getFilesDir());
+    if (ProgramStars.is("SogniJoin.java")) ProgramStars.toggle("SogniJoin.java");
+    ((ProgramMenus) get("programMenus")).showMenu("Java");
+    idle();
+    android.widget.ListView lv = ProgramMenus.lastMenu.getListView();
+    int at = -1;
+    for (int i = 0; i < lv.getAdapter().getCount(); i++) if ("SogniJoin.java".equals(String.valueOf(lv.getAdapter().getItem(i)))) at = i;
+    lv.getOnItemLongClickListener().onItemLongClick(lv, null, at, at);
+    idle();
+    out.append("fav ask: ").append(listItems(ProgramMenus.lastFavAsk)).append('\n');
+    ProgramMenus.lastFavAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    boolean starred = false;
+    android.widget.ListView lv2 = ProgramMenus.lastMenu.getListView();
+    for (int i = 0; i < lv2.getAdapter().getCount(); i++) if ("\u2605 SogniJoin.java".equals(String.valueOf(lv2.getAdapter().getItem(i)))) starred = true;
+    out.append("starred: ").append(starred).append(ProgramStars.is("SogniJoin.java")).append('\n');
+    ProgramMenus.lastMenu.dismiss();
+    ProgramStars.toggle("SogniJoin.java");
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("SogniJoin.java truefalse; SogniVideoUpscale.java truefalse; \n") && r.contains("recent videos: 1 walk.mp4 | pictures true\n")
+        && r.contains("row: recent true preview false\n") && r.contains("picked: walk.mp4") && r.contains("extend: SogniJoin.java true\n")
+        && r.contains("log: first/second/third") && r.contains("| true\n") && r.contains("code: truetrue\n") && r.contains("fav ask: Add to favourites\n") && r.contains("starred: truetrue\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 9: SogniJoin (MiniMax H3 Extend Video): its Params, and a chain step giving it the clips (a picture program the pictures). */
   @Test
   public void s325_sogni_join() throws Exception {
