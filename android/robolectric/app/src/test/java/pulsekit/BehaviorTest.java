@@ -17517,6 +17517,82 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0412 round 7: the Avatar editor's own database (save, search, profile file, zip), its window (Utils), Render's picture as a thumbnail; Thumbs. */
+  @Test
+  public void s323_avatar_editor() throws Exception {
+    StringBuilder out = new StringBuilder();
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    // The database.
+    AvatarDb.Entry a = new AvatarDb.Entry();
+    a.name = "Mia";
+    a.text.put("avatar", "**Subject**\n*   **Hair:** Red curls.");
+    a.text.put("action", "She waves.");
+    AvatarDb.save(a);
+    AvatarDb.Entry b = new AvatarDb.Entry();
+    b.name = "Old man";
+    b.type = "random_avatar";
+    b.favourite = true;
+    b.text.put("avatar", "Grey beard.");
+    AvatarDb.save(b);
+    out.append("db: ").append(AvatarDb.all().size()).append(' ').append(a.id != 0).append(" | search ").append(AvatarDb.search("red*", "all").size()).append(AvatarDb.search("", "random_avatar").size())
+        .append(AvatarDb.search("", "favourites").size()).append(AvatarDb.search("", "action").size()).append(AvatarDb.search("beard", "avatar").size()).append('\n');
+    String prof = AvatarDb.profile(a);
+    AvatarDb.Entry back = AvatarDb.readProfile(prof);
+    out.append("profile: ").append(back.name).append(" | ").append(back.get("avatar").replace("\n", " / ")).append(" | ").append(back.get("action")).append('\n');
+    byte[] zip = AvatarDb.zip();
+    AvatarDb.delete(b.id);
+    int got = AvatarDb.unzip(new java.io.ByteArrayInputStream(zip));
+    out.append("zip: ").append(got).append(' ').append(AvatarDb.all().size()).append('\n');
+    out.append("said: ").append(a.said()).append(" | ").append(AvatarDb.get(b.id).said()).append('\n');
+    // Utils > Avatar browser / editor: the name and texts, Save (off the screen's thread).
+    findText(root(), "Utils").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    findText(pop.getContentView(), AvatarDb.TITLE).performClick();
+    idle();
+    View ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    ((android.widget.EditText) ev.findViewWithTag("avatar-editor-name")).setText("Lena");
+    ((android.widget.EditText) ev.findViewWithTag("avatar-editor-text:avatar")).setText("Blonde braid.");
+    ((android.widget.EditText) ev.findViewWithTag("avatar-editor-text:action")).setText("She runs.");
+    StringBuilder tags = new StringBuilder();
+    for (String t : new String[] {"avatar-editor-thumb:avatar", "avatar-editor-render:action", "avatar-editor-entities:avatar", "avatar-editor-cut:avatar", "avatar-editor-add-avatars:avatar",
+        "avatar-editor-search", "avatar-editor-with-background", "avatar-editor-with-autosend", "avatar-editor-import", "avatar-editor-export"})
+      tags.append(ev.findViewWithTag(t) != null ? "y" : "n");
+    out.append("window: ").append(tags).append(" | background shown ").append(ev.findViewWithTag("avatar-editor-background").getVisibility() == View.VISIBLE).append('\n');
+    AvatarEditorScreen.last.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 50 && !AvatarEditorScreen.said.startsWith("Saved"); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("saved: ").append(AvatarEditorScreen.said).append('\n');
+    // Render's picture (a silent run's): its thumbnail the action's.
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Lena_action.png");
+    Files.write(pic.toPath(), plainPng(300, 600));
+    AvatarEditorScreen.waitingEntry = AvatarEditorScreen.shown;
+    AvatarEditorScreen.waitingKind = "action";
+    boolean took = AvatarEditorScreen.rendered(app, java.util.Collections.singletonList(pic.getPath()));
+    for (int i = 0; i < 50 && AvatarEditorScreen.shown.thumb.get("action") == null; i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    String th = AvatarEditorScreen.shown.thumb.get("action");
+    out.append("rendered: ").append(took).append(' ').append(th).append(' ').append(AvatarDb.thumbFile(th) != null).append(' ').append(pic.getPath().equals(AvatarEditorScreen.shown.orig.get("action"))).append('\n');
+    // Saved: the list; a tap loads one.
+    AvatarEditorScreen.results(app, AvatarDb.all(), "Saved profiles");
+    idle();
+    View rv = AvatarEditorScreen.resultsWin.getWindow().getDecorView();
+    rv.findViewWithTag("avatar-result:0").performClick();
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) AvatarEditorScreen.last.getWindow().getDecorView().findViewWithTag("avatar-editor-name")).getText()).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("db: 2 true | search 11110\n") && r.contains("profile: Mia | **Subject** / *   **Hair:** Red curls. | She waves.\n") && r.contains("zip: 2 2\n")
+        && r.contains("said: Mia \u00b7 Subject | \u2605 Old man \u00b7 Grey beard.\n") && r.contains("window: yyyyyyyyyy | background shown false\n")
+        && r.contains("saved: Saved Lena in the Avatar editor's database (3 profiles)\n") && r.contains("rendered: true Lena_action_thumb.jpg true true\n") && r.contains("loaded: Mia\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 6: virtual programs: Autosend and Autosend2 have their own sections (the prompt, the program, the extra reference), recent prompts and Program Section Collections. */
   @Test
   public void s322_virtual_programs() throws Exception {

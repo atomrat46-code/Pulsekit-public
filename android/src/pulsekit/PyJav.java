@@ -2349,6 +2349,8 @@ final class PyJav {
             // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
             if (ok && !batch.joining && !batch.chained && pulsekit.Chain.target(program, PyJavParams.load(app, program)) != null) batch.chainItems.addAll(this.pkChainItems(made, argv));
             java.util.List<String> copies = this.pkBatchCopies(made);
+            // The Avatar editor's Render: its picture's thumbnail into the profile.
+            if (ok && batch.silent && "render".equals(batch.kind)) AvatarEditorScreen.rendered(app, copies);
             // Where each file was saved (Download/..., a picked folder): the batch log's previews open them there.
             if (made != null && made.files != null) for (pulsekit.JavaRun.FileOut f : made.files) {
                 if (f == null || f.name == null) continue;

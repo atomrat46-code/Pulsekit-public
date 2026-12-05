@@ -775,7 +775,12 @@ public class MainActivity extends UiKit {
         android.widget.TextView words = this.menuItem(menu, WordLists.TITLE, "file-wordlists", false);
         android.widget.TextView collections = this.menuItem(menu, ProgramCollectionsScreen.TITLE, "file-program-collections", false);
         android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
+        android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
         android.widget.PopupWindow pop = this.menuPopup(menu);
+        avatars.setOnClickListener(v -> {
+            pop.dismiss();
+            AvatarEditorScreen.show(this, null);
+        });
         chaining.setOnClickListener(v -> {
             pop.dismiss();
             ChainingScreen.show(this, null);
