@@ -1487,7 +1487,8 @@ final class PyJav {
         String out = pulsekit.PyJavHints.outputFile(this.pkPyInputPath, hint + "\n" + extra, dir.getAbsolutePath());
         if (out.length() > 0 && !this.pkOutputInvented) this.pkPyOutputPath = out;
         if (this.pkPyArgs != null && filled.length() > 0) this.pkPyArgs.setText(filled);
-        pulsekit.PyJavRecent.remember(app.getFilesDir(), name, filled, src, app.pkPyBytes);
+        // (Pulsekit's own programs' source is in the app, not kept with each run: sixty copies made the list megabytes.)
+        pulsekit.PyJavRecent.remember(app.getFilesDir(), name, filled, app.programMenus.bundledSource(name) != null ? "" : src, app.pkPyBytes);
         this.pkRefreshRecent(0);
         java.util.List argv;
         if ((this.pkPyInputPath != null && this.pkPyInputPath.length() > 0) || out.length() > 0) {
@@ -1810,10 +1811,40 @@ final class PyJav {
     }
 
     public void pkOpenParams() {
+        // A silent run going (Render, Edit, Autosend): the program shown is not the one running; its Params open.
+        Object[] shown = this.pkShownState();
+        if (shown != null && shown[0] != null) {
+            String sname = (String) shown[0];
+            String ssrc = (String) shown[3];
+            if (ssrc == null) ssrc = app.programMenus.bundledSource(sname);
+            java.lang.String extra = this.pkPyArgs != null ? this.pkPyArgs.getText().toString() : "";
+            pulsekit.PyJavParams.open(app, sname, extra, pulsekit.PyJavHints.programText(sname, ssrc == null ? "" : ssrc, (byte[]) shown[1]));
+            return;
+        }
         java.lang.String name = app.pyName == null ? "DrumMidi" : app.pyName;
         if (this.pkMustWait(name, false)) return;
         java.lang.String extra = this.pkPyArgs != null ? this.pkPyArgs.getText().toString() : "";
         pulsekit.PyJavParams.open(app, name, extra, this.pkProgramText());
+    }
+
+    /** The program on the screen while a silent batch runs another off it ({name, bytes, runName, source, kind, ...}), or null. */
+    Object[] pkShownState() {
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
+        if (q == null || !q.silent || !(q.quietWas instanceof Object[]) || q.program.equals(((Object[]) ((Object[]) q.quietWas)[0])[0])) return null;
+        if (!q.program.equals(app.pyName)) return null;
+        return (Object[]) ((Object[]) q.quietWas)[0];
+    }
+
+    /** A program picked while a silent batch runs: it is the one put back when the batch is over (not the one before it). */
+    void pkShownChanged() {
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
+        if (q == null || !q.silent || !(q.quietWas instanceof Object[])) return;
+        Object[] was = (Object[]) q.quietWas;
+        was[0] = new Object[] {app.pyName, app.pkPyBytes, app.programMenus.runName, app.programMenus.runSource, app.programMenus.runKind, app.programMenus.runBytes, app.programMenus.editorShowsRun};
+        was[1] = this.pkHintFull;
+        was[2] = this.pkPyInputToken;
+        was[3] = this.pkPyInputPath;
+        was[4] = this.pkPyOutputPath;
     }
 
     /** The loaded program's text, for its parameters: the listed program, the editor, or a .class/.jar's strings. */
@@ -2166,13 +2197,15 @@ final class PyJav {
         if (ok) CollectionsScreen.upscaled(app, program, made);
         // Pictures it made (SogniChat's tool results) are shown.
         final String replaces = inBatch && batch.silent ? batch.replaces : null, replacesName = inBatch && batch.silent ? batch.replacesName : null;
-        this.pkOffer("the pictures", ok && !upscaling && (!inBatch || batch.silent && !batch.noShow) && !toAvatars, () -> {
+        // (A batch going: its own pictures only when it is a silent one asked for; another run's none, while the batch goes.)
+        final boolean offerReady = batch == null || inBatch && batch.silent && !batch.noShow;
+        this.pkOffer("the pictures", ok && !upscaling && offerReady && !toAvatars, () -> {
             PictureOffer.offer(app, made);
             // Edit: the picture edited replaced by the new one, if wanted.
             if (replaces != null) PictureOffer.askReplace(app, replacesName, replaces, made);
         });
         // A video it made (SogniVideo's clip, a SogniChat tool result) is played, with its controls.
-        this.pkOffer("the video", ok && (!inBatch || batch.silent && !batch.noShow), () -> VideoOffer.offer(app, made));
+        this.pkOffer("the video", ok && offerReady, () -> VideoOffer.offer(app, made));
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
         // and saved, into the output folder when one is given (ChatFolder); a folder's run shows no Document ready.
         // (Silent auto mode too: no Document ready, the answer saved, sent and rendered by itself.)
@@ -2635,6 +2668,9 @@ final class PyJav {
      */
     void pkBatchNext(final pulsekit.BatchQueue q) {
         if (q == null) return;
+        q.touched = System.currentTimeMillis();
+        // A silent batch between its runs: the program on the screen is the current one again (Run, Params use it), set off it for the next run only.
+        if (q.silent && q.quietWas != null && q.program.equals(app.pyName)) this.pkQuietBack(q.quietWas);
         // Params' Usage warning: Sogni's fair-use usage read before the first run (off the screen's thread); at it or over, asked.
         if (!q.usageChecked && q.next == 0) {
             q.usageChecked = true;
@@ -2719,6 +2755,13 @@ final class PyJav {
                 // (Render, Edit, Autosend: the program set without showing it; the argument line shown is another program's, so none.)
                 boolean quiet = this.pkQuiet(q, program);
                 if (!quiet) app.programMenus.selectProgram("Java", program);
+                // (The batch's own program, or none: SogniPadd once ran with SogniPedit's arguments, "Unknown argument: --image".)
+                if (!program.equals(app.pyName)) {
+                    this.pkAddLogLine("Batch: " + program + " could not be loaded (" + app.pyName + " was): stopped, not run with the wrong program");
+                    q.stopping = true;
+                    this.pkBatchOver(q);
+                    return;
+                }
                 String was = pulsekit.PyJavParams.load(app, program);
                 // The argument line's own switches (the prompt the Params wrote there) would win over the section's: left out for the run.
                 String line = this.pkPyArgs != null ? this.pkPyArgs.getText().toString() : null;
@@ -2736,6 +2779,12 @@ final class PyJav {
             }
             this.pkPyInputPath = null;
             app.programMenus.selectProgram("Java", program);
+            if (!program.equals(app.pyName)) {
+                this.pkAddLogLine("Batch: " + program + " could not be loaded (" + app.pyName + " was): stopped, not run with the wrong program");
+                q.stopping = true;
+                this.pkBatchOver(q);
+                return;
+            }
             this.pkForcedArgs = run;
             // A batch's next run goes on without asking (the run before may still be storing).
             this.pkRunConfirmed = true;
@@ -2761,7 +2810,15 @@ final class PyJav {
             return;
         }
         // SogniChat's Autosend image: its pictures (waiting since Auto render made them) sent on, once nothing else runs.
-        if (!q.silent && !pulsekit.AutoRender.SEND_WAITING.isEmpty()) app.handler.post(this::pkStartChatSend);
+        if (!q.silent && !q.stopping && !pulsekit.AutoRender.SEND_WAITING.isEmpty()) app.handler.post(this::pkStartChatSend);
+        // Stop batch (not a batch left behind): what would have come after it left out too (one Stop stops the chain).
+        if (q.stopping && !q.kept) {
+            int round = pulsekit.AnswerParts.dropRound();
+            int pics = pulsekit.AutoRender.takeWaiting().size();
+            if (round > 0) this.pkAddLogLine("Stop batch: the avatar round left out (" + round + " texts)");
+            if (pics > 0) this.pkAddLogLine("Stop batch: Autosend image left out (" + pics + (pics == 1 ? " picture" : " pictures") + ")");
+            this.pkAfterBatch = null;
+        }
         // Input folder and group both: the folder's runs after the group's (not after Stop batch).
         Runnable after = this.pkAfterBatch;
         this.pkAfterBatch = null;
@@ -2781,7 +2838,8 @@ final class PyJav {
             if (q.quietWas != null && q.program.equals(app.pyName)) this.pkQuietBack(q.quietWas);
             return;
         }
-        if (q.bySections()) {
+        // (Not after SogniChat's Auto render or its avatar round: it went on by itself, and an OK waited for blocked what came next.)
+        if (q.bySections() && !q.chatAuto && !q.avatarRound) {
             runSectionsSaid = q.summary();
             try {
                 lastRunSections = new android.app.AlertDialog.Builder(app).setTitle(pulsekit.SogniSections.RUN + " \u00b7 " + pulsekit.SogniSections.app(q.program))
@@ -2997,7 +3055,15 @@ final class PyJav {
 
     /** Autosend image: the pictures SogniChat's auto render made, one silent batch to the program and prompt in Configure. */
     void pkStartChatSend() {
-        if (pulsekit.AutoRender.SEND_WAITING.isEmpty() || pulsekit.BatchQueue.current() != null) return;
+        if (pulsekit.AutoRender.SEND_WAITING.isEmpty()) return;
+        // Something still running (SogniChat, another batch): tried again in a while, not given up.
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
+            if (!pkChatSendWaiting) this.pkAddLogLine("Autosend image: waiting for the run going to finish (" + pulsekit.AutoRender.SEND_WAITING.size() + " pictures)");
+            pkChatSendWaiting = true;
+            app.handler.postDelayed(this::pkStartChatSend, 10000);
+            return;
+        }
+        pkChatSendWaiting = false;
         java.util.List<Object[]> pics = pulsekit.AutoRender.takeWaiting();
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
         String target = prefs.getString(PictureOffer.CHAT_SEND_KEY, "");
@@ -3026,6 +3092,9 @@ final class PyJav {
         this.pkAddLogLine("Autosend image: " + what + " to " + target);
         this.pkBatchNext(q);
     }
+
+    /** Autosend image is waiting for a run to finish (said once). */
+    boolean pkChatSendWaiting;
 
     /** A silent run that could not start: said, and a batch log entry of its own (failed, and why). */
     void pkSilentFailed(String program, String kind, String name, String why) {
@@ -3265,9 +3334,14 @@ final class PyJav {
      * A batch with no run going (and not the batch `finished` belongs to, whose run just ended): left
      * behind when its run never came back. Ended, said in the log; true when one was.
      */
+    /** A batch idle this long (no run started or ended), with no run going, is ended as stale; a batch between its runs is not. */
+    static final long STALE_MS = 180000;
+
     boolean pkEndStaleBatch(String finished) {
         pulsekit.BatchQueue q = pulsekit.BatchQueue.current();
         if (q == null || this.pkRunGoing() || (finished != null && q.takes(finished))) return false;
+        // (Between two runs, or reading Sogni usage, or the answers being saved: alive. SogniChat's run ending ended SogniPadd's batch there.)
+        if (System.currentTimeMillis() - q.touched < STALE_MS) return false;
         this.pkAddLogLine("Batch of " + pulsekit.SogniSections.app(q.program) + " ended: it had no run going (" + Math.min(q.next, q.runs.size()) + " of " + q.runs.size() + " started); kept to go on with later");
         q.stopping = true;
         q.kept = true;

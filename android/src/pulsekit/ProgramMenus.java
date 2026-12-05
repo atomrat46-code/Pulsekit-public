@@ -234,6 +234,8 @@ final class ProgramMenus {
             app.pyJav.pkShowRunning(name);
             // A run or batch going: the page from its buttons and status down, the output from its start (not the code window).
             app.pyJav.pkScrollToRun();
+            // (Picked while a silent batch runs: the one put back when it is over.)
+            app.pyJav.pkShownChanged();
         } catch (Exception e) {
             app.setNow("Could not open " + name);
         }

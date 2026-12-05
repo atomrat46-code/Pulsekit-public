@@ -40,24 +40,69 @@ public final class PyJavRecent {
 
   private PyJavRecent() {}
 
+  /** The runs, and the programs' own list (one entry each: Select program keeps every program run, whatever happens to the runs' file). */
+  static final String FILE = "pyjav-recent.txt", PROGRAMS = "pyjav-programs.txt";
+
   public static List<Item> load(File dir) {
     List<Item> out = new ArrayList<Item>();
     if (dir == null) return out;
-    File file = new File(dir, "pyjav-recent.txt");
+    out.addAll(readItems(new File(dir, FILE), MAX));
+    // Each program known: its own entry when its runs are not among the runs (the runs' file cut short, say).
+    File pf = new File(dir, PROGRAMS);
+    // (First time: the programs' own list made from the runs there are.)
+    if (!pf.isFile() && !out.isEmpty()) {
+      List<Item> first = new ArrayList<Item>();
+      List<String> seen = new ArrayList<String>();
+      for (Item it : out) if (!seen.contains(it.name)) {
+        seen.add(it.name);
+        first.add(it);
+      }
+      writeItems(pf, first);
+    }
+    List<Item> programs = readItems(pf, Integer.MAX_VALUE);
+    List<String> have = programs(out);
+    for (Item p : programs) if (!have.contains(p.name)) {
+      out.add(p);
+      have.add(p.name);
+    }
+    // A run kept without its source (one copy each): the source of the program's run that has it.
+    for (int i = 0; i < out.size(); i++) {
+      Item it = out.get(i);
+      if (!it.source.isEmpty()) continue;
+      for (Item o : out) if (o.name.equals(it.name) && !o.source.isEmpty()) {
+        out.set(i, new Item(it.name, it.extra, o.source, it.bytes));
+        break;
+      }
+      if (out.get(i).source.isEmpty()) for (Item o : programs) if (o.name.equals(it.name) && !o.source.isEmpty()) {
+        out.set(i, new Item(it.name, it.extra, o.source, it.bytes));
+        break;
+      }
+    }
+    return out;
+  }
+
+  static List<Item> readItems(File file, int max) {
+    List<Item> out = new ArrayList<Item>();
     if (!file.isFile()) return out;
     try {
       String text = new String(read(file), StandardCharsets.UTF_8);
       // -1 keeps trailing empty fields: an item without bytes ends in an empty line.
       String[] lines = text.split("\n", -1);
-      for (int i = 0; i + 3 < lines.length && out.size() < MAX; i += 4) {
+      for (int i = 0; i + 3 < lines.length && out.size() < max; i += 4) {
         String name = decode(lines[i]);
         if (name.isEmpty()) continue;
         out.add(new Item(name, decode(lines[i + 1]), decode(lines[i + 2]), b64(lines[i + 3])));
       }
-    } catch (Exception ignored) {
+    } catch (Throwable ignored) {
       return out;
     }
     return out;
+  }
+
+  /** Whether the program is on the Select program list already (a batch's runs are not each remembered). */
+  public static boolean known(File dir, String name) {
+    for (Item p : readItems(new File(dir, PROGRAMS), Integer.MAX_VALUE)) if (p.name.equals(name)) return true;
+    return false;
   }
 
   /** The program taken off the list (all its runs). Returns how many runs went. */
@@ -70,6 +115,10 @@ public final class PyJavRecent {
       else list.add(old);
     }
     if (gone > 0) write(dir, list);
+    // (Off the programs' own list too: Select program no longer shows it.)
+    List<Item> programs = new ArrayList<Item>();
+    for (Item p : readItems(new File(dir, PROGRAMS), Integer.MAX_VALUE)) if (!p.name.equals(name)) programs.add(p);
+    writeItems(new File(dir, PROGRAMS), programs);
     return gone;
   }
 
@@ -81,16 +130,30 @@ public final class PyJavRecent {
     List<Item> list = new ArrayList<Item>();
     list.add(fresh);
     int same = 1;
-    for (Item old : load(dir)) {
+    for (Item old : readItems(new File(dir, FILE), MAX)) {
       if (list.size() >= MAX) break;
       if (old.name.equals(fresh.name) && old.extra.equals(fresh.extra)) continue;
       if (old.name.equals(fresh.name) && ++same > PER_PROGRAM) continue;
       list.add(old);
     }
     write(dir, list);
+    // The programs' own list: this program's entry the newest run.
+    List<Item> programs = new ArrayList<Item>();
+    programs.add(fresh);
+    for (Item p : readItems(new File(dir, PROGRAMS), Integer.MAX_VALUE)) if (!p.name.equals(fresh.name)) programs.add(p);
+    writeItems(new File(dir, PROGRAMS), programs);
   }
 
   private static void write(File dir, List<Item> list) {
+    // One copy of each program's source (the newest run's): sixty copies of SogniPadd made the file megabytes, read and written each run.
+    List<Item> slim = new ArrayList<Item>();
+    java.util.Set<String> sourced = new java.util.HashSet<String>();
+    for (Item it : list) slim.add(it.source.isEmpty() || sourced.add(it.name) ? it : new Item(it.name, it.extra, "", it.bytes));
+    writeItems(new File(dir, FILE), slim);
+  }
+
+  /** Written whole or not at all (a temporary file, then renamed): a write cut off no longer leaves the list short. */
+  static void writeItems(File file, List<Item> list) {
     StringBuilder text = new StringBuilder();
     for (Item item : list) {
       text.append(encode(item.name)).append('\n');
@@ -99,14 +162,18 @@ public final class PyJavRecent {
       text.append(item.bytes == null ? "" : b64(item.bytes)).append('\n');
     }
     try {
-      File file = new File(dir, "pyjav-recent.txt");
-      FileOutputStream out = new FileOutputStream(file);
+      File tmp = new File(file.getPath() + ".tmp");
+      FileOutputStream out = new FileOutputStream(tmp);
       try {
         out.write(text.toString().getBytes(StandardCharsets.UTF_8));
       } finally {
         out.close();
       }
-    } catch (Exception ignored) {
+      if (!tmp.renameTo(file)) {
+        file.delete();
+        tmp.renameTo(file);
+      }
+    } catch (Throwable ignored) {
       /* recent list is optional */
     }
   }

@@ -17456,6 +17456,63 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** 0412 errors: the recent list keeps one copy of a source and every program (its file cut short or not); groups sorted fast; a batch between runs is not stale; Stop batch drops what would follow. */
+  @Test
+  public void s317_errors_0412() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File dir = new java.io.File(app.getFilesDir(), "recent-0412");
+    dir.mkdirs();
+    StringBuilder big = new StringBuilder();
+    for (int k = 0; k < 20000; k++) big.append("// line ").append(k).append('\n');
+    for (int k = 0; k < 30; k++) PyJavRecent.remember(dir, "MyProg.java", "--n " + k, big.toString(), null);
+    PyJavRecent.remember(dir, "Other.java", "", "class Other {}", null);
+    long size = new java.io.File(dir, "pyjav-recent.txt").length();
+    out.append("slim: ").append(size < 2 * big.length()).append('\n');
+    // A run of an older entry still has its source (filled from the newest).
+    java.util.List<PyJavRecent.Item> runs = PyJavRecent.runsOf(PyJavRecent.load(dir), "MyProg.java");
+    out.append("sources: ").append(runs.size()).append(' ').append(runs.get(runs.size() - 1).source.length() == big.length()).append('\n');
+    // The runs' file cut short (only MyProg left in it): Other still listed.
+    java.nio.file.Files.write(new java.io.File(dir, "pyjav-recent.txt").toPath(), new byte[0]);
+    out.append("kept: ").append(PyJavRecent.programs(PyJavRecent.load(dir))).append('\n');
+    PyJavRecent.forget(dir, "Other.java");
+    out.append("forgot: ").append(PyJavRecent.programs(PyJavRecent.load(dir))).append('\n');
+    // Groups: thousands of sections sorted into their groups quickly.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (int k = 0; k < 4000; k++) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniTest", "prompt: Text " + k, true);
+      vault.groupSogniSection(x.id, k % 2 == 0 ? "Even  one" : "Odd");
+    }
+    vault.releaseSaves();
+    long t0 = System.currentTimeMillis();
+    java.util.List<SectionCollection.Group> gs = SectionCollection.groups(PromptVault.open(app.getFilesDir()), "SogniTest");
+    long took = System.currentTimeMillis() - t0;
+    StringBuilder sizes = new StringBuilder();
+    for (SectionCollection.Group g : gs) sizes.append(g.name).append('=').append(g.sections.size()).append(' ');
+    out.append("groups: ").append(sizes.toString().trim()).append(' ').append(took < 1500).append('\n');
+    // A batch between its runs (just touched): not ended as stale; idle for minutes: ended.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text]");
+    BatchQueue q = AutoRender.startTest("SogniPadd.java", ps, "", "a.txt", "A garden.");
+    out.append("stale: ").append(app.pyJav.pkEndStaleBatch(null)).append(' ');
+    q.touched = System.currentTimeMillis() - PyJav.STALE_MS - 1000;
+    out.append(app.pyJav.pkEndStaleBatch(null)).append('\n');
+    BatchQueue.stop();
+    // Stop batch: the avatar round and Autosend image's pictures left out.
+    AnswerParts.forRound("x.txt", "x_Avatar1.txt", "/x/x_Avatar1.txt", "Her hair.", true);
+    AutoRender.SEND_WAITING.add(new Object[] {"p.png", "/x/p.png", null});
+    BatchQueue s2 = AutoRender.startTest("SogniPadd.java", ps, "", "b.txt", "A garden.");
+    s2.stopping = true;
+    app.pyJav.pkBatchOver(s2);
+    idle();
+    out.append("stopped: ").append(AnswerParts.roundWaiting()).append(' ').append(AutoRender.SEND_WAITING.size()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("slim: true\n") && r.contains("sources: 8 true\n") && r.contains("kept: [Other.java, MyProg.java]\n") && r.contains("forgot: [MyProg.java]\n")
+        && r.contains("groups: Even one=2000 Odd=2000 true\n") && r.contains("stale: false true\n") && r.contains("stopped: false 0\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** A big group shown a page at a time (Show more); Remove duplicate entries; groups exported and imported as a zip; word lists exported and imported as a zip; Export and Import buttons. */
   @Test
   public void s316_big_groups_zips() throws Exception {

@@ -272,6 +272,15 @@ public final class AnswerParts {
     return out;
   }
 
+  /** Stop batch: the avatar round waiting left out (how many); it does not start after a stopped batch. */
+  public static int dropRound() {
+    synchronized (AVATAR_ROUND) {
+      int n = AVATAR_ROUND.size();
+      AVATAR_ROUND.clear();
+      return n;
+    }
+  }
+
   /** Whether an avatar round waits (Auto render avatars, avatars written). */
   public static boolean roundWaiting() {
     return (renderAvatarsOn || renderBackgroundsOn) && !AVATAR_ROUND.isEmpty();

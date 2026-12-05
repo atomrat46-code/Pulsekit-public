@@ -92,6 +92,8 @@ public final class BatchQueue {
   /** Render, Clean up, Remove people: one run off the screen; its picture shown in Picture ready, no summary window, the program open before put back. */
   public boolean silent;
   public Object quietWas;
+  /** When it last did something (a run started or ended): only a batch idle for minutes is ended as stale. */
+  public volatile long touched = System.currentTimeMillis();
   /** A silent run's input file (a program whose picture is its first argument, ImageUpscaler's input.png). */
   public String inputPath;
   /** Each run's input file (Autosend of SogniChat's pictures), when it has one. */
@@ -282,6 +284,7 @@ public final class BatchQueue {
 
   /** A run of the batch is over: its verdict and the files it saved (paths). */
   public synchronized void done(String status, List<String> files) {
+    this.touched = System.currentTimeMillis();
     // JoinVideo at the end is not one of the runs.
     if (this.joining) return;
     if (status != null && status.startsWith("Succeeded")) {

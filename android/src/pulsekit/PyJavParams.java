@@ -309,12 +309,30 @@ public final class PyJavParams {
         }
         // Input folder: its files counted (Files: 300, unprocessed: 80), off the screen's thread; again after Reset and Clear.
         final TextView counts = p.token.equals("--input_dir") ? new TextView(activity) : null;
-        final Runnable recount = counts == null ? null : () -> countFiles(activity, name, values[index], counts);
+        // (Counted as the run takes them: Include subfolders and the Strict duplicate rule as ticked now.)
+        final Runnable recount = counts == null ? null : () -> {
+          boolean deep = false, strict = false;
+          for (int k = 0; k < ps.size(); k++) {
+            String tk = ps.get(k).token;
+            boolean on = checks[k] != null ? checks[k].isChecked() : DrumMidiArgs.on(values[k]);
+            if (tk.equals("--subfolders")) deep = on;
+            if (tk.equals(ChatFolder.STRICT)) strict = on;
+          }
+          countFiles(activity, name, values[index], counts, deep, strict);
+        };
         if (counts != null) {
           counts.setTag("params-dir-counts:" + p.token);
           counts.setTextSize(12);
           counts.setPadding(dp(activity, 12), 0, 0, dp(activity, 4));
           recount.run();
+          // A new folder chosen (Browse, Clear): counted again.
+          chosen.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
+            public void onTextChanged(CharSequence t, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+              recount.run();
+            }
+          });
         }
         // Reset processed (Input folder): its files all unprocessed again, so Skip already processed runs them once more.
         if (p.token.equals("--input_dir")) {
@@ -919,6 +937,11 @@ public final class PyJavParams {
 
   /** The input folder's files the program takes and how many are not processed yet ("Files: 300, unprocessed: 80"), counted off the screen's thread. */
   static void countFiles(final Activity activity, final String program, final String folder, final TextView into) {
+    countFiles(activity, program, folder, into, false, false);
+  }
+
+  /** As above, as the run takes the files: `deep` its subfolders' too ("sub - name"), `strict` the copies ("name (1)") left out. */
+  static void countFiles(final Activity activity, final String program, final String folder, final TextView into, final boolean deep, final boolean strict) {
     if (folder == null || folder.isEmpty()) {
       into.setText("");
       return;
@@ -932,11 +955,19 @@ public final class PyJavParams {
           android.net.Uri tree = android.net.Uri.parse(folder);
           java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
           java.util.function.Predicate<String> takes = n -> "SogniChat.java".equals(program) ? ChatFolder.kind(n) : FolderRuns.kind(program, n);
-          MidiFolder.listKids(activity, takes, tree, MidiFolder.startDoc(tree), "", false, kids, 0);
-          for (String[] k : kids) names.add(k[1]);
+          MidiFolder.listKids(activity, takes, tree, MidiFolder.startDoc(tree), "", deep, kids, 0);
+          // (SogniChat's run names a subfolder's file "sub - name", and keeps its list by that name.)
+          for (String[] k : kids) names.add("SogniChat.java".equals(program) ? k[1].replace("/", " - ") : k[1]);
         } else {
           java.io.File[] fs = new java.io.File(folder).listFiles();
           if (fs != null) for (java.io.File f : fs) if (f.isFile()) names.add(f.getName());
+        }
+        // Copies ("Image1 (1).png" beside "Image1.png"): the run leaves them out, so does the count.
+        if (strict && "SogniChat.java".equals(program)) {
+          java.util.Set<String> copies = new java.util.HashSet<String>(ChatFolder.copies(names));
+          java.util.List<String> fewer = new java.util.ArrayList<String>();
+          for (String n : names) if (!copies.contains(n)) fewer.add(n);
+          names = fewer;
         }
         java.util.Set<String> done = ChatFolder.done(folder);
         int left = 0;

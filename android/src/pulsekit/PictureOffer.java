@@ -313,9 +313,16 @@ final class PictureOffer {
     }
 
     /** The extra Reference file set in an Autosend window ({path, "swap" or ""}), or null when it is not used. */
+    /** A video's first frame (as a picture file), else the path as it is. */
+    static String asPicture(String path) {
+        if (path == null || path.isEmpty() || !FirstFrames.video(path)) return path;
+        java.io.File frame = FirstFrames.frameOf(new java.io.File(path));
+        return frame != null ? frame.getAbsolutePath() : path;
+    }
+
     static String[] extraRef(MainActivity app, String programKey) {
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
-        String path = prefs.getString(programKey + "-ref", "");
+        String path = asPicture(prefs.getString(programKey + "-ref", ""));
         if (!prefs.getBoolean(programKey + "-ref-on", false) || path.isEmpty() || !new java.io.File(path).isFile()) return null;
         return new String[] {path, prefs.getBoolean(programKey + "-swap", false) ? "swap" : ""};
     }
@@ -435,7 +442,9 @@ final class PictureOffer {
             } catch (Exception ex) {
                 ref[0] = f.getAbsolutePath();
             }
-            refName.setText(n);
+            // A video: its first frame is the reference (a program, Preview and Crop take a picture).
+            ref[0] = asPicture(ref[0]);
+            refName.setText(n + (FirstFrames.video(n) ? " (first frame)" : ""));
             useRef.setChecked(true);
         };
         LinearLayout refRow = app.row();

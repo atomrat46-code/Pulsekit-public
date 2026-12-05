@@ -43,11 +43,22 @@ public final class SectionCollection {
   public static List<Group> groups(PromptVault vault, String app) {
     List<Group> out = new ArrayList<Group>();
     List<PromptVault.SogniSection> all = vault.sogniSections(app);
+    // The sections sorted into their groups in one pass (each group name tidied once: thousands of sections compared
+    // with each group by regular expressions kept the screen busy until Android closed Pulsekit).
+    java.util.Map<String, List<PromptVault.SogniSection>> byGroup = new java.util.HashMap<String, List<PromptVault.SogniSection>>();
+    for (PromptVault.SogniSection s : all) {
+      String k = key(s.group);
+      if (k.isEmpty()) continue;
+      List<PromptVault.SogniSection> l = byGroup.get(k);
+      if (l == null) byGroup.put(k, l = new ArrayList<PromptVault.SogniSection>());
+      l.add(s);
+    }
     for (PromptVault.SectionGroup g : vault.sectionGroups(app)) {
       Group row = new Group();
       row.name = g.name;
       row.note = g.note == null ? "" : g.note;
-      for (PromptVault.SogniSection s : all) if (same(s.group, g.name)) row.sections.add(s);
+      List<PromptVault.SogniSection> l = byGroup.get(key(g.name));
+      if (l != null) row.sections.addAll(l);
       out.add(row);
     }
     return out;
@@ -65,7 +76,25 @@ public final class SectionCollection {
   }
 
   static String tidy(String s) {
-    return s == null ? "" : s.replaceAll("\\s+", " ").trim();
+    if (s == null) return "";
+    // (Without a regular expression: called for every section.)
+    StringBuilder b = new StringBuilder(s.length());
+    boolean space = false;
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (Character.isWhitespace(c)) space = b.length() > 0;
+      else {
+        if (space) b.append(' ');
+        space = false;
+        b.append(c);
+      }
+    }
+    return b.toString();
+  }
+
+  /** A group name as compared: tidied, case aside. */
+  static String key(String s) {
+    return tidy(s).toLowerCase(java.util.Locale.ROOT);
   }
 
   /** A group's row: its name, and "(n)" when it has sections. */
