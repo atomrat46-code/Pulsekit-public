@@ -16803,7 +16803,7 @@ public class BehaviorTest {
     String t = out.toString();
     write("s278_chain_batch_prompt", t);
     String[] want = {
-        "rows: padd --pk-chain --pk-chain-to --pk-batch-prompt --pk-batch-prompt-text | text video --pk-batch-prompt --pk-batch-prompt-text | upscaler ''",
+        "rows: padd --pk-chain --pk-chain-to --pk-batch-prompt --pk-batch-prompt-text --pk-chain-list --pk-chain-name | text video --pk-batch-prompt --pk-batch-prompt-text --pk-chain-list --pk-chain-name | upscaler ''",
         "chain to: SogniTextVideo (prompt), SogniVideo (picture), SogniPedit (picture), SogniMusic (prompt)",
         "target: SogniTextVideo.java, unticked null, batch slow pan", "stripped: [--prompt, A red kite]",
         "text video: --prompt \"A red kite, slow pan\" / --prompt \"A blue boat. slow pan\" | own batch: --prompt \"A red kite, zoom in\" --pk-batch-prompt --pk-batch-prompt-text \"zoom in\" | chained true",
