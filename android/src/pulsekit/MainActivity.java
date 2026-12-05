@@ -1461,6 +1461,11 @@ public class MainActivity extends UiKit {
         logs.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
         logs.setTextColor(FG);
         logs.setTag("file-logs");
+        // Batch files: the batch running, and the ones stopped or left unfinished (Resume, Cancel).
+        android.widget.TextView batchFiles = this.text(BatchFilesScreen.TITLE, 14, true);
+        batchFiles.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
+        batchFiles.setTextColor(FG);
+        batchFiles.setTag("file-batch-files");
         // What uninstalling would delete, kept in a zip, and back from one (AppBackup).
         android.widget.TextView backup = this.text(AppBackup.BACKUP + " / restore", 14, true);
         backup.setPadding(this.dp(18), this.dp(12), this.dp(28), this.dp(12));
@@ -1492,6 +1497,7 @@ public class MainActivity extends UiKit {
         menu.addView(importResult);
         menu.addView(downloads);
         menu.addView(logs);
+        menu.addView(batchFiles);
         // (General settings, Database settings and Back up / restore: under ⚙.)
         // (Program Section Collections and Word lists: under Utils.)
         menu.addView(collections);
@@ -1534,6 +1540,10 @@ public class MainActivity extends UiKit {
         downloads.setOnClickListener(v -> {
             pop.dismiss();
             DownloadsScreen.show(this);
+        });
+        batchFiles.setOnClickListener(v -> {
+            pop.dismiss();
+            BatchFilesScreen.show(this);
         });
         logs.setOnClickListener(v -> {
             pop.dismiss();

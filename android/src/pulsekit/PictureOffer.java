@@ -684,14 +684,8 @@ final class PictureOffer {
             } finally {
                 out.close();
             }
-            this.app.openKitView("py");
-            this.app.programMenus.selectProgram("Java", "ImageUpscaler.java");
-            this.app.pyJav.pkUseInputPath(in.getAbsolutePath());
-            if (this.from != null) {
-                if (this.from.close != null && this.from.close.isShowing()) this.from.close.dismiss();
-                if (this.from.back != null) this.app.pyJav.pkSetReturn(this.from.label, this.from.back);
-            }
-            this.app.pyJav.pkOpenParams();
+            // Off the screen (as Clean up and Edit): ImageUpscaler with its Params as they are; Picture ready shows the picture made.
+            this.app.pyJav.pkUpscale(name, in.getAbsolutePath());
         }
     }
 

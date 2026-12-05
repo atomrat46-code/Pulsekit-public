@@ -17517,6 +17517,100 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0412 round 4: Sogni clean-up of stopped runs; stopped batches kept as jobs (Batch files, Params' Resume), their files cancelled with their later steps. */
+  @Test
+  public void s320_batch_files() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File dir = app.getFilesDir();
+    // A run with Delete from Sogni stopped before it deleted: its workflow kept, deleted once Sogni has finished it.
+    new java.io.File(dir, SogniLeftovers.FILE).delete();
+    int kept = SogniLeftovers.check(dir, java.util.Arrays.asList("a.png", "--delete_from_sogni"), "Status: queued\nWorkflow: wf_abc123\nStopped by Stop.\n");
+    int notAsked = SogniLeftovers.check(dir, java.util.Arrays.asList("a.png"), "Workflow: wf_zzz999\n");
+    int done = SogniLeftovers.check(dir, java.util.Arrays.asList("--delete_from_sogni"), "Workflow: wf_def456\nDeleted from Sogni: project p1\n");
+    final java.util.List<String> deleted = new java.util.ArrayList<String>();
+    final String[] status = {"processing"};
+    SogniLeftovers.Sogni fake = new SogniLeftovers.Sogni() {
+      public java.util.Map<String, Object> workflow(String id) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+        m.put("status", status[0]);
+        m.put("projectId", "proj_" + id);
+        return m;
+      }
+
+      public void deleteProject(String id) {
+        deleted.add(id);
+      }
+    };
+    java.util.List<String> first = SogniLeftovers.sweep(dir, fake);
+    int waiting = SogniLeftovers.read(dir).size();
+    status[0] = "completed";
+    java.util.List<String> second = SogniLeftovers.sweep(dir, fake);
+    out.append("leftovers: ").append(kept).append(notAsked).append(done).append(' ').append(first.size()).append(waiting).append(' ').append(deleted).append(' ').append(SogniLeftovers.read(dir).size()).append('\n');
+    // A batch stopped: what was left kept as a cancelled job, with the pictures waiting to be sent after it.
+    for (java.io.File f : new java.io.File[] {new java.io.File(dir, BatchSave.JOBS)}) if (f.listFiles() != null) for (java.io.File g : f.listFiles()) g.delete();
+    BatchSave.clear(dir);
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 4; i++) runs.add(java.util.Arrays.asList("in" + i + ".png"));
+    BatchQueue q = BatchQueue.restore("vst_render.py", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a.txt", "b.txt", "c.txt", "d.txt"), null, null);
+    q.chatAuto = true;
+    q.nextArgs();
+    q.done("Succeeded", new java.util.ArrayList<String>());
+    q.drop(2);
+    out.append("dropped: ").append(q.drop(0)).append(q.skipped).append('\n');
+    java.io.File pic = new java.io.File(dir, "b_1.png");
+    Files.write(pic.toPath(), new byte[] {1});
+    java.io.File pic2 = new java.io.File(dir, "d_1.png");
+    Files.write(pic2.toPath(), new byte[] {1});
+    java.util.List<Object[]> waits = new java.util.ArrayList<Object[]>();
+    waits.add(new Object[] {"b_1.png", pic.getPath(), null});
+    waits.add(new Object[] {"d_1.png", pic2.getPath(), null});
+    java.io.File job = BatchSave.stash(dir, q, q.next, BatchSave.CANCELLED, waits);
+    BatchQueue.stop();
+    BatchSave.Kept k = BatchSave.jobOf(dir, "vst_render.py");
+    out.append("job: ").append(job != null).append(' ').append(k.state).append(' ').append(k.said()).append(" | done ").append(k.done.size()).append(" chatAuto ").append(k.chatAuto).append('\n');
+    out.append("types: ").append(BatchSave.type("autosend: SogniVideo", false, null, "x.png")).append(' ').append(BatchSave.type(null, true, "Background", "b.txt")).append(' ')
+        .append(BatchSave.type(null, true, "", "a_Avatar1.txt")).append(' ').append(BatchSave.type(null, false, null, "x_random_avatar.txt")).append(' ').append(BatchSave.type(null, false, null, "x.png")).append('\n');
+    // Params: the Resume bar for the program with a job.
+    String src = new String(Files.readAllBytes(new File("../../../Programs/Python/vst_render.py").toPath()), StandardCharsets.UTF_8);
+    PyJavParams.open(app, "vst_render.py", "", src);
+    idle();
+    View bar = PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-resume");
+    out.append("resume bar: ").append(bar != null && ((TextView) bar).getText().toString().contains(PyJavParams.RESUME)).append('\n');
+    PyJavParams.shown.dismiss();
+    // File > Batch files: the job, its files; c.txt cancelled (its picture waiting goes with it).
+    findText(root(), "File").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    findText(pop.getContentView(), BatchFilesScreen.TITLE).performClick();
+    idle();
+    View bv = BatchFilesScreen.last.getWindow().getDecorView();
+    String id = k.file.getName();
+    out.append("page: ").append(bv.findViewWithTag("bf-job:" + id) != null).append(bv.findViewWithTag("bf-run:" + id + ":0") != null).append(bv.findViewWithTag("bf-send:" + id + ":0") != null).append('\n');
+    ((android.widget.CheckBox) bv.findViewWithTag("bf-run:" + id + ":0")).setChecked(true);
+    bv.findViewWithTag("batch-files-cancel").performClick();
+    idle();
+    BatchFilesScreen.cancelAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    k = BatchSave.jobOf(dir, "vst_render.py");
+    out.append("after cancel: ").append(k.said()).append(" | send ").append(k.send.size()).append(' ').append(k.send.get(0)[0]).append('\n');
+    // The whole job cancelled.
+    bv = BatchFilesScreen.last.getWindow().getDecorView();
+    ((android.widget.CheckBox) bv.findViewWithTag("bf-job:" + id)).setChecked(true);
+    bv.findViewWithTag("batch-files-cancel").performClick();
+    idle();
+    BatchFilesScreen.cancelAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("gone: ").append(BatchSave.jobOf(dir, "vst_render.py") == null).append('\n');
+    BatchFilesScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("leftovers: 100 01 [proj_wf_abc123] 0\n") && r.contains("dropped: false[2]\n")
+        && r.contains("job: true cancelled vst_render: 2 of 4 runs left (from b.txt), then Autosend of 2 pictures | done 1 chatAuto true\n")
+        && r.contains("types: autosend background avatar random_avatar result_pic\n") && r.contains("resume bar: true\n") && r.contains("page: truetruetrue\n")
+        && r.contains("after cancel: vst_render: 1 of 3 runs left (from d.txt), then Autosend of 1 picture | send 1 d_1.png\n") && r.contains("gone: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0412 round 2: sections and fields to delete (their fields too); the Word list's conversions, wildcards and Off; its editor's Edit, On / Off and backups; Unmatched files in a scan. */
   @Test
   public void s318_exclude_round2() throws Exception {

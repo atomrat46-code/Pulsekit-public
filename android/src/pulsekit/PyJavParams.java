@@ -815,6 +815,28 @@ public final class PyJavParams {
       outer.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
       content = outer;
     }
+    // Resume: a batch of this program stopped or left unfinished (Batch files keeps it) gone on with from here.
+    final BatchSave.Kept job = BatchQueue.current() == null ? BatchSave.jobOf(activity.getFilesDir(), name) : null;
+    if (job != null && activity instanceof MainActivity && ((MainActivity) activity).pyJav != null) {
+      LinearLayout outer = new LinearLayout(activity);
+      outer.setOrientation(LinearLayout.VERTICAL);
+      TextView resume = new TextView(activity);
+      resume.setTag("params-resume");
+      resume.setText("\u25b6 " + RESUME + " \u00b7 " + job.said() + " (" + job.state + " " + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(job.saved)) + ")");
+      resume.setTextColor(0xFFFFFFFF);
+      resume.setBackgroundColor(0xFF2E7D32);
+      resume.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+      resume.setOnClickListener(v -> {
+        if (shown != null) shown.dismiss();
+        ((MainActivity) activity).pyJav.pkResume(job);
+      });
+      LinearLayout.LayoutParams top = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+      top.leftMargin = top.rightMargin = dp(activity, 12);
+      top.topMargin = dp(activity, 6);
+      outer.addView(resume, top);
+      outer.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      content = outer;
+    }
     shownFor = name;
     final android.content.DialogInterface.OnClickListener save = new android.content.DialogInterface.OnClickListener() {
       @Override
@@ -1219,6 +1241,9 @@ public final class PyJavParams {
 
   /** The Word list's Edit shown last (the tests). */
   static android.app.AlertDialog wordEdit;
+  /** Params' Resume bar's words. */
+  public static final String RESUME = "Resume batch";
+
   /** Reset processed's question and what it said last (the tests). */
   static android.app.AlertDialog resetAsk;
   static volatile String resetSaid;

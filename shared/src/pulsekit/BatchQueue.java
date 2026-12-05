@@ -54,6 +54,42 @@ public final class BatchQueue {
   /** Its short form for the running line ("Sogni 85.5%"). */
   public String usageShort;
 
+  /** Each run's outcome as it ended (true: succeeded), in order: Batch files' list. */
+  public final List<Boolean> outcomes = new ArrayList<Boolean>();
+  /** Cancelled (Batch files): stopped, and nothing of it kept to go on with. */
+  public boolean discard;
+
+  /** When the batch was made (Batch files). */
+  public final long started = System.currentTimeMillis();
+
+  /** Runs cancelled before they started (Batch files): passed over, with the steps after them. */
+  public final java.util.Set<Integer> skipped = new java.util.HashSet<Integer>();
+
+  /** Run `i` (not started yet) cancelled. False: started already, or no such run. */
+  public synchronized boolean drop(int i) {
+    if (i < this.next || i >= this.runs.size()) return false;
+    this.skipped.add(Integer.valueOf(i));
+    return true;
+  }
+
+  /** The cancelled runs next in line passed over (said in the batch log); how many. */
+  public synchronized int passSkipped() {
+    int n = 0;
+    while (this.next < this.runs.size() && this.skipped.contains(Integer.valueOf(this.next))) {
+      while (this.outcomes.size() < this.next) this.outcomes.add(Boolean.TRUE);
+      this.outcomes.add(Boolean.FALSE);
+      try {
+        if (this.log == null) this.log = BatchLog.begin(this);
+        this.log.run(this.next, BatchLog.FAILED, "cancelled (Batch files)");
+      } catch (Throwable ignored) {
+        // no log
+      }
+      this.next++;
+      n++;
+    }
+    return n;
+  }
+
   /** Kept on disk to go on with later (BatchSave): no connection, or left behind; its file is not removed when it ends. */
   public boolean kept;
 
@@ -292,6 +328,10 @@ public final class BatchQueue {
   /** A run of the batch is over: its verdict and the files it saved (paths). */
   public synchronized void done(String status, List<String> files) {
     this.touched = System.currentTimeMillis();
+    if (this.next >= 1 && !this.joining && this.outcomes.size() < this.next) {
+      while (this.outcomes.size() < this.next - 1) this.outcomes.add(Boolean.TRUE);
+      this.outcomes.add(Boolean.valueOf(status != null && status.startsWith("Succeeded")));
+    }
     // JoinVideo at the end is not one of the runs.
     if (this.joining) return;
     if (status != null && status.startsWith("Succeeded")) {
