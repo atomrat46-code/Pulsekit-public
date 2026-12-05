@@ -1737,6 +1737,8 @@ final class PyJav {
         this.pkCodeShown(false);
         // Kept by the program: shown again when it is picked after another (SogniPedit's Params looked at meanwhile).
         PK_RUNNING.put(name, new Object[] {live, head});
+        // The program this run is (the result is its own, whichever program is on the page when it ends).
+        this.pkRunProgram = name;
         if (this.pkPyLog != null) {
             this.pkPyLog.setText(head + "Running\u2026");
             this.pkLiveShown = this.pkPyLog.getText().toString();
@@ -2102,7 +2104,10 @@ final class PyJav {
         // re-encrypts the whole library, which on the main thread froze the app ("not responding").
         final pulsekit.JavaRun.Result kept0 = result;
         final java.util.List<String> argv = this.pkLastArgv;
-        final String program = app.pyName;
+        // The program that ran (another may be on the page: SogniChat opened for its Params while SogniPadd's batch ran;
+        // taken as SogniChat's, the batch never heard its run end and made no more pictures).
+        final String program = this.pkRunProgram != null ? this.pkRunProgram : app.pyName;
+        this.pkRunProgram = null;
         final boolean genToDb = DrumMidiSettingsPage.genToDb;
         final boolean musicToDb = DrumMidiSettingsPage.musicToDb;
         final String pending = this.pkPending;
@@ -2723,6 +2728,17 @@ final class PyJav {
      * Each run is the program's own, with the arguments BatchRun planned.
      */
     void pkBatchNext(final pulsekit.BatchQueue q) {
+        // Another program's Params open (SogniChat's, looked at while the batch goes): its next run waits until they are
+        // closed, so the page is not switched under them (and the batch is not lost).
+        if (q != null && !q.silent && q.hasNext() && pulsekit.PyJavParams.shown != null && pulsekit.PyJavParams.shown.isShowing()
+            && pulsekit.PyJavParams.shownFor != null && !pulsekit.PyJavParams.shownFor.equals(q.program)) {
+            if (!this.pkParamsWaitSaid) this.pkAddLogLine("Batch: the next run of " + pulsekit.SogniSections.app(q.program) + " waits until the Params window is closed");
+            this.pkParamsWaitSaid = true;
+            q.touched = System.currentTimeMillis();
+            app.handler.postDelayed(() -> this.pkBatchNext(q), 2000);
+            return;
+        }
+        this.pkParamsWaitSaid = false;
         if (q == null) return;
         q.touched = System.currentTimeMillis();
         // A silent batch between its runs: the program on the screen is the current one again (Run, Params use it), set off it for the next run only.
@@ -3682,6 +3698,10 @@ final class PyJav {
 
     /** A program run going on now. */
     android.widget.TextView pkShowRunBtn;
+    /** The program the run going on is (set when it starts, taken by its result). */
+    String pkRunProgram;
+    /** The batch waits while another program's Params are open (said once). */
+    boolean pkParamsWaitSaid;
 
     /** The program running now (a run going, else a batch's between its runs; not a silent one), or null. */
     String pkRunningProgram() {

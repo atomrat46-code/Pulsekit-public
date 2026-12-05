@@ -17517,6 +17517,34 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A batch's run ending while another program is on the page (SogniChat's Params open): its result is the batch's, and the next run waits for the Params to close. */
+  @Test
+  public void s332_result_of_the_run() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("--prompt", "p" + i));
+    BatchQueue q = BatchQueue.restore("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    q.nextArgs();
+    app.pyJav.pkRunProgram = "SogniPadd.java";
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniChat.java");
+    idle();
+    PyJavParams.open(app, "SogniChat.java", "", PyJavParams.programTextOf(app, "SogniChat.java"));
+    idle();
+    app.pyJav.pkShowPyResult(new JavaRun.Result("Failed: test", new java.util.ArrayList<JavaRun.FileOut>(), 1));
+    idle();
+    String log = ((TextView) get("pkPyLog")).getText().toString();
+    out.append("counted: ").append(q.outcomes.size()).append(' ').append(BatchQueue.current() == q).append(' ').append(log.contains("waits until the Params window is closed")).append(' ')
+        .append(app.pyName).append('\n');
+    PyJavParams.shown.dismiss();
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("counted: 1 true true SogniChat.java\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** A batch going while another program is looked at (SogniChat's Params): Show the run brings it back on the page. */
   @Test
   public void s331_show_the_run() throws Exception {
