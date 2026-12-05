@@ -410,13 +410,16 @@ public final class ProgramParams {
       wl.label = WordLists.LABEL;
       List<String> names = WordLists.names();
       wl.dropdown = true;
-      wl.choices = new String[names.size() + 1];
-      wl.choiceValues = new String[names.size() + 1];
+      // (none), All word lists (every list's groups), then each list.
+      wl.choices = new String[names.size() + 2];
+      wl.choiceValues = new String[names.size() + 2];
       wl.choices[0] = "(none)";
       wl.choiceValues[0] = "";
+      wl.choices[1] = WordLists.ALL_LABEL;
+      wl.choiceValues[1] = WordLists.ALL;
       for (int k = 0; k < names.size(); k++) {
-        wl.choices[k + 1] = names.get(k);
-        wl.choiceValues[k + 1] = names.get(k);
+        wl.choices[k + 2] = names.get(k);
+        wl.choiceValues[k + 2] = names.get(k);
       }
       int at = -1;
       for (int k = 0; k < out.size(); k++) if (out.get(k).token.equals("--send_group")) at = k;

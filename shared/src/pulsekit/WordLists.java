@@ -20,6 +20,13 @@ public final class WordLists {
   public static final String LABEL = "Group by word list: an avatar text with a word of this list (File > Word lists) also goes into the Send to program's group named after that word (blond, brunette, redhead...)";
   /** The list SogniChat's run uses (set from its Params); null: none. */
   public static volatile String inUse;
+  /** Group by word list's "All word lists": every list's groups (each text looked through all of them). */
+  public static final String ALL = "*", ALL_LABEL = "All word lists (every group; slower)";
+
+  /** What the log calls the list in use. */
+  public static String shown(String list) {
+    return ALL.equals(list) ? "all word lists" : list;
+  }
   /** Where the lists are (set by the app). */
   public static volatile File dir;
 
@@ -149,7 +156,11 @@ public final class WordLists {
   public static List<String> matches(String list, String text) {
     List<String> out = new ArrayList<String>();
     if (text == null) return out;
-    for (String[] e : entries(list)) {
+    // All word lists: every list's groups looked for (slower, more groups).
+    List<String[]> all = new ArrayList<String[]>();
+    if (ALL.equals(list)) for (String n : names()) all.addAll(entries(n));
+    else all = entries(list);
+    for (String[] e : all) {
       // (A group once: "Brunette" and "brunette", or two synonyms in one text.)
       boolean have = false;
       for (String o : out) have |= o.equalsIgnoreCase(e[0]);

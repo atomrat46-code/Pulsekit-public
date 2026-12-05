@@ -17517,6 +17517,24 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Group by word list: All word lists, every list's groups looked for. */
+  @Test
+  public void s333_all_word_lists() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s333");
+    WordLists.save("Hair colors", "Red hair = redhead, auburn\nblonde\n");
+    WordLists.save("Eye colors", "Blue eyes = azure eyes\n");
+    String text = "**Subject**\n*   **Hair:** Auburn curls. **Eyes:** Azure eyes.";
+    out.append("one: ").append(WordLists.matches("Hair colors", text)).append(" | all: ").append(WordLists.matches(WordLists.ALL, text)).append(" | shown ").append(WordLists.shown(WordLists.ALL)).append('\n');
+    ProgramParams.Param wl = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) if (q.token.equals(WordLists.TOKEN)) wl = q;
+    out.append("choices: ").append(java.util.Arrays.asList(wl.choices)).append(" | ").append(wl.choiceValues[1]).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("one: [Red hair] | all: [Blue eyes, Red hair] | shown all word lists\n") && r.contains("choices: [(none), " + WordLists.ALL_LABEL + ", Eye colors, Hair colors] | *\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** A batch's run ending while another program is on the page (SogniChat's Params open): its result is the batch's, and the next run waits for the Params to close. */
   @Test
   public void s332_result_of_the_run() throws Exception {

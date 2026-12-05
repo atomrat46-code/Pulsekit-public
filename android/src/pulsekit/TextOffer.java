@@ -224,8 +224,8 @@ final class TextOffer {
                 partsLog.file(r[0], r[1]);
                 partsLog.addAfter("Random avatar: " + r[0] + " (from the last " + RandomTraits.EVERY + " avatar texts)");
             }
-            partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)" + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.inUse + ")" : "");
-            if (partsLog != null && grouped > 0) partsLog.addAfter("Group by word list (" + WordLists.inUse + "): " + grouped + (grouped == 1 ? " avatar text" : " avatar texts") + " sent to the groups of their words");
+            partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)" + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.shown(WordLists.inUse) + ")" : "");
+            if (partsLog != null && grouped > 0) partsLog.addAfter("Group by word list (" + WordLists.shown(WordLists.inUse) + "): " + grouped + (grouped == 1 ? " avatar text" : " avatar texts") + " sent to the groups of their words");
             // Each word: how many avatar texts went into its group (and how many were there already).
             for (java.util.Map.Entry<String, int[]> e : wordCounts.entrySet()) {
                 String line = e.getKey() + ": added to " + wordTo + "'s group " + e.getKey() + " " + e.getValue()[0] + (e.getValue()[0] == 1 ? " time" : " times")
@@ -236,7 +236,7 @@ final class TextOffer {
             // Unmatched files: each named (a tap on the name opens it in Text preview), and in the Words and groups log.
             if (WordLists.inUse != null && !unmatched.isEmpty()) {
                 if (partsLog != null) {
-                    partsLog.addAfter("Unmatched files (no word of " + WordLists.inUse + "): " + unmatched.size());
+                    partsLog.addAfter("Unmatched files (no word of " + WordLists.shown(WordLists.inUse) + "): " + unmatched.size());
                     for (String[] u : unmatched) {
                         partsLog.file(u[0], u[1]);
                         partsLog.addAfter("  " + u[0]);
@@ -246,7 +246,7 @@ final class TextOffer {
                 for (java.util.Map.Entry<String, int[]> e : wordCounts.entrySet()) wl.append(e.getKey()).append(": ").append(e.getValue()[0]).append(" added").append(e.getValue()[1] > 0 ? ", " + e.getValue()[1] + " there already" : "").append('\n');
                 wl.append("\nUnmatched files (").append(unmatched.size()).append("):\n");
                 for (String[] u : unmatched) wl.append(u[0]).append("  ").append(u[1]).append('\n');
-                Logs.put(Logs.WORDS, "Word list " + WordLists.inUse + ": SogniChat's answers", wl.toString());
+                Logs.put(Logs.WORDS, "Word list " + WordLists.shown(WordLists.inUse) + ": SogniChat's answers", wl.toString());
             }
             if (WordLists.inUse != null && wordCounts.isEmpty() && AnswerParts.avatarsOn) {
                 if (partsLog != null) partsLog.addAfter("Word list " + WordLists.inUse + ": no avatar text had one of its words");
