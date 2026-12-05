@@ -400,18 +400,16 @@ final class PictureOffer {
             lp.rightMargin = app.dp(6);
             tools.addView(b, lp);
         }
-        // ★ (a favourite section), G (a section in a group) and SC (Section Collection): SogniChat's sections and groups.
-        final java.util.List<ProgramParams.Param> promptRow = new java.util.ArrayList<ProgramParams.Param>();
-        ProgramParams.Param pp = new ProgramParams.Param();
-        pp.token = "--prompt";
-        pp.flag = true;
-        pp.takesValue = true;
-        pp.label = "Prompt";
-        promptRow.add(pp);
-        final android.widget.EditText[] promptField = {prompt};
-        for (android.view.View b : PyJavParams.markButtons(app, CHAT_APP, promptRow, promptField)) tools.addView(b);
+        // A virtual program (Autosend, Autosend2): ★ (a favourite section), G (a section in a group), SC (Section Collection),
+        // Browse sections, Save and Recent prompts are its own. A section keeps the prompt, the program, the extra reference and the order.
+        final String vp = VirtualPrograms.of(programKey);
+        final java.util.List<ProgramParams.Param> promptRow = VirtualPrograms.rows();
+        final android.widget.EditText progField = new android.widget.EditText(app), refField = new android.widget.EditText(app), swapField = new android.widget.EditText(app);
+        progField.setText(programs.get(Math.max(0, pick.getSelectedItemPosition())));
+        final android.widget.EditText[] promptField = {prompt, progField, refField, swapField};
+        for (android.view.View b : PyJavParams.markButtons(app, vp, promptRow, promptField)) tools.addView(b);
         android.widget.Button sc = PyJavParams.clipButton(app, SectionCollection.BUTTON, "autosend-collection");
-        sc.setOnClickListener(v -> SectionCollectionScreen.show(app, CHAT_APP, null));
+        sc.setOnClickListener(v -> SectionCollectionScreen.show(app, vp, null));
         tools.addView(sc);
         tools.setPadding(0, app.dp(6), 0, 0);
         android.widget.HorizontalScrollView toolStrip = new android.widget.HorizontalScrollView(app);
@@ -421,17 +419,17 @@ final class PictureOffer {
         // Under the prompt: Recent prompts and Browse sections (SogniChat's).
         LinearLayout under = app.row();
         TextView recentP = app.outline(PromptHistory.RECENT + " \u25be", false, v -> {
-            final java.util.List<String> got = PromptHistory.recent(app.getFilesDir(), CHAT_APP + ".java");
+            final java.util.List<String> got = PromptHistory.recent(app.getFilesDir(), vp);
             if (got.isEmpty()) {
-                app.setNow("No prompts run with SogniChat yet");
+                app.setNow("No prompts used with " + vp + " yet");
                 return;
             }
             String[] rows = new String[got.size()];
             for (int k = 0; k < rows.length; k++) rows[k] = PromptHistory.label(got.get(k));
-            new AlertDialog.Builder(app).setTitle(PromptHistory.RECENT + " \u00b7 SogniChat").setItems(rows, (d, w) -> prompt.setText(got.get(w))).setNegativeButton("Cancel", null).show();
+            new AlertDialog.Builder(app).setTitle(PromptHistory.RECENT + " \u00b7 " + vp).setItems(rows, (d, w) -> prompt.setText(got.get(w))).setNegativeButton("Cancel", null).show();
         });
         recentP.setTag("autosend-recent-prompts");
-        TextView browseS = app.outline(SogniSections.BROWSE, false, v -> PyJavParams.browseSections(app, CHAT_APP, promptRow, promptField));
+        TextView browseS = app.outline(SogniSections.BROWSE, false, v -> PyJavParams.browseSections(app, vp, promptRow, promptField));
         browseS.setTag("autosend-browse-sections");
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
         ulp.rightMargin = app.dp(6);
@@ -514,6 +512,50 @@ final class PictureOffer {
         swap.setTag("autosend-swap");
         swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
         box.addView(swap);
+        // The section's hidden rows kept up with the page, and a section picked (Browse sections, ★, G) put back into it.
+        final Runnable toFields = () -> {
+            progField.setText(programs.get(Math.max(0, pick.getSelectedItemPosition())));
+            refField.setText(useRef.isChecked() ? ref[0] : "");
+            swapField.setText(swap.isChecked() ? "yes" : "");
+        };
+        toFields.run();
+        useRef.setOnCheckedChangeListener((b, on) -> refField.setText(on ? ref[0] : ""));
+        swap.setOnCheckedChangeListener((b, on) -> swapField.setText(on ? "yes" : ""));
+        pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                progField.setText(programs.get(position));
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        progField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                int at = programs.indexOf(e.toString().trim());
+                if (at >= 0 && at != pick.getSelectedItemPosition()) pick.setSelection(at);
+            }
+        });
+        refField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                String r = e.toString().trim();
+                if (r.isEmpty() || r.equals(ref[0])) return;
+                ref[0] = r;
+                refName.setText(new java.io.File(r).getName());
+                useRef.setChecked(true);
+            }
+        });
+        swapField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                boolean on = e.toString().trim().length() > 0;
+                if (on != swap.isChecked()) swap.setChecked(on);
+            }
+        });
         android.widget.ScrollView sv = new android.widget.ScrollView(app);
         sv.addView(box);
         // Save (bottom left): the settings kept, nothing run; Export: written into a file.
@@ -522,16 +564,23 @@ final class PictureOffer {
         autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
                 keep.run();
+                PromptHistory.add(app.getFilesDir(), vp, prompt.getText().toString().trim());
                 ok.accept(programs.get(Math.max(0, pick.getSelectedItemPosition())), prompt.getText().toString().trim());
             })
-            .setNeutralButton("Save", (d, w) -> {
-                keep.run();
-                app.setNow(AutoRender.AUTOSEND + ": settings saved");
-            })
+            .setNeutralButton("Save", null)
             .setNegativeButton("Cancel", null).create();
         autosendAsk.setOnShowListener(d -> {
             android.widget.Button saveB = autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL);
-            if (saveB == null || !(saveB.getParent() instanceof android.view.ViewGroup)) return;
+            if (saveB == null) return;
+            // Save: the settings kept, and the prompt (with the program and the reference) saved as the virtual program's section; the window stays.
+            saveB.setTag("autosend-save");
+            saveB.setOnClickListener(v -> {
+                keep.run();
+                toFields.run();
+                PromptHistory.add(app.getFilesDir(), vp, prompt.getText().toString().trim());
+                PyJavParams.saveSection(app, vp, promptRow, promptField);
+            });
+            if (!(saveB.getParent() instanceof android.view.ViewGroup)) return;
             android.widget.Button export = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
             export.setText(ParamsClip.EXPORT);
             export.setTag("autosend-export");

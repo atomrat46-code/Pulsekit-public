@@ -17517,6 +17517,60 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** 0412 round 6: virtual programs: Autosend and Autosend2 have their own sections (the prompt, the program, the extra reference), recent prompts and Program Section Collections. */
+  @Test
+  public void s322_virtual_programs() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // (A key of the tests' own: Robolectric has no AndroidKeyStore.)
+    PromptVault.Keys own = PromptVault.keys;
+    PromptVault.keys = () -> new javax.crypto.spec.SecretKeySpec(new byte[32], "AES");
+    PromptVault.forget();
+    try {
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java"), null);
+    PyJavRecent.remember(app.getFilesDir(), "ImageUpscaler.java", "", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null);
+    out.append("of: ").append(VirtualPrograms.of(PictureOffer.CHAT_SEND2_KEY)).append(' ').append(VirtualPrograms.of(PictureOffer.CHAT_SEND_KEY)).append(' ').append(VirtualPrograms.of(PictureOffer.AUTOSEND_KEY)).append('\n');
+    // Secondary autosend's Configure: a prompt and a program; Save keeps them and saves an Autosend2 section (the window stays).
+    PictureOffer.configureChatSend2(app);
+    idle();
+    View av = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.Spinner sp = (android.widget.Spinner) av.findViewWithTag("picture-autosend-program");
+    java.util.List<String> listed = new java.util.ArrayList<String>();
+    for (int k = 0; k < sp.getCount(); k++) listed.add(String.valueOf(sp.getItemAtPosition(k)));
+    sp.setSelection(listed.indexOf("ImageUpscaler.java"));
+    idle();
+    ((android.widget.EditText) av.findViewWithTag("picture-autosend-prompt")).setText("Sharpen the eyes");
+    ((android.widget.CheckBox) av.findViewWithTag("autosend-swap")).setChecked(true);
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    out.append("saved: ").append(PictureOffer.autosendAsk.isShowing()).append(" | ").append(PyJavParams.sectionSaid.startsWith("Saved a Autosend2 section")).append('\n');
+    java.util.List<PromptVault.SogniSection> secs = PromptVault.open(app.getFilesDir()).sogniSections("Autosend2");
+    out.append("section: ").append(secs.size()).append(' ').append(secs.isEmpty() ? "" : secs.get(0).text.trim().replace("\n", " / ")).append('\n');
+    out.append("recent: ").append(PromptHistory.recent(app.getFilesDir(), "Autosend2")).append('\n');
+    out.append("prefs: ").append(app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(PictureOffer.CHAT_SEND2_KEY, "")).append('\n');
+    // Its tools are Autosend2's: ★ and G, SC.
+    out.append("tools: ").append(av.findViewWithTag("params-star") != null).append(av.findViewWithTag("params-group") != null).append(av.findViewWithTag("autosend-collection") != null).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    // Program Section Collections: both virtual programs listed.
+    ProgramCollectionsScreen.show(app);
+    idle();
+    android.widget.Spinner cp = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+    String vps = "";
+    for (int k = 0; k < cp.getCount(); k++) if (String.valueOf(cp.getItemAtPosition(k)).contains("virtual")) vps += cp.getItemAtPosition(k) + "; ";
+    out.append("collections: ").append(vps.trim()).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("of: Autosend2 Autosend Autosend\n") && r.contains("saved: true | true\n")
+        && r.contains("section: 1 Prompt: Sharpen the eyes / program: ImageUpscaler.java / swap: yes\n") && r.contains("recent: [Sharpen the eyes]\n")
+        && r.contains("prefs: ImageUpscaler.java\n") && r.contains("tools: truetruetrue\n")
+        && r.contains("Autosend (virtual program) (0);") && r.contains("Autosend2 (virtual program) (0);");
+    if (!ok) throw new AssertionError(r);
+    } finally {
+      PromptVault.keys = own;
+      PromptVault.forget();
+    }
+  }
+
   /** 0412 round 5: Utils > Chaining (chains of programs), the Batch tab's Chaining list, Secondary autosend, a chain's steps. */
   @Test
   public void s321_chaining() throws Exception {

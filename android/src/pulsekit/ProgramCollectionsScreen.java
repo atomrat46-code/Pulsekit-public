@@ -60,6 +60,8 @@ final class ProgramCollectionsScreen {
         } catch (Exception ignored) {
             // the recent ones
         }
+        // The virtual programs (Autosend, Autosend2): their sections and groups too.
+        for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
         shownApps = apps;
         final java.util.List<String> labels = new java.util.ArrayList<String>();
         for (String a : apps) {
@@ -69,7 +71,7 @@ final class ProgramCollectionsScreen {
             } catch (Exception ignored) {
                 // 0
             }
-            labels.add(a + " (" + groups + ")");
+            labels.add(VirtualPrograms.label(a) + " (" + groups + ")");
         }
         LinearLayout col = app.col();
         col.setPadding(app.dp(8), app.dp(4), app.dp(8), 0);
