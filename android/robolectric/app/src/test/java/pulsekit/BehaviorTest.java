@@ -17517,6 +17517,29 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Image preview's row: Inp.im. and Inp.txt for an autosend picture only; short words (◀ Prev). */
+  @Test
+  public void s328_preview_row() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"src_5.jpg", "Testi_5.txt", "Testi_5.png", "Testi_5_autosend.png", "Testi_6.png"}) files.put(n, "/x/" + n);
+    LogsScreen.entryFiles = files;
+    LogsScreen.entryShown = "Batch 140 03122026 10:00:00\nState: finished\n\n1  done  10:01:00  src_5.jpg --> Testi_5.txt --> Testi_5.png\n2  done  10:02:00  Testi_6.png\n\nAutosend: Testi_5.png \u2192 Testi_5_autosend.png\n";
+    Runnable[] plain = LogsScreen.nav(app, "Testi_5.png"), sent = LogsScreen.nav(app, "Testi_5_autosend.png");
+    out.append("inputs: ").append(plain != null && plain.length > 3 && plain[3] != null).append(sent != null && sent.length > 3 && sent[3] != null).append('\n');
+    Runnable none = () -> {};
+    PictureOffer.navNext = new Runnable[] {none, none, none, none, none};
+    android.widget.LinearLayout col = app.col();
+    PictureOffer.navRow(app, col, new android.app.Dialog[1]);
+    StringBuilder words = new StringBuilder();
+    for (TextView t : allText(col)) words.append(t.getText()).append(" | ");
+    out.append("row: ").append(words).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("inputs: falsetrue\n") && r.contains("\u25c0 Prev | ") && r.contains("Inp.im. | Inp.txt | ");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** 0512 (2): Stop batch asks to cancel the whole job and stops it at once; Autosend switched off in SogniChat's Params while a batch goes is not sent; a video from Browse DB stays a video; the new exclusions. */
   @Test
   public void s327_stop_batch_now() throws Exception {

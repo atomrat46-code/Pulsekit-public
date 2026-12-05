@@ -639,7 +639,8 @@ final class PictureOffer {
         final Runnable[] nav = nav0 != null ? nav0 : new Runnable[3];
         LinearLayout row = app.row();
         row.setPadding(0, 0, 0, app.dp(6));
-        TextView prev = app.pill("\u25c0 Previous", false, v -> {
+        // Short words: the row fits on a phone (six buttons at most).
+        TextView prev = app.pill("\u25c0 Prev", false, v -> {
             if (self[0] != null) self[0].dismiss();
             nav[0].run();
         });
@@ -667,13 +668,13 @@ final class PictureOffer {
         if (nav.length > 2 && nav[2] != null) shown.add(text);
         // Input image and Input text: the picture this one was made from, and its text (maybe in an earlier batch's log).
         if (nav.length > 4 && nav[3] != null) {
-            TextView inImg = app.pill("Input image", false, v -> {
+            TextView inImg = app.pill("Inp.im.", false, v -> {
                 if (self[0] != null) self[0].dismiss();
                 nav[3].run();
             });
             inImg.setTag("preview:input-image");
             shown.add(inImg);
-            TextView inTxt = app.pill("Input text", false, v -> {
+            TextView inTxt = app.pill("Inp.txt", false, v -> {
                 if (self[0] != null) self[0].dismiss();
                 nav[4].run();
             });
@@ -688,8 +689,14 @@ final class PictureOffer {
             shown.add(goTo);
         }
         for (TextView b : shown) {
+            // One line each, a little smaller and narrower when there are many (no word broken over lines).
+            b.setSingleLine(true);
+            if (shown.size() > 4) {
+                b.setTextSize(12);
+                b.setPadding(app.dp(4), app.dp(7), app.dp(4), app.dp(7));
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMargins(app.dp(3), 0, app.dp(3), 0);
+            lp.setMargins(app.dp(2), 0, app.dp(2), 0);
             row.addView(b, lp);
         }
         col.addView(row);

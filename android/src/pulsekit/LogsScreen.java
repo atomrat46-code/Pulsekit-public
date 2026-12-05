@@ -349,7 +349,8 @@ final class LogsScreen {
         final String text = mate(name, true);
         final String textAt = text == null ? null : entryFiles.get(text);
         // Input image: the picture this one was made from (this log, else another batch's); Input text: that picture's own text.
-        final String source = LogTools.inputOf(entryShown, entryFiles, name);
+        // Input image and Input text: an autosend picture's only (made from another picture: SogniPedit's edit of it).
+        final String source = name != null && name.toLowerCase(java.util.Locale.ROOT).contains("_autosend") ? LogTools.inputOf(entryShown, entryFiles, name) : null;
         Runnable inImage = null, inText = null;
         if (source != null) {
             inImage = () -> new Thread(() -> {
