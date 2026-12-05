@@ -136,7 +136,7 @@ public final class AvatarDb {
     if (dir == null) throw new java.io.IOException("the Avatar editor's database has no folder");
     List<Entry> all = all();
     Entry c = e.copy();
-    if (c.id == 0) c.id = System.currentTimeMillis();
+    if (c.id == 0) c.id = freshId(all);
     boolean found = false;
     for (int i = 0; i < all.size(); i++) if (all.get(i).id == c.id) {
       all.set(i, c);
@@ -146,6 +146,13 @@ public final class AvatarDb {
     write(all);
     e.id = c.id;
     return c;
+  }
+
+  /** A new entry's id: the time now, past every id there (two saved in the same millisecond differ). */
+  static long freshId(List<Entry> all) {
+    long id = System.currentTimeMillis();
+    for (Entry e : all) if (e.id >= id) id = e.id + 1;
+    return id;
   }
 
   public static synchronized void delete(long id) throws java.io.IOException {
@@ -283,7 +290,7 @@ public final class AvatarDb {
     if (got.isEmpty()) return 0;
     List<Entry> all = all();
     for (Entry e : got) {
-      if (e.id == 0) e.id = System.currentTimeMillis() + all.size();
+      if (e.id == 0) e.id = freshId(all);
       boolean found = false;
       for (int i = 0; i < all.size(); i++) if (all.get(i).id == e.id) {
         all.set(i, e);
