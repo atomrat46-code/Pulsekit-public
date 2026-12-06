@@ -363,8 +363,9 @@ public final class Avatar_Randomizer {
         }
       }
     }
-    System.out.println((stopped ? "Stopped: " : "Done: ") + made + " avatar" + (made == 1 ? "" : "s") + " made"
-        + (toGroups ? ", " + grouped + " into " + toProgram + "'s group " + toGroup + (same > 0 ? " (" + same + " there already)" : "") : ""));
+    // (Pulsekit reads the run's outcome from its "Succeeded:" or "Failed:" line; Stop's avatars are kept too.)
+    System.out.println((made == 0 ? "Failed: no avatar made" : "Succeeded: ") + (made == 0 ? "" : made + " avatar" + (made == 1 ? "" : "s") + " made" + (stopped ? " (stopped by Stop)" : ""))
+        + (made == 0 || !toGroups ? "" : ", " + grouped + " into " + toProgram + "'s group " + toGroup + (same > 0 ? " (" + same + " there already)" : "")));
     if (has(a, "--auto_render") && made > 0) System.out.println("Auto render: " + made + " avatar" + (made == 1 ? "" : "s") + " rendered next, by " + arg(a, "--render_program", "SogniPadd"));
     return 0;
   }
