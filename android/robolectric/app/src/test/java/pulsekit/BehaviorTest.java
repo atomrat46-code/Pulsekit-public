@@ -17517,6 +17517,51 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Randomizer's Autosend image and Secondary autosend: Configure buttons of their own (not SogniChat's), its render's pictures kept for them. */
+  @Test
+  public void s351_randomizer_autosend() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    String program = PyJavParams.programTextOf(app, "Avatar_Randomizer.java");
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", program);
+    idle();
+    View root = PyJavParams.shown.getWindow().getDecorView();
+    View conf = root.findViewWithTag("params-autosend-configure"), conf2 = root.findViewWithTag("params-autosend2-configure");
+    out.append("buttons: ").append(conf != null).append(' ').append(conf2 != null).append('\n');
+    conf.performClick();
+    idle();
+    out.append("configure: ").append(org.robolectric.Shadows.shadowOf(PictureOffer.autosendAsk).getTitle()).append('\n');
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    out.append("kept: ").append(prefs.getString(PictureOffer.RANDOM_SEND_KEY, "").isEmpty()).append(' ').append(prefs.getString(PictureOffer.CHAT_SEND_KEY, "")).append('\n');
+    conf2.performClick();
+    idle();
+    out.append("configure2: ").append(org.robolectric.Shadows.shadowOf(PictureOffer.autosendAsk).getTitle()).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    PyJavParams.shown.dismiss();
+    // The render batch keeps its pictures for Autosend image; that one's for Secondary autosend.
+    BatchQueue q = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("a.txt"), java.util.Arrays.asList("a.txt"), null);
+    q.kind = AutoRender.RANDOM_KIND;
+    out.append("collects: ").append(app.pyJav.pkCollects(q));
+    q.randomSend = true;
+    out.append(' ').append(app.pyJav.pkCollects(q));
+    q.kind = AutoRender.RANDOM_KIND1;
+    out.append(' ').append(app.pyJav.pkCollects(q));
+    q.randomSend2 = true;
+    out.append(' ').append(app.pyJav.pkCollects(q)).append('\n');
+    BatchQueue.stop();
+    // No program set for the Secondary autosend: said, not run.
+    prefs.edit().remove(PictureOffer.RANDOM_SEND2_KEY).apply();
+    app.pyJav.pkStartRandomSend(java.util.Arrays.asList("/x/a_img.png"), null, true, false);
+    idle();
+    out.append("unset: ").append(PyJav.randomSendSaid).append(' ').append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("buttons: true true\nconfigure: Avatar_Randomizer · Autosend image · Configure\nkept: false \nconfigure2: Avatar_Randomizer · Secondary autosend · Configure\ncollects: false true false true\n"
+        + "unset: no program set Avatar_Randomizer secondary autosend: 1 picture not run: no program set (Secondary autosend's Configure in Avatar_Randomizer's Params)\n")) throw new AssertionError(r);
+  }
+
   /** Auto-exclude's Word list A to Z with a search; its words' sentences left out of Avatar_Randomizer's texts too. */
   @Test
   public void s350_word_list_search_randomizer_clean() throws Exception {

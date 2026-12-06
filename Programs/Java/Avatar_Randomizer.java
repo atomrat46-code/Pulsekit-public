@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
@@ -35,12 +35,14 @@ import java.util.regex.Pattern;
  *   --to_group G          that group (default Random avatars).
  *   --no_group            no group: the text files only.
  *   --auto_render         each avatar rendered (by --render_program, default SogniPadd) when the run is over.
+ *   --autosend_image      in Pulsekit: each rendered picture sent on to the program and prompt in its Configure.
+ *   --secondary_autosend  in Pulsekit: those pictures sent on again (its own Configure).
  *   --seed N              the same avatars again with the same texts.
  */
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]";
   static final String TITLE = "Randomized character";
   static final int MIN_TEXTS = 5;
   /** Headings of the whole person, not one part (left out unless picked: they repeat the parts). */

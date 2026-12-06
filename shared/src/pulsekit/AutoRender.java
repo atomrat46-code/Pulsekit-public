@@ -218,6 +218,8 @@ public final class AutoRender {
   public static final String AUTOSEND2_LABEL = "Secondary autosend: once Autosend image is over, each picture it made is sent on again, to the program and prompt set in this Configure (results <picture>_autosend2)";
   /** The kinds of the two autosend batches (Batch files and the batch log tell them apart). */
   public static final String KIND1 = "autosend image", KIND2 = "autosend image 2";
+  /** Avatar_Randomizer's Auto render and its two autosend batches. */
+  public static final String RANDOM_KIND = "random", RANDOM_KIND1 = "random autosend", RANDOM_KIND2 = "random autosend 2";
   /** Where the pictures wait (set by the app); the pictures waiting: {name, path, the batch log entry they were made in}. */
   public static volatile File sendDir;
   public static final List<Object[]> SEND_WAITING = new ArrayList<Object[]>();

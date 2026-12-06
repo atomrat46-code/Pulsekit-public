@@ -347,6 +347,18 @@ final class PictureOffer {
     /** Secondary autosend's program and prompt (and its extra reference, under the same key). */
     static final String CHAT_SEND2_KEY = "pk-chat-autosend2-program", CHAT_SEND2_PROMPT_KEY = "pk-chat-autosend2-prompt";
 
+    /** Avatar_Randomizer's Autosend image and Secondary autosend: their own program and prompt (not SogniChat's). */
+    static final String RANDOM_SEND_KEY = "pk-random-autosend-program", RANDOM_SEND_PROMPT_KEY = "pk-random-autosend-prompt";
+    static final String RANDOM_SEND2_KEY = "pk-random-autosend2-program", RANDOM_SEND2_PROMPT_KEY = "pk-random-autosend2-prompt";
+
+    static void configureRandomSend(MainActivity app) {
+        autosendDialog(app, "Avatar_Randomizer \u00b7 " + AutoRender.AUTOSEND + " image \u00b7 Configure", RANDOM_SEND_KEY, RANDOM_SEND_PROMPT_KEY, (program, p) -> app.setNow("Avatar_Randomizer's Autosend image: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
+    }
+
+    static void configureRandomSend2(MainActivity app) {
+        autosendDialog(app, "Avatar_Randomizer \u00b7 Secondary autosend \u00b7 Configure", RANDOM_SEND2_KEY, RANDOM_SEND2_PROMPT_KEY, (program, p) -> app.setNow("Avatar_Randomizer's Secondary autosend: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
+    }
+
     static void configureChatSend2(MainActivity app) {
         autosendDialog(app, "Secondary autosend \u00b7 Configure", CHAT_SEND2_KEY, CHAT_SEND2_PROMPT_KEY, (program, p) -> app.setNow("Secondary autosend: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
     }

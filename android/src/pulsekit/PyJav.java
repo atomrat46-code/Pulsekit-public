@@ -2413,7 +2413,8 @@ final class PyJav {
                 // Where each avatar's text file was saved (its name in the batch log opens it).
                 final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
                 for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
-                app.handler.post(() -> this.pkRenderRandoms(toRender, renderer, imageDir, where));
+                final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
+                app.handler.post(() -> this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2));
             }
         }
         // BatchRun's plan starts the batch; each run of it (and JoinVideo at the end) leads to the next step.
@@ -3079,6 +3080,10 @@ final class PyJav {
     }
 
     void pkRenderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir, java.util.Map<String, String> where) {
+        this.pkRenderRandoms(avatars, renderer, imageDir, where, false, false);
+    }
+
+    void pkRenderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir, java.util.Map<String, String> where, boolean send, boolean send2) {
         String target = renderer == null || renderer.trim().isEmpty() ? "SogniPadd.java" : renderer.trim();
         if (!target.toLowerCase().matches(".+\\.(java|py|jar)$")) target = target + ".java";
         if (pulsekit.BatchQueue.current() != null) {
@@ -3104,7 +3109,9 @@ final class PyJav {
             return;
         }
         q.chatAuto = false;
-        q.kind = "random";
+        q.kind = pulsekit.AutoRender.RANDOM_KIND;
+        q.randomSend = send;
+        q.randomSend2 = send && send2;
         if (where != null) for (java.util.Map.Entry<String, String> w : where.entrySet()) if (w.getValue() != null) q.labelFiles.put(w.getKey(), w.getValue());
         q.notes.clear();
         q.notes.add("Avatar_Randomizer's Auto render: each avatar as " + pulsekit.SogniSections.app(target) + "'s prompt (as the avatar round renders one); its Params put back after");
@@ -3189,6 +3196,10 @@ final class PyJav {
     /** Whether the batch's pictures are kept for what comes after it (a chain step, the second autosend). */
     boolean pkCollects(pulsekit.BatchQueue q) {
         if (q.chainName != null) return true;
+        // Avatar_Randomizer's: kept for its Autosend image, and that batch's for its Secondary autosend.
+        if (pulsekit.AutoRender.RANDOM_KIND.equals(q.kind)) return q.randomSend;
+        if (pulsekit.AutoRender.RANDOM_KIND1.equals(q.kind)) return q.randomSend2;
+        if (pulsekit.AutoRender.RANDOM_KIND2.equals(q.kind)) return false;
         if (pulsekit.AutoRender.KIND1.equals(q.kind)) return this.pkSecondSend() || this.pkChatChain() != null;
         if (pulsekit.AutoRender.KIND2.equals(q.kind)) return this.pkChatChain() != null;
         if (q.chatAuto || q.avatarRound) return !pulsekit.AutoRender.autosendImage && this.pkChatChain() != null;
@@ -3204,6 +3215,17 @@ final class PyJav {
     void pkAfterChain(pulsekit.BatchQueue q) {
         final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
         final pulsekit.BatchLog.Entry log = q.alsoLog != null ? q.alsoLog : q.log;
+        // Avatar_Randomizer's render → its Autosend image → its Secondary autosend.
+        if (pulsekit.AutoRender.RANDOM_KIND.equals(q.kind)) {
+            final boolean then2 = q.randomSend2;
+            if (q.randomSend && !pics.isEmpty()) app.handler.post(() -> this.pkStartRandomSend(pics, log, false, then2));
+            return;
+        }
+        if (pulsekit.AutoRender.RANDOM_KIND1.equals(q.kind)) {
+            if (q.randomSend2 && !pics.isEmpty()) app.handler.post(() -> this.pkStartRandomSend(pics, log, true, false));
+            return;
+        }
+        if (pulsekit.AutoRender.RANDOM_KIND2.equals(q.kind)) return;
         if (pulsekit.AutoRender.KIND1.equals(q.kind)) {
             final pulsekit.Chains.Chain chat = this.pkChatChain();
             if (this.pkSecondSend() && !pics.isEmpty()) app.handler.post(() -> this.pkStartChatSend2(pics, log));
@@ -3286,6 +3308,56 @@ final class PyJav {
         chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + pics.size()
             + (pics.size() == 1 ? " picture" : " pictures");
         this.pkAddLogLine(chainingSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** What Avatar_Randomizer's autosend said last (the tests). */
+    static volatile String randomSendSaid;
+
+    /**
+     * Avatar_Randomizer's Autosend image (second: its Secondary autosend): the pictures sent on to the program and prompt in its
+     * own Configure, as SogniChat's are (results <picture>_autosend, <picture>_autosend2).
+     */
+    void pkStartRandomSend(java.util.List<String> pics, pulsekit.BatchLog.Entry log, boolean second, boolean then2) {
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
+            app.handler.postDelayed(() -> this.pkStartRandomSend(pics, log, second, then2), 10000);
+            return;
+        }
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String key = second ? PictureOffer.RANDOM_SEND2_KEY : PictureOffer.RANDOM_SEND_KEY;
+        String target = prefs.getString(key, "");
+        String prompt = prefs.getString(second ? PictureOffer.RANDOM_SEND2_PROMPT_KEY : PictureOffer.RANDOM_SEND_PROMPT_KEY, "");
+        String kind = second ? "secondary autosend" : "autosend image";
+        String what = pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        if (target.isEmpty()) {
+            randomSendSaid = "no program set";
+            this.pkSilentFailed("Avatar_Randomizer.java", kind, what, "no program set (" + (second ? "Secondary autosend" : "Autosend image") + "'s Configure in Avatar_Randomizer's Params)");
+            return;
+        }
+        String program = this.pkSourceOf(target);
+        java.util.List<Object[]> list = pkPictures(pics, log);
+        String[] ref = PictureOffer.extraRef(app, key);
+        pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]));
+        if (q == null) {
+            randomSendSaid = "not started";
+            this.pkSilentFailed(target, kind, what, program == null ? target + "'s source was not found" : target + " takes no picture");
+            return;
+        }
+        q.kind = second ? pulsekit.AutoRender.RANDOM_KIND2 : pulsekit.AutoRender.RANDOM_KIND1;
+        q.randomSend2 = then2;
+        q.collect = then2;
+        if (second) {
+            q.outNames.clear();
+            for (Object[] p : list) {
+                String stem = String.valueOf(p[0]).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+                q.outNames.add(stem.endsWith("_autosend") ? stem + "2" : stem + "_autosend2");
+            }
+        }
+        q.notes.add("Avatar_Randomizer's " + (second ? "Secondary autosend: the autosend's" : "Autosend image: the rendered") + " pictures sent on to " + target);
+        q.alsoLog = log;
+        randomSendSaid = "Avatar_Randomizer's " + (second ? "Secondary autosend" : "Autosend image") + ": " + what + " to " + target;
+        this.pkAddLogLine(randomSendSaid);
         this.pkBatchNext(q);
     }
 

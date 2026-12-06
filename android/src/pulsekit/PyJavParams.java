@@ -140,9 +140,14 @@ public final class PyJavParams {
           final boolean random = p.token.equals(AnswerParts.RANDOM_AVATAR), second = p.token.equals(AutoRender.AUTOSEND2);
           conf.setTag(random ? "params-random-configure" : second ? "params-autosend2-configure" : "params-autosend-configure");
           conf.setAllCaps(false);
+          // (Avatar_Randomizer's own autosend settings, not SogniChat's.)
+          final boolean randomizer = "Avatar_Randomizer.java".equals(name);
           conf.setOnClickListener(v -> {
             if (random) LogsScreen.configureRandom((MainActivity) activity);
-            else if (second) PictureOffer.configureChatSend2((MainActivity) activity);
+            else if (second) {
+              if (randomizer) PictureOffer.configureRandomSend2((MainActivity) activity);
+              else PictureOffer.configureChatSend2((MainActivity) activity);
+            } else if (randomizer) PictureOffer.configureRandomSend((MainActivity) activity);
             else PictureOffer.configureChatSend((MainActivity) activity);
           });
           row.addView(conf, new LinearLayout.LayoutParams(-2, -2));
