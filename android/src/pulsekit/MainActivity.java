@@ -752,7 +752,7 @@ public class MainActivity extends UiKit {
         this.tabs.add(textView);
     }
 
-    /** Utils: Word lists and Program Section Collections (the tools around the programs' texts). */
+    /** Utils: Word lists, Program Section Collections, Chaining, Avatar editor, Auto-exclude list (the tools around the programs' texts). */
     void addUtilsTab(LinearLayout linearLayout) {
         TextView textView = this.text("Utils", 13, true);
         textView.setGravity(17);
@@ -776,7 +776,13 @@ public class MainActivity extends UiKit {
         android.widget.TextView collections = this.menuItem(menu, ProgramCollectionsScreen.TITLE, "file-program-collections", false);
         android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
         android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
+        // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts): here too.
+        android.widget.TextView exclude = this.menuItem(menu, TextReady.AUTO_WORDS_MENU, "utils-auto-exclude", false);
         android.widget.PopupWindow pop = this.menuPopup(menu);
+        exclude.setOnClickListener(v -> {
+            pop.dismiss();
+            PyJavParams.wordListEditor(this);
+        });
         avatars.setOnClickListener(v -> {
             pop.dismiss();
             AvatarEditorScreen.show(this, null);
