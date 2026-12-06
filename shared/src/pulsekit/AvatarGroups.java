@@ -87,8 +87,13 @@ public final class AvatarGroups {
   static String avatarOf(String text) {
     if (text == null) return "";
     String av = AnswerParts.partWith(text, true, false);
-    if (av != null && !av.trim().isEmpty() && !RandomTraits.properties(av).isEmpty()) return av;
-    return AnswerParts.lines(text);
+    if (av == null || av.trim().isEmpty() || RandomTraits.properties(av).isEmpty()) av = AnswerParts.lines(text);
+    return clean(av);
+  }
+
+  /** The Auto-exclude words' sentences (SogniChat's Word list, as edited) out of an avatar text, its conversions made. */
+  public static String clean(String text) {
+    return text == null ? "" : TextReady.autoExclude(text);
   }
 
   /** The properties seen (Params' Config: the checkbox list), common ones first. */

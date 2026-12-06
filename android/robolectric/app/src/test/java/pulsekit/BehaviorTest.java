@@ -17517,6 +17517,87 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Randomizer's Autosend image and Secondary autosend: Configure buttons of their own (not SogniChat's), its render's pictures kept for them. */
+  @Test
+  public void s351_randomizer_autosend() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    String program = PyJavParams.programTextOf(app, "Avatar_Randomizer.java");
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", program);
+    idle();
+    View root = PyJavParams.shown.getWindow().getDecorView();
+    View conf = root.findViewWithTag("params-autosend-configure"), conf2 = root.findViewWithTag("params-autosend2-configure");
+    out.append("buttons: ").append(conf != null).append(' ').append(conf2 != null).append('\n');
+    conf.performClick();
+    idle();
+    out.append("configure: ").append(org.robolectric.Shadows.shadowOf(PictureOffer.autosendAsk).getTitle()).append('\n');
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    out.append("kept: ").append(prefs.getString(PictureOffer.RANDOM_SEND_KEY, "").isEmpty()).append(' ').append(prefs.getString(PictureOffer.CHAT_SEND_KEY, "")).append('\n');
+    conf2.performClick();
+    idle();
+    out.append("configure2: ").append(org.robolectric.Shadows.shadowOf(PictureOffer.autosendAsk).getTitle()).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    PyJavParams.shown.dismiss();
+    // The render batch keeps its pictures for Autosend image; that one's for Secondary autosend.
+    BatchQueue q = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("a.txt"), java.util.Arrays.asList("a.txt"), null);
+    q.kind = AutoRender.RANDOM_KIND;
+    out.append("collects: ").append(app.pyJav.pkCollects(q));
+    q.randomSend = true;
+    out.append(' ').append(app.pyJav.pkCollects(q));
+    q.kind = AutoRender.RANDOM_KIND1;
+    out.append(' ').append(app.pyJav.pkCollects(q));
+    q.randomSend2 = true;
+    out.append(' ').append(app.pyJav.pkCollects(q)).append('\n');
+    BatchQueue.stop();
+    // No program set for the Secondary autosend: said, not run.
+    prefs.edit().remove(PictureOffer.RANDOM_SEND2_KEY).apply();
+    app.pyJav.pkStartRandomSend(java.util.Arrays.asList("/x/a_img.png"), null, true, false);
+    idle();
+    out.append("unset: ").append(PyJav.randomSendSaid).append(' ').append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("buttons: true true\nconfigure: Avatar_Randomizer · Autosend image · Configure\nkept: false \nconfigure2: Avatar_Randomizer · Secondary autosend · Configure\ncollects: false true false true\n"
+        + "unset: no program set Avatar_Randomizer secondary autosend: 1 picture not run: no program set (Secondary autosend's Configure in Avatar_Randomizer's Params)\n")) throw new AssertionError(r);
+  }
+
+  /** Auto-exclude's Word list A to Z with a search; its words' sentences left out of Avatar_Randomizer's texts too. */
+  @Test
+  public void s350_word_list_search_randomizer_clean() throws Exception {
+    StringBuilder out = new StringBuilder();
+    TextReady.readEdits("+pixelation artifacts\n+zebra\n+Apple\n");
+    String av = AvatarGroups.clean("**Subject**\n*   **Face:** She has pale skin with pink pixelation artifacts. She has blue eyes.\n*   **Hair:** Long blonde hair.\n");
+    out.append("clean: ").append(av.contains("pixelation")).append(' ').append(av.contains("Long blonde hair")).append('\n');
+    PyJavParams.wordListEditor(app);
+    idle();
+    View ev = PyJavParams.wordEditor.getWindow().getDecorView();
+    java.util.List<String> order = new java.util.ArrayList<String>();
+    collectWordItems(ev, order);
+    java.util.List<String> sorted = new java.util.ArrayList<String>(order);
+    java.util.Collections.sort(sorted, String.CASE_INSENSITIVE_ORDER);
+    out.append("sorted: ").append(order.equals(sorted)).append(' ').append(order.size() > 3).append('\n');
+    ((android.widget.EditText) ev.findViewWithTag("words-search")).setText("PIXEL");
+    idle();
+    java.util.List<String> found = new java.util.ArrayList<String>();
+    collectWordItems(ev, found);
+    boolean all = !found.isEmpty();
+    for (String f : found) all &= f.toLowerCase(java.util.Locale.ROOT).contains("pixel");
+    out.append("search: ").append(all).append(' ').append(found.size() < order.size()).append(' ').append(((TextView) ev.findViewWithTag("words-count")).getText().toString().endsWith("; " + found.size() + " with \"pixel\"")).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    TextReady.readEdits("");
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("clean: false true\nsorted: true true\nsearch: true true true\n")) throw new AssertionError(r);
+  }
+
+  /** The Word list editor's words, in their order. */
+  private static void collectWordItems(View v, java.util.List<String> out) {
+    Object tag = v.getTag();
+    if (tag instanceof String && ((String) tag).startsWith("words-item:")) out.add(((String) tag).substring("words-item:".length()));
+    if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) collectWordItems(((android.view.ViewGroup) v).getChildAt(i), out);
+  }
+
   /** Avatar_Randomizer: its Params (tabs, Config's check list, Pick groups); its groups read (unsorted ones left out, an answer once) and written; Render's start and failure toasts. */
   @Test
   public void s349_avatar_randomizer() throws Exception {
@@ -17563,10 +17644,16 @@ public class BehaviorTest {
     app.pyJav.pkBatchOver(q);
     idle();
     out.append("failed: ").append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    // Auto render's batch log: each avatar's text file (where it was saved) linked by its name.
+    BatchQueue rq = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("Random_Avatar_1.txt"), java.util.Arrays.asList("Random_Avatar_1.txt"), null);
+    rq.labelFiles.put("Random_Avatar_1.txt", "content://x/Random_Avatar_1.txt");
+    BatchLog.Entry be = BatchLog.begin(rq);
+    out.append("linked: ").append(be.files.get("Random_Avatar_1.txt")).append('\n');
+    BatchQueue.stop();
     String r = out.toString();
     System.out.println(r);
     if (!r.equals("tabs: [Input, Config, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
-        + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\n")) throw new AssertionError(r);
+        + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\nlinked: content://x/Random_Avatar_1.txt\n")) throw new AssertionError(r);
   }
 
   /** Word lists: a Delete after each list, asked first (Cancel keeps it, Delete deletes it and shows the lists again). */

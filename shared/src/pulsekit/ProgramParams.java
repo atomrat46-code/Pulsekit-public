@@ -1757,6 +1757,14 @@ public final class ProgramParams {
       p.label = "Program that renders them";
       p.hint = "SogniPadd (default)";
       p.showWhen = "--auto_render";
+    } else if (t.equals(AutoRender.AUTOSEND_IMAGE)) {
+      p.tab = RANDOM_RUN;
+      p.label = "Autosend image: each rendered picture sent on, when the render is over, to the program and prompt set in Configure (results <picture>_autosend)";
+      p.showWhen = "--auto_render";
+    } else if (t.equals(AutoRender.AUTOSEND2)) {
+      p.tab = RANDOM_RUN;
+      p.label = "Secondary autosend: once Autosend image is over, its pictures sent on again, to the program and prompt set in this Configure (results <picture>_autosend2)";
+      p.showWhen = "--auto_render&" + AutoRender.AUTOSEND_IMAGE;
     } else if (t.equals("--seed")) {
       p.tab = RANDOM_RUN;
       p.label = "Seed: the same avatars again from the same texts";

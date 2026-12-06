@@ -1001,6 +1001,16 @@ public final class ArtJava {
    */
   static final java.util.Map<String, String> SAVED = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
+  /** Where a file of this name was saved last (its address, else what publish() said), or null. */
+  static String savedAddress(String name) {
+    if (name == null) return null;
+    for (java.util.Map.Entry<String, String> e : SAVED.entrySet()) {
+      String k = e.getKey();
+      if (k.equals(name) || k.endsWith("/" + name)) return e.getValue() != null ? e.getValue() : k;
+    }
+    return null;
+  }
+
   /** Writes the file into Download as `safe` (or Download's own "safe (n)"); null when Download takes no file of that name. */
   private static String toDownloads(Context ctx, String safe, byte[] data) {
     return toDownloads(ctx, safe, data, null);
