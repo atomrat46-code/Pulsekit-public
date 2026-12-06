@@ -354,6 +354,11 @@ public final class Avatar_Randomizer {
       // None picked: every section the texts have (each in as often as they have it); else those picked.
       if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
     }
+    // Every ticked section in each avatar: only with sections ticked (none ticked: every section, each as often as the texts have it).
+    if (always && wantedKeys.isEmpty()) {
+      always = false;
+      System.out.println("Every ticked section: no section ticked, so each section is in as often as the texts have it");
+    }
     List<String> missing = new ArrayList<String>();
     for (String k : wantedKeys) if (!having.containsKey(k)) missing.add(k);
     System.out.println("Avatar_Randomizer: " + texts.size() + " avatar texts from " + source);
