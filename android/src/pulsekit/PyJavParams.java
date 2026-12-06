@@ -3274,6 +3274,16 @@ public final class PyJavParams {
    * A Params row's Browse: Pulsekit's Media browser on its tabs (Recent MB folder, Download, favourites), Use this folder
    * puts the folder open in it in the row; Other… the system's picker (a folder no tab leads to).
    */
+  /** Browse for a field outside Params (Autosend's Output folder): the folder into `into[0]`, its name into `label`. */
+  static void browseFolderInto(final MainActivity app, String[] into, TextView label) {
+    pendingPrompt = null;
+    pendingValues = into;
+    pendingIndex = 0;
+    pendingLabel = label;
+    pendingOpensMedia = false;
+    browseFolder(app);
+  }
+
   static void browseFolder(final MainActivity app) {
     MediaBrowser.chooseFolder(app, dir -> dirChosen(app, dir), () -> MediaBrowser.pick(app));
   }

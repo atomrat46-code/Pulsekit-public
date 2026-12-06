@@ -17517,6 +17517,43 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Autosend's Configure: an optional Output folder (Use, Browse, Clear), kept with its settings; the autosend batch's results go there. */
+  @Test
+  public void s352_autosend_output_folder() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    prefs.edit().remove(PictureOffer.RANDOM_SEND_KEY + "-outdir").remove(PictureOffer.RANDOM_SEND_KEY + "-outdir-on").apply();
+    PictureOffer.configureRandomSend(app);
+    idle();
+    View w = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.CheckBox use = (android.widget.CheckBox) w.findViewWithTag("autosend-outdir-on");
+    out.append("row: ").append(use.isChecked()).append(' ').append(((TextView) w.findViewWithTag("autosend-outdir-name")).getText()).append('\n');
+    w.findViewWithTag("autosend-outdir-browse").performClick();
+    idle();
+    PyJavParams.dirChosen(app, "content://com.android.externalstorage.documents/tree/primary%3AAutosent");
+    idle();
+    out.append("picked: ").append(use.isChecked()).append(' ').append(((TextView) w.findViewWithTag("autosend-outdir-name")).getText().length() > 0).append('\n');
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    BatchQueue q = BatchQueue.files("SogniPedit.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x", "--prompt y"), java.util.Arrays.asList("a", "b"), java.util.Arrays.asList("a", "b"), null);
+    PictureOffer.outdirInto(app, PictureOffer.RANDOM_SEND_KEY, q);
+    out.append("into: ").append(q.outDirs).append(' ').append(PictureOffer.outdirOf(app, PictureOffer.CHAT_SEND_KEY)).append('\n');
+    BatchQueue.stop();
+    // Clear: none again.
+    PictureOffer.configureRandomSend(app);
+    idle();
+    w = PictureOffer.autosendAsk.getWindow().getDecorView();
+    w.findViewWithTag("autosend-outdir-clear").performClick();
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("cleared: ").append(PictureOffer.outdirOf(app, PictureOffer.RANDOM_SEND_KEY)).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("row: false " + PictureOffer.NO_OUTDIR + "\npicked: true true\ninto: [content://com.android.externalstorage.documents/tree/primary%3AAutosent, content://com.android.externalstorage.documents/tree/primary%3AAutosent] null\ncleared: null\n"))
+      throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Autosend image and Secondary autosend: Configure buttons of their own (not SogniChat's), its render's pictures kept for them. */
   @Test
   public void s351_randomizer_autosend() throws Exception {

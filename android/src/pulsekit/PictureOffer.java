@@ -330,6 +330,24 @@ final class PictureOffer {
         return frame != null ? frame.getAbsolutePath() : path;
     }
 
+    /** The Output folder row when none is picked. */
+    static final String NO_OUTDIR = "(none: the program's own folder)";
+
+    /** The Output folder set in an Autosend window (Use ticked), or null: the program's own. */
+    static String outdirOf(MainActivity app, String programKey) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String d = prefs.getString(programKey + "-outdir", "");
+        return prefs.getBoolean(programKey + "-outdir-on", false) && !d.isEmpty() ? d : null;
+    }
+
+    /** The batch's results into that folder (each run's own folder), when one is set. */
+    static void outdirInto(MainActivity app, String programKey, BatchQueue q) {
+        String d = outdirOf(app, programKey);
+        if (d == null || q == null) return;
+        q.outDirs.clear();
+        for (int i = 0; i < q.runs.size(); i++) q.outDirs.add(d);
+    }
+
     static String[] extraRef(MainActivity app, String programKey) {
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
         String path = asPicture(prefs.getString(programKey + "-ref", ""));
@@ -524,6 +542,33 @@ final class PictureOffer {
         swap.setTag("autosend-swap");
         swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
         box.addView(swap);
+        // Output folder (optional): where this autosend's results go (else the program's own folder).
+        final String[] outdir = {prefs.getString(programKey + "-outdir", "")};
+        final android.widget.CheckBox useOut = new android.widget.CheckBox(app);
+        useOut.setText("Output folder for the results (else the program's own)");
+        useOut.setTag("autosend-outdir-on");
+        useOut.setChecked(prefs.getBoolean(programKey + "-outdir-on", false) && !outdir[0].isEmpty());
+        box.addView(useOut);
+        final TextView outName = app.text(outdir[0].isEmpty() ? NO_OUTDIR : MediaDir.label(outdir[0]), 13, false);
+        outName.setTag("autosend-outdir-name");
+        LinearLayout outRow = app.row();
+        TextView outBrowse = app.outline("Browse", false, v -> {
+            useOut.setChecked(true);
+            PyJavParams.browseFolderInto(app, outdir, outName);
+        });
+        outBrowse.setTag("autosend-outdir-browse");
+        TextView outClear = app.outline("Clear", false, v -> {
+            outdir[0] = "";
+            outName.setText(NO_OUTDIR);
+            useOut.setChecked(false);
+        });
+        outClear.setTag("autosend-outdir-clear");
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
+        olp.rightMargin = app.dp(6);
+        outRow.addView(outBrowse, olp);
+        outRow.addView(outClear, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(outRow);
+        box.addView(outName);
         // The section's hidden rows kept up with the page, and a section picked (Browse sections, ★, G) put back into it.
         final Runnable toFields = () -> {
             progField.setText(programs.get(Math.max(0, pick.getSelectedItemPosition())));
@@ -572,7 +617,8 @@ final class PictureOffer {
         sv.addView(box);
         // Save (bottom left): the settings kept, nothing run; Export: written into a file.
         final Runnable keep = () -> prefs.edit().putString(programKey, programs.get(Math.max(0, pick.getSelectedItemPosition()))).putString(promptKey, prompt.getText().toString().trim())
-            .putBoolean(programKey + "-ref-on", useRef.isChecked()).putString(programKey + "-ref", ref[0]).putBoolean(programKey + "-swap", swap.isChecked()).apply();
+            .putBoolean(programKey + "-ref-on", useRef.isChecked()).putString(programKey + "-ref", ref[0]).putBoolean(programKey + "-swap", swap.isChecked())
+            .putBoolean(programKey + "-outdir-on", useOut.isChecked() && !outdir[0].isEmpty()).putString(programKey + "-outdir", outdir[0]).apply();
         autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
                 keep.run();
