@@ -3355,6 +3355,7 @@ final class PyJav {
             }
         }
         q.notes.add("Avatar_Randomizer's " + (second ? "Secondary autosend: the autosend's" : "Autosend image: the rendered") + " pictures sent on to " + target);
+        PictureOffer.outdirInto(app, key, q);
         q.alsoLog = log;
         randomSendSaid = "Avatar_Randomizer's " + (second ? "Secondary autosend" : "Autosend image") + ": " + what + " to " + target;
         this.pkAddLogLine(randomSendSaid);
@@ -3394,6 +3395,7 @@ final class PyJav {
             q.outNames.add(stem.endsWith("_autosend") ? stem + "2" : stem + "_autosend2");
         }
         q.notes.add("Secondary autosend: the first autosend's pictures sent on to " + target);
+        PictureOffer.outdirInto(app, PictureOffer.CHAT_SEND2_KEY, q);
         q.alsoLog = log;
         this.pkAddLogLine("Secondary autosend: " + what + " to " + target);
         this.pkBatchNext(q);
@@ -3538,6 +3540,7 @@ final class PyJav {
             this.pkSilentFailed(target, "autosend image", what, target + " takes no picture");
             return;
         }
+        PictureOffer.outdirInto(app, PictureOffer.CHAT_SEND_KEY, q);
         this.pkAddLogLine("Autosend image: " + what + " to " + target);
         this.pkBatchNext(q);
     }
