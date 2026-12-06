@@ -17517,6 +17517,42 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Auto-exclude's Word list A to Z with a search; its words' sentences left out of Avatar_Randomizer's texts too. */
+  @Test
+  public void s350_word_list_search_randomizer_clean() throws Exception {
+    StringBuilder out = new StringBuilder();
+    TextReady.readEdits("+pixelation artifacts\n+zebra\n+Apple\n");
+    String av = AvatarGroups.clean("**Subject**\n*   **Face:** She has pale skin with pink pixelation artifacts. She has blue eyes.\n*   **Hair:** Long blonde hair.\n");
+    out.append("clean: ").append(av.contains("pixelation")).append(' ').append(av.contains("Long blonde hair")).append('\n');
+    PyJavParams.wordListEditor(app);
+    idle();
+    View ev = PyJavParams.wordEditor.getWindow().getDecorView();
+    java.util.List<String> order = new java.util.ArrayList<String>();
+    collectWordItems(ev, order);
+    java.util.List<String> sorted = new java.util.ArrayList<String>(order);
+    java.util.Collections.sort(sorted, String.CASE_INSENSITIVE_ORDER);
+    out.append("sorted: ").append(order.equals(sorted)).append(' ').append(order.size() > 3).append('\n');
+    ((android.widget.EditText) ev.findViewWithTag("words-search")).setText("PIXEL");
+    idle();
+    java.util.List<String> found = new java.util.ArrayList<String>();
+    collectWordItems(ev, found);
+    boolean all = !found.isEmpty();
+    for (String f : found) all &= f.toLowerCase(java.util.Locale.ROOT).contains("pixel");
+    out.append("search: ").append(all).append(' ').append(found.size() < order.size()).append(' ').append(((TextView) ev.findViewWithTag("words-count")).getText().toString().endsWith("; " + found.size() + " with \"pixel\"")).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    TextReady.readEdits("");
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("clean: false true\nsorted: true true\nsearch: true true true\n")) throw new AssertionError(r);
+  }
+
+  /** The Word list editor's words, in their order. */
+  private static void collectWordItems(View v, java.util.List<String> out) {
+    Object tag = v.getTag();
+    if (tag instanceof String && ((String) tag).startsWith("words-item:")) out.add(((String) tag).substring("words-item:".length()));
+    if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) collectWordItems(((android.view.ViewGroup) v).getChildAt(i), out);
+  }
+
   /** Avatar_Randomizer: its Params (tabs, Config's check list, Pick groups); its groups read (unsorted ones left out, an answer once) and written; Render's start and failure toasts. */
   @Test
   public void s349_avatar_randomizer() throws Exception {

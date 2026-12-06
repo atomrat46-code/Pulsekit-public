@@ -1144,6 +1144,12 @@ public final class PyJavParams {
     add.setTag("words-add");
     addRow.addView(add);
     col.addView(addRow);
+    // Search: the list narrowed to the words with these letters (as typed).
+    final EditText search = new EditText(app);
+    search.setHint("\ud83d\udd0d Search the list");
+    search.setTag("words-search");
+    search.setSingleLine(true);
+    col.addView(search, new LinearLayout.LayoutParams(-1, -2));
     final LinearLayout list = new LinearLayout(app);
     list.setOrientation(LinearLayout.VERTICAL);
     col.addView(list);
@@ -1155,13 +1161,22 @@ public final class PyJavParams {
       for (String w : added) items.add(new String[] {w, "+"});
       for (String w : off) items.add(new String[] {w, "~"});
       for (String w : TextReady.builtInWords()) if (!removed.contains(w)) items.add(new String[] {w, deleted.contains(w) ? "-" : ""});
+      // A to Z (case aside).
+      java.util.Collections.sort(items, (x, y) -> {
+        int c = x[0].compareToIgnoreCase(y[0]);
+        return c != 0 ? c : x[0].compareTo(y[0]);
+      });
       int onCount = 0;
       for (String[] it : items) if (it[1].equals("+") || it[1].isEmpty()) onCount++;
+      String q = search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+      java.util.List<String[]> shownItems = new java.util.ArrayList<String[]>();
+      for (String[] it : items) if (q.isEmpty() || it[0].toLowerCase(java.util.Locale.ROOT).contains(q)) shownItems.add(it);
       TextView count = new TextView(app);
-      count.setText(onCount + " of " + items.size() + " on" + (added.isEmpty() && off.isEmpty() ? "" : " (" + (added.size() + off.size()) + " added)"));
+      count.setText(onCount + " of " + items.size() + " on" + (added.isEmpty() && off.isEmpty() ? "" : " (" + (added.size() + off.size()) + " added)") + (q.isEmpty() ? "" : "; " + shownItems.size() + " with \"" + q + "\""));
+      count.setTag("words-count");
       count.setTextSize(12);
       list.addView(count);
-      for (final String[] it : items) {
+      for (final String[] it : shownItems) {
         final boolean isOn = it[1].equals("+") || it[1].isEmpty(), mine = it[1].equals("+") || it[1].equals("~");
         LinearLayout row = new LinearLayout(app);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1230,6 +1245,15 @@ public final class PyJavParams {
         list.addView(row, rl);
       }
     };
+    search.addTextChangedListener(new android.text.TextWatcher() {
+      public void beforeTextChanged(CharSequence c, int a1, int a2, int a3) {}
+
+      public void onTextChanged(CharSequence c, int a1, int a2, int a3) {}
+
+      public void afterTextChanged(android.text.Editable e) {
+        fill[0].run();
+      }
+    });
     add.setOnClickListener(v -> {
       String w = word.getText().toString().trim();
       if (w.isEmpty()) return;

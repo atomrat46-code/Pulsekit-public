@@ -251,7 +251,21 @@ public final class Avatar_Randomizer {
         return 2;
       }
       java.util.Arrays.sort(fs);
-      for (File f : fs) if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) raw.add(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+      // (In Pulsekit: the Auto-exclude words' sentences left out, as the groups' texts are.)
+      Method clean = null;
+      if (pk != null) {
+        try {
+          clean = pk.getMethod("clean", String.class);
+        } catch (Exception ex) {
+          clean = null;
+        }
+      }
+      for (File f : fs) {
+        if (!f.isFile() || !f.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) continue;
+        String t = unflatten(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        if (clean != null) t = String.valueOf(clean.invoke(null, t));
+        raw.add(t);
+      }
       source = fs.length + " files of " + d.getName();
     } else if (pk != null) {
       raw = call(pk, "texts", from, include, exclude);
