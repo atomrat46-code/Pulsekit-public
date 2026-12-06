@@ -17517,6 +17517,41 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Group names in any case are one group (the export zips "Brown hair" with an older "brown hair"); "nude" as a colour stays in the avatar. */
+  @Test
+  public void s347_group_case_nude_colour() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String answer = "**Subject:** *   **Person:** A woman with wavy blonde hair. *   **Facial Features:** She has dark eye makeup (eyeliner and eyeshadow), and pinkish-nude lipstick. She wears a subtle pink or nude lip gloss. She is nude from the waist up. *   **Attire:** A black swimsuit.";
+    String av = AnswerParts.partWith(answer, true, false);
+    out.append("nude: ").append(av.contains("pinkish-nude lipstick")).append(' ').append(av.contains("pink or nude lip gloss")).append(' ').append(av.contains("waist up")).append('\n');
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    PromptVault.SogniSection low = vault.addSogniSection("SogniPadd", "Prompt: brown hair, older\n", true);
+    vault.nameSogniSection(low.id, "answer_1", "");
+    vault.groupSogniSection(low.id, "brown hair");
+    // A list's "Brown hair" goes into the "brown hair" there.
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, "SogniPadd");
+    String said = index.send(vault, "answer_2.txt", "**Hair:** Long brown hair.", "Brown hair");
+    java.util.Set<String> spelled = new java.util.TreeSet<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) spelled.add(x.group);
+    out.append("send: ").append(said.startsWith("Sent")).append(' ').append(spelled).append('\n');
+    // Made in another case before (an older version): one folder in the zip, both sections in it.
+    PromptVault.SogniSection up = vault.addSogniSection("SogniPadd", "Prompt: brown hair, newer\n", true);
+    vault.nameSogniSection(up.id, "answer_3", "");
+    vault.groupSogniSection(up.id, "Brown hair");
+    java.util.Set<String> folders = new java.util.TreeSet<String>();
+    int n = 0;
+    java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(SectionCollection.zip(vault.sogniSections("SogniPadd"))));
+    for (java.util.zip.ZipEntry e; (e = zin.getNextEntry()) != null; n++) folders.add(e.getName().substring(0, e.getName().indexOf('/')));
+    out.append("zip: ").append(n).append(' ').append(folders.size()).append(' ').append(SogniSections.groupNames(vault.sogniSections("SogniPadd")).size()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("nude: true true false\nsend: true [brown hair]\nzip: 3 1 1\n")) throw new AssertionError(r);
+  }
+
   /** Crash-log 17: a long output shown by its newest part (Save and Copy have it all); Please wait not making the output again; SogniChat's answers kept before they are saved, saved again from its Params. */
   @Test
   public void s346_answers_kept_while_saved() throws Exception {

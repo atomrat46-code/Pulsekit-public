@@ -516,7 +516,7 @@ final class WordListsScreen {
             try {
                 PromptVault vault = PromptVault.open(app.getFilesDir());
                 final java.util.List<PromptVault.SogniSection> secs = new java.util.ArrayList<PromptVault.SogniSection>();
-                for (PromptVault.SogniSection x : vault.sogniSections(fromApp)) if (group.equals(x.group)) secs.add(x);
+                for (PromptVault.SogniSection x : vault.sogniSections(fromApp)) if (SectionCollection.same(group, x.group)) secs.add(x);
                 final java.util.Iterator<PromptVault.SogniSection> it = secs.iterator();
                 vault.holdSaves();
                 WordLists.Scan s;

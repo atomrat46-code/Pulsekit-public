@@ -554,8 +554,16 @@ public final class SectionCollection {
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
     java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes);
     java.util.Set<String> names = new java.util.HashSet<String>();
+    // (A group in one folder whatever the case of its name: "Brown hair" and an older "brown hair" are one group.)
+    java.util.Map<String, String> spelled = new java.util.HashMap<String, String>();
     for (PromptVault.SogniSection x : secs) {
-      String g = x.group == null || x.group.isEmpty() ? NO_GROUP_FOLDER : x.group.replaceAll("[\\\\/:*?\"<>|]", "_");
+      String g0 = x.group == null ? "" : x.group.trim();
+      if (!g0.isEmpty()) {
+        String k = g0.toLowerCase(java.util.Locale.ROOT);
+        if (spelled.containsKey(k)) g0 = spelled.get(k);
+        else spelled.put(k, g0);
+      }
+      String g = g0.isEmpty() ? NO_GROUP_FOLDER : g0.replaceAll("[\\\\/:*?\"<>|]", "_");
       String entry = g + "/" + fileOf(x);
       if (!names.add(entry)) continue;
       z.putNextEntry(new java.util.zip.ZipEntry(entry));
