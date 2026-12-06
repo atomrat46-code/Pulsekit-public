@@ -17563,10 +17563,16 @@ public class BehaviorTest {
     app.pyJav.pkBatchOver(q);
     idle();
     out.append("failed: ").append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    // Auto render's batch log: each avatar's text file (where it was saved) linked by its name.
+    BatchQueue rq = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("Random_Avatar_1.txt"), java.util.Arrays.asList("Random_Avatar_1.txt"), null);
+    rq.labelFiles.put("Random_Avatar_1.txt", "content://x/Random_Avatar_1.txt");
+    BatchLog.Entry be = BatchLog.begin(rq);
+    out.append("linked: ").append(be.files.get("Random_Avatar_1.txt")).append('\n');
+    BatchQueue.stop();
     String r = out.toString();
     System.out.println(r);
     if (!r.equals("tabs: [Input, Config, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
-        + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\n")) throw new AssertionError(r);
+        + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\nlinked: content://x/Random_Avatar_1.txt\n")) throw new AssertionError(r);
   }
 
   /** Word lists: a Delete after each list, asked first (Cancel keeps it, Delete deletes it and shows the lists again). */

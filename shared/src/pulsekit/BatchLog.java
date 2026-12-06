@@ -265,6 +265,15 @@ public final class BatchLog {
         traced = true;
       }
     }
+    // A run's text kept where it was saved (Avatar_Randomizer's avatars): its name opens it, its pictures' Text too.
+    boolean named = false;
+    for (String l : q.labels) {
+      String w = l == null ? null : q.labelFiles.get(l);
+      if (w == null) continue;
+      e.file(l, w);
+      named = true;
+    }
+    if (named) e.write();
     if (q.avatarRound) {
       boolean av = false, bg = false;
       for (String l : q.labels) {

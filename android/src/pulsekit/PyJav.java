@@ -2410,7 +2410,10 @@ final class PyJav {
                 final java.util.List<String[]> toRender = randoms;
                 final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
                 final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
-                app.handler.post(() -> this.pkRenderRandoms(toRender, renderer, imageDir));
+                // Where each avatar's text file was saved (its name in the batch log opens it).
+                final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
+                for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
+                app.handler.post(() -> this.pkRenderRandoms(toRender, renderer, imageDir, where));
             }
         }
         // BatchRun's plan starts the batch; each run of it (and JoinVideo at the end) leads to the next step.
@@ -3072,6 +3075,10 @@ final class PyJav {
 
     /** Avatar_Randomizer's Auto render: each avatar it made rendered by `renderer` (SogniPadd), as the avatar round renders one. */
     void pkRenderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir) {
+        this.pkRenderRandoms(avatars, renderer, imageDir, null);
+    }
+
+    void pkRenderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir, java.util.Map<String, String> where) {
         String target = renderer == null || renderer.trim().isEmpty() ? "SogniPadd.java" : renderer.trim();
         if (!target.toLowerCase().matches(".+\\.(java|py|jar)$")) target = target + ".java";
         if (pulsekit.BatchQueue.current() != null) {
@@ -3098,6 +3105,7 @@ final class PyJav {
         }
         q.chatAuto = false;
         q.kind = "random";
+        if (where != null) for (java.util.Map.Entry<String, String> w : where.entrySet()) if (w.getValue() != null) q.labelFiles.put(w.getKey(), w.getValue());
         q.notes.clear();
         q.notes.add("Avatar_Randomizer's Auto render: each avatar as " + pulsekit.SogniSections.app(target) + "'s prompt (as the avatar round renders one); its Params put back after");
         // Its Output folder for pictures (else the render program's own).

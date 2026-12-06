@@ -168,6 +168,8 @@ public final class BatchQueue {
   public final List<String> outNames = new ArrayList<String>();
   /** Each run's own folder for its files (the avatar round's Avatar folder, Background folder), null or "": the batch's. */
   public final List<String> outDirs = new ArrayList<String>();
+  /** Where a run's text was saved, by its label (Avatar_Randomizer's avatars): the batch log links it. */
+  public final java.util.Map<String, String> labelFiles = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
   /** The folder the run in progress keeps its files in, as given ("" when it has none of its own). */
   public String runOutDir() {
