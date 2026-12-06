@@ -38,6 +38,18 @@ public final class Logs {
       + "shows, exports and copies; unticked, only program runs that failed are written.";
   public static final String EMPTY = "No logs yet. Program runs that fail are logged always; tick General settings > Logging on to log everything.";
   static final int KEEP = 50;
+  /** Batches keep more: their logs are how a batch's files are looked at and zipped later. */
+  static final int KEEP_BATCHES = 200;
+
+  /** How many entries of `type` are kept. */
+  static int keep(String type) {
+    return BatchLog.TYPE.equals(type) ? KEEP_BATCHES : KEEP;
+  }
+
+  /** As above, by a file name's ending ("_batches.log"). */
+  static int keepForEnding(String ending) {
+    return ending.equals("_" + slug(BatchLog.TYPE) + EXT) ? KEEP_BATCHES : KEEP;
+  }
   /** A run's output longer than this is cut in the middle. */
   static final int MAX_CHARS = 400000;
   static final String EXT = ".log";
@@ -344,9 +356,10 @@ public final class Logs {
     String end = "_" + slug(type) + EXT;
     List<String> names = new ArrayList<String>();
     for (File f : files) if (f.getName().endsWith(end)) names.add(f.getName());
-    if (names.size() <= KEEP) return;
+    int keep = keep(type);
+    if (names.size() <= keep) return;
     Collections.sort(names, Collections.reverseOrder());
-    for (int i = KEEP; i < names.size(); i++) {
+    for (int i = keep; i < names.size(); i++) {
       new File(dir(), names.get(i)).delete();
       READ.remove(names.get(i));
     }
@@ -365,10 +378,12 @@ public final class Logs {
       if (l == null) byType.put(n.substring(u), l = new ArrayList<String>());
       l.add(n);
     }
-    for (List<String> names : byType.values()) {
-      if (names.size() <= KEEP) continue;
+    for (java.util.Map.Entry<String, List<String>> t : byType.entrySet()) {
+      List<String> names = t.getValue();
+      int keep = keepForEnding(t.getKey());
+      if (names.size() <= keep) continue;
       Collections.sort(names, Collections.reverseOrder());
-      for (int i = KEEP; i < names.size(); i++) {
+      for (int i = keep; i < names.size(); i++) {
         new File(dir(), names.get(i)).delete();
         READ.remove(names.get(i));
       }

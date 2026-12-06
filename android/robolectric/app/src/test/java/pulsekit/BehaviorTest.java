@@ -17526,7 +17526,12 @@ public class BehaviorTest {
     long t0 = System.currentTimeMillis();
     for (int i = 0; i < Logs.KEEP + 50; i++) Logs.put(Logs.WORDS, "Word list run " + i, "Earrings: added " + i);
     for (int i = 0; i < 30; i++) Logs.put(Logs.ERRORS, "Busy " + i, "the screen was busy");
+    // (Batches keep more: 60 batch logs all kept.)
+    for (int i = 0; i < 60; i++) Logs.put(BatchLog.TYPE, "Batch " + i, "a batch");
+    int batches = Logs.entries(BatchLog.TYPE).size();
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) e.file.delete();
     long took = System.currentTimeMillis() - t0;
+    out.append("batches: ").append(batches).append(' ').append(Logs.keep(BatchLog.TYPE)).append('\n');
     out.append("pruned: ").append(Logs.entries(Logs.WORDS).size()).append(' ').append(Logs.entries(Logs.ERRORS).size()).append(' ').append(Logs.entries(Logs.WORDS).get(0).title).append('\n');
     LogsScreen.type = Logs.ALL;
     LogsScreen.show(app);
@@ -17542,14 +17547,14 @@ public class BehaviorTest {
     SaveText.streamThread.join(10000);
     idle();
     String saved = new String(java.nio.file.Files.readAllBytes(to.toPath()), "UTF-8");
-    out.append("export: ").append(asked != null).append(' ').append(saved.split("----------------------------------------", -1).length - 1).append(' ').append(saved.contains("Earrings: added 249")).append('\n');
+    out.append("export: ").append(asked != null).append(' ').append(saved.split("----------------------------------------", -1).length - 1).append(' ').append(saved.contains("Earrings: added " + (Logs.KEEP + 49))).append('\n');
     LogsScreen.last.dismiss();
     out.append("patterns: ").append(TextReady.wordPattern("cast*") == TextReady.wordPattern("cast*")).append('\n');
     for (Logs.Entry e : Logs.entries(Logs.ALL)) e.file.delete();
     String r = out.toString();
     System.out.println(r + " took " + took);
     boolean ok = r.contains("pruned: " + Logs.KEEP + " 30 Word list run " + (Logs.KEEP + 49) + "\n") && r.contains("chips: " + Logs.WORDS + " (" + Logs.KEEP + ") | " + Logs.ALL + " (" + (Logs.KEEP + 30) + ")\n")
-        && r.contains("export: true " + (Logs.KEEP + 30) + " true\n") && r.contains("patterns: true\n");
+        && r.contains("export: true " + (Logs.KEEP + 30) + " true\n") && r.contains("patterns: true\n") && r.contains("batches: 60 200\n");
     if (!ok) throw new AssertionError(r);
   }
 
