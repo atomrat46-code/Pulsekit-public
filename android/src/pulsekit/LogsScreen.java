@@ -227,9 +227,16 @@ final class LogsScreen {
         String[] types = new String[Logs.TYPES.length + 1];
         types[0] = Logs.ALL;
         System.arraycopy(Logs.TYPES, 0, types, 1, Logs.TYPES.length);
+        // (The newest Logs.KEEP of each type kept.)
+        Logs.pruneAll();
+        // (Every entry read once, counted by type: each type's chip read them all again, hundreds of files, the screen waiting.)
+        final List<Logs.Entry> every = Logs.entries(Logs.ALL);
+        final java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();
+        for (Logs.Entry e : every) counts.merge(e.type, 1, Integer::sum);
         for (final String t : types) {
             // Each type with how many entries it has: "Program runs (12)".
-            TextView chip = app.pill(t + " (" + Logs.entries(t).size() + ")", t.equals(type), v -> {
+            int count = Logs.ALL.equals(t) ? every.size() : counts.containsKey(t) ? counts.get(t) : 0;
+            TextView chip = app.pill(t + " (" + count + ")", t.equals(type), v -> {
                 type = t;
                 remember(app, TYPE, t);
                 fill(app, col);
@@ -243,7 +250,8 @@ final class LogsScreen {
             chips.addView(chip);
         }
         col.addView(app.chipStrip(chips));
-        final List<Logs.Entry> entries = Logs.entries(type);
+        final List<Logs.Entry> entries = new java.util.ArrayList<Logs.Entry>();
+        for (Logs.Entry e : every) if (Logs.ALL.equals(type) || type == null || type.equals(e.type)) entries.add(e);
         TextView state = app.text(entries.size() + " entries" + (Logs.on() ? "" : " \u2014 Logging is off (General settings > Logging on): only failed runs are written"), 12, false);
         state.setTag("logs-state");
         state.setPadding(0, app.dp(6), 0, app.dp(6));
@@ -251,7 +259,8 @@ final class LogsScreen {
         LinearLayout buttons = app.row();
         TextView all = app.outline("Export all", false, v -> {
             if (entries.isEmpty()) app.setNow("No log entries to export");
-            else SaveText.save(app, Logs.exportName(type), Logs.joined(entries));
+            // (Written an entry at a time into the file picked: hundreds held as one text ran the phone out of memory.)
+            else SaveText.saveStream(app, Logs.exportName(type), out -> Logs.write(entries, out));
         });
         all.setTag("logs-export-all");
         buttons.addView(all);

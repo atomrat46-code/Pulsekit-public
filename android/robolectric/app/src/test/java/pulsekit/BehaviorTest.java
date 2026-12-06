@@ -16068,13 +16068,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Rename | Remove duplicate entries | Export",
+        "group menu: Delete | Rename | Remove duplicate entries | Keep newest version of each answer | Export",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Paste | Rename | Remove duplicate entries | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -17517,6 +17517,262 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Hundreds of log entries: a type pruned by the files' names; File > Logs counts the types from one reading; Export all written an entry at a time. SogniChat's sentence words: their patterns made once. */
+  @Test
+  public void s345_many_logs() throws Exception {
+    StringBuilder out = new StringBuilder();
+    Logs.clearAll(Logs.ALL);
+    for (Logs.Entry e : Logs.entries(Logs.ALL)) e.file.delete();
+    long t0 = System.currentTimeMillis();
+    for (int i = 0; i < Logs.KEEP + 50; i++) Logs.put(Logs.WORDS, "Word list run " + i, "Earrings: added " + i);
+    for (int i = 0; i < 30; i++) Logs.put(Logs.ERRORS, "Busy " + i, "the screen was busy");
+    // (Batches keep more: 60 batch logs all kept.)
+    for (int i = 0; i < 60; i++) Logs.put(BatchLog.TYPE, "Batch " + i, "a batch");
+    int batches = Logs.entries(BatchLog.TYPE).size();
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) e.file.delete();
+    long took = System.currentTimeMillis() - t0;
+    out.append("batches: ").append(batches).append(' ').append(Logs.keep(BatchLog.TYPE)).append('\n');
+    out.append("pruned: ").append(Logs.entries(Logs.WORDS).size()).append(' ').append(Logs.entries(Logs.ERRORS).size()).append(' ').append(Logs.entries(Logs.WORDS).get(0).title).append('\n');
+    LogsScreen.type = Logs.ALL;
+    LogsScreen.show(app);
+    idle();
+    View lv = LogsScreen.last.getWindow().getDecorView();
+    out.append("chips: ").append(((TextView) lv.findViewWithTag("logs-type:" + Logs.WORDS)).getText()).append(" | ").append(((TextView) lv.findViewWithTag("logs-type:" + Logs.ALL)).getText()).append('\n');
+    org.robolectric.Shadows.shadowOf(app).clearNextStartedActivities();
+    lv.findViewWithTag("logs-export-all").performClick();
+    idle();
+    android.content.Intent asked = org.robolectric.Shadows.shadowOf(app).getNextStartedActivity();
+    File to = new File(app.getCacheDir(), "s345-logs.txt");
+    SaveText.write(app, android.net.Uri.fromFile(to));
+    SaveText.streamThread.join(10000);
+    idle();
+    String saved = new String(java.nio.file.Files.readAllBytes(to.toPath()), "UTF-8");
+    out.append("export: ").append(asked != null).append(' ').append(saved.split("----------------------------------------", -1).length - 1).append(' ').append(saved.contains("Earrings: added " + (Logs.KEEP + 49))).append('\n');
+    LogsScreen.last.dismiss();
+    out.append("patterns: ").append(TextReady.wordPattern("cast*") == TextReady.wordPattern("cast*")).append('\n');
+    for (Logs.Entry e : Logs.entries(Logs.ALL)) e.file.delete();
+    String r = out.toString();
+    System.out.println(r + " took " + took);
+    boolean ok = r.contains("pruned: " + Logs.KEEP + " 30 Word list run " + (Logs.KEEP + 49) + "\n") && r.contains("chips: " + Logs.WORDS + " (" + Logs.KEEP + ") | " + Logs.ALL + " (" + (Logs.KEEP + 30) + ")\n")
+        && r.contains("export: true " + (Logs.KEEP + 30) + " true\n") && r.contains("patterns: true\n") && r.contains("batches: 60 200\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Groups: a rescan replaces an answer's older section (Keep newest versions deletes those there); a list looks in the background section or the whole answer; "-phrase" leaves a phrase out. */
+  @Test
+  public void s344_groups_newest_parts_left_out() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    // A: the same answer again with a newer text: its section replaced, not a second one.
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, "SogniPadd");
+    String first = index.send(vault, "answer_7.txt", "**Hair:** Long blonde hair.", "Blonde");
+    String again = index.send(vault, "answer_7.txt", "**Subject**\n*   **Hair:** Long blonde hair, wavy.", "Blonde");
+    String same = index.send(vault, "answer_7.txt", "**Subject**\n*   **Hair:** Long blonde hair, wavy.", "Blonde");
+    java.util.List<String> texts = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if ("Blonde".equals(x.group)) texts.add(SectionCollection.formOf(x).prompt.replace('\n', '|'));
+    out.append("replace: ").append(first.startsWith("Sent")).append(' ').append(again.startsWith(TextReady.REPLACED)).append(' ').append(same.startsWith(TextReady.ALREADY)).append(' ').append(texts).append('\n');
+    // Keep newest versions: older sections of the same answer (made before the replacing) deleted, the newest kept.
+    for (int i = 0; i < 3; i++) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", "Prompt: earrings version " + i + "\n", true);
+      vault.nameSogniSection(sec.id, "answer_9", "");
+      vault.groupSogniSection(sec.id, "Earrings");
+    }
+    PromptVault.SogniSection other = vault.addSogniSection("SogniPadd", "Prompt: other answer\n", true);
+    vault.nameSogniSection(other.id, "answer_10", "");
+    vault.groupSogniSection(other.id, "Earrings");
+    out.append("older: ").append(SectionCollection.olderVersions(vault.sogniSections("SogniPadd")).size()).append(' ');
+    ProgramCollectionsScreen.olderSaid = null;
+    ProgramCollectionsScreen.keepNewest(app, "SogniPadd", null);
+    for (int i = 0; i < 100 && ProgramCollectionsScreen.last2 == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    ProgramCollectionsScreen.last2.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 100 && ProgramCollectionsScreen.olderSaid == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    java.util.List<String> left = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if ("Earrings".equals(x.group)) left.add(SectionCollection.formOf(x).prompt);
+    java.util.Collections.sort(left);
+    out.append(ProgramCollectionsScreen.olderSaid).append(" | ").append(left).append('\n');
+    // B and C: Setting looks in the background section; Bow leaves "cupid's bow" out; a list-wide phrase left out.
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s344");
+    WordLists.save("Setting", "@background\nBeach = beach, sand, -beach waves\n");
+    WordLists.save("Accessories", "Bow = bow, -cupid's bow\nCrown = crown, tiara\n-crown of her head\n");
+    String answer = "**The Woman**\n*   **Hair:** Blonde beach waves, gathered at the crown of her head.\n*   **Lips:** Full, with a defined cupid's bow.\n\n"
+        + "**Background**\n*   **Setting:** A sandy beach with the sea behind her.";
+    String avatar = AnswerParts.partWith(answer, true, false), background = AnswerParts.partWith(answer, false, false);
+    java.util.List<String> got = new java.util.ArrayList<String>();
+    for (String[] g : WordLists.matchParts(WordLists.ALL, avatar, background, answer)) got.add(g[0] + (g[1].equals(background) ? ":background" : g[1].equals(avatar) ? ":avatar" : ":other"));
+    out.append("parts: ").append(WordLists.part("Setting")).append(' ').append(WordLists.part("Accessories")).append(' ').append(got).append(' ')
+        .append(WordLists.matches("Accessories", "A big satin bow and a gold tiara.")).append('\n');
+    // The scan: the Beach group gets the background section's text.
+    final String[][] one = {{"answer_beach.txt", answer}};
+    final int[] at = {0};
+    WordLists.Scan sc = WordLists.scan(WordLists.ALL, () -> at[0] < one.length ? one[at[0]++] : null, vault, "SogniPadd", null, null);
+    String beach = "";
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if ("Beach".equals(x.group)) beach = SectionCollection.formOf(x).prompt;
+    out.append("scan: ").append(sc.perGroup.keySet()).append(' ').append(beach.contains("sandy beach")).append(' ').append(beach.contains("Blonde")).append('\n');
+    // The editor: where to look, kept as the list's line.
+    WordListsScreen.edit(app, "Setting");
+    idle();
+    View ev = WordListsScreen.editor.getWindow().getDecorView();
+    android.widget.Spinner part = (android.widget.Spinner) ev.findViewWithTag("wordlist-part");
+    String shown = ((android.widget.EditText) ev.findViewWithTag("wordlist-words")).getText().toString();
+    out.append("editor: ").append(part.getSelectedItem()).append(' ').append(shown.contains("@")).append(' ');
+    part.setSelection(2);
+    WordListsScreen.editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append(WordLists.part("Setting")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("replace: true true true [**Subject** *   **Hair:** Long blonde hair, wavy.]\n")
+        && r.contains("older: 2 SogniPadd: 2 older versions deleted from 1 group | [earrings version 2, other answer]\n")
+        && r.contains("parts: background avatar [Beach:background] [Bow, Crown]\n")
+        && r.contains("scan: [Beach] true false\n") && r.contains("editor: the background section false whole\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Crash-log 15: the library sealed in 1 MB chunks (its own data key, sealed by the keystore's), written as it goes; an older file (sealed whole) still opens; a chunk changed or cut off is refused. */
+  @Test
+  public void s343_vault_in_chunks() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    StringBuilder t = new StringBuilder();
+    while (t.length() < 2000) t.append("Long blonde hair, green eyes, a red dress. ");
+    vault.holdSaves();
+    for (int i = 0; i < 2000; i++) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", "Prompt: " + i + " " + t + "\n", true);
+      vault.groupSogniSection(sec.id, "G" + (i % 10));
+    }
+    vault.releaseSaves();
+    File f = PromptVault.fileIn(app.getFilesDir());
+    byte[] raw = java.nio.file.Files.readAllBytes(f.toPath());
+    out.append("sealed: ").append(new String(raw, 0, 4, "US-ASCII")).append(' ').append(raw.length > 3 * PromptVault.CHUNK).append('\n');
+    // Read again from the file.
+    f.setLastModified(f.lastModified() - 5000);
+    PromptVault again = PromptVault.open(app.getFilesDir());
+    int g3 = 0;
+    for (PromptVault.SogniSection x : again.sogniSections("SogniPadd")) if ("G3".equals(x.group)) g3++;
+    out.append("again: ").append(again.sogniSections("SogniPadd").size()).append(' ').append(g3).append('\n');
+    // An older file (sealed whole by the keystore's key): opened, and written in chunks at the next save.
+    byte[] plainBytes = PromptVault.sealedFile(f);
+    java.nio.file.Files.write(f.toPath(), PromptVault.encryptWhole(plainBytes));
+    f.setLastModified(f.lastModified() - 10000);
+    PromptVault old = PromptVault.open(app.getFilesDir());
+    out.append("old: ").append(new String(java.nio.file.Files.readAllBytes(f.toPath()), 0, 4, "US-ASCII")).append(' ').append(old.sogniSections("SogniPadd").size()).append(' ');
+    old.addSogniSection("SogniPadd", "Prompt: one more\n");
+    out.append(new String(java.nio.file.Files.readAllBytes(f.toPath()), 0, 4, "US-ASCII")).append('\n');
+    // A byte changed in a chunk, the last chunk cut off: refused.
+    raw = java.nio.file.Files.readAllBytes(f.toPath());
+    byte[] bad = raw.clone();
+    bad[bad.length / 2] ^= 1;
+    File tf = new File(app.getCacheDir(), "bad.vault");
+    java.nio.file.Files.write(tf.toPath(), bad);
+    String changed;
+    try {
+      PromptVault.sealedFile(tf);
+      changed = "opened";
+    } catch (Exception ex) {
+      changed = "refused";
+    }
+    // (Cut at a chunk's end: the chunks counted to the one before the last.)
+    java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(raw);
+    b.position(4);
+    int ivLen = b.getInt();
+    b.position(b.position() + ivLen);
+    int keyLen = b.getInt();
+    b.position(b.position() + keyLen);
+    int lastStart = 0;
+    while (b.remaining() > 0) {
+      lastStart = b.position();
+      int len = b.getInt();
+      b.position(b.position() + 12 + len);
+    }
+    java.nio.file.Files.write(tf.toPath(), java.util.Arrays.copyOf(raw, lastStart));
+    String cut;
+    try {
+      PromptVault.sealedFile(tf);
+      cut = "opened";
+    } catch (Exception ex) {
+      cut = "refused";
+    }
+    out.append("damaged: ").append(changed).append(' ').append(cut).append('\n');
+    PromptVault end = PromptVault.open(app.getFilesDir());
+    end.holdSaves();
+    for (PromptVault.SogniSection x : end.sogniSections("SogniPadd")) end.deleteSogniSection(x.id);
+    end.releaseSaves();
+    // Crash-log 16: Program Section Collections opened while another thread opens the library: shown once it is open, the screen not kept waiting.
+    PromptVault.fileIn(app.getFilesDir()).setLastModified(PromptVault.fileIn(app.getFilesDir()).lastModified() - 20000);
+    final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1), let = new java.util.concurrent.CountDownLatch(1);
+    Thread holder = new Thread(() -> {
+      synchronized (PromptVault.class) {
+        held.countDown();
+        try {
+          let.await(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+      }
+    });
+    holder.start();
+    held.await();
+    ProgramCollectionsScreen.last = null;
+    long t0 = System.currentTimeMillis();
+    ProgramCollectionsScreen.show(app);
+    long took = System.currentTimeMillis() - t0;
+    boolean waited = ProgramCollectionsScreen.last == null;
+    let.countDown();
+    holder.join();
+    for (int i = 0; i < 100 && ProgramCollectionsScreen.last == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("busy: ").append(took < 2000).append(' ').append(waited).append(' ').append(ProgramCollectionsScreen.last != null && ProgramCollectionsScreen.last.isShowing()).append('\n');
+    if (ProgramCollectionsScreen.last != null) ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("sealed: PKV2 true\n") && r.contains("again: 2000 200\n") && r.contains("old: PKV1 2000 PKV2\n") && r.contains("damaged: refused refused\n") && r.contains("busy: true true true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Auto render random avatars: its row on the Avatar tab; each Random_Avatar file into the avatar round (named Random_Avatar_img<n>), only when ticked. */
+  @Test
+  public void s342_render_random_avatars() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String tab = "";
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) if (q.token.equals(AnswerParts.RENDER_RANDOMS)) tab = q.tab;
+    out.append("row: ").append(tab).append('\n');
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    for (int round = 0; round < 2; round++) {
+      boolean on = round == 0;
+      java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--auto_render", AnswerParts.CREATE_AVATARS, AnswerParts.RANDOM_AVATAR));
+      if (on) argv.add(AnswerParts.RENDER_RANDOMS);
+      AnswerParts.take("SogniChat.java", argv);
+      RandomTraits.restart();
+      java.util.List<JavaRun.FileOut> many = new java.util.ArrayList<JavaRun.FileOut>();
+      for (int i = 0; i < RandomTraits.EVERY; i++)
+        many.add(new JavaRun.FileOut("R" + round + "_" + i + ".txt", ("=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair " + i + ". *   **Eyes:** Green.").getBytes("UTF-8")));
+      TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", many, 0), null);
+      String names = "";
+      boolean waiting = AnswerParts.roundWaiting();
+      for (String[] r : AnswerParts.avatarRound()) names += r[0].replaceAll("\\d+", "N") + ">" + r[2].replaceAll("\\d+", "N") + " ";
+      out.append(on ? "on: " : "off: ").append(AnswerParts.renderRandomsOn).append(' ').append(waiting).append(' ').append(names.trim()).append('\n');
+    }
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("row: " + AnswerParts.TAB + "\n") && r.contains("on: true true Random_AvatarN.txt>Random_Avatar_imgN\n") && r.contains("off: false false \n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Do not render's files: none ticked, only the groups' sections (no answer, avatar or background file); avatar files ticked, those alone. Crash-log 14: a section found from the newest. */
   @Test
   public void s341_no_render_files() throws Exception {
@@ -17556,7 +17812,9 @@ public class BehaviorTest {
     for (String k : new java.util.TreeSet<String>(files.keySet())) kinds += k.replaceAll("^Testi_2.*?_(Avatar|Background|Action)\\d*\\.txt$", "$1").replaceAll("^Testi_2.*\\.txt$", "answer") + " ";
     out.append("avatar: ").append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(kinds.trim()).append('\n');
     // Random avatar files ticked alone: a Random_Avatar file after every EVERY avatar texts, no avatar files.
-    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_RANDOM, AnswerParts.CREATE_AVATARS));
+    // (A list looking in the whole answer: the Random avatar's text is its whole answer.)
+    WordLists.save("Whole test", "@whole\nWhole blonde = blonde\n");
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_RANDOM, AnswerParts.CREATE_AVATARS, WordLists.TOKEN, WordLists.ALL));
     AnswerParts.take("SogniChat.java", argv);
     RandomTraits.restart();
     java.util.List<JavaRun.FileOut> many = new java.util.ArrayList<JavaRun.FileOut>();
@@ -17566,6 +17824,10 @@ public class BehaviorTest {
     String rk = "";
     if (Logs.entries(BatchLog.TYPE).size() > before) for (String k : BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).keySet()) rk += k.replaceAll("\\d+", "N") + " ";
     out.append("random: ").append(n).append(' ').append(AutoRender.writeRandom).append(' ').append(rk.trim()).append('\n');
+    // The Random avatar into the Send to program's group Random, and into its words' groups (Blonde: 1 before, the 10 avatar texts, the Random avatar).
+    java.util.Map<String, Integer> rg = new java.util.TreeMap<String, Integer>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) rg.merge(x.group == null ? "" : x.group, 1, Integer::sum);
+    out.append("random groups: ").append(rg.get("Random")).append(' ').append(rg.get("Blonde")).append(' ').append(rg.get("Whole blonde")).append('\n');
     // Rendering again: everything as the Avatars tab says.
     argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS));
     AnswerParts.take("SogniChat.java", argv);
@@ -17585,7 +17847,7 @@ public class BehaviorTest {
     System.out.println(r + " took " + took);
     String rowsWant = "Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER;
     boolean ok = r.contains("rows: " + rowsWant + "\n") && r.contains("none: falsefalsefalsefalse 0 0 1 | Do not render: 1 answer collected, no answer files written\n")
-        && r.contains("avatar: 0 1 Avatar\n") && r.contains("random: 0 true Random_AvatarN.txt\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
+        && r.contains("avatar: 0 1 Avatar\n") && r.contains("random: 0 true Random_AvatarN.txt\n") && r.contains("random groups: 1 12 11\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
     if (!ok) throw new AssertionError(r);
   }
 
@@ -19862,7 +20124,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --auto_render_randoms --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

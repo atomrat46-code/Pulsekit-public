@@ -376,7 +376,7 @@ public final class ProgramParams {
       out.add(ax);
     }
     // SogniChat's Avatars tab: avatar and background texts made from each answer (Pulsekit's, taken off the run).
-    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS, AnswerParts.RENDER_BACKGROUNDS, AnswerParts.BACKGROUND_END_ON, AnswerParts.PLACE_ONLY, AnswerParts.NO_INDOOR, AnswerParts.NO_LORAS, AnswerParts.CLEAN_SKIN, AnswerParts.CREATE_ACTIONS, AnswerParts.RANDOM_AVATAR}) {
+    if (chat) for (String t : new String[] {AnswerParts.CREATE_AVATARS, AnswerParts.RENDER_AVATARS, AnswerParts.KEEP_NUDITY, AnswerParts.CREATE_BACKGROUNDS, AnswerParts.RENDER_BACKGROUNDS, AnswerParts.BACKGROUND_END_ON, AnswerParts.PLACE_ONLY, AnswerParts.NO_INDOOR, AnswerParts.NO_LORAS, AnswerParts.CLEAN_SKIN, AnswerParts.CREATE_ACTIONS, AnswerParts.RANDOM_AVATAR, AnswerParts.RENDER_RANDOMS}) {
       if (has(out, t)) continue;
       Param av = new Param();
       av.token = t;
@@ -384,7 +384,7 @@ public final class ProgramParams {
       av.takesValue = false;
       av.optional = true;
       av.label = t.equals(AnswerParts.CREATE_AVATARS) ? AnswerParts.AVATARS_LABEL : t.equals(AnswerParts.RENDER_AVATARS) ? AnswerParts.RENDER_AVATARS_LABEL
-          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : t.equals(AnswerParts.NO_INDOOR) ? AnswerParts.NO_INDOOR_LABEL : t.equals(AnswerParts.RANDOM_AVATAR) ? AnswerParts.RANDOM_AVATAR_LABEL : AnswerParts.BACKGROUNDS_LABEL;
+          : t.equals(AnswerParts.KEEP_NUDITY) ? AnswerParts.KEEP_NUDITY_LABEL : t.equals(AnswerParts.RENDER_BACKGROUNDS) ? AnswerParts.RENDER_BACKGROUNDS_LABEL : t.equals(AnswerParts.CREATE_ACTIONS) ? AnswerParts.ACTIONS_LABEL : t.equals(AnswerParts.NO_LORAS) ? AnswerParts.NO_LORAS_LABEL : t.equals(AnswerParts.CLEAN_SKIN) ? AnswerParts.CLEAN_SKIN_LABEL : t.equals(AnswerParts.BACKGROUND_END_ON) ? AnswerParts.BACKGROUND_END_ON_LABEL : t.equals(AnswerParts.PLACE_ONLY) ? AnswerParts.PLACE_ONLY_LABEL : t.equals(AnswerParts.NO_INDOOR) ? AnswerParts.NO_INDOOR_LABEL : t.equals(AnswerParts.RANDOM_AVATAR) ? AnswerParts.RANDOM_AVATAR_LABEL : t.equals(AnswerParts.RENDER_RANDOMS) ? AnswerParts.RENDER_RANDOMS_LABEL : AnswerParts.BACKGROUNDS_LABEL;
       out.add(av);
     }
     // Send to group's checkbox, right before Send to group (the Batch tab).
@@ -1255,7 +1255,7 @@ public final class ProgramParams {
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;
-    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.AVATAR_OUTDIR) || t.equals(AnswerParts.RANDOM_AVATAR)) return AnswerParts.TAB;
+    if (t.equals(AnswerParts.CREATE_AVATARS) || t.equals(AnswerParts.RENDER_AVATARS) || t.equals(AnswerParts.KEEP_NUDITY) || t.equals(AnswerParts.AVATAR_BACKGROUND) || t.equals(AnswerParts.CREATE_ACTIONS) || t.equals(AnswerParts.NO_LORAS) || t.equals(AnswerParts.AVATAR_MODEL) || t.equals(AnswerParts.CLEAN_SKIN) || t.equals(AnswerParts.AVATAR_OUTDIR) || t.equals(AnswerParts.RANDOM_AVATAR) || t.equals(AnswerParts.RENDER_RANDOMS)) return AnswerParts.TAB;
     return SETTINGS;
   }
 
@@ -2080,7 +2080,7 @@ public final class ProgramParams {
       p.hint = "empty: extend_video";
     } else if (p.token.equals("--arg")) {
       p.label = "Extra argument for Sogni (name=value; - removes one)";
-      p.hint = "e.g. extendOutput=continuation, sourceVideoIndex=-";
+      p.hint = "e.g. keepOriginalAudio=false, duration=-";
     } else if (p.token.equals("--unlimited")) p.label = "Unlimited Plan (the subscription pays; fair use limits apply)";
     else if (p.token.equals("--confirm_cost")) p.label = "Confirm the charge";
     else if (p.token.equals("--max_cost")) {

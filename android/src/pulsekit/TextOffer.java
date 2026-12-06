@@ -64,6 +64,9 @@ final class TextOffer {
     /** What saveAnswers is doing now ("sending answer 3 of 20 to the group"), for the screen's Please wait line; null when idle. */
     static volatile String stage;
 
+    /** The Send to program's group the Random avatars go into (and the word list's groups of their words). */
+    static final String RANDOM_GROUP = "Random";
+
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
         if (answers.isEmpty()) return 0;
@@ -103,7 +106,7 @@ final class TextOffer {
         // Random avatar: rendering, with Create avatars and Random avatar ticked; Do not render, its own box (the avatar text made for it).
         final boolean writeRandom = nr ? AutoRender.writeRandom : AnswerParts.avatarsOn && AnswerParts.randomAvatarOn;
         int collected = 0;
-        if (wordVault == null && groupAvatar) {
+        if (wordVault == null && (groupAvatar || writeRandom)) {
             try {
                 wordVault = PromptVault.open(app.getFilesDir());
                 wordVault.holdSaves();
@@ -124,6 +127,9 @@ final class TextOffer {
         final java.util.Map<String, int[]> wordCounts = new java.util.TreeMap<String, int[]>();
         final TextReady.GroupIndex[] groupIndex = {null};
         String wordTo = null;
+        // Random avatars into the Send to program's group Random ({added, there already}) and its word list groups (added).
+        final int[] randomGrouped = new int[3];
+        String randomTo = null;
         LogsScreen.loadRandomOff(app);
         String partsNote = "";
         try {
@@ -206,7 +212,11 @@ final class TextOffer {
                     }
                     // Group by word list: the avatar text into the Send to program's group of each word of the list it has.
                     if (avatar && WordLists.inUse != null) {
-                        java.util.List<String> words = WordLists.matches(WordLists.inUse, piece);
+                        // (Each list in its own part: the avatar section, the background section or the whole answer.)
+                        String bgForList = WordLists.wantsBackground(WordLists.inUse) ? (whole ? text : AnswerParts.partWith(text, false, false)) : null;
+                        java.util.List<String[]> found = WordLists.matchParts(WordLists.inUse, piece, bgForList, text);
+                        java.util.List<String> words = new java.util.ArrayList<String>();
+                        for (String[] fw : found) words.add(fw[0]);
                         // No word of the list in it: named under Unmatched files (it needs a word or a rule).
                         if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1]});
                         if (!words.isEmpty()) {
@@ -216,12 +226,14 @@ final class TextOffer {
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
                                 // The program's sections by group and text, made once for the answers (a text into each group it matches).
                                 if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
-                                for (String w : words) {
-                                    String said = groupIndex[0].send(wv, made[0], piece, w);
+                                for (String[] fw : found) {
+                                    String w = fw[0];
+                                    String said = groupIndex[0].send(wv, made[0], fw[1], w);
                                     // Each word's count: sent, or there already (the same text in a group: not added again).
                                     int[] c = wordCounts.get(w);
                                     if (c == null) wordCounts.put(w, c = new int[2]);
-                                    if (said.startsWith("Sent")) {
+                                    // (An older version of the answer replaced: counted as added.)
+                                    if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) {
                                         grouped++;
                                         c[0]++;
                                     } else c[1]++;
@@ -246,6 +258,26 @@ final class TextOffer {
                             String rname = AnswerParts.fileName("Random", "Avatar");
                             String rat = ArtJava.publish(app, rname, random.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
                             if (rat != null) randoms.add(new String[] {rat.contains("/") ? rat.substring(rat.lastIndexOf('/') + 1) : rat, ArtJava.SAVED.get(rat) != null ? ArtJava.SAVED.get(rat) : rat});
+                            // Auto render random avatars: rendered in the avatar round too.
+                            if (rat != null) AnswerParts.forRound(f.name, rat.replaceAll("^.*/", ""), ArtJava.SAVED.get(rat) != null ? ArtJava.SAVED.get(rat) : rat, random, true);
+                            // Into the Send to program's groups too: its own group Random, and the word list's groups of its words.
+                            PromptVault rv = wordVault != null ? wordVault : vault;
+                            if (rv != null) {
+                                try {
+                                    String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
+                                    if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(rv, to);
+                                    String rn = rat != null ? rat.replaceAll("^.*/", "") : rname;
+                                    if (groupIndex[0].send(rv, rn, random, RANDOM_GROUP).startsWith("Sent")) randomGrouped[0]++;
+                                    else randomGrouped[1]++;
+                                    // (A Random avatar has no background: its text is its avatar section and its whole answer.)
+                                    if (WordLists.inUse != null) for (String[] fw : WordLists.matchParts(WordLists.inUse, random, null, random)) {
+                                        if (groupIndex[0].send(rv, rn, random, fw[0]).startsWith("Sent")) randomGrouped[2]++;
+                                    }
+                                    randomTo = to;
+                                } catch (Exception ex) {
+                                    if (log != null) log.accept("Random avatar: could not send " + rname + " to the groups (" + ex.getMessage() + ")");
+                                }
+                            }
                         }
                     }
                 }
@@ -284,6 +316,12 @@ final class TextOffer {
             if (partsLog != null) for (String[] r : randoms) {
                 partsLog.file(r[0], r[1]);
                 partsLog.addAfter("Random avatar: " + r[0] + " (from the last " + RandomTraits.EVERY + " avatar texts)");
+            }
+            if (randomTo != null) {
+                String rl = "Random avatars: " + randomGrouped[0] + " added to " + randomTo + "'s group " + RANDOM_GROUP + (randomGrouped[1] > 0 ? " (" + randomGrouped[1] + " there already)" : "")
+                    + (WordLists.inUse != null ? "; " + randomGrouped[2] + " added to the groups of their words (" + WordLists.shown(WordLists.inUse) + ")" : "");
+                if (partsLog != null) partsLog.addAfter(rl);
+                if (log != null) log.accept(rl);
             }
             partsNote = (madeParts.isEmpty() ? "" : "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)") + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.shown(WordLists.inUse) + ")" : "");
             if (partsLog != null && grouped > 0) partsLog.addAfter("Group by word list (" + WordLists.shown(WordLists.inUse) + "): " + grouped + (grouped == 1 ? " avatar text" : " avatar texts") + " sent to the groups of their words");

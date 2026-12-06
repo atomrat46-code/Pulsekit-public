@@ -373,11 +373,14 @@ public final class AutoRender {
     if (q == null) return null;
     q.avatarRound = true;
     q.notes.clear();
-    boolean avatars = false, backgrounds = false;
+    boolean avatars = false, backgrounds = false, randoms = false;
     for (String[] a : round) {
       if (a.length > 3 && "background".equals(a[3])) backgrounds = true;
+      else if (a[0] != null && a[0].matches("(?i)Random_Avatar\\d*\\.txt")) randoms = true;
       else avatars = true;
     }
+    if (randoms) q.notes.add("Auto render random avatars: each Random_Avatar file as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"")
+        + " (its Batch prompt and reference pictures left out), its pictures named Random_Avatar_img<its number>");
     if (avatars) q.notes.add("Auto render avatars: each answer's avatar text as " + SogniSections.app(program) + "'s prompt" + (avatarEnd().isEmpty() ? "" : ", ending \"" + avatarEnd() + "\"")
         + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Avatar_img<the avatar's number>");
     if (backgrounds) q.notes.add("Auto render backgrounds: each answer's background text as it is as " + SogniSections.app(program) + "'s prompt" + (AnswerParts.backgroundEnd.isEmpty() ? "" : ", ending \"" + AnswerParts.backgroundEnd + "\"") + " (its Batch prompt and reference pictures left out), its pictures named <answer>_Background_img<the background's number>");

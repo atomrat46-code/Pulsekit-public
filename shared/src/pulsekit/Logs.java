@@ -37,7 +37,19 @@ public final class Logs {
   public static final String SETTING_NOTE = "Ticked, Pulsekit writes logs (program runs, errors, sound devices, kits, its starts) that File > Logs "
       + "shows, exports and copies; unticked, only program runs that failed are written.";
   public static final String EMPTY = "No logs yet. Program runs that fail are logged always; tick General settings > Logging on to log everything.";
-  static final int KEEP = 200;
+  static final int KEEP = 50;
+  /** Batches keep more: their logs are how a batch's files are looked at and zipped later. */
+  static final int KEEP_BATCHES = 200;
+
+  /** How many entries of `type` are kept. */
+  static int keep(String type) {
+    return BatchLog.TYPE.equals(type) ? KEEP_BATCHES : KEEP;
+  }
+
+  /** As above, by a file name's ending ("_batches.log"). */
+  static int keepForEnding(String ending) {
+    return ending.equals("_" + slug(BatchLog.TYPE) + EXT) ? KEEP_BATCHES : KEEP;
+  }
   /** A run's output longer than this is cut in the middle. */
   static final int MAX_CHARS = 400000;
   static final String EXT = ".log";
@@ -106,15 +118,27 @@ public final class Logs {
     List<Entry> out = new ArrayList<Entry>();
     File[] files = dir().listFiles();
     if (files == null) return out;
+    // (One type's entries: its files by their names' ending, the others not read.)
+    String end = type == null || ALL.equals(type) ? EXT : "_" + slug(type) + EXT;
     for (File f : files) {
-      if (!f.isFile() || !f.getName().endsWith(EXT)) continue;
-      Entry e = read(f);
+      if (!f.getName().endsWith(end)) continue;
+      Entry e = cachedRead(f);
       if (e == null) continue;
       if (type == null || ALL.equals(type) || type.equals(e.type)) out.add(e);
     }
     // The names start with the time (to the millisecond), so the newest come first by name.
     Collections.sort(out, (a, b) -> b.file.getName().compareTo(a.file.getName()));
     return out;
+  }
+
+  static Entry cachedRead(File f) {
+    long mod = f.lastModified();
+    Object[] c = READ.get(f.getName());
+    if (c != null && ((Long) c[0]).longValue() == mod) return (Entry) c[1];
+    if (!f.isFile()) return null;
+    Entry e = read(f);
+    if (e != null) READ.put(f.getName(), new Object[] {Long.valueOf(mod), e});
+    return e;
   }
 
   static Entry read(File f) {
@@ -150,7 +174,22 @@ public final class Logs {
   /** The entries' texts one after another into `to` (Export). */
   public static void export(List<Entry> entries, File to) throws Exception {
     if (to.getParentFile() != null) to.getParentFile().mkdirs();
-    Files.write(to.toPath(), joined(entries).getBytes(StandardCharsets.UTF_8));
+    java.io.OutputStream out = new java.io.FileOutputStream(to);
+    try {
+      write(entries, out);
+    } finally {
+      out.close();
+    }
+  }
+
+  /** The entries' texts one after another into `out`, an entry at a time (Export all: hundreds of them held as one text ran the phone out of memory). */
+  public static void write(List<Entry> entries, java.io.OutputStream out) throws java.io.IOException {
+    java.io.Writer w = new java.io.BufferedWriter(new java.io.OutputStreamWriter(out, StandardCharsets.UTF_8));
+    for (Entry e : entries) {
+      w.write(BatchLog.shown(text(e)));
+      w.write("\n----------------------------------------\n\n");
+    }
+    w.flush();
   }
 
   /** The entries' texts one after another, a line between them. */
@@ -260,6 +299,7 @@ public final class Logs {
     for (String k : keys) if (System.getProperty(k) != null) sb.append(k).append(": ").append(System.getProperty(k)).append('\n');
     Runtime rt = Runtime.getRuntime();
     sb.append("Memory: ").append(rt.maxMemory() / (1024 * 1024)).append(" MB at most, processors: ").append(rt.availableProcessors()).append('\n');
+    pruneAll();
     return write(STARTS, "Pulsekit started", sb.toString());
   }
 
@@ -309,7 +349,47 @@ public final class Logs {
 
   /** The newest KEEP of the type stay. */
   private static void prune(String type) {
-    List<Entry> all = entries(type);
-    for (int i = KEEP; i < all.size(); i++) all.get(i).file.delete();
+    // By the files' names alone (they end in the type and start with the time): reading every entry for each one
+    // written, hundreds of them, kept SogniChat's answers waiting.
+    File[] files = dir().listFiles();
+    if (files == null) return;
+    String end = "_" + slug(type) + EXT;
+    List<String> names = new ArrayList<String>();
+    for (File f : files) if (f.getName().endsWith(end)) names.add(f.getName());
+    int keep = keep(type);
+    if (names.size() <= keep) return;
+    Collections.sort(names, Collections.reverseOrder());
+    for (int i = keep; i < names.size(); i++) {
+      new File(dir(), names.get(i)).delete();
+      READ.remove(names.get(i));
+    }
   }
+
+  /** Every type pruned to KEEP (by the files' names), so a lower KEEP takes the older ones at once (the app's start, File > Logs). */
+  public static void pruneAll() {
+    File[] files = dir().listFiles();
+    if (files == null) return;
+    java.util.Map<String, List<String>> byType = new java.util.HashMap<String, List<String>>();
+    for (File f : files) {
+      String n = f.getName();
+      int u = n.lastIndexOf('_');
+      if (!n.endsWith(EXT) || u < 0) continue;
+      List<String> l = byType.get(n.substring(u));
+      if (l == null) byType.put(n.substring(u), l = new ArrayList<String>());
+      l.add(n);
+    }
+    for (java.util.Map.Entry<String, List<String>> t : byType.entrySet()) {
+      List<String> names = t.getValue();
+      int keep = keepForEnding(t.getKey());
+      if (names.size() <= keep) continue;
+      Collections.sort(names, Collections.reverseOrder());
+      for (int i = keep; i < names.size(); i++) {
+        new File(dir(), names.get(i)).delete();
+        READ.remove(names.get(i));
+      }
+    }
+  }
+
+  /** The entries read (by file name, with the time it was last changed): the list asks for hundreds each time it is shown. */
+  private static final java.util.Map<String, Object[]> READ = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
 }

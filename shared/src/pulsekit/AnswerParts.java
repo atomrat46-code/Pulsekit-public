@@ -110,6 +110,10 @@ public final class AnswerParts {
       BACKGROUNDS_LABEL = "Create backgrounds automatically: each answer's background text (background, lighting, setting...), once processed, into <answer>_Background%n.txt in the output folder";
   /** The run's checkboxes, as the last SogniChat run had them. */
   public static volatile boolean avatarsOn, backgroundsOn, renderAvatarsOn, renderBackgroundsOn, actionsOn;
+  /** Auto render random avatars: each Random_Avatar file rendered in the avatar round too. */
+  public static final String RENDER_RANDOMS = "--auto_render_randoms";
+  public static final String RENDER_RANDOMS_LABEL = "Auto render random avatars (with Random avatar and Auto render): each Random_Avatar file rendered in the extra round too; its pictures named Random_Avatar_img<its number>";
+  public static volatile boolean renderRandomsOn;
   /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
   public static volatile boolean keepNudity;
 
@@ -194,6 +198,9 @@ public final class AnswerParts {
     AutoRender.autosendImage = as;
     backgroundsOn = b;
     renderAvatarsOn = r && a && !AutoRender.noRender;
+    boolean rr = false;
+    while (argv.remove(RENDER_RANDOMS)) rr = true;
+    renderRandomsOn = rr && ra && !AutoRender.noRender;
     renderBackgroundsOn = rb && b && !AutoRender.noRender;
     AVATAR_ROUND.clear();
     // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
@@ -264,7 +271,9 @@ public final class AnswerParts {
 
   /** As above for an avatar (`avatar`) or a background (Auto render backgrounds: rendered as it is). */
   public static void forRound(String answer, String avatarName, String avatarAt, String text, boolean avatar) {
-    if (!(avatar ? renderAvatarsOn : renderBackgroundsOn) || avatarName == null || text == null || text.trim().isEmpty()) return;
+    // (A Random_Avatar file: rendered with Auto render random avatars, not Auto render avatars.)
+    boolean random = avatar && avatarName != null && avatarName.matches("(?i)Random_Avatar\\d*\\.txt");
+    if (!(random ? renderRandomsOn : avatar ? renderAvatarsOn : renderBackgroundsOn) || avatarName == null || text == null || text.trim().isEmpty()) return;
     // The picture numbered as its text ("x_Avatar12.txt": "x_Avatar_img12"), running on across runs like it;
     // one with no number: the next free one (%n).
     String part = avatar ? "_Avatar" : "_Background";
@@ -296,7 +305,7 @@ public final class AnswerParts {
 
   /** Whether an avatar round waits (Auto render avatars, avatars written). */
   public static boolean roundWaiting() {
-    return (renderAvatarsOn || renderBackgroundsOn) && !AVATAR_ROUND.isEmpty();
+    return (renderAvatarsOn || renderBackgroundsOn || renderRandomsOn) && !AVATAR_ROUND.isEmpty();
   }
 
   /** The avatar round made `pictures` (name -> place) from the avatar `avatarName`: kept, and the blocks showing it written again. */
@@ -465,7 +474,7 @@ public final class AnswerParts {
 
   /** Random avatar (the Avatar tab): a Random_Avatar file made from every RandomTraits.EVERY avatar texts of a batch (its Configure: the properties). */
   public static final String RANDOM_AVATAR = "--random_avatar";
-  public static final String RANDOM_AVATAR_LABEL = "Random avatar (with Create avatars): after every " + RandomTraits.EVERY + " avatar texts, a Random_Avatar file made from them (each property ticked in Configure from one of them, picked at random); in the batch log; not rendered";
+  public static final String RANDOM_AVATAR_LABEL = "Random avatar (with Create avatars): after every " + RandomTraits.EVERY + " avatar texts, a Random_Avatar file made from them (each property ticked in Configure from one of them, picked at random); in the batch log; rendered with Auto render random avatars";
   public static volatile boolean randomAvatarOn;
 
   /** Cut into model: the Model collection, a subcollection a section, its texts there. */

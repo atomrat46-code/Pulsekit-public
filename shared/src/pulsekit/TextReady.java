@@ -106,18 +106,34 @@ public final class TextReady {
    */
   public static final class GroupIndex {
     final java.util.Set<String> keys = new java.util.HashSet<String>();
+    /** Each group's sections by name (an answer's, by its file): {id, its key}; a rescan's newer text replaces it. */
+    final java.util.Map<String, Object[]> byName = new java.util.HashMap<String, Object[]>();
     final String app;
 
     public GroupIndex(PromptVault vault, String app) {
       this.app = app;
-      if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) this.keys.add(key(s.group, plainOf(s)));
+      if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) {
+        String k = key(s.group, plainOf(s));
+        this.keys.add(k);
+        // (Newest first: the newest of an answer's sections is the one kept and replaced.)
+        String n = key(s.group, nameKey(s.name));
+        if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
+      }
     }
 
     static String key(String group, String plain) {
       return (group == null ? "" : group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + plain;
     }
 
-    /** The text into the group (named after its file), unless it is in that group already; what was done, said ("Sent..." when added). */
+    static String nameKey(String name) {
+      return name == null ? "" : name.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * The text into the group (named after its file), unless it is in that group already. The same answer there with
+     * another text (an older scan's: the avatar section found differently then): that section's text replaced, not a
+     * second one added. What was done, said ("Sent..." when added, REPLACED when replaced).
+     */
     public String send(PromptVault vault, String fileName, String text, String group) throws Exception {
       String k = key(group, plain(text));
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
@@ -126,9 +142,18 @@ public final class TextReady {
       f.name = name.trim().isEmpty() ? customName(text) : name.trim();
       f.prompt = text == null ? "" : text.trim();
       f.group = group == null ? SectionCollection.NO_GROUP_PICK : group;
+      String nk = key(group, nameKey(f.name));
+      Object[] older = name.trim().isEmpty() ? null : this.byName.get(nk);
+      if (older != null && vault.updateSogniSection(((Long) older[0]).longValue(), SectionCollection.textOf(f))) {
+        this.keys.remove(older[1]);
+        this.keys.add(k);
+        older[1] = k;
+        return REPLACED + "in " + this.app + "'s group " + group + ": the answer's older version";
+      }
       String bad = SectionCollection.addInGroup(vault, this.app, f);
       if (bad != null) return bad;
       this.keys.add(k);
+      if (SectionCollection.lastAdded != null && !name.trim().isEmpty()) this.byName.put(nk, new Object[] {Long.valueOf(SectionCollection.lastAdded.id), k});
       return "Sent to " + this.app + "'s group " + group + " as a section";
     }
   }
@@ -248,7 +273,30 @@ public final class TextReady {
   /**
    * An added word as a pattern: "*" any letters ("horr*": horrible, horrid), whole words only, case aside.
    */
+  /** The words' patterns, made once (the answers' every sentence asked for each added word's again). */
+  private static final java.util.Map<String, java.util.regex.Pattern> WORD_PATTERNS = new java.util.concurrent.ConcurrentHashMap<String, java.util.regex.Pattern>();
+  private static final java.util.Map<String, java.util.regex.Pattern> FORM_PATTERNS = new java.util.concurrent.ConcurrentHashMap<String, java.util.regex.Pattern>();
+
   public static java.util.regex.Pattern wordPattern(String w) {
+    java.util.regex.Pattern p = WORD_PATTERNS.get(w);
+    if (p == null) {
+      if (WORD_PATTERNS.size() > 5000) WORD_PATTERNS.clear();
+      WORD_PATTERNS.put(w, p = makeWordPattern(w));
+    }
+    return p;
+  }
+
+  /** A deleted word with its forms ("mark": marks, marked), made once. */
+  static java.util.regex.Pattern formPattern(String w) {
+    java.util.regex.Pattern p = FORM_PATTERNS.get(w);
+    if (p == null) {
+      if (FORM_PATTERNS.size() > 5000) FORM_PATTERNS.clear();
+      FORM_PATTERNS.put(w, p = java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:s|es|ed|ing|y)?(?![\\w-])"));
+    }
+    return p;
+  }
+
+  static java.util.regex.Pattern makeWordPattern(String w) {
     StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])");
     String[] parts = w.trim().split("\\*", -1);
     for (int i = 0; i < parts.length; i++) {
@@ -295,7 +343,18 @@ public final class TextReady {
   }
 
   /** An item's word as found in a sentence ("cast with forehead": cast; "blur (about her...)": blur; "geometrically correct / incorrect": geometrically correct). */
+  private static final java.util.Map<String, String> ITEM_WORDS = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
   public static String itemWord(String item) {
+    String w = ITEM_WORDS.get(item);
+    if (w == null) {
+      if (ITEM_WORDS.size() > 5000) ITEM_WORDS.clear();
+      ITEM_WORDS.put(item, w = makeItemWord(item));
+    }
+    return w;
+  }
+
+  static String makeItemWord(String item) {
     return item.replaceAll("(?i)\\s+with\\s+.*$", "").replaceAll("\\s*\\(.*$", "").replaceAll("\\s*/.*$", "").replaceAll("[\"*]", "").trim();
   }
 
@@ -337,7 +396,7 @@ public final class TextReady {
       String w = itemWord(item);
       if (w.isEmpty()) continue;
       // (Its forms too: "mark" takes "marks", "marked".)
-      sentence = sentence.replaceAll("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:s|es|ed|ing|y)?(?![\\w-])", " ");
+      sentence = formPattern(w).matcher(sentence).replaceAll(" ");
     }
     if (SPOILERS.matcher(sentence).find()) return true;
     // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
@@ -432,10 +491,13 @@ public final class TextReady {
     return sentencesOut(text, (java.util.function.Predicate<String>) sentence -> REFUSAL.matcher(sentence.trim()).find()).trim();
   }
 
+  static final java.util.regex.Pattern SENTENCE_END = java.util.regex.Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
+  static final java.util.regex.Pattern HEADING_LINE = java.util.regex.Pattern.compile("^(\\s*)([*\\-+]\\s+)?\\*\\*[^*]+\\*\\*\\s*:?\\s*$");
+
   static String sentencesOut(String text, java.util.function.Predicate<String> drop) {
     StringBuilder out = new StringBuilder();
     // (A dot inside a name, "photo.png.jpg", does not end the sentence: only one followed by a space or the line's end.)
-    java.util.regex.Pattern end = java.util.regex.Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
+    java.util.regex.Pattern end = SENTENCE_END;
     for (String line : text.split("\n", -1)) {
       if (line.trim().isEmpty()) {
         out.append(line).append('\n');
@@ -494,7 +556,7 @@ public final class TextReady {
 
   /** A heading with no text after it: its level (0 unbulleted, else 1 + its indent); -1 for any other line. */
   static int headingLevel(String line) {
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\s*)([*\\-+]\\s+)?\\*\\*[^*]+\\*\\*\\s*:?\\s*$").matcher(line);
+    java.util.regex.Matcher m = HEADING_LINE.matcher(line);
     if (!m.matches()) return -1;
     return m.group(2) == null ? 0 : 1 + m.group(1).length();
   }
@@ -515,6 +577,8 @@ public final class TextReady {
 
   /** Send to group's word when the text is a section of the program already. */
   public static final String ALREADY = "Already there: ";
+  /** Group by word list: an answer's older section in the group given its newer text. */
+  public static final String REPLACED = "Replaced: ";
 
   /** The program's section whose prompt is `text` (case, spaces and quotes around it aside), or null. */
   public static PromptVault.SogniSection sameText(PromptVault vault, String app, String text) {

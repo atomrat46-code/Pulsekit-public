@@ -767,6 +767,19 @@ final class SectionCollectionScreen {
   }
 
   static final String REMOVE_DUPLICATES = "Remove duplicate entries", EXPORT = "Export";
+  static final String OLDER_VERSIONS = "Keep newest version of each answer";
+
+  /** The sections deleted with one save; how many went. */
+  static int deleteAll(PromptVault v, List<PromptVault.SogniSection> secs) {
+    if (v == null) return 0;
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    for (PromptVault.SogniSection x : secs) ids.add(x.id);
+    try {
+      return v.deleteSogniSections(ids);
+    } catch (Exception ex) {
+      return 0;
+    }
+  }
   /** What the group menu's Remove duplicates or Export said last (the tests). */
   static volatile String lastSaid;
 
@@ -849,6 +862,29 @@ final class SectionCollectionScreen {
           this.say("Could not delete: " + ex.getMessage());
         }
         lastSaid = g.name + ": " + gone + (gone == 1 ? " duplicate entry" : " duplicate entries") + " deleted";
+        this.say(lastSaid);
+        this.refresh();
+      });
+    });
+    // Keep newest versions: the same answer's older sections in the group (a rescan stored it again), deleted (asked first).
+    items.add(OLDER_VERSIONS);
+    does.add(() -> {
+      final List<PromptVault.SogniSection> older = SectionCollection.olderVersions(g.sections);
+      if (older.isEmpty()) {
+        this.say(g.name + ": one version of each answer already");
+        return;
+      }
+      this.confirm(g.name + " has " + older.size() + (older.size() == 1 ? " older version" : " older versions") + " of answers that are in it again with a newer text. Delete "
+          + (older.size() == 1 ? "it" : "them") + " (the newest of each kept)?", () -> {
+        PromptVault v;
+        try {
+          v = this.vault();
+        } catch (Exception ex) {
+          this.say("Could not delete: " + ex.getMessage());
+          return;
+        }
+        int gone = deleteAll(v, older);
+        lastSaid = g.name + ": " + gone + (gone == 1 ? " older version" : " older versions") + " deleted";
         this.say(lastSaid);
         this.refresh();
       });
