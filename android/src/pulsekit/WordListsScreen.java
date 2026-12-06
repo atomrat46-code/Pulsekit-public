@@ -29,9 +29,19 @@ final class WordListsScreen {
                 edit(app, n);
             });
             b.setTag("wordlist:" + n);
+            // Delete after each list (asked first): the list's file goes; its groups and their sections stay.
+            TextView del = app.outline("Delete", false, v -> askDelete(app, n));
+            del.setTag("wordlist-del:" + n);
+            LinearLayout row = new LinearLayout(app);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.addView(b, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+            dlp.leftMargin = app.dp(8);
+            row.addView(del, dlp);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.topMargin = app.dp(6);
-            col.addView(b, lp);
+            col.addView(row, lp);
         }
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
@@ -74,6 +84,23 @@ final class WordListsScreen {
             }
         });
         last.show();
+    }
+
+    /** The list's Delete question (the tests). */
+    static AlertDialog deleteAsk;
+
+    /** Delete `name`? Yes: its file deleted and the lists shown again. */
+    static void askDelete(final MainActivity app, final String name) {
+        deleteAsk = new AlertDialog.Builder(app).setTitle("Delete " + name + "?")
+            .setMessage("The word list " + name + " (" + WordLists.words(name).size() + " words) is deleted. The groups it made and their sections stay.")
+            .setPositiveButton("Delete", (d, w) -> {
+                boolean ok = WordLists.delete(name);
+                listsSaid = ok ? "Word list " + name + " deleted" : "Word list " + name + " could not be deleted";
+                app.setNow(listsSaid);
+                if (last != null) last.dismiss();
+                show(app);
+            })
+            .setNegativeButton("Cancel", null).show();
     }
 
     /** Synonyms' window and its name question, Folder import's window and what it said (the tests). */
@@ -516,7 +543,7 @@ final class WordListsScreen {
             try {
                 PromptVault vault = PromptVault.open(app.getFilesDir());
                 final java.util.List<PromptVault.SogniSection> secs = new java.util.ArrayList<PromptVault.SogniSection>();
-                for (PromptVault.SogniSection x : vault.sogniSections(fromApp)) if (group.equals(x.group)) secs.add(x);
+                for (PromptVault.SogniSection x : vault.sogniSections(fromApp)) if (SectionCollection.same(group, x.group)) secs.add(x);
                 final java.util.Iterator<PromptVault.SogniSection> it = secs.iterator();
                 vault.holdSaves();
                 WordLists.Scan s;

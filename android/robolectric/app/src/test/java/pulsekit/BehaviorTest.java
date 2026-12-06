@@ -17517,6 +17517,125 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Word lists: a Delete after each list, asked first (Cancel keeps it, Delete deletes it and shows the lists again). */
+  @Test
+  public void s348_word_list_delete_buttons() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-del");
+    WordLists.save("Hair colours", "blond\nbrunette\n");
+    WordLists.save("Hats", "beret\n");
+    WordListsScreen.show(app);
+    idle();
+    View del = WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist-del:Hats");
+    out.append("buttons: ").append(del != null).append(' ').append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist-del:Hair colours") != null).append('\n');
+    del.performClick();
+    idle();
+    out.append("asked: ").append(WordListsScreen.deleteAsk.isShowing()).append(' ').append(WordListsScreen.deleteAsk.getButton(AlertDialog.BUTTON_POSITIVE).getText()).append('\n');
+    WordListsScreen.deleteAsk.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    out.append("cancel: ").append(WordLists.names()).append('\n');
+    WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist-del:Hats").performClick();
+    idle();
+    WordListsScreen.deleteAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("deleted: ").append(WordLists.names()).append(' ').append(WordListsScreen.listsSaid).append(' ')
+        .append(WordListsScreen.last.isShowing()).append(' ').append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist:Hats") == null).append('\n');
+    WordListsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("buttons: true true\nasked: true Delete\ncancel: [Hair colours, Hats]\ndeleted: [Hair colours] Word list Hats deleted true true\n")) throw new AssertionError(r);
+  }
+
+  /** Group names in any case are one group (the export zips "Brown hair" with an older "brown hair"); "nude" as a colour stays in the avatar. */
+  @Test
+  public void s347_group_case_nude_colour() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String answer = "**Subject:** *   **Person:** A woman with wavy blonde hair. *   **Facial Features:** She has dark eye makeup (eyeliner and eyeshadow), and pinkish-nude lipstick. She wears a subtle pink or nude lip gloss. She is nude from the waist up. *   **Attire:** A black swimsuit.";
+    String av = AnswerParts.partWith(answer, true, false);
+    out.append("nude: ").append(av.contains("pinkish-nude lipstick")).append(' ').append(av.contains("pink or nude lip gloss")).append(' ').append(av.contains("waist up")).append('\n');
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    PromptVault.SogniSection low = vault.addSogniSection("SogniPadd", "Prompt: brown hair, older\n", true);
+    vault.nameSogniSection(low.id, "answer_1", "");
+    vault.groupSogniSection(low.id, "brown hair");
+    // A list's "Brown hair" goes into the "brown hair" there.
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, "SogniPadd");
+    String said = index.send(vault, "answer_2.txt", "**Hair:** Long brown hair.", "Brown hair");
+    java.util.Set<String> spelled = new java.util.TreeSet<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) spelled.add(x.group);
+    out.append("send: ").append(said.startsWith("Sent")).append(' ').append(spelled).append('\n');
+    // Made in another case before (an older version): one folder in the zip, both sections in it.
+    PromptVault.SogniSection up = vault.addSogniSection("SogniPadd", "Prompt: brown hair, newer\n", true);
+    vault.nameSogniSection(up.id, "answer_3", "");
+    vault.groupSogniSection(up.id, "Brown hair");
+    java.util.Set<String> folders = new java.util.TreeSet<String>();
+    int n = 0;
+    java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(SectionCollection.zip(vault.sogniSections("SogniPadd"))));
+    for (java.util.zip.ZipEntry e; (e = zin.getNextEntry()) != null; n++) folders.add(e.getName().substring(0, e.getName().indexOf('/')));
+    out.append("zip: ").append(n).append(' ').append(folders.size()).append(' ').append(SogniSections.groupNames(vault.sogniSections("SogniPadd")).size()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("nude: true true false\nsend: true [brown hair]\nzip: 3 1 1\n")) throw new AssertionError(r);
+  }
+
+  /** Crash-log 17: a long output shown by its newest part (Save and Copy have it all); Please wait not making the output again; SogniChat's answers kept before they are saved, saved again from its Params. */
+  @Test
+  public void s346_answers_kept_while_saved() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    LogView lv = (LogView) get("pkPyLog");
+    StringBuilder big = new StringBuilder();
+    for (int i = 0; i < 20000; i++) big.append("Word list line ").append(i).append('\n');
+    lv.setText(big.toString());
+    out.append("log: ").append(lv.getText().length() == big.length()).append(' ').append(LogView.newest(big).length() <= LogView.SHOWN + LogView.EARLIER.length() + 1)
+        .append(' ').append(LogView.newest(big).startsWith(LogView.EARLIER)).append(' ').append(LogView.newest(big).contains("Word list line 19999")).append('\n');
+    // Please wait: the status line only.
+    app.pyJav.pkRunLog = "Run output";
+    lv.setText("Run output");
+    app.pyJav.pkNoteTop(null, "Please wait: saving 3 s");
+    out.append("wait: ").append(lv.getText()).append('\n');
+    // Answers kept, then saved again from SogniChat's Params.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("Kept_1.txt", "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair.".getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("Kept_2.txt", "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Short red hair.".getBytes("UTF-8")));
+    PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", java.util.Arrays.asList("--prompt", "x", "--input_dir", "/in"), "--prompt \"x\"", answers, "chats:/in", java.util.Arrays.asList("p1.jpg", "p2.jpg"));
+    PendingAnswers.Kept k = PendingAnswers.read(app.getFilesDir(), "SogniChat.java");
+    out.append("kept: ").append(k.answers.size()).append(' ').append(k.answers.get(1).name).append(' ').append(k.argv).append(' ').append(k.done).append(' ')
+        .append(PendingAnswers.read(app.getFilesDir(), "SogniPadd.java") == null).append('\n');
+    PyJavParams.open(app, "SogniChat.java", "", PyJavParams.programTextOf(app, "SogniChat.java"));
+    idle();
+    View bar = PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-save-again");
+    out.append("bar: ").append(bar != null ? ((TextView) bar).getText().toString().replaceAll("\\(\\d+\\.\\d+\\. \\d+:\\d+\\)", "(when)") : "none").append('\n');
+    TextOffer.said = null;
+    bar.performClick();
+    PyJav.pkSaveAgainThread.join(20000);
+    idle();
+    out.append("again: ").append(TextOffer.said != null && TextOffer.said.contains("2")).append(' ').append(PendingAnswers.read(app.getFilesDir(), null) == null).append(' ')
+        .append(((TextView) get("pkPyLog")).getText().toString().contains(PendingAnswers.RESUME)).append(' ').append(ChatFolder.done("chats:/in").contains("p2.jpg")).append('\n');
+    // The running line: another program's batch said with its name.
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("--prompt", "p" + i));
+    BatchQueue bq = BatchQueue.restore("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    bq.nextArgs();
+    out.append("running: ").append(JavaRun.runningTop("SogniChat.java", null, System.currentTimeMillis()).replaceAll("\\d+:\\d+", "T")).append(" | ")
+        .append(JavaRun.runningTop("SogniPadd.java", null, System.currentTimeMillis()).replaceAll("\\d+:\\d+", "T")).append('\n');
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("running: SogniChat.java: Running\u2026 T \u00b7 SogniPadd batch 1/3 | SogniPadd.java: Running\u2026 T \u00b7 Batch 1/3\n")
+        && r.contains("log: true true true true\n") && r.contains("wait: Run output\n")
+        && r.contains("kept: 2 Kept_2.txt [--prompt, x, --input_dir, /in] [p1.jpg, p2.jpg] true\n")
+        && r.contains("bar: \u25b6 " + PendingAnswers.RESUME + " \u00b7 2 answers of SogniChat (Pulsekit stopped while saving them) (when)\n")
+        && r.contains("again: true true true true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Hundreds of log entries: a type pruned by the files' names; File > Logs counts the types from one reading; Export all written an entry at a time. SogniChat's sentence words: their patterns made once. */
   @Test
   public void s345_many_logs() throws Exception {

@@ -34,10 +34,23 @@ final class LogView extends android.widget.TextView {
         return sb.toString();
     }
 
+    /** At most this much of the output shown (its newest part): a long run's whole output laid out again for each line ran Pulsekit out of memory. Save and Copy have it all. */
+    static final int SHOWN = 120000;
+    static final String EARLIER = "\u2026 (the earlier lines: Save or Copy has the whole output)";
+
+    /** The newest SHOWN characters of `text`, from a line's start, with a line saying so. */
+    static String newest(CharSequence text) {
+        String t = String.valueOf(text);
+        if (t.length() <= SHOWN) return t;
+        int from = t.indexOf('\n', t.length() - SHOWN);
+        return EARLIER + "\n" + t.substring(from < 0 ? t.length() - SHOWN : from + 1);
+    }
+
     @Override
     public void setText(CharSequence text, BufferType type) {
         this.logical = text == null ? "" : text;
-        super.setText(newestFirst ? reversed(this.logical) : this.logical, type);
+        CharSequence shown = this.logical.length() > SHOWN ? newest(this.logical) : this.logical;
+        super.setText(newestFirst ? reversed(shown) : shown, type);
     }
 
     /** Shown again in the order now set. */

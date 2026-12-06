@@ -299,6 +299,16 @@ final class ProgramCollectionsScreen {
         try {
             java.util.List<PromptVault.SogniSection> all = PromptVault.open(app.getFilesDir()).sogniSections(program);
             java.util.List<String> groups = SogniSections.groupNames(all);
+            // The sections by group in one pass, the group's name in any case ("Brown hair" and an older "brown hair" are one
+            // group: compared exactly, the zip had only the sections spelled as its name).
+            java.util.Map<String, java.util.List<PromptVault.SogniSection>> byGroup = new java.util.HashMap<String, java.util.List<PromptVault.SogniSection>>();
+            for (PromptVault.SogniSection s : all) {
+                String k = s.group == null ? "" : s.group.trim().toLowerCase(java.util.Locale.ROOT);
+                if (k.isEmpty()) continue;
+                java.util.List<PromptVault.SogniSection> l = byGroup.get(k);
+                if (l == null) byGroup.put(k, l = new java.util.ArrayList<PromptVault.SogniSection>());
+                l.add(s);
+            }
             if (groups.isEmpty()) {
                 say.accept(program + " has no groups");
                 return;
@@ -306,9 +316,8 @@ final class ProgramCollectionsScreen {
             for (int i = 0; i < groups.size(); i++) {
                 String g = groups.get(i);
                 say.accept("Zipping " + (i + 1) + " of " + groups.size() + ": " + g + "\u2026");
-                java.util.List<PromptVault.SogniSection> secs = new java.util.ArrayList<PromptVault.SogniSection>();
-                for (PromptVault.SogniSection s : all) if (g.equals(s.group)) secs.add(s);
-                if (secs.isEmpty()) continue;
+                java.util.List<PromptVault.SogniSection> secs = byGroup.get(g.trim().toLowerCase(java.util.Locale.ROOT));
+                if (secs == null || secs.isEmpty()) continue;
                 byte[] z = SectionCollection.zip(secs);
                 String file = (program + "-" + g).replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-sections.zip";
                 at = MediaBrowser.saveInto(app, origin, sub, file, "application/zip", z);

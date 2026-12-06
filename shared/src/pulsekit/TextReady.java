@@ -108,6 +108,8 @@ public final class TextReady {
     final java.util.Set<String> keys = new java.util.HashSet<String>();
     /** Each group's sections by name (an answer's, by its file): {id, its key}; a rescan's newer text replaces it. */
     final java.util.Map<String, Object[]> byName = new java.util.HashMap<String, Object[]>();
+    /** Each group's name as the program has it (lower case to it): a list's "Brown hair" goes into a "brown hair" there. */
+    final java.util.Map<String, String> spelled = new java.util.HashMap<String, String>();
     final String app;
 
     public GroupIndex(PromptVault vault, String app) {
@@ -115,6 +117,7 @@ public final class TextReady {
       if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) {
         String k = key(s.group, plainOf(s));
         this.keys.add(k);
+        if (s.group != null && !s.group.trim().isEmpty()) this.spelled.put(s.group.trim().toLowerCase(java.util.Locale.ROOT), s.group.trim());
         // (Newest first: the newest of an answer's sections is the one kept and replaced.)
         String n = key(s.group, nameKey(s.name));
         if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
@@ -135,6 +138,11 @@ public final class TextReady {
      * second one added. What was done, said ("Sent..." when added, REPLACED when replaced).
      */
     public String send(PromptVault vault, String fileName, String text, String group) throws Exception {
+      if (group != null) {
+        String have = this.spelled.get(group.trim().toLowerCase(java.util.Locale.ROOT));
+        if (have != null) group = have;
+        else if (!group.trim().isEmpty()) this.spelled.put(group.trim().toLowerCase(java.util.Locale.ROOT), group.trim());
+      }
       String k = key(group, plain(text));
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();

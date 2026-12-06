@@ -385,7 +385,7 @@ final class AvatarEditorScreen {
                 try {
                     if (app0 != null) {
                         java.util.List<PromptVault.SogniSection> in = new java.util.ArrayList<PromptVault.SogniSection>();
-                        for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(app0)) if (group0.equals(x.group)) in.add(x);
+                        for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(app0)) if (SectionCollection.same(group0, x.group)) in.add(x);
                         got = AvatarScan.fromSections(in);
                     } else if (log0 != null) got = AvatarScan.fromFiles(BatchLog.files(Logs.text(log0)), w -> read(app, w));
                     else got = AvatarScan.fromFiles(folderFiles(app, folder0, deep0), w -> read(app, w));

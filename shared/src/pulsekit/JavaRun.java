@@ -150,7 +150,7 @@ public final class JavaRun {
 
   /** The page's top line while a run goes: "SogniVideo.java: Running… 2:05 · Queued: position 3". */
   public static String runningTop(String program, Live live, long now) {
-    return (program == null || program.length() == 0 ? "script.py" : program) + ": " + runningLine(live, now);
+    return (program == null || program.length() == 0 ? "script.py" : program) + ": " + runningLine(live, now, program);
   }
 
   /** "Running… 10:05 elapsed" with the run's latest news (Output's status line on the desktop). */
@@ -176,11 +176,18 @@ public final class JavaRun {
 
   /** "Running… 2:05" with the run's latest news: "Running… 2:05 · Queued: position 3". */
   public static String runningLine(Live live, long now) {
+    return runningLine(live, now, null);
+  }
+
+  /** As above; `program`: the one running (a batch of another program said with its name: "SogniPadd batch 16/26"). */
+  public static String runningLine(Live live, long now, String program) {
     long s = live == null ? 0 : Math.max(0, (now - live.started) / 1000);
     String time = s >= 3600 ? (s / 3600) + ":" + two((s / 60) % 60) + ":" + two(s % 60) : (s / 60) + ":" + two(s % 60);
     String news = live == null ? null : news(live.text());
     // A batch's run (Auto render, an input folder, Run sections): which of how many.
     String batch = BatchQueue.runCount();
+    BatchQueue q = BatchQueue.current();
+    if (batch != null && program != null && q != null && q.program != null && !q.program.equals(program)) batch = SogniSections.app(q.program) + " batch" + batch.substring("Batch".length());
     return "Running\u2026 " + time + (batch == null ? "" : " \u00b7 " + batch) + (news == null ? "" : " \u00b7 " + news);
   }
 

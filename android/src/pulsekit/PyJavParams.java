@@ -849,6 +849,28 @@ public final class PyJavParams {
       outer.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
       content = outer;
     }
+    // Answers kept when Pulsekit stopped while saving them (out of memory, closed by Android): saved again from here.
+    final PendingAnswers.Kept pending = activity instanceof MainActivity && ((MainActivity) activity).pyJav != null ? PendingAnswers.read(activity.getFilesDir(), name) : null;
+    if (pending != null) {
+      LinearLayout outer = new LinearLayout(activity);
+      outer.setOrientation(LinearLayout.VERTICAL);
+      TextView again = new TextView(activity);
+      again.setTag("params-save-again");
+      again.setText("\u25b6 " + PendingAnswers.RESUME + " \u00b7 " + pending.said() + " (" + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(pending.saved)) + ")");
+      again.setTextColor(0xFFFFFFFF);
+      again.setBackgroundColor(0xFF2E7D32);
+      again.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+      again.setOnClickListener(v -> {
+        if (shown != null) shown.dismiss();
+        ((MainActivity) activity).pyJav.pkSaveAnswersAgain(pending);
+      });
+      LinearLayout.LayoutParams top = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+      top.leftMargin = top.rightMargin = dp(activity, 12);
+      top.topMargin = dp(activity, 6);
+      outer.addView(again, top);
+      outer.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      content = outer;
+    }
     shownFor = name;
     final android.content.DialogInterface.OnClickListener save = new android.content.DialogInterface.OnClickListener() {
       @Override
