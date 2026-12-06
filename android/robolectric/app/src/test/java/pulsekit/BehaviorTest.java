@@ -17588,6 +17588,19 @@ public class BehaviorTest {
     q.randomSend2 = true;
     out.append(' ').append(app.pyJav.pkCollects(q)).append('\n');
     BatchQueue.stop();
+    // Its render over: no Run sections window (it goes on to the autosend by itself); another batch of runs still has one.
+    BatchQueue other = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("a.txt"), java.util.Arrays.asList("a.txt"), null);
+    PyJav.runSectionsSaid = null;
+    app.pyJav.pkBatchOver(other);
+    idle();
+    out.append("window: ").append(PyJav.runSectionsSaid != null);
+    if (PyJav.lastRunSections != null) PyJav.lastRunSections.dismiss();
+    BatchQueue rendered = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("a.txt"), java.util.Arrays.asList("a.txt"), null);
+    rendered.kind = AutoRender.RANDOM_KIND;
+    PyJav.runSectionsSaid = null;
+    app.pyJav.pkBatchOver(rendered);
+    idle();
+    out.append(' ').append(PyJav.runSectionsSaid != null).append('\n');
     // No program set for the Secondary autosend: said, not run.
     prefs.edit().remove(PictureOffer.RANDOM_SEND2_KEY).apply();
     app.pyJav.pkStartRandomSend(java.util.Arrays.asList("/x/a_img.png"), null, true, false);
@@ -17595,7 +17608,7 @@ public class BehaviorTest {
     out.append("unset: ").append(PyJav.randomSendSaid).append(' ').append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("buttons: true true\nconfigure: Avatar_Randomizer · Autosend image · Configure\nkept: false \nconfigure2: Avatar_Randomizer · Secondary autosend · Configure\ncollects: false true false true\n"
+    if (!r.equals("buttons: true true\nconfigure: Avatar_Randomizer · Autosend image · Configure\nkept: false \nconfigure2: Avatar_Randomizer · Secondary autosend · Configure\ncollects: false true false true\nwindow: true false\n"
         + "unset: no program set Avatar_Randomizer secondary autosend: 1 picture not run: no program set (Secondary autosend's Configure in Avatar_Randomizer's Params)\n")) throw new AssertionError(r);
   }
 
