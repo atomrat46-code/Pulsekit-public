@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
  *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
- *   --sections <names>    the properties used, separated by ";" (empty: every one that at least 5 texts have).
+ *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it).
  *   --count N             how many avatars are made (default 10).
  *   --max_chars N         each avatar at most N characters long (default 2500; 0: no limit): the render's prompt (Dark Beast
  *                         Krea 2 takes 6,000 at most); a section with no text that fits is left out of that avatar.
@@ -48,10 +48,6 @@ public final class Avatar_Randomizer {
 
   static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]";
   static final String TITLE = "Randomized character";
-  static final int MIN_TEXTS = 5;
-  /** Headings of the whole person, not one part (left out unless picked: they repeat the parts). */
-  static final Set<String> GENERIC = new HashSet<String>(java.util.Arrays.asList("appearance", "subject", "person", "woman", "character", "overall", "description", "general", "overview",
-      "physical appearance", "subject and appearance", "the woman", "the subject", "physical features", "details", "style", "composition", "setting", "background", "lighting"));
 
   public static void main(String[] args) throws Exception {
     int code = run(args);
@@ -352,14 +348,22 @@ public final class Avatar_Randomizer {
     for (String w : wanted) wantedKeys.add(key(w));
     List<String> chosen = new ArrayList<String>();
     for (String k : order) {
-      if (wantedKeys.isEmpty() ? counts.get(k) >= MIN_TEXTS && !GENERIC.contains(k.toLowerCase(Locale.ROOT)) : wantedKeys.contains(k)) chosen.add(k);
+      // None picked: every section the texts have (each in as often as they have it); else those picked.
+      if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
     }
     List<String> missing = new ArrayList<String>();
     for (String k : wantedKeys) if (!having.containsKey(k)) missing.add(k);
     System.out.println("Avatar_Randomizer: " + texts.size() + " avatar texts from " + source);
     StringBuilder props = new StringBuilder();
     for (String k : chosen) props.append(props.length() == 0 ? "" : ", ").append(k).append(" (").append(counts.get(k)).append(')');
-    System.out.println("Properties: " + (props.length() == 0 ? "none" : props));
+    String shown = props.toString();
+    if (chosen.size() > 40) {
+      // (None picked: hundreds of sections; the 40 most common named.)
+      StringBuilder top = new StringBuilder();
+      for (int i = 0; i < 40; i++) top.append(i == 0 ? "" : ", ").append(chosen.get(i)).append(" (").append(counts.get(chosen.get(i))).append(')');
+      shown = chosen.size() + " sections, the most common: " + top + "...";
+    }
+    System.out.println("Properties: " + (props.length() == 0 ? "none" : shown));
     if (!missing.isEmpty()) System.out.println("Not in any text (left out): " + missing);
     if (chosen.isEmpty()) {
       System.out.println("Failed: none of the properties picked is in the texts");
