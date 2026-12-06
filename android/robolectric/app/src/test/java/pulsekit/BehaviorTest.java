@@ -16803,7 +16803,7 @@ public class BehaviorTest {
     String t = out.toString();
     write("s278_chain_batch_prompt", t);
     String[] want = {
-        "rows: padd --pk-chain --pk-chain-to --pk-batch-prompt --pk-batch-prompt-text | text video --pk-batch-prompt --pk-batch-prompt-text | upscaler ''",
+        "rows: padd --pk-chain --pk-chain-to --pk-batch-prompt --pk-batch-prompt-text --pk-chain-list --pk-chain-name | text video --pk-batch-prompt --pk-batch-prompt-text --pk-chain-list --pk-chain-name | upscaler ''",
         "chain to: SogniTextVideo (prompt), SogniVideo (picture), SogniPedit (picture), SogniMusic (prompt)",
         "target: SogniTextVideo.java, unticked null, batch slow pan", "stripped: [--prompt, A red kite]",
         "text video: --prompt \"A red kite, slow pan\" / --prompt \"A blue boat. slow pan\" | own batch: --prompt \"A red kite, zoom in\" --pk-batch-prompt --pk-batch-prompt-text \"zoom in\" | chained true",
@@ -17456,6 +17456,974 @@ public class BehaviorTest {
     if (r.contains("=false") || !r.contains("bg=true") || !r.contains("| reset below tabs true, note 0")) throw new AssertionError(r);
   }
 
+  /** 0412 round 3: Autosend's lines' outputs; Input image and text; the batch logs' Search; Utils and DB/Prompts in the menus; the favourite stars. */
+  @Test
+  public void s319_find_round3() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"src_5.jpg", "Testi_5.txt", "Testi_5.png", "Testi_5_autosend.png"}) files.put(n, "/x/" + n);
+    String shown = "Batch 140 03122026 10:00:00\nState: finished\n\n1  done  10:01:00  src_5.jpg --> Testi_5.txt --> Testi_5.png\n\nAutosend: Testi_5.png \u2192 Testi_5_autosend.png\n";
+    java.util.Set<String> ins = LogTools.inputsOf(shown, files);
+    out.append("inputs: ").append(new java.util.TreeSet<String>(ins)).append('\n');
+    out.append("input of: ").append(LogTools.inputOf(shown, files, "Testi_5_autosend.png")).append(' ').append(LogTools.inputOf(shown, files, "Testi_5.png")).append('\n');
+    String[] txt = LogTools.textOf("Testi_5.png", files, shown);
+    out.append("text of: ").append(txt == null ? null : txt[0]).append('\n');
+    out.append("terms: ").append(LogTools.termMatches("330", "Testi_330.png")).append(LogTools.termMatches("Testi_3*", "Testi_330.png")).append(LogTools.termMatches("*_Avatar?.txt", "a_Avatar1.txt")).append(LogTools.termMatches("331", "Testi_330.png")).append('\n');
+    out.append("kind: ").append(LogTools.batchKind("Batches: Batch 131: SogniPedit: input folder (1 run)")).append(" | ").append(LogTools.batchNumber("Batch 131: SogniPedit")).append('\n');
+    // Search over real batch logs: one written here.
+    Logs.setDir(new java.io.File(app.getFilesDir(), "logs-0412c"));
+    BatchLog.Entry e = BatchLog.begin("SogniPadd: Auto render (2 runs)", java.util.Arrays.asList("Testi_330.txt", "Testi_331.txt"), new java.util.ArrayList<String>());
+    e.file("Testi_330.png", "/x/Testi_330.png");
+    e.file("Testi_331.png", "/x/Testi_331.png");
+    e.file("Testi_330.txt", "/x/Testi_330.txt");
+    e.run(0, BatchLog.DONE, null);
+    LogTools.Search c = new LogTools.Search();
+    c.term = "330";
+    c.type = "images";
+    java.util.List<String[]> got = LogTools.search(c);
+    out.append("search: ").append(got.size()).append(' ').append(got.isEmpty() ? "" : got.get(0)[0]).append('\n');
+    c = new LogTools.Search();
+    c.fileFrom = 331;
+    c.fileTo = 331;
+    out.append("range: ").append(LogTools.search(c).size()).append('\n');
+    // Utils (Word lists, Program Section Collections) and DB/Prompts in Media.
+    findText(root(), "Utils").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("utils: ").append(findText(pop.getContentView(), WordLists.TITLE) != null).append(findText(pop.getContentView(), ProgramCollectionsScreen.TITLE) != null).append('\n');
+    pop.dismiss();
+    findText(root(), "Media").performClick();
+    idle();
+    pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("media: ").append(findText(pop.getContentView(), "DB/Prompts") != null).append('\n');
+    pop.dismiss();
+    // The stars: Text preview's and Image preview's.
+    LogsScreen.textEditor(app, "Text preview: a.txt", "a.txt", "Text.", "/x/a.txt", true);
+    idle();
+    out.append("stars: ").append(LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("text-preview:favourite") != null);
+    LogsScreen.textPreview.dismiss();
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    PictureOffer.offer(app, new JavaRun.Result("Succeeded", java.util.Collections.singletonList(new JavaRun.FileOut("p.png", png.toByteArray())), 0));
+    idle();
+    out.append(' ').append(PictureOffer.last.getWindow().getDecorView().findViewWithTag("picture-favourite:p.png") != null).append('\n');
+    PictureOffer.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("inputs: [src_5.jpg]\n") && r.contains("input of: Testi_5.png src_5.jpg\n") && r.contains("text of: Testi_5.txt\n")
+        && r.contains("terms: truetruetruefalse\n") && r.contains("kind: SogniPedit: input folder | 131\n") && r.contains("search: 1 Testi_330.png\n") && r.contains("range: 1\n")
+        && r.contains("utils: truetrue\n") && r.contains("media: true\n") && r.contains("stars: true true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Program Section Collections: Extract all groups (each group in a zip of its own, into a new folder under Download, the status saying which). */
+  @Test
+  public void s335_extract_all_groups() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    String[][] rows = {{"Red", "Prompt: A red kite.\n"}, {"Red", "Prompt: A red boat.\n"}, {"Blue", "Prompt: A blue sky.\n"}};
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", r[1]);
+      vault.groupSogniSection(sec.id, r[0]);
+      Thread.sleep(3);
+    }
+    PyJavRecent.remember(app.getFilesDir(), "SogniPadd.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPadd.java"), null);
+    ProgramCollectionsScreen.show(app);
+    idle();
+    View pv = ProgramCollectionsScreen.last.getWindow().getDecorView();
+    out.append("button: ").append(pv.findViewWithTag("program-collections-extract") != null).append('\n');
+    ProgramCollectionsScreen.extractAll(app, "SogniPadd");
+    idle();
+    View ev = ProgramCollectionsScreen.extractWin.getWindow().getDecorView();
+    ((android.widget.EditText) ev.findViewWithTag("extract-name")).setText("groups-s335");
+    ev.findViewWithTag("extract-go").performClick();
+    ProgramCollectionsScreen.extractThread.join(20000);
+    idle();
+    out.append("status: ").append(((TextView) ev.findViewWithTag("extract-status")).getText()).append('\n');
+    ProgramCollectionsScreen.extractWin.dismiss();
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("button: true\n") && r.contains("status: Done: 2 groups (3 sections) zipped");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** SogniChat's Do not render: the answers only grouped, nothing rendered (Auto render, avatar and background rounds, Autosend off). */
+  @Test
+  public void s334_no_render() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--auto_render", "--send_program", "SogniPadd", AutoRender.NO_RENDER, AutoRender.AUTOSEND_IMAGE,
+        "--create_avatars", AnswerParts.RENDER_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("off: ").append(AutoRender.noRender).append(' ').append(AutoRender.target(argv)).append(' ').append(AnswerParts.renderAvatarsOn).append(' ').append(AutoRender.autosendImage).append(' ')
+        .append(argv.contains(AutoRender.NO_RENDER)).append('\n');
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--auto_render", "--send_program", "SogniPadd", "--create_avatars", AnswerParts.RENDER_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("on: ").append(AutoRender.noRender).append(' ').append(AutoRender.target(argv)).append(' ').append(AnswerParts.renderAvatarsOn).append('\n');
+    String tabs = "";
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    for (int i = 0; i < ps.size(); i++) if (ps.get(i).token.equals(AutoRender.NO_RENDER)) tabs = ps.get(i).tab + " before " + (i + 1 < ps.size() ? ps.get(i + 1).token : "");
+    out.append("row: ").append(tabs).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("off: true null false false false\n") && r.contains("on: false SogniPadd.java true\n") && r.contains("row: Batch before --auto_render\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Group by word list: All word lists, every list's groups looked for. */
+  @Test
+  public void s333_all_word_lists() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s333");
+    WordLists.save("Hair colors", "Red hair = redhead, auburn\nblonde\n");
+    WordLists.save("Eye colors", "Blue eyes = azure eyes\n");
+    String text = "**Subject**\n*   **Hair:** Auburn curls. **Eyes:** Azure eyes.";
+    out.append("one: ").append(WordLists.matches("Hair colors", text)).append(" | all: ").append(WordLists.matches(WordLists.ALL, text)).append(" | shown ").append(WordLists.shown(WordLists.ALL)).append('\n');
+    ProgramParams.Param wl = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) if (q.token.equals(WordLists.TOKEN)) wl = q;
+    out.append("choices: ").append(java.util.Arrays.asList(wl.choices)).append(" | ").append(wl.choiceValues[1]).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("one: [Red hair] | all: [Blue eyes, Red hair] | shown all word lists\n") && r.contains("choices: [(none), " + WordLists.ALL_LABEL + ", Eye colors, Hair colors] | *\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** A batch's run ending while another program is on the page (SogniChat's Params open): its result is the batch's, and the next run waits for the Params to close. */
+  @Test
+  public void s332_result_of_the_run() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("--prompt", "p" + i));
+    BatchQueue q = BatchQueue.restore("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    q.nextArgs();
+    app.pyJav.pkRunProgram = "SogniPadd.java";
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniChat.java");
+    idle();
+    PyJavParams.open(app, "SogniChat.java", "", PyJavParams.programTextOf(app, "SogniChat.java"));
+    idle();
+    app.pyJav.pkShowPyResult(new JavaRun.Result("Failed: test", new java.util.ArrayList<JavaRun.FileOut>(), 1));
+    idle();
+    String log = ((TextView) get("pkPyLog")).getText().toString();
+    out.append("counted: ").append(q.outcomes.size()).append(' ').append(BatchQueue.current() == q).append(' ').append(log.contains("waits until the Params window is closed")).append(' ')
+        .append(app.pyName).append('\n');
+    PyJavParams.shown.dismiss();
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("counted: 1 true true SogniChat.java\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** A batch going while another program is looked at (SogniChat's Params): Show the run brings it back on the page. */
+  @Test
+  public void s331_show_the_run() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("--prompt", "p" + i));
+    BatchQueue q = BatchQueue.restore("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    q.next = 1;
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniPadd.java");
+    idle();
+    TextView btn = (TextView) app.pyPane.findViewWithTag("pyjav-show-run");
+    out.append("own: ").append(btn.getVisibility() == View.VISIBLE).append('\n');
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniChat.java");
+    idle();
+    out.append("other: ").append(btn.getVisibility() == View.VISIBLE).append(' ').append(btn.getText()).append('\n');
+    btn.performClick();
+    idle();
+    out.append("back: ").append(app.pyName).append(' ').append(btn.getVisibility() == View.VISIBLE).append('\n');
+    BatchQueue.stop();
+    ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniChat.java");
+    idle();
+    out.append("none: ").append(btn.getVisibility() == View.VISIBLE).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("own: false\n") && r.contains("other: true \u25b6 Show the run: SogniPadd") && r.contains("back: SogniPadd.java false\n") && r.contains("none: false\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Auto-exclude's list: ✕ on every entry (a built-in word too: taken out of the list, not used), apart from Off. */
+  @Test
+  public void s330_words_delete_all() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(dir, PyJavParams.WORD_EDITS).delete();
+    TextReady.readEdits("+gloomy\n");
+    PyJavParams.saveWordEdits(app);
+    PyJavParams.wordListEditor(app);
+    idle();
+    View ev = PyJavParams.wordEditor.getWindow().getDecorView();
+    View delMark = ev.findViewWithTag("words-delete:mark"), delGloomy = ev.findViewWithTag("words-delete:gloomy");
+    out.append("x on: ").append(delMark != null).append(delGloomy != null).append(ev.findViewWithTag("words-delete:spot") != null).append(" | gap ")
+        .append(((android.widget.LinearLayout.LayoutParams) delMark.getLayoutParams()).leftMargin > 0).append('\n');
+    delMark.performClick();
+    idle();
+    out.append("after x: ").append(ev.findViewWithTag("words-item:mark") == null).append(ev.findViewWithTag("words-delete:spot") != null).append('\n');
+    PyJavParams.wordEditor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String saved = new String(Files.readAllBytes(new java.io.File(dir, PyJavParams.WORD_EDITS).toPath()), StandardCharsets.UTF_8);
+    out.append("saved: ").append(saved.replace("\n", " ")).append(" | removed ").append(TextReady.REMOVED_WORDS).append('\n');
+    out.append("not used: ").append(TextReady.autoExclude("**Face**\n*   **Skin:** A small mark on her cheek. She smiles.").replace("\n", " / ")).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    TextReady.readEdits("");
+    PyJavParams.saveWordEdits(app);
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("x on: truetruetrue | gap true\n") && r.contains("after x: truetrue\n") && r.contains("+gloomy") && r.contains("-mark") && r.contains("xmark")
+        && r.contains("removed [mark]") && r.contains("A small mark on her cheek.");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Text preview: Avatar and Background (short names); Excl puts the selected text into Auto-exclude (whole sentence or the rest); 📖 into a word list's synonym group. */
+  @Test
+  public void s329_excl_and_wordlist() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists");
+    WordLists.save("Eyes", "Blue eyes = azure eyes\nbrown\n");
+    TextReady.readEdits("");
+    String body = "**Face**\n*   **Eyes:** Below the eye, there is a soft, mauve-toned shadow. She smiles.";
+    LogsScreen.textEditor(app, "Text preview: answer_X_Avatar1.txt", "answer_X_Avatar1.txt", body, "/x/answer_X_Avatar1.txt", true);
+    idle();
+    View tv = LogsScreen.textPreview.getWindow().getDecorView();
+    StringBuilder labels = new StringBuilder();
+    for (String tag : new String[] {"text-preview:background", "text-preview:exclude", "text-preview:wordlist"}) labels.append(tv.findViewWithTag(tag) == null ? "-" : ((TextView) tv.findViewWithTag(tag)).getText()).append(" | ");
+    out.append("buttons: ").append(labels).append('\n');
+    android.widget.EditText t = (android.widget.EditText) tv.findViewWithTag("logs-text-preview");
+    int a = body.indexOf("mauve-toned shadow");
+    t.setSelection(a, a + "mauve-toned shadow".length());
+    tv.findViewWithTag("text-preview:exclude").performClick();
+    idle();
+    out.append("excl ask: ").append(listItems(LogsScreen.exclAsk)).append('\n');
+    LogsScreen.exclAsk.getListView().performItemClick(null, 1, 1);
+    idle();
+    out.append("excluded: ").append(TextReady.ADDED_WORDS).append(" | ").append(TextReady.autoExclude(body).replace("\n", " / ")).append('\n');
+    // 📖: the list, then its synonym group.
+    t.setSelection(body.indexOf("soft"), body.indexOf("soft") + 4);
+    tv.findViewWithTag("text-preview:wordlist").performClick();
+    idle();
+    int eyes = -1;
+    for (int i = 0; i < LogsScreen.bookAsk.getListView().getCount(); i++) if ("Eyes".equals(String.valueOf(LogsScreen.bookAsk.getListView().getItemAtPosition(i)))) eyes = i;
+    LogsScreen.bookAsk.getListView().performItemClick(null, eyes, eyes);
+    idle();
+    out.append("groups: ").append(listItems(LogsScreen.bookGroupAsk)).append('\n');
+    LogsScreen.bookGroupAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    out.append("list: ").append(WordLists.text("Eyes").trim().replace("\n", " / ")).append(" | ").append(LogsScreen.exclSaid).append('\n');
+    // Nothing selected: said.
+    t.setSelection(0);
+    tv.findViewWithTag("text-preview:exclude").performClick();
+    out.append("none: ").append(LogsScreen.exclSaid).append('\n');
+    LogsScreen.textPreview.dismiss();
+    TextReady.readEdits("");
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("buttons: Background | Excl | \uD83D\uDCD6 | \n") && r.contains("excl ask: Remove the whole sentence | Remove it and the rest of its sentence")
+        && r.contains("excluded: [mauve-toned shadow=] | ") && r.contains("there is a soft,. She smiles.") == false && r.contains("groups: Blue eyes | A word of its own | New synonym group")
+        && r.contains("list: Blue eyes = azure eyes, soft / brown | soft added to Eyes's group Blue eyes\n") && r.contains("none: Select the text to exclude first\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Image preview's row: Inp.im. and Inp.txt for an autosend picture only; short words (◀ Prev). */
+  @Test
+  public void s328_preview_row() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+    for (String n : new String[] {"src_5.jpg", "Testi_5.txt", "Testi_5.png", "Testi_5_autosend.png", "Testi_6.png"}) files.put(n, "/x/" + n);
+    LogsScreen.entryFiles = files;
+    LogsScreen.entryShown = "Batch 140 03122026 10:00:00\nState: finished\n\n1  done  10:01:00  src_5.jpg --> Testi_5.txt --> Testi_5.png\n2  done  10:02:00  Testi_6.png\n\nAutosend: Testi_5.png \u2192 Testi_5_autosend.png\n";
+    Runnable[] plain = LogsScreen.nav(app, "Testi_5.png"), sent = LogsScreen.nav(app, "Testi_5_autosend.png");
+    out.append("inputs: ").append(plain != null && plain.length > 3 && plain[3] != null).append(sent != null && sent.length > 3 && sent[3] != null).append('\n');
+    Runnable none = () -> {};
+    PictureOffer.navNext = new Runnable[] {none, none, none, none, none};
+    android.widget.LinearLayout col = app.col();
+    PictureOffer.navRow(app, col, new android.app.Dialog[1]);
+    StringBuilder words = new StringBuilder();
+    for (TextView t : allText(col)) words.append(t.getText()).append(" | ");
+    out.append("row: ").append(words).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("inputs: falsetrue\n") && r.contains("\u25c0 Prev | ") && r.contains("Inp.im. | Inp.txt | ");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0512 (2): Stop batch asks to cancel the whole job and stops it at once; Autosend switched off in SogniChat's Params while a batch goes is not sent; a video from Browse DB stays a video; the new exclusions. */
+  @Test
+  public void s327_stop_batch_now() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // Stop batch: Cancel the whole job? (Cancel job, After this run, Go on); Cancel job with no run going ends it at once.
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("in" + i + ".png"));
+    BatchQueue q = BatchQueue.restore("vst_render.py", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    app.pyJav.pkAskStopBatch();
+    idle();
+    AlertDialog ask = PyJav.pkStopAsk;
+    out.append("ask: ").append(ask.getButton(AlertDialog.BUTTON_POSITIVE).getText()).append(" | ").append(ask.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append(" | ")
+        .append(ask.getButton(AlertDialog.BUTTON_NEGATIVE).getText()).append('\n');
+    ask.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("cancelled: ").append(BatchQueue.current() == null).append(' ').append(q.stopping).append('\n');
+    // Autosend image switched off in SogniChat's Params: the pictures waiting are not sent.
+    PyJavParams.store(app, "SogniChat.java", "--prompt hi");
+    java.io.File pic = new java.io.File(app.getFilesDir(), "p_1.png");
+    Files.write(pic.toPath(), plainPng(10, 10));
+    synchronized (AutoRender.class) {
+      AutoRender.SEND_WAITING.clear();
+      AutoRender.SEND_WAITING.add(new Object[] {"p_1.png", pic.getPath(), null});
+    }
+    app.pyJav.pkStartChatSend();
+    idle();
+    out.append("autosend off: ").append(AutoRender.SEND_WAITING.size()).append(' ').append(BatchQueue.current() == null).append(' ')
+        .append(((TextView) get("pkPyLog")).getText().toString().contains("Autosend image is off now (SogniChat's Params): 1 picture not sent")).append('\n');
+    // A video from Browse DB in SogniJoin's video row: the video itself (not its first frame).
+    java.io.File clip = new java.io.File(app.getCacheDir(), "pyjav-in");
+    clip.mkdirs();
+    clip = new java.io.File(clip, "walk.mp4");
+    Files.write(clip.toPath(), new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'});
+    PyJavParams.open(app, "SogniJoin.java", "", PyJavParams.programTextOf(app, "SogniJoin.java"));
+    idle();
+    View pv = PyJavParams.shown.getWindow().getDecorView();
+    TextView chosen = (TextView) pv.findViewWithTag("params-chosen:input.mp4");
+    int at = -1;
+    for (int i = 0; i < PyJavParams.shownParams.size(); i++) if (PyJavParams.shownParams.get(i).token.equals("input.mp4")) at = i;
+    PyJavParams.assign(app, PyJavParams.shownValues, at, chosen, clip.getPath(), " \u00b7 from DB");
+    idle();
+    for (Thread t : new java.util.ArrayList<Thread>(PyJavParams.THUMB_THREADS)) t.join(5000);
+    PyJavParams.THUMB_THREADS.clear();
+    out.append("db video: ").append(PyJavParams.shownValues[at].endsWith("walk.mp4")).append(' ').append(chosen.getText()).append('\n');
+    PyJavParams.shown.dismiss();
+    // The exclusions: the Stylistic Rendering section, the uneven-textures sentence.
+    out.append("excluded: ").append(TextReady.autoExclude("**Subject**\n*   **Hair:** Red curls. The textures are uneven, wavy, and lack the sharp resolution of a photograph. She smiles.\n\n**Stylistic Rendering (Visual Effects)**\n*   **Glow:** Soft.\n").replace("\n", " / ")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("ask: Cancel job | After this run | Go on\n") && r.contains("cancelled: true true\n") && r.contains("autosend off: 0 true true\n")
+        && r.contains("db video: true walk.mp4 \u00b7 from DB\n") && r.contains("excluded: **Subject** / * **Hair:** Red curls. She smiles.");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0512: video rows pick videos (Recent lists videos), Video ready's Extend, the output's newest lines first, the code hidden while a run goes, Java menu favourites. */
+  @Test
+  public void s326_video_rows_and_0512() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // SogniJoin's and SogniVideoUpscale's video rows: not picture rows; Recent keeps the videos picked.
+    for (String prog : new String[] {"SogniJoin.java", "SogniVideoUpscale.java"})
+      for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, prog))) if (!p.flag && !p.output)
+        out.append(prog).append(' ').append(p.video).append(ProgramParams.previewsPicture(p)).append("; ");
+    out.append('\n');
+    java.io.File clip = new java.io.File(app.getCacheDir(), "walk.mp4");
+    Files.write(clip.toPath(), new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'});
+    RecentRefs.addVideo(app.getFilesDir(), clip);
+    RecentRefs.addVideo(app.getFilesDir(), clip);
+    out.append("recent videos: ").append(RecentRefs.videos(app.getFilesDir()).size()).append(' ').append(RecentRefs.videos(app.getFilesDir()).get(0).getName()).append(" | pictures ")
+        .append(RecentRefs.add(app.getFilesDir(), clip) == null).append('\n');
+    PyJavParams.open(app, "SogniJoin.java", "", PyJavParams.programTextOf(app, "SogniJoin.java"));
+    idle();
+    View pv = PyJavParams.shown.getWindow().getDecorView();
+    out.append("row: recent ").append(pv.findViewWithTag("params-recent-video:input.mp4") != null).append(" preview ").append(pv.findViewWithTag("params-preview:input.mp4") != null).append('\n');
+    pv.findViewWithTag("params-recent-video:input.mp4").performClick();
+    idle();
+    PyJavParams.lastRecentVideos.getWindow().getDecorView().findViewWithTag("params-recent-video-item:walk.mp4").performClick();
+    idle();
+    out.append("picked: ").append(((TextView) pv.findViewWithTag("params-chosen:input.mp4")).getText()).append('\n');
+    // (Its thumbnail and copy threads over before the test ends: none left running into the next test.)
+    for (Thread t : new java.util.ArrayList<Thread>(PyJavParams.THUMB_THREADS)) t.join(5000);
+    PyJavParams.THUMB_THREADS.clear();
+    PyJavParams.shown.dismiss();
+    // Video ready: Extend opens SogniJoin with the clip.
+    java.util.List<JavaRun.FileOut> clips = new java.util.ArrayList<JavaRun.FileOut>();
+    clips.add(new JavaRun.FileOut("walk.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'}));
+    VideoOffer.offer(app, new JavaRun.Result("Wrote walk.mp4", clips, 0));
+    idle();
+    AlertDialog ready = (AlertDialog) ShadowDialog.getLatestDialog();
+    ready.getWindow().getDecorView().findViewWithTag("video-offer:extend").performClick();
+    idle();
+    if (PyJavParams.shown != null && PyJavParams.shown.isShowing()) PyJavParams.shown.dismiss();
+    idle();
+    out.append("extend: ").append(app.pyName).append(' ').append(((TextView) get("pkPyArgs")).getText().toString().contains("walk.mp4")).append('\n');
+    // The output: shown newest first, its text in the order written.
+    TextView log = (TextView) get("pkPyLog");
+    LogView.set(app, true);
+    log.setText("first\nsecond\nthird");
+    out.append("log: ").append(log.getText().toString().replace("\n", "/")).append(" | shown ").append(log.getLayout() == null ? LogView.reversed(log.getText()).replace("\n", "/") : "").append(" | ")
+        .append(log instanceof LogView).append('\n');
+    // The code: hidden while a run goes, back after it.
+    app.pyJav.pkCodeShown(false);
+    out.append("code: ").append(app.pyEditor.getVisibility() == View.GONE);
+    app.pyJav.pkCodeShown(true);
+    out.append(app.pyEditor.getVisibility() == View.VISIBLE).append('\n');
+    // Java menu: a long press, Add to favourites: a star before its name.
+    ProgramStars.load(app.getFilesDir());
+    if (ProgramStars.is("SogniJoin.java")) ProgramStars.toggle("SogniJoin.java");
+    ((ProgramMenus) get("programMenus")).showMenu("Java");
+    idle();
+    android.widget.ListView lv = ProgramMenus.lastMenu.getListView();
+    int at = -1;
+    for (int i = 0; i < lv.getAdapter().getCount(); i++) if ("SogniJoin.java".equals(String.valueOf(lv.getAdapter().getItem(i)))) at = i;
+    lv.getOnItemLongClickListener().onItemLongClick(lv, null, at, at);
+    idle();
+    out.append("fav ask: ").append(listItems(ProgramMenus.lastFavAsk)).append('\n');
+    ProgramMenus.lastFavAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    boolean starred = false;
+    android.widget.ListView lv2 = ProgramMenus.lastMenu.getListView();
+    for (int i = 0; i < lv2.getAdapter().getCount(); i++) if ("\u2605 SogniJoin.java".equals(String.valueOf(lv2.getAdapter().getItem(i)))) starred = true;
+    out.append("starred: ").append(starred).append(ProgramStars.is("SogniJoin.java")).append('\n');
+    ProgramMenus.lastMenu.dismiss();
+    ProgramStars.toggle("SogniJoin.java");
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("SogniJoin.java truefalse; SogniVideoUpscale.java truefalse; \n") && r.contains("recent videos: 1 walk.mp4 | pictures true\n")
+        && r.contains("row: recent true preview false\n") && r.contains("picked: walk.mp4") && r.contains("extend: SogniJoin.java true\n")
+        && r.contains("log: first/second/third") && r.contains("| true\n") && r.contains("code: truetrue\n") && r.contains("fav ask: Add to favourites\n") && r.contains("starred: truetrue\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 round 9: SogniJoin (MiniMax H3 Extend Video): its Params, and a chain step giving it the clips (a picture program the pictures). */
+  @Test
+  public void s325_sogni_join() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String src = new String(Files.readAllBytes(new File("../../../Programs/Java/SogniJoin.java").toPath()), StandardCharsets.UTF_8);
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(src);
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("input.mp4", "--prompt", "--extend_output", "--model", "--arg").contains(p.token)) out.append(p.token).append('=').append(p.label).append('/').append(p.tab).append("; ");
+    out.append('\n');
+    String usage = PyJavHints.status("SogniJoin.java", src, null);
+    out.append("takes video: ").append(Chains.takesVideo(usage)).append(Chains.takesVideo(PyJavHints.status("ImageUpscaler.java", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null))).append('\n');
+    Chains.dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(Chains.dir, Chains.FILE).delete();
+    Chains.add("Longer", "");
+    Chains.setSteps("Longer", java.util.Arrays.asList("SogniJoin.java"));
+    java.io.File clip = new java.io.File(app.getFilesDir(), "Testi_3.mp4"), pic = new java.io.File(app.getFilesDir(), "Testi_3.png");
+    Files.write(clip.toPath(), new byte[] {1});
+    Files.write(pic.toPath(), new byte[] {1});
+    java.util.List<Object[]> both = new java.util.ArrayList<Object[]>();
+    both.add(new Object[] {"Testi_3.png", pic.getPath(), null});
+    both.add(new Object[] {"Testi_3.mp4", clip.getPath(), null});
+    BatchQueue q = Chains.startStep(Chains.get("Longer"), 0, ps, "--prompt \"She walks on.\"", both, usage);
+    out.append("step: ").append(q.runs.size()).append(' ').append(q.labels).append(' ').append(q.outNames).append(' ').append(q.inputPaths.get(0).endsWith("Testi_3.mp4")).append(' ')
+        .append(q.params.get(0).contains("She walks on.")).append('\n');
+    BatchQueue.stop();
+    out.append("usable: ").append(Chains.usable(clip.getPath())).append(Chains.usable(pic.getPath())).append(Chains.usable("/x/none.mp4")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("input.mp4=Video to carry on/Input; --prompt=What happens next/Input; --extend_output=Result/Settings; --model=Model/Settings; --arg=Extra argument for Sogni (name=value; - removes one)/Settings; \n")
+        && r.contains("takes video: truefalse\n") && r.contains("step: 1 [Testi_3.mp4] [Testi_3_SogniJoin] true true\n") && r.contains("usable: truetruefalse\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 round 8: the Avatar editor's Scan (a folder, a batch log's files, a group), its Results (type, search, load, favourite), Open in Avatar editor. */
+  @Test
+  public void s324_avatar_scan() throws Exception {
+    StringBuilder out = new StringBuilder();
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    java.io.File dir = new java.io.File(app.getFilesDir(), "avatar-in");
+    dir.mkdirs();
+    Files.write(new File(dir, "answer_X_Avatar12.txt").toPath(), "**Subject**\n*   **Hair:** Red curls.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X_Action5.txt").toPath(), "She dances.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X_Background9.txt").toPath(), "A beach at dusk.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X - Testi_5.txt").toPath(), "The answer.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "answer_X_Avatar_img120.png").toPath(), plainPng(40, 40));
+    Files.write(new File(dir, "answer_X_Avatar_img12.png").toPath(), plainPng(200, 300));
+    Files.write(new File(dir, "answer_X_Action_img5.png").toPath(), plainPng(300, 200));
+    Files.write(new File(dir, "answer_X_Avatar_img12_autosend.png").toPath(), plainPng(100, 100));
+    Files.write(new File(dir, "answer_Y_Action7.txt").toPath(), "He jumps.".getBytes(StandardCharsets.UTF_8));
+    Files.write(new File(dir, "Random_Avatar3.txt").toPath(), "Hair: grey. Eyes: blue.".getBytes(StandardCharsets.UTF_8));
+    java.util.Map<String, String> files = AvatarEditorScreen.folderFiles(app, dir.getPath(), false);
+    java.util.List<AvatarDb.Entry> got = AvatarScan.fromFiles(files, w -> AvatarEditorScreen.read(app, w));
+    for (AvatarDb.Entry e : got) {
+      out.append("found: ").append(e.name).append(' ').append(e.type).append(" | ");
+      for (String k : AvatarDb.KINDS) if (!e.get(k).isEmpty()) out.append(k).append('=').append(e.orig.containsKey(k) ? new File(e.orig.get(k)).getName() : "-").append(' ');
+      out.append("| autosend ").append(e.autosend.size()).append('\n');
+    }
+    out.append("filter: ").append(AvatarScan.filter(got, "action", "").size()).append(AvatarScan.filter(got, "random_avatar", "").size()).append(AvatarScan.filter(got, "all", "red*").size())
+        .append(AvatarScan.filter(got, "avatar", "").size()).append('\n');
+    out.append("looks: ").append(AvatarScan.looksAvatar("**Hair:** red")).append(AvatarScan.looksAvatar("slow camera pan")).append('\n');
+    // The window: the folder as the source, Scan (off the screen's thread), Results, a tap loads the profile (its thumbnails made).
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString(AvatarEditorScreen.KEY + "folder", dir.getPath()).putInt(AvatarEditorScreen.KEY + "source", 0).apply();
+    AvatarEditorScreen.lastScan = new java.util.ArrayList<AvatarDb.Entry>();
+    AvatarEditorScreen.show(app, null);
+    idle();
+    View ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    ev.findViewWithTag("avatar-scan").performClick();
+    for (int i = 0; i < 60 && AvatarEditorScreen.lastScan.isEmpty(); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("scan: ").append(((TextView) ev.findViewWithTag("avatar-scan-status")).getText()).append('\n');
+    ev.findViewWithTag("avatar-scan-results").performClick();
+    idle();
+    View rv = AvatarEditorScreen.scanResults.getWindow().getDecorView();
+    ((android.widget.Spinner) rv.findViewWithTag("avatar-results-type")).setSelection(2);
+    idle();
+    out.append("action rows: ").append(rv.findViewWithTag("avatar-scan-result:0") != null).append(rv.findViewWithTag("avatar-scan-result:2") != null).append('\n');
+    ((android.widget.Spinner) rv.findViewWithTag("avatar-results-type")).setSelection(0);
+    ((android.widget.EditText) rv.findViewWithTag("avatar-results-term")).setText("dances");
+    rv.findViewWithTag("avatar-results-search").performClick();
+    idle();
+    rv.findViewWithTag("avatar-scan-result:0").performClick();
+    for (int i = 0; i < 60 && (AvatarEditorScreen.shown.thumb.get("avatar") == null || AvatarEditorScreen.shown.thumb.get("action") == null); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    out.append("loaded: ").append(((android.widget.EditText) ev.findViewWithTag("avatar-editor-name")).getText()).append(" | ")
+        .append(((android.widget.EditText) ev.findViewWithTag("avatar-editor-text:action")).getText()).append(" | thumbs ").append(AvatarEditorScreen.shown.thumb.get("avatar")).append(' ')
+        .append(AvatarEditorScreen.shown.thumb.get("action")).append(" | background ").append(((android.widget.CheckBox) ev.findViewWithTag("avatar-editor-with-background")).isChecked()).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    // A long press in Results: a favourite, saved.
+    AvatarEditorScreen.scanResults(app, got);
+    idle();
+    AvatarEditorScreen.scanResults.getWindow().getDecorView().findViewWithTag("avatar-scan-result:1").performLongClick();
+    for (int i = 0; i < 60 && AvatarDb.search("", "favourites").isEmpty(); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("favourite: ").append(AvatarDb.search("", "favourites").size()).append(' ').append(AvatarDb.search("", "favourites").isEmpty() ? "" : AvatarDb.search("", "favourites").get(0).name).append('\n');
+    AvatarEditorScreen.scanResults.dismiss();
+    // Open in Avatar editor (a batch log's files): one profile straight into the editor.
+    java.util.Map<String, String> one = new java.util.LinkedHashMap<String, String>();
+    one.put("answer_Y_Action7.txt", new File(dir, "answer_Y_Action7.txt").getPath());
+    AvatarEditorScreen.openFiles(app, one, "Batch 9");
+    for (int i = 0; i < 60 && (AvatarEditorScreen.last == null || !AvatarEditorScreen.last.isShowing() || !"Y".equals(AvatarEditorScreen.shown.name)); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("open: ").append(AvatarEditorScreen.shown.name).append(' ').append(AvatarEditorScreen.shown.type).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("found: X avatar | avatar=answer_X_Avatar_img12.png action=answer_X_Action_img5.png background=- | autosend 1\n")
+        && r.contains("found: Y action | action=- | autosend 0\n") && r.contains("found: Random_Avatar3 random_avatar | avatar=- | autosend 0\n")
+        && r.contains("filter: 2111\n") && r.contains("looks: truefalse\n") && r.contains("scan: Scanned ") && r.contains(": 3 profiles\n") && r.contains("action rows: truefalse\n")
+        && r.contains("loaded: X | She dances. | thumbs answer_X_Avatar_img12_thumb.jpg answer_X_Action_img5_thumb.jpg | background true\n")
+        && r.contains("favourite: 1 X\n") && r.contains("open: Y action\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 round 7: the Avatar editor's own database (save, search, profile file, zip), its window (Utils), Render's picture as a thumbnail; Thumbs. */
+  @Test
+  public void s323_avatar_editor() throws Exception {
+    StringBuilder out = new StringBuilder();
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    // The database.
+    AvatarDb.Entry a = new AvatarDb.Entry();
+    a.name = "Mia";
+    a.text.put("avatar", "**Subject**\n*   **Hair:** Red curls.");
+    a.text.put("action", "She waves.");
+    AvatarDb.save(a);
+    AvatarDb.Entry b = new AvatarDb.Entry();
+    b.name = "Old man";
+    b.type = "random_avatar";
+    b.favourite = true;
+    b.text.put("avatar", "Grey beard.");
+    AvatarDb.save(b);
+    out.append("db: ").append(AvatarDb.all().size()).append(' ').append(a.id != 0).append(" | search ").append(AvatarDb.search("red*", "all").size()).append(AvatarDb.search("", "random_avatar").size())
+        .append(AvatarDb.search("", "favourites").size()).append(AvatarDb.search("", "action").size()).append(AvatarDb.search("beard", "avatar").size()).append('\n');
+    String prof = AvatarDb.profile(a);
+    AvatarDb.Entry back = AvatarDb.readProfile(prof);
+    out.append("profile: ").append(back.name).append(" | ").append(back.get("avatar").replace("\n", " / ")).append(" | ").append(back.get("action")).append('\n');
+    byte[] zip = AvatarDb.zip();
+    AvatarDb.delete(b.id);
+    int got = AvatarDb.unzip(new java.io.ByteArrayInputStream(zip));
+    out.append("zip: ").append(got).append(' ').append(AvatarDb.all().size()).append('\n');
+    out.append("said: ").append(a.said()).append(" | ").append(AvatarDb.get(b.id).said()).append('\n');
+    // Utils > Avatar browser / editor: the name and texts, Save (off the screen's thread).
+    findText(root(), "Utils").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    findText(pop.getContentView(), AvatarDb.TITLE).performClick();
+    idle();
+    View ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    ((android.widget.EditText) ev.findViewWithTag("avatar-editor-name")).setText("Lena");
+    ((android.widget.EditText) ev.findViewWithTag("avatar-editor-text:avatar")).setText("Blonde braid.");
+    ((android.widget.EditText) ev.findViewWithTag("avatar-editor-text:action")).setText("She runs.");
+    StringBuilder tags = new StringBuilder();
+    for (String t : new String[] {"avatar-editor-thumb:avatar", "avatar-editor-render:action", "avatar-editor-entities:avatar", "avatar-editor-cut:avatar", "avatar-editor-add-avatars:avatar",
+        "avatar-editor-search", "avatar-editor-with-background", "avatar-editor-with-autosend", "avatar-editor-import", "avatar-editor-export"})
+      tags.append(ev.findViewWithTag(t) != null ? "y" : "n");
+    out.append("window: ").append(tags).append(" | background shown ").append(ev.findViewWithTag("avatar-editor-background").getVisibility() == View.VISIBLE).append('\n');
+    AvatarEditorScreen.last.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 50 && !AvatarEditorScreen.said.startsWith("Saved"); i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("saved: ").append(AvatarEditorScreen.said).append('\n');
+    // Render's picture (a silent run's): its thumbnail the action's.
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Lena_action.png");
+    Files.write(pic.toPath(), plainPng(300, 600));
+    AvatarEditorScreen.waitingEntry = AvatarEditorScreen.shown;
+    AvatarEditorScreen.waitingKind = "action";
+    boolean took = AvatarEditorScreen.rendered(app, java.util.Collections.singletonList(pic.getPath()));
+    for (int i = 0; i < 50 && AvatarEditorScreen.shown.thumb.get("action") == null; i++) {
+      Thread.sleep(50);
+      idle();
+    }
+    String th = AvatarEditorScreen.shown.thumb.get("action");
+    out.append("rendered: ").append(took).append(' ').append(th).append(' ').append(AvatarDb.thumbFile(th) != null).append(' ').append(pic.getPath().equals(AvatarEditorScreen.shown.orig.get("action"))).append('\n');
+    // Saved: the list; a tap loads one.
+    AvatarEditorScreen.results(app, AvatarDb.all(), "Saved profiles");
+    idle();
+    View rv = AvatarEditorScreen.resultsWin.getWindow().getDecorView();
+    rv.findViewWithTag("avatar-result:0").performClick();
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) AvatarEditorScreen.last.getWindow().getDecorView().findViewWithTag("avatar-editor-name")).getText()).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("db: 2 true | search 11110\n") && r.contains("profile: Mia | **Subject** / *   **Hair:** Red curls. | She waves.\n") && r.contains("zip: 2 2\n")
+        && r.contains("said: Mia \u00b7 Subject | \u2605 Old man \u00b7 Grey beard.\n") && r.contains("window: yyyyyyyyyy | background shown false\n")
+        && r.contains("saved: Saved Lena in the Avatar editor's database (3 profiles)\n") && r.contains("rendered: true Lena_action_thumb.jpg true true\n") && r.contains("loaded: Mia\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 round 6: virtual programs: Autosend and Autosend2 have their own sections (the prompt, the program, the extra reference), recent prompts and Program Section Collections. */
+  @Test
+  public void s322_virtual_programs() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // (A key of the tests' own: Robolectric has no AndroidKeyStore.)
+    PromptVault.Keys own = PromptVault.keys;
+    boolean testKey = false;
+    try {
+      PromptVault.open(app.getFilesDir());
+    } catch (Exception ex) {
+      PromptVault.keys = () -> new javax.crypto.spec.SecretKeySpec(new byte[32], "AES");
+      PromptVault.forget();
+      testKey = true;
+    }
+    try {
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPedit.java"), null);
+    PyJavRecent.remember(app.getFilesDir(), "ImageUpscaler.java", "", ((ProgramMenus) get("programMenus")).bundledSource("ImageUpscaler.java"), null);
+    out.append("of: ").append(VirtualPrograms.of(PictureOffer.CHAT_SEND2_KEY)).append(' ').append(VirtualPrograms.of(PictureOffer.CHAT_SEND_KEY)).append(' ').append(VirtualPrograms.of(PictureOffer.AUTOSEND_KEY)).append('\n');
+    // Secondary autosend's Configure: a prompt and a program; Save keeps them and saves an Autosend2 section (the window stays).
+    PictureOffer.configureChatSend2(app);
+    idle();
+    View av = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.Spinner sp = (android.widget.Spinner) av.findViewWithTag("picture-autosend-program");
+    java.util.List<String> listed = new java.util.ArrayList<String>();
+    for (int k = 0; k < sp.getCount(); k++) listed.add(String.valueOf(sp.getItemAtPosition(k)));
+    sp.setSelection(listed.indexOf("ImageUpscaler.java"));
+    idle();
+    ((android.widget.EditText) av.findViewWithTag("picture-autosend-prompt")).setText("Sharpen the eyes");
+    ((android.widget.CheckBox) av.findViewWithTag("autosend-swap")).setChecked(true);
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    out.append("saved: ").append(PictureOffer.autosendAsk.isShowing()).append(" | ").append(PyJavParams.sectionSaid.startsWith("Saved a Autosend2 section")).append('\n');
+    java.util.List<PromptVault.SogniSection> secs = PromptVault.open(app.getFilesDir()).sogniSections("Autosend2");
+    out.append("section: ").append(secs.size()).append(' ').append(secs.isEmpty() ? "" : secs.get(0).text.trim().replace("\n", " / ")).append('\n');
+    out.append("recent: ").append(PromptHistory.recent(app.getFilesDir(), "Autosend2")).append('\n');
+    out.append("prefs: ").append(app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(PictureOffer.CHAT_SEND2_KEY, "")).append('\n');
+    // Its tools are Autosend2's: ★ and G, SC.
+    out.append("tools: ").append(av.findViewWithTag("params-star") != null).append(av.findViewWithTag("params-group") != null).append(av.findViewWithTag("autosend-collection") != null).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    // Program Section Collections: both virtual programs listed.
+    ProgramCollectionsScreen.show(app);
+    idle();
+    android.widget.Spinner cp = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+    String vps = "";
+    for (int k = 0; k < cp.getCount(); k++) if (String.valueOf(cp.getItemAtPosition(k)).contains("virtual")) vps += cp.getItemAtPosition(k) + "; ";
+    out.append("collections: ").append(vps.trim()).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("of: Autosend2 Autosend Autosend\n") && r.contains("saved: true | true\n")
+        && r.contains("section: 1 Prompt: Sharpen the eyes / program: ImageUpscaler.java / swap: yes\n") && r.contains("recent: [Sharpen the eyes]\n")
+        && r.contains("prefs: ImageUpscaler.java\n") && r.contains("tools: truetruetrue\n")
+        && r.contains("Autosend (virtual program) (0);") && r.contains("Autosend2 (virtual program) (0);");
+    if (!ok) throw new AssertionError(r);
+    } finally {
+      if (testKey) {
+        PromptVault.keys = own;
+        PromptVault.forget();
+      }
+    }
+  }
+
+  /** 0412 round 5: Utils > Chaining (chains of programs), the Batch tab's Chaining list, Secondary autosend, a chain's steps. */
+  @Test
+  public void s321_chaining() throws Exception {
+    StringBuilder out = new StringBuilder();
+    Chains.dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(Chains.dir, Chains.FILE).delete();
+    // Utils > Chaining: none yet; Add new chain; Add chain programs (twice), Close saves them in order.
+    findText(root(), "Utils").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    findText(pop.getContentView(), Chains.TITLE).performClick();
+    idle();
+    View cv = ChainingScreen.last.getWindow().getDecorView();
+    out.append("empty: ").append(((android.widget.Spinner) cv.findViewWithTag("chaining-list")).getSelectedItem()).append('\n');
+    cv.findViewWithTag("chaining-add").performClick();
+    idle();
+    View av = ChainingScreen.addAsk.getWindow().getDecorView();
+    ((android.widget.EditText) av.findViewWithTag("chaining-new-name")).setText("Polish");
+    ((android.widget.EditText) av.findViewWithTag("chaining-new-about")).setText("Edit, then upscale");
+    ChainingScreen.addAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    cv = ChainingScreen.last.getWindow().getDecorView();
+    cv.findViewWithTag("chaining-programs").performClick();
+    idle();
+    View pv = ChainingScreen.programsWin.getWindow().getDecorView();
+    android.widget.Spinner pick = (android.widget.Spinner) pv.findViewWithTag("chaining-program-pick");
+    java.util.List<String> items = new java.util.ArrayList<String>();
+    for (int i = 0; i < pick.getAdapter().getCount(); i++) items.add(String.valueOf(pick.getAdapter().getItem(i)));
+    pick.setSelection(items.indexOf("SogniPedit.java"));
+    pv.findViewWithTag("chaining-add-to-chain").performClick();
+    pick.setSelection(items.indexOf("ImageUpscaler.java"));
+    pv.findViewWithTag("chaining-add-to-chain").performClick();
+    out.append("added: ").append(((TextView) pv.findViewWithTag("chaining-added")).getText()).append('\n');
+    ChainingScreen.programsWin.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    cv = ChainingScreen.last.getWindow().getDecorView();
+    out.append("order: ").append(((TextView) cv.findViewWithTag("chaining-order")).getText()).append(" | ").append(Chains.get("Polish").about).append('\n');
+    cv.findViewWithTag("chaining-up:1").performClick();
+    idle();
+    out.append("moved: ").append(Chains.get("Polish").said()).append('\n');
+    Chains.setSteps("Polish", java.util.Arrays.asList("SogniPedit.java", "ImageUpscaler.java"));
+    ChainingScreen.last.dismiss();
+    // The Batch tab: Chaining list and the chain (SogniPadd); SogniChat's Secondary autosend.
+    java.util.List<ProgramParams.Param> padd = ProgramParams.parse(new String(Files.readAllBytes(new File("../../../Programs/Java/SogniPadd.java").toPath()), StandardCharsets.UTF_8));
+    String tabs = "";
+    for (ProgramParams.Param p : padd) if (p.token.equals(Chains.LIST) || p.token.equals(Chains.NAME)) tabs += p.token + "=" + p.tab + (p.choices != null ? java.util.Arrays.toString(p.choices) : "") + " ";
+    out.append("padd rows: ").append(tabs.trim()).append('\n');
+    java.util.List<ProgramParams.Param> chat = ProgramParams.parse(new String(Files.readAllBytes(new File("../../../Programs/Java/SogniChat.java").toPath()), StandardCharsets.UTF_8));
+    String two = "";
+    for (ProgramParams.Param p : chat) if (p.token.equals(AutoRender.AUTOSEND2)) two = p.tab + " " + p.showWhen;
+    out.append("chat: ").append(two).append('\n');
+    out.append("picked: ").append(Chains.picked("--pk-chain-list --pk-chain-name Polish") == null ? null : Chains.picked("--pk-chain-list --pk-chain-name Polish").said()).append(' ')
+        .append(Chains.picked("--pk-chain-name Polish")).append('\n');
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", Chains.LIST, Chains.NAME, "Polish"));
+    Chains.strip(argv);
+    out.append("stripped: ").append(argv).append('\n');
+    // A step: SogniPedit on each picture, results <picture>_SogniPedit; then the last step over: done said.
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Testi_7.png");
+    Files.write(pic.toPath(), new byte[] {1, 2});
+    java.util.List<ProgramParams.Param> pedit = ProgramParams.parse(new String(Files.readAllBytes(new File("../../../Programs/Java/SogniPedit.java").toPath()), StandardCharsets.UTF_8));
+    java.util.List<Object[]> pics = new java.util.ArrayList<Object[]>();
+    pics.add(new Object[] {"Testi_7.png", pic.getPath(), null});
+    BatchQueue step = Chains.startStep(Chains.get("Polish"), 0, pedit, "", pics, null);
+    out.append("step: ").append(step.kind).append(' ').append(step.outNames).append(' ').append(step.chainStep).append(' ').append(step.noShow).append(' ').append(step.params.get(0).contains(pic.getPath())).append('\n');
+    BatchQueue.stop();
+    BatchQueue.keepDir = new java.io.File(app.getCacheDir(), "chain-pictures");
+    BatchQueue last = Chains.startStep(Chains.get("Polish"), 0, pedit, "", pics, null);
+    last.chainStep = 1;
+    last.collect = true;
+    last.nextArgs();
+    last.done("Succeeded", java.util.Collections.singletonList(pic.getPath()));
+    BatchQueue.stop();
+    out.append("collected: ").append(last.pictures.size()).append(' ').append(new java.io.File(last.pictures.get(0)).isFile()).append('\n');
+    app.pyJav.pkAfterChain(last);
+    out.append("done: ").append(PyJav.chainingSaid).append('\n');
+    out.append("names: ").append(PyJav.pkPictures(last.pictures, null).get(0)[0]).append('\n');
+    out.append("collects: ").append(app.pyJav.pkCollects(last)).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("empty: None, add new\n") && r.contains("added: Added: SogniPedit \u2192 ImageUpscaler\n")
+        && r.contains("order: Order: SogniPedit \u2192 ImageUpscaler | Edit, then upscale\n") && r.contains("moved: ImageUpscaler \u2192 SogniPedit\n")
+        && r.contains("padd rows: --pk-chain-list=Batch --pk-chain-name=Batch[(none), Polish]\n") && r.contains("chat: Batch --autosend_image\n")
+        && r.contains("picked: SogniPedit \u2192 ImageUpscaler null\n") && r.contains("stripped: [--prompt, x]\n")
+        && r.contains("step: chain: Polish [Testi_7_SogniPedit] 0 true true\n") && r.contains("collected: 1 true\n")
+        && r.contains("done: Chaining \"Polish\": done (2 of 2 steps, 1 picture made last)\n") && r.contains("names: Testi_7.png\n") && r.contains("collects: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 round 4: Sogni clean-up of stopped runs; stopped batches kept as jobs (Batch files, Params' Resume), their files cancelled with their later steps. */
+  @Test
+  public void s320_batch_files() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File dir = app.getFilesDir();
+    // A run with Delete from Sogni stopped before it deleted: its workflow kept, deleted once Sogni has finished it.
+    new java.io.File(dir, SogniLeftovers.FILE).delete();
+    int kept = SogniLeftovers.check(dir, java.util.Arrays.asList("a.png", "--delete_from_sogni"), "Status: queued\nWorkflow: wf_abc123\nStopped by Stop.\n");
+    int notAsked = SogniLeftovers.check(dir, java.util.Arrays.asList("a.png"), "Workflow: wf_zzz999\n");
+    int done = SogniLeftovers.check(dir, java.util.Arrays.asList("--delete_from_sogni"), "Workflow: wf_def456\nDeleted from Sogni: project p1\n");
+    final java.util.List<String> deleted = new java.util.ArrayList<String>();
+    final String[] status = {"processing"};
+    SogniLeftovers.Sogni fake = new SogniLeftovers.Sogni() {
+      public java.util.Map<String, Object> workflow(String id) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+        m.put("status", status[0]);
+        m.put("projectId", "proj_" + id);
+        return m;
+      }
+
+      public void deleteProject(String id) {
+        deleted.add(id);
+      }
+    };
+    java.util.List<String> first = SogniLeftovers.sweep(dir, fake);
+    int waiting = SogniLeftovers.read(dir).size();
+    status[0] = "completed";
+    java.util.List<String> second = SogniLeftovers.sweep(dir, fake);
+    out.append("leftovers: ").append(kept).append(notAsked).append(done).append(' ').append(first.size()).append(waiting).append(' ').append(deleted).append(' ').append(SogniLeftovers.read(dir).size()).append('\n');
+    // A batch stopped: what was left kept as a cancelled job, with the pictures waiting to be sent after it.
+    for (java.io.File f : new java.io.File[] {new java.io.File(dir, BatchSave.JOBS)}) if (f.listFiles() != null) for (java.io.File g : f.listFiles()) g.delete();
+    BatchSave.clear(dir);
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 4; i++) runs.add(java.util.Arrays.asList("in" + i + ".png"));
+    BatchQueue q = BatchQueue.restore("vst_render.py", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a.txt", "b.txt", "c.txt", "d.txt"), null, null);
+    q.chatAuto = true;
+    q.nextArgs();
+    q.done("Succeeded", new java.util.ArrayList<String>());
+    q.drop(2);
+    out.append("dropped: ").append(q.drop(0)).append(q.skipped).append('\n');
+    java.io.File pic = new java.io.File(dir, "b_1.png");
+    Files.write(pic.toPath(), new byte[] {1});
+    java.io.File pic2 = new java.io.File(dir, "d_1.png");
+    Files.write(pic2.toPath(), new byte[] {1});
+    java.util.List<Object[]> waits = new java.util.ArrayList<Object[]>();
+    waits.add(new Object[] {"b_1.png", pic.getPath(), null});
+    waits.add(new Object[] {"d_1.png", pic2.getPath(), null});
+    java.io.File job = BatchSave.stash(dir, q, q.next, BatchSave.CANCELLED, waits);
+    BatchQueue.stop();
+    BatchSave.Kept k = BatchSave.jobOf(dir, "vst_render.py");
+    out.append("job: ").append(job != null).append(' ').append(k.state).append(' ').append(k.said()).append(" | done ").append(k.done.size()).append(" chatAuto ").append(k.chatAuto).append('\n');
+    out.append("types: ").append(BatchSave.type("autosend: SogniVideo", false, null, "x.png")).append(' ').append(BatchSave.type(null, true, "Background", "b.txt")).append(' ')
+        .append(BatchSave.type(null, true, "", "a_Avatar1.txt")).append(' ').append(BatchSave.type(null, false, null, "x_random_avatar.txt")).append(' ').append(BatchSave.type(null, false, null, "x.png")).append('\n');
+    // Params: the Resume bar for the program with a job.
+    String src = new String(Files.readAllBytes(new File("../../../Programs/Python/vst_render.py").toPath()), StandardCharsets.UTF_8);
+    PyJavParams.open(app, "vst_render.py", "", src);
+    idle();
+    View bar = PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-resume");
+    out.append("resume bar: ").append(bar != null && ((TextView) bar).getText().toString().contains(PyJavParams.RESUME)).append('\n');
+    PyJavParams.shown.dismiss();
+    // File > Batch files: the job, its files; c.txt cancelled (its picture waiting goes with it).
+    findText(root(), "File").performClick();
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    findText(pop.getContentView(), BatchFilesScreen.TITLE).performClick();
+    idle();
+    View bv = BatchFilesScreen.last.getWindow().getDecorView();
+    String id = k.file.getName();
+    out.append("page: ").append(bv.findViewWithTag("bf-job:" + id) != null).append(bv.findViewWithTag("bf-run:" + id + ":0") != null).append(bv.findViewWithTag("bf-send:" + id + ":0") != null).append('\n');
+    ((android.widget.CheckBox) bv.findViewWithTag("bf-run:" + id + ":0")).setChecked(true);
+    bv.findViewWithTag("batch-files-cancel").performClick();
+    idle();
+    BatchFilesScreen.cancelAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    k = BatchSave.jobOf(dir, "vst_render.py");
+    out.append("after cancel: ").append(k.said()).append(" | send ").append(k.send.size()).append(' ').append(k.send.get(0)[0]).append('\n');
+    // The whole job cancelled.
+    bv = BatchFilesScreen.last.getWindow().getDecorView();
+    ((android.widget.CheckBox) bv.findViewWithTag("bf-job:" + id)).setChecked(true);
+    bv.findViewWithTag("batch-files-cancel").performClick();
+    idle();
+    BatchFilesScreen.cancelAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("gone: ").append(BatchSave.jobOf(dir, "vst_render.py") == null).append('\n');
+    BatchFilesScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("leftovers: 100 01 [proj_wf_abc123] 0\n") && r.contains("dropped: false[2]\n")
+        && r.contains("job: true cancelled vst_render: 2 of 4 runs left (from b.txt), then Autosend of 2 pictures | done 1 chatAuto true\n")
+        && r.contains("types: autosend background avatar random_avatar result_pic\n") && r.contains("resume bar: true\n") && r.contains("page: truetruetrue\n")
+        && r.contains("after cancel: vst_render: 1 of 3 runs left (from d.txt), then Autosend of 1 picture | send 1 d_1.png\n") && r.contains("gone: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 round 2: sections and fields to delete (their fields too); the Word list's conversions, wildcards and Off; its editor's Edit, On / Off and backups; Unmatched files in a scan. */
+  @Test
+  public void s318_exclude_round2() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String cleaned = TextReady.autoExclude("**Subject**\n*   **Hair:** Blonde.\n*   **On the face:** A dark line.\n\n**User Interface Elements**\n*   **Top Bar:** Icons.\n*   **Battery:** 80%.\n\n**Clothing**\n*   **Top:** A red top.\n*   **Bottom Black Bar:** Black.\n*   **The Extra Figure:** A man.\n");
+    out.append("deleted: ").append(cleaned.replace("\n", " / ")).append('\n');
+    TextReady.readEdits("+ugly=beautiful\n+horr*=\n+grim*\n~sad\n");
+    out.append("converted: ").append(TextReady.autoExclude("**Face**\n*   **Look:** She has an ugly smile. Her look is horribly tense. She looks grim. She is sad.\n").replace("\n", " / ")).append('\n');
+    out.append("edits: ").append(TextReady.editsText().replace("\n", " ")).append('\n');
+    TextReady.readEdits("");
+    // The editor: Off for an added word, Edit, Save (a backup of the list before).
+    java.io.File dir = new java.io.File(app.getFilesDir(), "sogni");
+    new java.io.File(dir, PyJavParams.WORD_EDITS).delete();
+    TextReady.readEdits("+gloomy\n");
+    PyJavParams.saveWordEdits(app);
+    PyJavParams.wordListEditor(app);
+    idle();
+    View ev = PyJavParams.wordEditor.getWindow().getDecorView();
+    ev.findViewWithTag("words-toggle:gloomy").performClick();
+    idle();
+    ev.findViewWithTag("words-toggle:mark").performClick();
+    idle();
+    PyJavParams.wordEditor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("saved: ").append(TextReady.editsText().replace("\n", " ")).append(" backups ").append(PyJavParams.wordBackups(app).size()).append(' ').append(ev.findViewWithTag("words-restore-backup") != null).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    TextReady.readEdits("");
+    // Unmatched files in a scan.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-0412b");
+    WordLists.save("Hair", "blond\n");
+    final java.util.Iterator<String[]> texts = java.util.Arrays.asList(new String[] {"a_Avatar1.txt", "**Hair**\n*   **Hair:** Blond.\n"}, new String[] {"b_Avatar1.txt", "**Hair**\n*   **Hair:** Auburn.\n", "sub/b_Avatar1.txt"}).iterator();
+    WordLists.Scan sc = WordLists.scan("Hair", () -> texts.hasNext() ? texts.next() : null, PromptVault.open(app.getFilesDir()), "SogniPadd", null, null);
+    out.append("unmatched: ").append(sc.unmatched).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("deleted: **Subject** / *   **Hair:** Blonde. /  / **Clothing** / *   **Top:** A red top.")
+        && r.contains("converted: **Face** / * **Look:** She has an beautiful smile. Her look is. She is sad.") && r.contains("edits: +ugly=beautiful +horr*= +grim* ~sad \n")
+        && r.contains("saved: ~gloomy -mark  backups 1 true\n") && r.contains("unmatched: [sub/b_Avatar1.txt]\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** 0412 errors: the recent list keeps one copy of a source and every program (its file cut short or not); groups sorted fast; a batch between runs is not stale; Stop batch drops what would follow. */
+  @Test
+  public void s317_errors_0412() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File dir = new java.io.File(app.getFilesDir(), "recent-0412");
+    dir.mkdirs();
+    StringBuilder big = new StringBuilder();
+    for (int k = 0; k < 20000; k++) big.append("// line ").append(k).append('\n');
+    for (int k = 0; k < 30; k++) PyJavRecent.remember(dir, "MyProg.java", "--n " + k, big.toString(), null);
+    PyJavRecent.remember(dir, "Other.java", "", "class Other {}", null);
+    long size = new java.io.File(dir, "pyjav-recent.txt").length();
+    out.append("slim: ").append(size < 2 * big.length()).append('\n');
+    // A run of an older entry still has its source (filled from the newest).
+    java.util.List<PyJavRecent.Item> runs = PyJavRecent.runsOf(PyJavRecent.load(dir), "MyProg.java");
+    out.append("sources: ").append(runs.size()).append(' ').append(runs.get(runs.size() - 1).source.length() == big.length()).append('\n');
+    // The runs' file cut short (only MyProg left in it): Other still listed.
+    java.nio.file.Files.write(new java.io.File(dir, "pyjav-recent.txt").toPath(), new byte[0]);
+    out.append("kept: ").append(PyJavRecent.programs(PyJavRecent.load(dir))).append('\n');
+    PyJavRecent.forget(dir, "Other.java");
+    out.append("forgot: ").append(PyJavRecent.programs(PyJavRecent.load(dir))).append('\n');
+    // Groups: thousands of sections sorted into their groups quickly.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (int k = 0; k < 4000; k++) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniTest", "prompt: Text " + k, true);
+      vault.groupSogniSection(x.id, k % 2 == 0 ? "Even  one" : "Odd");
+    }
+    vault.releaseSaves();
+    long t0 = System.currentTimeMillis();
+    java.util.List<SectionCollection.Group> gs = SectionCollection.groups(PromptVault.open(app.getFilesDir()), "SogniTest");
+    long took = System.currentTimeMillis() - t0;
+    StringBuilder sizes = new StringBuilder();
+    for (SectionCollection.Group g : gs) sizes.append(g.name).append('=').append(g.sections.size()).append(' ');
+    out.append("groups: ").append(sizes.toString().trim()).append(' ').append(took < 1500).append('\n');
+    // A batch between its runs (just touched): not ended as stale; idle for minutes: ended.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse("Usage: java SogniPadd [output.png] [--prompt text]");
+    BatchQueue q = AutoRender.startTest("SogniPadd.java", ps, "", "a.txt", "A garden.");
+    out.append("stale: ").append(app.pyJav.pkEndStaleBatch(null)).append(' ');
+    q.touched = System.currentTimeMillis() - PyJav.STALE_MS - 1000;
+    out.append(app.pyJav.pkEndStaleBatch(null)).append('\n');
+    BatchQueue.stop();
+    // Stop batch: the avatar round and Autosend image's pictures left out.
+    AnswerParts.forRound("x.txt", "x_Avatar1.txt", "/x/x_Avatar1.txt", "Her hair.", true);
+    AutoRender.SEND_WAITING.add(new Object[] {"p.png", "/x/p.png", null});
+    BatchQueue s2 = AutoRender.startTest("SogniPadd.java", ps, "", "b.txt", "A garden.");
+    s2.stopping = true;
+    app.pyJav.pkBatchOver(s2);
+    idle();
+    out.append("stopped: ").append(AnswerParts.roundWaiting()).append(' ').append(AutoRender.SEND_WAITING.size()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("slim: true\n") && r.contains("sources: 8 true\n") && r.contains("kept: [Other.java, MyProg.java]\n") && r.contains("forgot: [MyProg.java]\n")
+        && r.contains("groups: Even one=2000 Odd=2000 true\n") && r.contains("stale: false true\n") && r.contains("stopped: false 0\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** A big group shown a page at a time (Show more); Remove duplicate entries; groups exported and imported as a zip; word lists exported and imported as a zip; Export and Import buttons. */
   @Test
   public void s316_big_groups_zips() throws Exception {
@@ -17669,7 +18637,7 @@ public class BehaviorTest {
     TextReady.readEdits("");
     PyJavParams.wordListEditor(app);
     idle();
-    out.append("editor: ").append(PyJavParams.wordEditor.getWindow().getDecorView().findViewWithTag("words-delete:mark") != null).append('\n');
+    out.append("editor: ").append(PyJavParams.wordEditor.getWindow().getDecorView().findViewWithTag("words-toggle:mark") != null).append('\n');
     PyJavParams.wordEditor.dismiss();
     // Word lists: saved, matched by whole words.
     WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-test");

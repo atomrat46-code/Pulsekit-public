@@ -131,17 +131,18 @@ public final class PyJavParams {
         check.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
         checks[i] = check;
         // SogniChat's Autosend image: Configure after it (the program and the prompt its pictures go on with).
-        if ((p.token.equals(AutoRender.AUTOSEND_IMAGE) || p.token.equals(AnswerParts.RANDOM_AVATAR)) && activity instanceof MainActivity) {
+        if ((p.token.equals(AutoRender.AUTOSEND_IMAGE) || p.token.equals(AutoRender.AUTOSEND2) || p.token.equals(AnswerParts.RANDOM_AVATAR)) && activity instanceof MainActivity) {
           LinearLayout row = new LinearLayout(activity);
           row.setOrientation(LinearLayout.VERTICAL);
           row.addView(check);
           android.widget.Button conf = new android.widget.Button(activity);
           conf.setText("Configure");
-          final boolean random = p.token.equals(AnswerParts.RANDOM_AVATAR);
-          conf.setTag(random ? "params-random-configure" : "params-autosend-configure");
+          final boolean random = p.token.equals(AnswerParts.RANDOM_AVATAR), second = p.token.equals(AutoRender.AUTOSEND2);
+          conf.setTag(random ? "params-random-configure" : second ? "params-autosend2-configure" : "params-autosend-configure");
           conf.setAllCaps(false);
           conf.setOnClickListener(v -> {
             if (random) LogsScreen.configureRandom((MainActivity) activity);
+            else if (second) PictureOffer.configureChatSend2((MainActivity) activity);
             else PictureOffer.configureChatSend((MainActivity) activity);
           });
           row.addView(conf, new LinearLayout.LayoutParams(-2, -2));
@@ -309,12 +310,30 @@ public final class PyJavParams {
         }
         // Input folder: its files counted (Files: 300, unprocessed: 80), off the screen's thread; again after Reset and Clear.
         final TextView counts = p.token.equals("--input_dir") ? new TextView(activity) : null;
-        final Runnable recount = counts == null ? null : () -> countFiles(activity, name, values[index], counts);
+        // (Counted as the run takes them: Include subfolders and the Strict duplicate rule as ticked now.)
+        final Runnable recount = counts == null ? null : () -> {
+          boolean deep = false, strict = false;
+          for (int k = 0; k < ps.size(); k++) {
+            String tk = ps.get(k).token;
+            boolean on = checks[k] != null ? checks[k].isChecked() : DrumMidiArgs.on(values[k]);
+            if (tk.equals("--subfolders")) deep = on;
+            if (tk.equals(ChatFolder.STRICT)) strict = on;
+          }
+          countFiles(activity, name, values[index], counts, deep, strict);
+        };
         if (counts != null) {
           counts.setTag("params-dir-counts:" + p.token);
           counts.setTextSize(12);
           counts.setPadding(dp(activity, 12), 0, 0, dp(activity, 4));
           recount.run();
+          // A new folder chosen (Browse, Clear): counted again.
+          chosen.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
+            public void onTextChanged(CharSequence t, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+              recount.run();
+            }
+          });
         }
         // Reset processed (Input folder): its files all unprocessed again, so Skip already processed runs them once more.
         if (p.token.equals("--input_dir")) {
@@ -376,7 +395,7 @@ public final class PyJavParams {
           // DrumMidi's input also lists MIDI files: one is played with the kit to a WAV for it.
           final boolean midiAsAudio = p.midiAsAudio;
           final String only = midiAsAudio ? RefBrowser.SOUNDS_OR_MIDIS
-              : p.join || "mp4".equals(p.ext) ? RefBrowser.VIDEOS
+              : p.join || p.video || "mp4".equals(p.ext) ? RefBrowser.VIDEOS
               : ProgramParams.isAudio(p) ? RefBrowser.SOUNDS : "mid".equals(p.ext) ? RefBrowser.MIDIS : null;
           db.setEnabled(!RefBrowser.allFiles(activity, only).isEmpty());
           db.setOnClickListener(v -> {
@@ -439,6 +458,17 @@ public final class PyJavParams {
         useBox(activity, p, i, row, chosen, uses, off);
         box.addView(spaced(activity, row));
         box.addView(nameLine(activity, chosen));
+        if (p.video) {
+          // A video row: Recent lists the videos picked last (a first-frame thumbnail each).
+          android.widget.Button recentV = new android.widget.Button(activity);
+          recentV.setText(RecentRefs.RECENT);
+          recentV.setTag("params-recent-video:" + p.token);
+          recentV.setOnClickListener(v -> recentVideos(activity, values, index, chosen));
+          LinearLayout vr = new LinearLayout(activity);
+          vr.setOrientation(LinearLayout.HORIZONTAL);
+          vr.addView(recentV);
+          box.addView(vr);
+        }
         if (ProgramParams.previewsPicture(p)) {
           // Preview: a thumbnail of the picked picture pops up; greyed while no picture is picked.
           final android.widget.Button preview = new android.widget.Button(activity);
@@ -797,6 +827,28 @@ public final class PyJavParams {
       outer.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
       content = outer;
     }
+    // Resume: a batch of this program stopped or left unfinished (Batch files keeps it) gone on with from here.
+    final BatchSave.Kept job = BatchQueue.current() == null ? BatchSave.jobOf(activity.getFilesDir(), name) : null;
+    if (job != null && activity instanceof MainActivity && ((MainActivity) activity).pyJav != null) {
+      LinearLayout outer = new LinearLayout(activity);
+      outer.setOrientation(LinearLayout.VERTICAL);
+      TextView resume = new TextView(activity);
+      resume.setTag("params-resume");
+      resume.setText("\u25b6 " + RESUME + " \u00b7 " + job.said() + " (" + job.state + " " + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(job.saved)) + ")");
+      resume.setTextColor(0xFFFFFFFF);
+      resume.setBackgroundColor(0xFF2E7D32);
+      resume.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+      resume.setOnClickListener(v -> {
+        if (shown != null) shown.dismiss();
+        ((MainActivity) activity).pyJav.pkResume(job);
+      });
+      LinearLayout.LayoutParams top = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+      top.leftMargin = top.rightMargin = dp(activity, 12);
+      top.topMargin = dp(activity, 6);
+      outer.addView(resume, top);
+      outer.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      content = outer;
+    }
     shownFor = name;
     final android.content.DialogInterface.OnClickListener save = new android.content.DialogInterface.OnClickListener() {
       @Override
@@ -919,6 +971,11 @@ public final class PyJavParams {
 
   /** The input folder's files the program takes and how many are not processed yet ("Files: 300, unprocessed: 80"), counted off the screen's thread. */
   static void countFiles(final Activity activity, final String program, final String folder, final TextView into) {
+    countFiles(activity, program, folder, into, false, false);
+  }
+
+  /** As above, as the run takes the files: `deep` its subfolders' too ("sub - name"), `strict` the copies ("name (1)") left out. */
+  static void countFiles(final Activity activity, final String program, final String folder, final TextView into, final boolean deep, final boolean strict) {
     if (folder == null || folder.isEmpty()) {
       into.setText("");
       return;
@@ -932,11 +989,19 @@ public final class PyJavParams {
           android.net.Uri tree = android.net.Uri.parse(folder);
           java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
           java.util.function.Predicate<String> takes = n -> "SogniChat.java".equals(program) ? ChatFolder.kind(n) : FolderRuns.kind(program, n);
-          MidiFolder.listKids(activity, takes, tree, MidiFolder.startDoc(tree), "", false, kids, 0);
-          for (String[] k : kids) names.add(k[1]);
+          MidiFolder.listKids(activity, takes, tree, MidiFolder.startDoc(tree), "", deep, kids, 0);
+          // (SogniChat's run names a subfolder's file "sub - name", and keeps its list by that name.)
+          for (String[] k : kids) names.add("SogniChat.java".equals(program) ? k[1].replace("/", " - ") : k[1]);
         } else {
           java.io.File[] fs = new java.io.File(folder).listFiles();
           if (fs != null) for (java.io.File f : fs) if (f.isFile()) names.add(f.getName());
+        }
+        // Copies ("Image1 (1).png" beside "Image1.png"): the run leaves them out, so does the count.
+        if (strict && "SogniChat.java".equals(program)) {
+          java.util.Set<String> copies = new java.util.HashSet<String>(ChatFolder.copies(names));
+          java.util.List<String> fewer = new java.util.ArrayList<String>();
+          for (String n : names) if (!copies.contains(n)) fewer.add(n);
+          names = fewer;
         }
         java.util.Set<String> done = ChatFolder.done(folder);
         int left = 0;
@@ -972,28 +1037,58 @@ public final class PyJavParams {
     try {
       java.io.File dir = new java.io.File(activity.getFilesDir(), "sogni");
       dir.mkdirs();
-      java.nio.file.Files.write(new java.io.File(dir, WORD_EDITS).toPath(), TextReady.editsText().getBytes("UTF-8"));
+      java.io.File f = new java.io.File(dir, WORD_EDITS);
+      // The list as it was: a backup of its own (the newest ten kept), Restore brings one back.
+      if (f.isFile() && f.length() > 0) {
+        java.io.File backups = new java.io.File(dir, "auto-exclude-backups");
+        backups.mkdirs();
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
+        java.nio.file.Files.copy(f.toPath(), new java.io.File(backups, "auto-exclude-" + stamp + ".txt").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        java.io.File[] all = backups.listFiles();
+        if (all != null && all.length > 10) {
+          java.util.Arrays.sort(all);
+          for (int k = 0; k < all.length - 10; k++) all[k].delete();
+        }
+      }
+      java.nio.file.Files.write(f.toPath(), TextReady.editsText().getBytes("UTF-8"));
       return true;
     } catch (Exception ex) {
       return false;
     }
   }
 
+  /** The Word list's backups, the newest first. */
+  static java.util.List<java.io.File> wordBackups(Activity activity) {
+    java.io.File[] all = new java.io.File(new java.io.File(activity.getFilesDir(), "sogni"), "auto-exclude-backups").listFiles();
+    java.util.List<java.io.File> out = new java.util.ArrayList<java.io.File>();
+    if (all == null) return out;
+    java.util.Arrays.sort(all);
+    for (int k = all.length - 1; k >= 0; k--) out.add(all[k]);
+    return out;
+  }
+
   /**
-   * Auto-exclude's Word list as an editor: a new word added at the top, each word with ✕ (a built-in one deleted no longer
-   * leaves a sentence out); Save keeps the edits (Auto-exclude works by them from then on), Save as writes the list to a file.
+   * Auto-exclude's Word list as an editor: a new word (or a conversion: ugly=beautiful; horrible= cuts the rest of the sentence;
+   * horr* any letters) added at the top; each word On / Off (to test what it does), an added one Edit (a tap) and ✕; Save keeps
+   * the edits (and a backup of the list before), Restore a backup, Save as writes the list to a file.
    */
   static void wordListEditor(final MainActivity app) {
     loadWordEdits(app);
     final java.util.List<String> added = new java.util.ArrayList<String>(TextReady.ADDED_WORDS);
+    final java.util.List<String> off = new java.util.ArrayList<String>(TextReady.OFF_WORDS);
     final java.util.List<String> deleted = new java.util.ArrayList<String>(TextReady.DELETED_WORDS);
+    final java.util.List<String> removed = new java.util.ArrayList<String>(TextReady.REMOVED_WORDS);
     LinearLayout col = new LinearLayout(app);
     col.setOrientation(LinearLayout.VERTICAL);
     col.setPadding(dp(app, 16), dp(app, 8), dp(app, 16), 0);
+    TextView how = new TextView(app);
+    how.setText("A word leaves its sentence out; horr* any letters after horr. A conversion: ugly=beautiful puts beautiful for ugly; horrible= cuts horrible and the rest of its sentence (horr*= too). Off: kept in the list, not used.");
+    how.setTextSize(12);
+    col.addView(how);
     LinearLayout addRow = new LinearLayout(app);
     addRow.setOrientation(LinearLayout.HORIZONTAL);
     final EditText word = new EditText(app);
-    word.setHint("New word or phrase");
+    word.setHint("New word, horr*, ugly=beautiful");
     word.setTag("words-new");
     word.setSingleLine(true);
     addRow.addView(word, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1009,48 +1104,91 @@ public final class PyJavParams {
     final Runnable[] fill = new Runnable[1];
     fill[0] = () -> {
       list.removeAllViews();
+      // {word, "+" added on, "~" added off, "" built-in on, "-" built-in off}
       java.util.List<String[]> items = new java.util.ArrayList<String[]>();
       for (String w : added) items.add(new String[] {w, "+"});
-      for (String w : TextReady.builtInWords()) if (!deleted.contains(w)) items.add(new String[] {w, ""});
+      for (String w : off) items.add(new String[] {w, "~"});
+      for (String w : TextReady.builtInWords()) if (!removed.contains(w)) items.add(new String[] {w, deleted.contains(w) ? "-" : ""});
+      int onCount = 0;
+      for (String[] it : items) if (it[1].equals("+") || it[1].isEmpty()) onCount++;
       TextView count = new TextView(app);
-      count.setText(items.size() + " words: a sentence with one of them is left out" + (added.isEmpty() && deleted.isEmpty() ? "" : " (" + added.size() + " added, " + deleted.size() + " deleted)"));
+      count.setText(onCount + " of " + items.size() + " on" + (added.isEmpty() && off.isEmpty() ? "" : " (" + (added.size() + off.size()) + " added)"));
       count.setTextSize(12);
       list.addView(count);
       for (final String[] it : items) {
+        final boolean isOn = it[1].equals("+") || it[1].isEmpty(), mine = it[1].equals("+") || it[1].equals("~");
         LinearLayout row = new LinearLayout(app);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView t = new TextView(app);
-        t.setText(it[0] + (it[1].isEmpty() ? "" : "  (added)"));
+        t.setText(it[0] + (mine ? "  (added)" : "") + (isOn ? "" : "  (off)"));
         t.setTextSize(15);
+        t.setAlpha(isOn ? 1f : 0.5f);
+        t.setTag("words-item:" + it[0]);
+        // Edit (an added one): a tap.
+        if (mine) t.setOnClickListener(v -> {
+          final EditText e = new EditText(app);
+          e.setSingleLine(true);
+          e.setText(it[0]);
+          e.setTag("words-edit-field");
+          wordEdit = new android.app.AlertDialog.Builder(app).setTitle("Edit").setView(e)
+              .setPositiveButton("OK", (d, w) -> {
+                String now = e.getText().toString().trim();
+                if (now.isEmpty()) return;
+                java.util.List<String> in = it[1].equals("+") ? added : off;
+                int at = in.indexOf(it[0]);
+                if (at >= 0) in.set(at, now);
+                fill[0].run();
+              })
+              .setNegativeButton("Cancel", null).show();
+        });
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        android.widget.Button del = new android.widget.Button(app);
-        del.setText("\u2715");
+        // Off / On and ✕: outlined buttons apart from each other (they sat touching), on every entry.
+        TextView toggle = app.outline(isOn ? "Off" : "On", false, null);
+        toggle.setGravity(android.view.Gravity.CENTER);
+        toggle.setMinWidth(dp(app, 52));
+        toggle.setTag("words-toggle:" + it[0]);
+        toggle.setOnClickListener(v -> {
+          if (it[1].equals("+")) {
+            added.remove(it[0]);
+            off.add(it[0]);
+          } else if (it[1].equals("~")) {
+            off.remove(it[0]);
+            added.add(it[0]);
+          } else if (it[1].isEmpty()) deleted.add(it[0]);
+          else deleted.remove(it[0]);
+          fill[0].run();
+        });
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.leftMargin = dp(app, 8);
+        row.addView(toggle, tl);
+        // ✕: an added word deleted; a built-in one taken out of the list (not used; Restore brings a backup back).
+        TextView del = app.outline("\u2715", false, v -> {
+          if (mine) {
+            added.remove(it[0]);
+            off.remove(it[0]);
+          } else {
+            if (!deleted.contains(it[0])) deleted.add(it[0]);
+            if (!removed.contains(it[0])) removed.add(it[0]);
+          }
+          fill[0].run();
+        });
+        del.setGravity(android.view.Gravity.CENTER);
+        del.setMinWidth(dp(app, 44));
         del.setTag("words-delete:" + it[0]);
-        del.setOnClickListener(v -> {
-          if (it[1].isEmpty()) deleted.add(it[0]);
-          else added.remove(it[0]);
-          fill[0].run();
-        });
-        row.addView(del);
-        list.addView(row);
-      }
-      if (!deleted.isEmpty()) {
-        android.widget.Button back = new android.widget.Button(app);
-        back.setText("Bring back the " + deleted.size() + " deleted");
-        back.setAllCaps(false);
-        back.setTag("words-restore");
-        back.setOnClickListener(v -> {
-          deleted.clear();
-          fill[0].run();
-        });
-        list.addView(back);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.leftMargin = dp(app, 16);
+        row.addView(del, dl);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+        rl.topMargin = dp(app, 4);
+        list.addView(row, rl);
       }
     };
     add.setOnClickListener(v -> {
       String w = word.getText().toString().trim();
       if (w.isEmpty()) return;
       deleted.remove(w);
+      off.remove(w);
       if (!added.contains(w) && !TextReady.builtInWords().contains(w)) added.add(0, w);
       word.setText("");
       fill[0].run();
@@ -1061,8 +1199,12 @@ public final class PyJavParams {
     final Runnable apply = () -> {
       TextReady.ADDED_WORDS.clear();
       TextReady.ADDED_WORDS.addAll(added);
+      TextReady.OFF_WORDS.clear();
+      TextReady.OFF_WORDS.addAll(off);
       TextReady.DELETED_WORDS.clear();
       TextReady.DELETED_WORDS.addAll(deleted);
+      TextReady.REMOVED_WORDS.clear();
+      TextReady.REMOVED_WORDS.addAll(removed);
     };
     wordEditor = new android.app.AlertDialog.Builder(app).setTitle(TextReady.AUTO_WORDS_TITLE).setView(sv)
         .setPositiveButton("Save", null)
@@ -1071,17 +1213,68 @@ public final class PyJavParams {
     wordEditor.setOnShowListener(d -> {
       wordEditor.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
         apply.run();
-        android.widget.Toast.makeText(app, saveWordEdits(app) ? "Word list saved: Auto-exclude works by it now" : "Word list: could not be saved", 0).show();
+        android.widget.Toast.makeText(app, saveWordEdits(app) ? "Word list saved: Auto-exclude works by it now (the list before kept as a backup)" : "Word list: could not be saved", 0).show();
       });
-      wordEditor.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+      android.widget.Button saveAs = wordEditor.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+      saveAs.setOnClickListener(v -> {
         StringBuilder sb = new StringBuilder();
         for (String w : added) sb.append(w).append('\n');
         for (String w : TextReady.builtInWords()) if (!deleted.contains(w)) sb.append(w).append('\n');
         SaveText.save(app, "auto-exclude-words.txt", sb.toString());
       });
+      // Restore: one of the backups (made at each Save) into the editor (Save keeps it).
+      if (saveAs.getParent() instanceof android.view.ViewGroup) {
+        android.widget.Button restore = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
+        restore.setText("Restore");
+        restore.setTag("words-restore-backup");
+        restore.setOnClickListener(v -> {
+          final java.util.List<java.io.File> bs = wordBackups(app);
+          if (bs.isEmpty()) {
+            android.widget.Toast.makeText(app, "No backups yet: Save makes one of the list before", 0).show();
+            return;
+          }
+          String[] rows = new String[bs.size()];
+          for (int k = 0; k < rows.length; k++) rows[k] = bs.get(k).getName().replace("auto-exclude-", "").replace(".txt", "");
+          new android.app.AlertDialog.Builder(app).setTitle("Restore a backup").setItems(rows, (d2, w) -> {
+            try {
+              java.util.List<String> a0 = new java.util.ArrayList<String>(TextReady.ADDED_WORDS), o0 = new java.util.ArrayList<String>(TextReady.OFF_WORDS), d0 = new java.util.ArrayList<String>(TextReady.DELETED_WORDS),
+                  r0 = new java.util.ArrayList<String>(TextReady.REMOVED_WORDS);
+              TextReady.readEdits(new String(java.nio.file.Files.readAllBytes(bs.get(w).toPath()), "UTF-8"));
+              added.clear();
+              added.addAll(TextReady.ADDED_WORDS);
+              off.clear();
+              off.addAll(TextReady.OFF_WORDS);
+              deleted.clear();
+              deleted.addAll(TextReady.DELETED_WORDS);
+              removed.clear();
+              removed.addAll(TextReady.REMOVED_WORDS);
+              // (Not used until Save.)
+              TextReady.ADDED_WORDS.clear();
+              TextReady.ADDED_WORDS.addAll(a0);
+              TextReady.OFF_WORDS.clear();
+              TextReady.OFF_WORDS.addAll(o0);
+              TextReady.DELETED_WORDS.clear();
+              TextReady.DELETED_WORDS.addAll(d0);
+              TextReady.REMOVED_WORDS.clear();
+              TextReady.REMOVED_WORDS.addAll(r0);
+              fill[0].run();
+            } catch (Exception ex) {
+              android.widget.Toast.makeText(app, "Could not read the backup", 0).show();
+            }
+          }).setNegativeButton("Cancel", null).show();
+        });
+        android.view.ViewGroup bar = (android.view.ViewGroup) saveAs.getParent();
+        bar.addView(restore, bar.indexOfChild(saveAs) + 1);
+      }
     });
     wordEditor.show();
   }
+
+  /** The Word list's Edit shown last (the tests). */
+  static android.app.AlertDialog wordEdit;
+  /** Params' Resume bar's words. */
+  public static final String RESUME = "Resume batch";
+
   /** Reset processed's question and what it said last (the tests). */
   static android.app.AlertDialog resetAsk;
   static volatile String resetSaid;
@@ -2219,6 +2412,55 @@ public final class PyJavParams {
     else MediaBrowser.choose((MainActivity) activity, put, system);
   }
 
+  /** A video row's Recent: the videos picked last, each with its first frame and name; a tap puts it in the row. */
+  static AlertDialog lastRecentVideos;
+  /** The thumbnail threads Recent videos started (the tests wait for them). */
+  static final java.util.List<Thread> THUMB_THREADS = java.util.Collections.synchronizedList(new java.util.ArrayList<Thread>());
+
+  static void recentVideos(final Activity activity, final String[] values, final int index, final TextView label) {
+    final List<java.io.File> vids = RecentRefs.videos(activity.getFilesDir());
+    if (vids.isEmpty()) {
+      android.widget.Toast.makeText(activity, "No recent videos yet: the videos picked here are listed", android.widget.Toast.LENGTH_LONG).show();
+      return;
+    }
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    col.setPadding(dp(activity, 12), dp(activity, 6), dp(activity, 12), dp(activity, 6));
+    final int px = dp(activity, 56);
+    final AlertDialog[] shown = new AlertDialog[1];
+    for (final java.io.File f : vids) {
+      LinearLayout row = new LinearLayout(activity);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+      row.setPadding(0, dp(activity, 4), 0, dp(activity, 4));
+      row.setTag("params-recent-video-item:" + f.getName());
+      final android.widget.ImageView thumb = new android.widget.ImageView(activity);
+      thumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+      thumb.setBackgroundColor(0xFF2A2A2A);
+      row.addView(thumb, new LinearLayout.LayoutParams(px, px));
+      TextView name = new TextView(activity);
+      name.setText(f.getName() + "  (" + (f.length() / (1024 * 1024)) + " MB)");
+      name.setPadding(dp(activity, 10), 0, 0, 0);
+      row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+      row.setOnClickListener(v -> {
+        assign(activity, values, index, label, f.getAbsolutePath(), " \u00b7 recent");
+        if (shown[0] != null) shown[0].dismiss();
+      });
+      col.addView(row);
+      Thread t = new Thread(() -> {
+        byte[] jpg = Thumbs.thumb(f.getAbsolutePath(), 112);
+        if (jpg == null) return;
+        final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length);
+        thumb.post(() -> thumb.setImageBitmap(bm));
+      }, "pulsekit-recent-video-thumb");
+      THUMB_THREADS.add(t);
+      t.start();
+    }
+    ScrollView sv = new ScrollView(activity);
+    sv.addView(col);
+    shown[0] = lastRecentVideos = new AlertDialog.Builder(activity).setTitle("Recent videos").setView(sv).setNegativeButton("Cancel", null).show();
+  }
+
   /** Recent's list shown last (for the tests). */
   static AlertDialog lastRecentRefs;
 
@@ -2795,10 +3037,15 @@ public final class PyJavParams {
     if (frames.length == 0) {
       values[index] = path;
       label.setText(from == null ? fileLabel(path) : new java.io.File(path).getName() + from);
-      // A picture: among the recent references (Recent beside a picture row).
+      // A picture: among the recent references (Recent beside a picture row); a video among the recent videos.
       if (path != null && MediaDir.kind(path) == MediaDir.PICTURE) {
         final java.io.File base = activity.getFilesDir();
         new Thread(() -> RecentRefs.add(base, new java.io.File(path)), "pulsekit-recent-ref").start();
+      } else if (path != null && MediaDir.kind(path) == MediaDir.VIDEO) {
+        final java.io.File base = activity.getFilesDir();
+        Thread t = new Thread(() -> RecentRefs.addVideo(base, new java.io.File(path)), "pulsekit-recent-video");
+        THUMB_THREADS.add(t);
+        t.start();
       }
       return;
     }

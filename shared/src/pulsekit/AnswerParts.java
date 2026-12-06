@@ -178,10 +178,16 @@ public final class AnswerParts {
     TextReady.sendGroupOn = sg;
     boolean as = false;
     while (argv.remove(AutoRender.AUTOSEND_IMAGE)) as = true;
+    boolean nr = false;
+    while (argv.remove(AutoRender.NO_RENDER)) nr = true;
+    AutoRender.noRender = nr;
+    if (nr) as = false;
+    while (argv.remove(AutoRender.AUTOSEND2)) {}
+    Chains.strip(argv);
     AutoRender.autosendImage = as;
     backgroundsOn = b;
-    renderAvatarsOn = r && a;
-    renderBackgroundsOn = rb && b;
+    renderAvatarsOn = r && a && !AutoRender.noRender;
+    renderBackgroundsOn = rb && b && !AutoRender.noRender;
     AVATAR_ROUND.clear();
     // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;
@@ -270,6 +276,15 @@ public final class AnswerParts {
       AVATAR_ROUND.clear();
     }
     return out;
+  }
+
+  /** Stop batch: the avatar round waiting left out (how many); it does not start after a stopped batch. */
+  public static int dropRound() {
+    synchronized (AVATAR_ROUND) {
+      int n = AVATAR_ROUND.size();
+      AVATAR_ROUND.clear();
+      return n;
+    }
   }
 
   /** Whether an avatar round waits (Auto render avatars, avatars written). */

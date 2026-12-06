@@ -63,6 +63,16 @@ final class PictureOffer {
                 TextView editB = app.outline(AutoRender.EDIT, false, v -> askEdit(app, toEdit.name, toEdit.bytes));
                 editB.setTag("picture-edit:" + f.name);
                 ((LinearLayout) ((android.view.ViewGroup) saves).getChildAt(0)).addView(editB);
+                // ☆ / ★: the picture a favourite file (or not).
+                final TextView star = app.outline(isFavourite(app, f.name, f.bytes.length) ? "\u2605" : "\u2606", false, null);
+                star.setTag("picture-favourite:" + f.name);
+                star.setOnClickListener(v -> {
+                    toggleFavourite(app, toEdit.name, toEdit.bytes.length);
+                    star.setText(isFavourite(app, toEdit.name, toEdit.bytes.length) ? "\u2605" : "\u2606");
+                });
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+                slp.leftMargin = app.dp(6);
+                ((LinearLayout) ((android.view.ViewGroup) saves).getChildAt(0)).addView(star, slp);
             }
             col.addView(saves);
             boolean hidden = !AppSettings.shows("I");
@@ -313,9 +323,16 @@ final class PictureOffer {
     }
 
     /** The extra Reference file set in an Autosend window ({path, "swap" or ""}), or null when it is not used. */
+    /** A video's first frame (as a picture file), else the path as it is. */
+    static String asPicture(String path) {
+        if (path == null || path.isEmpty() || !FirstFrames.video(path)) return path;
+        java.io.File frame = FirstFrames.frameOf(new java.io.File(path));
+        return frame != null ? frame.getAbsolutePath() : path;
+    }
+
     static String[] extraRef(MainActivity app, String programKey) {
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
-        String path = prefs.getString(programKey + "-ref", "");
+        String path = asPicture(prefs.getString(programKey + "-ref", ""));
         if (!prefs.getBoolean(programKey + "-ref-on", false) || path.isEmpty() || !new java.io.File(path).isFile()) return null;
         return new String[] {path, prefs.getBoolean(programKey + "-swap", false) ? "swap" : ""};
     }
@@ -327,6 +344,13 @@ final class PictureOffer {
     static final String CHAT_SEND_KEY = "pk-chat-autosend-program", CHAT_SEND_PROMPT_KEY = "pk-chat-autosend-prompt";
 
     /** SogniChat's Params' Configure (after Autosend image): the program and prompt its pictures are sent on with. */
+    /** Secondary autosend's program and prompt (and its extra reference, under the same key). */
+    static final String CHAT_SEND2_KEY = "pk-chat-autosend2-program", CHAT_SEND2_PROMPT_KEY = "pk-chat-autosend2-prompt";
+
+    static void configureChatSend2(MainActivity app) {
+        autosendDialog(app, "Secondary autosend \u00b7 Configure", CHAT_SEND2_KEY, CHAT_SEND2_PROMPT_KEY, (program, p) -> app.setNow("Secondary autosend: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
+    }
+
     static void configureChatSend(MainActivity app) {
         autosendDialog(app, AutoRender.AUTOSEND + " image \u00b7 Configure", CHAT_SEND_KEY, CHAT_SEND_PROMPT_KEY, (program, p) -> app.setNow("Autosend image: " + program + (p.isEmpty() ? "" : ", with the prompt set")));
     }
@@ -376,18 +400,16 @@ final class PictureOffer {
             lp.rightMargin = app.dp(6);
             tools.addView(b, lp);
         }
-        // ★ (a favourite section), G (a section in a group) and SC (Section Collection): SogniChat's sections and groups.
-        final java.util.List<ProgramParams.Param> promptRow = new java.util.ArrayList<ProgramParams.Param>();
-        ProgramParams.Param pp = new ProgramParams.Param();
-        pp.token = "--prompt";
-        pp.flag = true;
-        pp.takesValue = true;
-        pp.label = "Prompt";
-        promptRow.add(pp);
-        final android.widget.EditText[] promptField = {prompt};
-        for (android.view.View b : PyJavParams.markButtons(app, CHAT_APP, promptRow, promptField)) tools.addView(b);
+        // A virtual program (Autosend, Autosend2): ★ (a favourite section), G (a section in a group), SC (Section Collection),
+        // Browse sections, Save and Recent prompts are its own. A section keeps the prompt, the program, the extra reference and the order.
+        final String vp = VirtualPrograms.of(programKey);
+        final java.util.List<ProgramParams.Param> promptRow = VirtualPrograms.rows();
+        final android.widget.EditText progField = new android.widget.EditText(app), refField = new android.widget.EditText(app), swapField = new android.widget.EditText(app);
+        progField.setText(programs.get(Math.max(0, pick.getSelectedItemPosition())));
+        final android.widget.EditText[] promptField = {prompt, progField, refField, swapField};
+        for (android.view.View b : PyJavParams.markButtons(app, vp, promptRow, promptField)) tools.addView(b);
         android.widget.Button sc = PyJavParams.clipButton(app, SectionCollection.BUTTON, "autosend-collection");
-        sc.setOnClickListener(v -> SectionCollectionScreen.show(app, CHAT_APP, null));
+        sc.setOnClickListener(v -> SectionCollectionScreen.show(app, vp, null));
         tools.addView(sc);
         tools.setPadding(0, app.dp(6), 0, 0);
         android.widget.HorizontalScrollView toolStrip = new android.widget.HorizontalScrollView(app);
@@ -397,17 +419,17 @@ final class PictureOffer {
         // Under the prompt: Recent prompts and Browse sections (SogniChat's).
         LinearLayout under = app.row();
         TextView recentP = app.outline(PromptHistory.RECENT + " \u25be", false, v -> {
-            final java.util.List<String> got = PromptHistory.recent(app.getFilesDir(), CHAT_APP + ".java");
+            final java.util.List<String> got = PromptHistory.recent(app.getFilesDir(), vp);
             if (got.isEmpty()) {
-                app.setNow("No prompts run with SogniChat yet");
+                app.setNow("No prompts used with " + vp + " yet");
                 return;
             }
             String[] rows = new String[got.size()];
             for (int k = 0; k < rows.length; k++) rows[k] = PromptHistory.label(got.get(k));
-            new AlertDialog.Builder(app).setTitle(PromptHistory.RECENT + " \u00b7 SogniChat").setItems(rows, (d, w) -> prompt.setText(got.get(w))).setNegativeButton("Cancel", null).show();
+            new AlertDialog.Builder(app).setTitle(PromptHistory.RECENT + " \u00b7 " + vp).setItems(rows, (d, w) -> prompt.setText(got.get(w))).setNegativeButton("Cancel", null).show();
         });
         recentP.setTag("autosend-recent-prompts");
-        TextView browseS = app.outline(SogniSections.BROWSE, false, v -> PyJavParams.browseSections(app, CHAT_APP, promptRow, promptField));
+        TextView browseS = app.outline(SogniSections.BROWSE, false, v -> PyJavParams.browseSections(app, vp, promptRow, promptField));
         browseS.setTag("autosend-browse-sections");
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
         ulp.rightMargin = app.dp(6);
@@ -435,7 +457,9 @@ final class PictureOffer {
             } catch (Exception ex) {
                 ref[0] = f.getAbsolutePath();
             }
-            refName.setText(n);
+            // A video: its first frame is the reference (a program, Preview and Crop take a picture).
+            ref[0] = asPicture(ref[0]);
+            refName.setText(n + (FirstFrames.video(n) ? " (first frame)" : ""));
             useRef.setChecked(true);
         };
         LinearLayout refRow = app.row();
@@ -488,6 +512,50 @@ final class PictureOffer {
         swap.setTag("autosend-swap");
         swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
         box.addView(swap);
+        // The section's hidden rows kept up with the page, and a section picked (Browse sections, ★, G) put back into it.
+        final Runnable toFields = () -> {
+            progField.setText(programs.get(Math.max(0, pick.getSelectedItemPosition())));
+            refField.setText(useRef.isChecked() ? ref[0] : "");
+            swapField.setText(swap.isChecked() ? "yes" : "");
+        };
+        toFields.run();
+        useRef.setOnCheckedChangeListener((b, on) -> refField.setText(on ? ref[0] : ""));
+        swap.setOnCheckedChangeListener((b, on) -> swapField.setText(on ? "yes" : ""));
+        pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                progField.setText(programs.get(position));
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        progField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                int at = programs.indexOf(e.toString().trim());
+                if (at >= 0 && at != pick.getSelectedItemPosition()) pick.setSelection(at);
+            }
+        });
+        refField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                String r = e.toString().trim();
+                if (r.isEmpty() || r.equals(ref[0])) return;
+                ref[0] = r;
+                refName.setText(new java.io.File(r).getName());
+                useRef.setChecked(true);
+            }
+        });
+        swapField.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) {
+                boolean on = e.toString().trim().length() > 0;
+                if (on != swap.isChecked()) swap.setChecked(on);
+            }
+        });
         android.widget.ScrollView sv = new android.widget.ScrollView(app);
         sv.addView(box);
         // Save (bottom left): the settings kept, nothing run; Export: written into a file.
@@ -496,16 +564,23 @@ final class PictureOffer {
         autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
                 keep.run();
+                PromptHistory.add(app.getFilesDir(), vp, prompt.getText().toString().trim());
                 ok.accept(programs.get(Math.max(0, pick.getSelectedItemPosition())), prompt.getText().toString().trim());
             })
-            .setNeutralButton("Save", (d, w) -> {
-                keep.run();
-                app.setNow(AutoRender.AUTOSEND + ": settings saved");
-            })
+            .setNeutralButton("Save", null)
             .setNegativeButton("Cancel", null).create();
         autosendAsk.setOnShowListener(d -> {
             android.widget.Button saveB = autosendAsk.getButton(AlertDialog.BUTTON_NEUTRAL);
-            if (saveB == null || !(saveB.getParent() instanceof android.view.ViewGroup)) return;
+            if (saveB == null) return;
+            // Save: the settings kept, and the prompt (with the program and the reference) saved as the virtual program's section; the window stays.
+            saveB.setTag("autosend-save");
+            saveB.setOnClickListener(v -> {
+                keep.run();
+                toFields.run();
+                PromptHistory.add(app.getFilesDir(), vp, prompt.getText().toString().trim());
+                PyJavParams.saveSection(app, vp, promptRow, promptField);
+            });
+            if (!(saveB.getParent() instanceof android.view.ViewGroup)) return;
             android.widget.Button export = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
             export.setText(ParamsClip.EXPORT);
             export.setTag("autosend-export");
@@ -564,7 +639,8 @@ final class PictureOffer {
         final Runnable[] nav = nav0 != null ? nav0 : new Runnable[3];
         LinearLayout row = app.row();
         row.setPadding(0, 0, 0, app.dp(6));
-        TextView prev = app.pill("\u25c0 Previous", false, v -> {
+        // Short words: the row fits on a phone (six buttons at most).
+        TextView prev = app.pill("\u25c0 Prev", false, v -> {
             if (self[0] != null) self[0].dismiss();
             nav[0].run();
         });
@@ -590,6 +666,21 @@ final class PictureOffer {
             shown.add(next);
         }
         if (nav.length > 2 && nav[2] != null) shown.add(text);
+        // Input image and Input text: the picture this one was made from, and its text (maybe in an earlier batch's log).
+        if (nav.length > 4 && nav[3] != null) {
+            TextView inImg = app.pill("Inp.im.", false, v -> {
+                if (self[0] != null) self[0].dismiss();
+                nav[3].run();
+            });
+            inImg.setTag("preview:input-image");
+            shown.add(inImg);
+            TextView inTxt = app.pill("Inp.txt", false, v -> {
+                if (self[0] != null) self[0].dismiss();
+                nav[4].run();
+            });
+            inTxt.setTag("preview:input-text");
+            shown.add(inTxt);
+        }
         // Go to: another picture of the batch log by its number (76: Testi_76.png).
         // (Only when the log has another picture or video: Previous or Next.)
         if (go != null && (nav[0] != null || nav[1] != null)) {
@@ -598,8 +689,14 @@ final class PictureOffer {
             shown.add(goTo);
         }
         for (TextView b : shown) {
+            // One line each, a little smaller and narrower when there are many (no word broken over lines).
+            b.setSingleLine(true);
+            if (shown.size() > 4) {
+                b.setTextSize(12);
+                b.setPadding(app.dp(4), app.dp(7), app.dp(4), app.dp(7));
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMargins(app.dp(3), 0, app.dp(3), 0);
+            lp.setMargins(app.dp(2), 0, app.dp(2), 0);
             row.addView(b, lp);
         }
         col.addView(row);
@@ -650,14 +747,8 @@ final class PictureOffer {
             } finally {
                 out.close();
             }
-            this.app.openKitView("py");
-            this.app.programMenus.selectProgram("Java", "ImageUpscaler.java");
-            this.app.pyJav.pkUseInputPath(in.getAbsolutePath());
-            if (this.from != null) {
-                if (this.from.close != null && this.from.close.isShowing()) this.from.close.dismiss();
-                if (this.from.back != null) this.app.pyJav.pkSetReturn(this.from.label, this.from.back);
-            }
-            this.app.pyJav.pkOpenParams();
+            // Off the screen (as Clean up and Edit): ImageUpscaler with its Params as they are; Picture ready shows the picture made.
+            this.app.pyJav.pkUpscale(name, in.getAbsolutePath());
         }
     }
 

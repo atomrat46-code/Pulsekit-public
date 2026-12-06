@@ -109,12 +109,22 @@ final class VideoOffer {
             if (playing) playPause();
             final int ms = Math.max(0, view.getCurrentPosition());
             final String[] frameItems = TagDialogs.withUseLast(app, new String[] {"Extract frame", "Capture frame and process as a reference", PictureOffer.isFavourite(app, clipName, clipSize) ? FileFavourites.REMOVE_SHORT : FileFavourites.ADD_SHORT, FileGroups.ADD,
-                MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD, FULL_SCREEN, VideoUp.BUTTON}, ReadyRecent.VIDEO);
+                MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD, FULL_SCREEN, VideoUp.BUTTON, VideoUp.EXTEND}, ReadyRecent.VIDEO);
             menu = new AlertDialog.Builder(app)
                 .setTitle("Frame at " + FileSets.mixTime(ms))
                 .setItems(frameItems, (d, w) -> {
                     String it = frameItems[w];
                     if (it.equals(FULL_SCREEN)) fullScreen(app, path, ms);
+                    else if (it.equals(VideoUp.EXTEND)) {
+                        // Extend: SogniJoin with the clip (its Params open).
+                        try {
+                            byte[] data = java.nio.file.Files.readAllBytes(new java.io.File(path).toPath());
+                            if (dialog != null && dialog.isShowing()) dialog.dismiss();
+                            VideoUp.start(app, VideoUp.EXTEND_PROGRAM, clipName, data, null, null);
+                        } catch (Exception ex) {
+                            app.setNow("Could not read " + clipName);
+                        }
+                    }
                     else if (it.equals(VideoUp.BUTTON)) {
                         // Upscale: SogniVideoUpscale with the clip (its Params open).
                         try {
@@ -455,7 +465,13 @@ final class VideoOffer {
             VideoUp.start(app, upClip.name, upClip.bytes, "Return to Video ready", () -> offer(app, result));
         });
         upscale.setTag("video-offer:upscale");
-        TextView[] row = AppSettings.showSogni() ? new TextView[] {p.play, stop, p.mute, upscale} : new TextView[] {p.play, stop, p.mute};
+        // Extend: SogniJoin (MiniMax H3 Extend Video) with the clip (its Params: what happens next); Return opens this Video ready again.
+        TextView extend = app.pill(VideoUp.EXTEND, false, v -> {
+            if (last != null && last.dialog != null && last.dialog.isShowing()) last.dialog.dismiss();
+            VideoUp.start(app, VideoUp.EXTEND_PROGRAM, upClip.name, upClip.bytes, "Return to Video ready", () -> offer(app, result));
+        });
+        extend.setTag("video-offer:extend");
+        TextView[] row = AppSettings.showSogni() ? new TextView[] {p.play, stop, p.mute, upscale, extend} : new TextView[] {p.play, stop, p.mute};
         for (TextView b : row) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(app.dp(3), 0, app.dp(3), 0);

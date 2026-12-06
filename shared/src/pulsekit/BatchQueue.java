@@ -54,6 +54,51 @@ public final class BatchQueue {
   /** Its short form for the running line ("Sogni 85.5%"). */
   public String usageShort;
 
+  /** Each run's outcome as it ended (true: succeeded), in order: Batch files' list. */
+  public final List<Boolean> outcomes = new ArrayList<Boolean>();
+  /** Cancelled (Batch files): stopped, and nothing of it kept to go on with. */
+  public boolean discard;
+
+  /** A Chaining list step's chain and step (null / -1: not one). */
+  public String chainName;
+  public int chainStep = -1;
+  /** The pictures its runs made, copied aside for what comes after (a chain's next step, the second autosend): set `collect` first. */
+  public boolean collect;
+  public final List<String> pictures = new ArrayList<String>();
+  /** Where those copies go (set by the app). */
+  public static volatile File keepDir;
+
+  /** When the batch was made (Batch files). */
+  public final long started = System.currentTimeMillis();
+
+  /** Runs cancelled before they started (Batch files): passed over, with the steps after them. */
+  public final java.util.Set<Integer> skipped = new java.util.HashSet<Integer>();
+
+  /** Run `i` (not started yet) cancelled. False: started already, or no such run. */
+  public synchronized boolean drop(int i) {
+    if (i < this.next || i >= this.runs.size()) return false;
+    this.skipped.add(Integer.valueOf(i));
+    return true;
+  }
+
+  /** The cancelled runs next in line passed over (said in the batch log); how many. */
+  public synchronized int passSkipped() {
+    int n = 0;
+    while (this.next < this.runs.size() && this.skipped.contains(Integer.valueOf(this.next))) {
+      while (this.outcomes.size() < this.next) this.outcomes.add(Boolean.TRUE);
+      this.outcomes.add(Boolean.FALSE);
+      try {
+        if (this.log == null) this.log = BatchLog.begin(this);
+        this.log.run(this.next, BatchLog.FAILED, "cancelled (Batch files)");
+      } catch (Throwable ignored) {
+        // no log
+      }
+      this.next++;
+      n++;
+    }
+    return n;
+  }
+
   /** Kept on disk to go on with later (BatchSave): no connection, or left behind; its file is not removed when it ends. */
   public boolean kept;
 
@@ -92,10 +137,19 @@ public final class BatchQueue {
   /** Render, Clean up, Remove people: one run off the screen; its picture shown in Picture ready, no summary window, the program open before put back. */
   public boolean silent;
   public Object quietWas;
+  /** When it last did something (a run started or ended): only a batch idle for minutes is ended as stale. */
+  public volatile long touched = System.currentTimeMillis();
   /** A silent run's input file (a program whose picture is its first argument, ImageUpscaler's input.png). */
   public String inputPath;
   /** Each run's input file (Autosend of SogniChat's pictures), when it has one. */
   public final List<String> inputPaths = new ArrayList<String>();
+  /** Autosend's pictures sent, one for each run (what came back is compared with it: unaltered is said). */
+  public final List<String> sentPictures = new ArrayList<String>();
+
+  /** This run's picture sent (Autosend), or null. */
+  public String sentNow() {
+    return this.next >= 1 && this.next <= this.sentPictures.size() ? this.sentPictures.get(this.next - 1) : null;
+  }
   /** No Picture ready or Video ready for what it makes (SogniChat's Autosend image). */
   public boolean noShow;
   /** Another batch log its results are written into too (the SogniChat batch whose pictures they were made from). */
@@ -282,6 +336,25 @@ public final class BatchQueue {
 
   /** A run of the batch is over: its verdict and the files it saved (paths). */
   public synchronized void done(String status, List<String> files) {
+    this.touched = System.currentTimeMillis();
+    if (this.collect && status != null && status.startsWith("Succeeded") && files != null) for (String f : files) {
+      if (!Chains.usable(f)) continue;
+      File from = new File(f), to = from;
+      if (keepDir != null) {
+        try {
+          keepDir.mkdirs();
+          to = new File(keepDir, System.nanoTime() + "-" + from.getName());
+          java.nio.file.Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception ex) {
+          to = from;
+        }
+      }
+      this.pictures.add(to.getAbsolutePath());
+    }
+    if (this.next >= 1 && !this.joining && this.outcomes.size() < this.next) {
+      while (this.outcomes.size() < this.next - 1) this.outcomes.add(Boolean.TRUE);
+      this.outcomes.add(Boolean.valueOf(status != null && status.startsWith("Succeeded")));
+    }
     // JoinVideo at the end is not one of the runs.
     if (this.joining) return;
     if (status != null && status.startsWith("Succeeded")) {

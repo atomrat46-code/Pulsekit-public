@@ -20,6 +20,13 @@ public final class WordLists {
   public static final String LABEL = "Group by word list: an avatar text with a word of this list (File > Word lists) also goes into the Send to program's group named after that word (blond, brunette, redhead...)";
   /** The list SogniChat's run uses (set from its Params); null: none. */
   public static volatile String inUse;
+  /** Group by word list's "All word lists": every list's groups (each text looked through all of them). */
+  public static final String ALL = "*", ALL_LABEL = "All word lists (every group; slower)";
+
+  /** What the log calls the list in use. */
+  public static String shown(String list) {
+    return ALL.equals(list) ? "all word lists" : list;
+  }
   /** Where the lists are (set by the app). */
   public static volatile File dir;
 
@@ -101,6 +108,43 @@ public final class WordLists {
     return out;
   }
 
+  /** The list's synonym groups' names ("Red hair" of "Red hair = redhead, red-haired"), in order. */
+  public static List<String> groups(String list) {
+    List<String> out = new ArrayList<String>();
+    for (String line : words(list)) {
+      int eq = line.indexOf('=');
+      if (eq > 0) out.add(line.substring(0, eq).trim());
+    }
+    return out;
+  }
+
+  /**
+   * `word` into the list: into the synonym group `group` (its line), as a group of its own named `group` when there is no
+   * such group yet, or as a word of its own (`group` null). What was done, said; null when it was there already.
+   */
+  public static String add(String list, String group, String word) {
+    String w = word.replaceAll("\\s+", " ").trim();
+    if (w.isEmpty()) return null;
+    List<String> lines = new ArrayList<String>(words(list));
+    for (String[] e : entries(list)) for (int i = 1; i < e.length; i++) if (e[i].equalsIgnoreCase(w)) return null;
+    boolean done = false;
+    if (group != null) {
+      for (int i = 0; i < lines.size() && !done; i++) {
+        String line = lines.get(i);
+        int eq = line.indexOf('=');
+        if (eq > 0 && line.substring(0, eq).trim().equalsIgnoreCase(group.trim())) {
+          lines.set(i, line.trim() + (line.substring(eq + 1).trim().isEmpty() ? " " : ", ") + w);
+          done = true;
+        }
+      }
+      if (!done) lines.add(group.trim() + " = " + w);
+    } else lines.add(w);
+    StringBuilder sb = new StringBuilder();
+    for (String l : lines) sb.append(l).append('\n');
+    save(list, sb.toString());
+    return group == null ? w + " added to the word list " + list : w + " added to " + list + "'s group " + group.trim();
+  }
+
   /** A synonyms line ("Red hair = redhead, red-haired"). */
   public static String synonymsLine(String name, List<String> words) {
     StringBuilder sb = new StringBuilder(name.trim()).append(" = ");
@@ -112,7 +156,11 @@ public final class WordLists {
   public static List<String> matches(String list, String text) {
     List<String> out = new ArrayList<String>();
     if (text == null) return out;
-    for (String[] e : entries(list)) {
+    // All word lists: every list's groups looked for (slower, more groups).
+    List<String[]> all = new ArrayList<String[]>();
+    if (ALL.equals(list)) for (String n : names()) all.addAll(entries(n));
+    else all = entries(list);
+    for (String[] e : all) {
       // (A group once: "Brunette" and "brunette", or two synonyms in one text.)
       boolean have = false;
       for (String o : out) have |= o.equalsIgnoreCase(e[0]);
@@ -136,6 +184,8 @@ public final class WordLists {
   public static final class Scan {
     public int files, matched, added, there, noAvatar;
     public final List<String> lines = new ArrayList<String>();
+    /** The texts with an avatar section but no word of the list (they need a word or a rule). */
+    public final List<String> unmatched = new ArrayList<String>();
     public final java.util.Map<String, int[]> perGroup = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);
 
     public String summary(String list, String app) {
@@ -182,7 +232,10 @@ public final class WordLists {
           s.lines.add(name + ": " + g + " \u2192 there already");
         }
       }
-      if (groups.isEmpty()) s.lines.add(name + ": no word of " + list);
+      if (groups.isEmpty()) {
+        s.lines.add(name + ": no word of " + list);
+        s.unmatched.add(t.length > 2 && t[2] != null ? t[2] : name);
+      }
       if (done != null) done.accept(name);
     }
     return s;
@@ -192,6 +245,10 @@ public final class WordLists {
   public static void log(String list, String from, String app, Scan s) {
     StringBuilder sb = new StringBuilder(s.summary(list, app)).append('\n');
     for (String l : s.lines) sb.append(l).append('\n');
+    if (!s.unmatched.isEmpty()) {
+      sb.append("\nUnmatched files (").append(s.unmatched.size()).append("):\n");
+      for (String u : s.unmatched) sb.append(u).append('\n');
+    }
     Logs.put(Logs.WORDS, "Word list " + list + ": " + from, sb.toString());
   }
 

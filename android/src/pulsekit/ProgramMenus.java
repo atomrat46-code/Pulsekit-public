@@ -180,12 +180,31 @@ final class ProgramMenus {
         ProgramStars.load(app.getFilesDir());
         String[] shown = new String[names.length];
         for (int i = 0; i < names.length; i++) shown[i] = ProgramStars.label(names[i]);
-        new AlertDialog.Builder(app)
+        lastMenu = new AlertDialog.Builder(app)
             .setTitle(kind)
             .setItems(shown, (dialog, which) -> this.pick(kind, names[which]))
             .setNegativeButton("Cancel", null)
             .show();
+        // A long press: Add to favourites (a ★ before its name, here and in Select program), or Remove.
+        if (("Java".equals(kind) || "Python".equals(kind)) && lastMenu.getListView() != null) {
+            final AlertDialog menu = lastMenu;
+            lastMenu.getListView().setOnItemLongClickListener((parent, view, which, id) -> {
+                final String name = names[which];
+                final String item = ProgramStars.is(name) ? FAV_REMOVE : FAV_ADD;
+                lastFavAsk = new AlertDialog.Builder(app).setTitle(name).setItems(new String[] {item}, (d, w) -> {
+                    boolean now = ProgramStars.toggle(name);
+                    app.setNow(name + (now ? " added to favourites" : " removed from favourites"));
+                    menu.dismiss();
+                    this.showMenu(kind);
+                }).setNegativeButton("Cancel", null).show();
+                return true;
+            });
+        }
     }
+
+    /** The Java (or Python) menu and a long press's question, shown last (the tests). */
+    static AlertDialog lastMenu, lastFavAsk;
+    static final String FAV_ADD = "Add to favourites", FAV_REMOVE = "Remove from favourites";
 
     void pick(String kind, String name) {
         if ("Code".equals(kind)) {
@@ -234,6 +253,8 @@ final class ProgramMenus {
             app.pyJav.pkShowRunning(name);
             // A run or batch going: the page from its buttons and status down, the output from its start (not the code window).
             app.pyJav.pkScrollToRun();
+            // (Picked while a silent batch runs: the one put back when it is over.)
+            app.pyJav.pkShownChanged();
         } catch (Exception e) {
             app.setNow("Could not open " + name);
         }

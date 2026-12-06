@@ -26,7 +26,8 @@ final class LogsScreen {
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         if (last != null && last.isShowing()) last.dismiss();
-        last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null).create();
+        last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null)
+            .setNeutralButton("\uD83D\uDD0D Search", (d, w) -> searchWindow(app)).create();
         fill(app, col);
         // Kept while it shows: Pulsekit closed on it opens it again (its type, and the entry open there).
         remember(app, SCREEN, "logs");
@@ -35,6 +36,164 @@ final class LogsScreen {
             if (last == shown && !app.isFinishing()) remember(app, SCREEN, null);
         });
         last.show();
+    }
+
+    /** Search's window and what it found last (the tests). */
+    static AlertDialog searchDialog;
+    static java.util.List<String[]> searchFound;
+
+    /**
+     * Search (the Logs page): the batch logs' files by batch type (all or one), batch numbers, file numbers, file type (all,
+     * texts, images), a name with wildcards (330: Testi_330.png), at most N; each found opens in its preview (pictures with
+     * thumbnails), with its batch log as when it is opened there.
+     */
+    static void searchWindow(final MainActivity app) {
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        final java.util.List<String> kinds = new java.util.ArrayList<String>();
+        kinds.add("All batches");
+        kinds.addAll(LogTools.batchKinds());
+        final android.widget.Spinner kind = spinnerOf(app, kinds, "search-kind");
+        col.addView(app.text("Batch type", 12, false));
+        col.addView(kind);
+        final android.widget.EditText bFrom = number(app, "from", "search-batch-from"), bTo = number(app, "to", "search-batch-to");
+        col.addView(app.text("Batch numbers", 12, false));
+        col.addView(pair(app, bFrom, bTo));
+        final android.widget.EditText fFrom = number(app, "from", "search-file-from"), fTo = number(app, "to", "search-file-to");
+        col.addView(app.text("File numbers (Testi_330: 330)", 12, false));
+        col.addView(pair(app, fFrom, fTo));
+        final java.util.List<String> types = java.util.Arrays.asList("All files", "Text files", "Images");
+        final android.widget.Spinner type = spinnerOf(app, types, "search-type");
+        col.addView(app.text("File type", 12, false));
+        col.addView(type);
+        final android.widget.EditText term = new android.widget.EditText(app);
+        term.setSingleLine(true);
+        term.setHint("Name: 330, Testi_3*, *_Avatar?.txt");
+        term.setTag("search-term");
+        col.addView(term);
+        LinearLayout lim = app.row();
+        final android.widget.CheckBox limit = new android.widget.CheckBox(app);
+        limit.setText("Limit results to");
+        limit.setChecked(true);
+        limit.setTag("search-limit");
+        final android.widget.EditText limitN = number(app, "50", "search-limit-n");
+        limitN.setText("50");
+        lim.addView(limit);
+        lim.addView(limitN, new LinearLayout.LayoutParams(app.dp(80), -2));
+        col.addView(lim);
+        final LinearLayout results = app.col();
+        results.setTag("search-results");
+        col.addView(results);
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        searchDialog = new AlertDialog.Builder(app).setTitle("Search the batch logs").setView(sv)
+            .setPositiveButton("Search", null).setNegativeButton("Close", null).create();
+        searchDialog.setOnShowListener(d -> searchDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            final LogTools.Search c = new LogTools.Search();
+            c.kind = kind.getSelectedItemPosition() > 0 ? kinds.get(kind.getSelectedItemPosition()) : null;
+            c.batchFrom = intOf(bFrom);
+            c.batchTo = intOf(bTo);
+            c.fileFrom = intOf(fFrom);
+            c.fileTo = intOf(fTo);
+            c.type = type.getSelectedItemPosition() == 1 ? "text" : type.getSelectedItemPosition() == 2 ? "images" : "all";
+            c.term = term.getText().toString();
+            c.limit = limit.isChecked() ? Math.max(1, intOf(limitN)) : 0;
+            results.removeAllViews();
+            results.addView(app.text("Searching\u2026", 12, false));
+            new Thread(() -> {
+                final java.util.List<String[]> got = LogTools.search(c);
+                app.runOnUiThread(() -> {
+                    searchFound = got;
+                    showResults(app, results, got);
+                });
+            }, "pulsekit-log-search").start();
+        }));
+        searchDialog.show();
+    }
+
+    static void showResults(final MainActivity app, LinearLayout results, java.util.List<String[]> got) {
+        results.removeAllViews();
+        results.addView(app.text(got.isEmpty() ? "Nothing found" : got.size() + (got.size() == 1 ? " file" : " files"), 12, false));
+        final int px = app.dp(48);
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        for (final String[] f : got) {
+            LinearLayout row = app.row();
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, app.dp(4), 0, app.dp(4));
+            row.setTag("search-found:" + f[0]);
+            final android.widget.ImageView thumb = new android.widget.ImageView(app);
+            thumb.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            row.addView(thumb, new LinearLayout.LayoutParams(px, px));
+            TextView t = app.text(f[0] + "\n" + f[2], 13, false);
+            t.setPadding(app.dp(8), 0, 0, 0);
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.setOnClickListener(v -> openFound(app, f));
+            results.addView(row);
+            // A picture's thumbnail, read off the screen's thread (where the log says it is).
+            if (MediaDir.kind(f[0]) == MediaDir.PICTURE) new Thread(() -> {
+                byte[] data = BatchZip.read(app, f[0], f[1]);
+                if (data == null) return;
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                int sample = 1;
+                while (o.outWidth / (sample * 2) >= px && o.outHeight / (sample * 2) >= px) sample *= 2;
+                o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = sample;
+                final android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                if (b != null) main.post(() -> thumb.setImageBitmap(b));
+            }, "pulsekit-search-thumb").start();
+        }
+    }
+
+    /** A file found: its preview, with its batch log as the open one (◀ ▶, Text, Input image work as from the log). */
+    static void openFound(MainActivity app, String[] f) {
+        for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+            if (!e.file.getAbsolutePath().equals(f[3])) continue;
+            String shown = Logs.text(e);
+            java.util.Map<String, String> files = BatchLog.files(shown);
+            openEntry = e;
+            entryFiles = files;
+            media = mediaOf(files);
+            mates = matesOf(shown, files);
+            inputs = inputsOf(shown, files);
+            entryShown = shown;
+            break;
+        }
+        preview(app, f[0], f[1]);
+    }
+
+    static android.widget.Spinner spinnerOf(MainActivity app, java.util.List<String> items, String tag) {
+        android.widget.Spinner s = new android.widget.Spinner(app);
+        s.setTag(tag);
+        android.widget.ArrayAdapter<String> a = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, items);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(a);
+        return s;
+    }
+
+    static android.widget.EditText number(MainActivity app, String hint, String tag) {
+        android.widget.EditText e = new android.widget.EditText(app);
+        e.setSingleLine(true);
+        e.setHint(hint);
+        e.setTag(tag);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        return e;
+    }
+
+    static LinearLayout pair(MainActivity app, android.view.View a, android.view.View b) {
+        LinearLayout r = app.row();
+        r.addView(a, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        return r;
+    }
+
+    static int intOf(android.widget.EditText e) {
+        try {
+            return Integer.parseInt(e.getText().toString().trim());
+        } catch (Exception ex) {
+            return 0;
+        }
     }
 
     /** Where Pulsekit was over its tab (in the UI preferences): the Logs screen, and the entry open there. */
@@ -172,6 +331,8 @@ final class LogsScreen {
 
     /** The entry's input pictures and videos (a run line's sources: before its first " --> ", or alone on the line); the rest are outputs. */
     static java.util.Set<String> inputs = new java.util.HashSet<String>();
+    /** The open batch log's text (Input image and Input text read its lines). */
+    static String entryShown;
 
     static java.util.Set<String> inputsOf(String shown, java.util.Map<String, String> files) {
         return LogTools.inputsOf(shown, files);
@@ -187,9 +348,29 @@ final class LogsScreen {
         final String[] prev = at > 0 ? side.get(at - 1) : null, next = at >= 0 && at + 1 < side.size() ? side.get(at + 1) : null;
         final String text = mate(name, true);
         final String textAt = text == null ? null : entryFiles.get(text);
-        if (prev == null && next == null && textAt == null) return null;
+        // Input image: the picture this one was made from (this log, else another batch's); Input text: that picture's own text.
+        // Input image and Input text: an autosend picture's only (made from another picture: SogniPedit's edit of it).
+        final String source = name != null && name.toLowerCase(java.util.Locale.ROOT).contains("_autosend") ? LogTools.inputOf(entryShown, entryFiles, name) : null;
+        Runnable inImage = null, inText = null;
+        if (source != null) {
+            inImage = () -> new Thread(() -> {
+                String[] found = LogTools.findAnywhere(source, entryFiles, entryShown);
+                app.runOnUiThread(() -> {
+                    if (found == null) app.setNow(source + ": not found in the batch logs");
+                    else preview(app, source, found[0]);
+                });
+            }, "pulsekit-input-image").start();
+            inText = () -> new Thread(() -> {
+                String[] t = LogTools.textOf(source, entryFiles, entryShown);
+                app.runOnUiThread(() -> {
+                    if (t == null || t[1] == null) app.setNow(source + ": its text not found in the batch logs");
+                    else preview(app, t[0], t[1]);
+                });
+            }, "pulsekit-input-text").start();
+        }
+        if (prev == null && next == null && textAt == null && inImage == null) return null;
         return new Runnable[] {prev == null ? null : () -> preview(app, prev[0], prev[1]), next == null ? null : () -> preview(app, next[0], next[1]),
-            textAt == null ? null : () -> preview(app, text, textAt)};
+            textAt == null ? null : () -> preview(app, text, textAt), inImage, inText};
     }
 
     /**
@@ -399,6 +580,8 @@ final class LogsScreen {
 
     /** Entity selector: an avatar text's sections and fields, each with a checkbox (unticked: out of the text). */
     static final String ENTITY_SELECTOR = LogTools.ENTITY_SELECTOR, RENDER = LogTools.RENDER;
+    /** A batch log entry's and a group section's button: its avatar data in the Avatar editor. */
+    static final String AVATAR_EDITOR = "Open in Avatar editor";
     static AlertDialog entityDialog;
 
     /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
@@ -664,6 +847,95 @@ final class LogsScreen {
     }
 
     /** Add to word list: the word into a list picked (File > Word lists'), or a new list named here. */
+    /** Text preview's buttons: the part editors' short names, Excl and 📖. */
+    static final String SHORT_AVATAR = "Avatar", SHORT_BACKGROUND = "Background", SHORT_ACTION = "Action", EXCL = "Excl", BOOK = "\uD83D\uDCD6";
+    static final String EXCL_SENTENCE = "Remove the whole sentence", EXCL_END = "Remove it and the rest of its sentence";
+    /** Excl's and 📖's questions shown last, and what they said (the tests). */
+    static AlertDialog exclAsk, bookAsk, bookGroupAsk;
+    static volatile String exclSaid = "";
+
+    /** The text selected in `t` (trimmed), or "". */
+    static String selected(android.widget.EditText t) {
+        int a = Math.max(0, Math.min(t.getSelectionStart(), t.getSelectionEnd())), b = Math.max(t.getSelectionStart(), t.getSelectionEnd());
+        if (b <= a || b > t.length()) return "";
+        return t.getText().subSequence(a, b).toString().replaceAll("\\s+", " ").trim();
+    }
+
+    /** Excl: the selected text into Auto-exclude's list, asked first: the whole sentence left out, or from there to its end. */
+    static void excludeSelected(final MainActivity app, final String text) {
+        if (text.isEmpty()) {
+            exclSaid = "Select the text to exclude first";
+            android.widget.Toast.makeText(app, exclSaid, 0).show();
+            return;
+        }
+        exclAsk = new AlertDialog.Builder(app).setTitle("Exclude \"" + (text.length() > 60 ? text.substring(0, 60) + "\u2026" : text) + "\"")
+            .setItems(new String[] {EXCL_SENTENCE, EXCL_END}, (d, w) -> {
+                String item = w == 0 ? text : text + "=";
+                boolean there = false;
+                for (String x : TextReady.ADDED_WORDS) there |= x.equalsIgnoreCase(item);
+                if (!there) {
+                    TextReady.ADDED_WORDS.add(item);
+                    PyJavParams.saveWordEdits(app);
+                }
+                exclSaid = there ? "\"" + text + "\" is in the excluded list already"
+                    : "Excluded: \"" + text + "\" (" + (w == 0 ? "its whole sentence" : "it and the rest of its sentence") + " left out from now on)";
+                app.setNow(exclSaid);
+                android.widget.Toast.makeText(app, exclSaid, 0).show();
+            }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** 📖: the selected text into a word list: the list, then its synonym group (or a new one, or a word of its own). */
+    static void toWordList(final MainActivity app, final String text) {
+        if (text.isEmpty()) {
+            exclSaid = "Select the text to add first";
+            android.widget.Toast.makeText(app, exclSaid, 0).show();
+            return;
+        }
+        final java.util.List<String> names = WordLists.names();
+        final java.util.List<String> items = new java.util.ArrayList<String>(names);
+        items.add("New list\u2026");
+        bookAsk = new AlertDialog.Builder(app).setTitle("Add \"" + text + "\" to which word list?").setItems(items.toArray(new String[0]), (d, w) -> {
+            if (w >= names.size()) {
+                final android.widget.EditText n = new android.widget.EditText(app);
+                n.setHint("List name, e.g. Hair colours");
+                n.setSingleLine(true);
+                new AlertDialog.Builder(app).setTitle("New word list").setView(n).setPositiveButton("Save", (d2, w2) -> {
+                    String list = n.getText().toString().trim();
+                    if (list.isEmpty()) return;
+                    WordLists.save(list, text + "\n");
+                    exclSaid = text + " added to the new word list " + list;
+                    app.setNow(exclSaid);
+                }).setNegativeButton("Cancel", null).show();
+                return;
+            }
+            final String list = names.get(w);
+            final java.util.List<String> groups = WordLists.groups(list);
+            final java.util.List<String> rows = new java.util.ArrayList<String>(groups);
+            rows.add("A word of its own");
+            rows.add("New synonym group\u2026");
+            bookGroupAsk = new AlertDialog.Builder(app).setTitle(list + ": which synonym group?").setItems(rows.toArray(new String[0]), (d2, w2) -> {
+                if (w2 < groups.size()) wordAdded(app, list, groups.get(w2), text);
+                else if (w2 == groups.size()) wordAdded(app, list, null, text);
+                else {
+                    final android.widget.EditText g = new android.widget.EditText(app);
+                    g.setHint("Group name, e.g. Red hair");
+                    g.setSingleLine(true);
+                    new AlertDialog.Builder(app).setTitle("New synonym group in " + list).setView(g).setPositiveButton("OK", (d3, w3) -> {
+                        String group = g.getText().toString().trim();
+                        if (!group.isEmpty()) wordAdded(app, list, group, text);
+                    }).setNegativeButton("Cancel", null).show();
+                }
+            }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    static void wordAdded(MainActivity app, String list, String group, String text) {
+        String s = WordLists.add(list, group, text);
+        exclSaid = s == null ? text + " is in " + list + " already" : s;
+        app.setNow(exclSaid);
+        android.widget.Toast.makeText(app, exclSaid, 0).show();
+    }
+
     static void addToWordList(final MainActivity app, final String word) {
         if (word.isEmpty()) return;
         final java.util.List<String> names = WordLists.names();
@@ -1021,8 +1293,25 @@ final class LogsScreen {
         cannotSaid = permission ? name + " cannot be read: Pulsekit lost its permission to read its folder. Browse for the folder it is in to give it again."
             : missing ? name + " is not where the log says. Browse for the folder it is in (or one above it): it is looked for there and in its subfolders, and the log keeps where it is."
             : name + " is there but could not be read.";
-        cannotDialog = new AlertDialog.Builder(app).setTitle("Cannot find " + name).setMessage(cannotSaid).setNegativeButton("Cancel", null)
-            .setPositiveButton(PICK_FOLDER, (d, w) -> pickFolder(app, name, where)).show();
+        // Next: the batch log's next file of the same kind (the next picture, the next text), when there is one.
+        Runnable next = null;
+        try {
+            if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) {
+                String[] around = openEntry == null ? null : textsAround(name);
+                final String n = around == null ? null : around[1];
+                if (n != null) next = () -> preview(app, n, entryFiles.get(n));
+            } else {
+                Runnable[] nv = media == null ? null : nav(app, name);
+                if (nv != null) next = nv[1];
+            }
+        } catch (Exception ignored) {
+            // no next
+        }
+        final Runnable goNext = next;
+        AlertDialog.Builder b = new AlertDialog.Builder(app).setTitle("Cannot find " + name).setMessage(cannotSaid).setNegativeButton("Cancel", null)
+            .setPositiveButton(PICK_FOLDER, (d, w) -> pickFolder(app, name, where));
+        if (goNext != null) b.setNeutralButton("Next", (d, w) -> goNext.run());
+        cannotDialog = b.show();
     }
 
     /** A file named `name` in `dir` or its subfolders (at most 6 deep), or null. */
@@ -1293,6 +1582,17 @@ final class LogsScreen {
             entities.setTag("text-preview:entities");
             buttons.add(entities);
         }
+        // ☆ / ★: the text a favourite file (or not).
+        {
+            final long size = content == null ? 0 : content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            final TextView star = app.outline(PictureOffer.isFavourite(app, name, size) ? "\u2605" : "\u2606", false, null);
+            star.setTag("text-preview:favourite");
+            star.setOnClickListener(v -> {
+                PictureOffer.toggleFavourite(app, name, size);
+                star.setText(PictureOffer.isFavourite(app, name, size) ? "\u2605" : "\u2606");
+            });
+            buttons.add(0, star);
+        }
         // 🔍: a word looked for in the text (each find selected in turn); found, Add to word list.
         {
             TextView find = app.outline("\uD83D\uDD0D", false, v -> findInText(app, t));
@@ -1356,25 +1656,25 @@ final class LogsScreen {
             row2.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
             java.util.List<TextView> eds = new java.util.ArrayList<TextView>();
             if (parts && !(isAvatar && isBackground)) {
-                TextView avatar = app.outline(AnswerParts.AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
+                TextView avatar = app.outline(SHORT_AVATAR, false, v -> partEditor(app, name, t.getText().toString(), true));
                 avatar.setTag("text-preview:avatar");
-                TextView background = app.outline(AnswerParts.BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
+                TextView background = app.outline(SHORT_BACKGROUND, false, v -> partEditor(app, name, t.getText().toString(), false));
                 background.setTag("text-preview:background");
                 if (!isAvatar) eds.add(avatar);
                 if (!isBackground) eds.add(background);
             }
             if (actionFile != null) {
-                TextView action = app.outline(AnswerParts.ACTION, false, v -> preview(app, actionFile[0], actionFile[1]));
+                TextView action = app.outline(SHORT_ACTION, false, v -> preview(app, actionFile[0], actionFile[1]));
                 action.setTag("text-preview:action");
                 eds.add(action);
             }
             if (avatarFile != null) {
-                TextView av = app.outline(AnswerParts.AVATAR, false, v -> preview(app, avatarFile[0], avatarFile[1]));
+                TextView av = app.outline(SHORT_AVATAR, false, v -> preview(app, avatarFile[0], avatarFile[1]));
                 av.setTag("text-preview:avatar");
                 eds.add(av);
             }
             if (backgroundFile != null) {
-                TextView bg = app.outline(AnswerParts.BACKGROUND, false, v -> preview(app, backgroundFile[0], backgroundFile[1]));
+                TextView bg = app.outline(SHORT_BACKGROUND, false, v -> preview(app, backgroundFile[0], backgroundFile[1]));
                 bg.setTag("text-preview:background");
                 eds.add(bg);
             }
@@ -1382,6 +1682,14 @@ final class LogsScreen {
             TextView render = app.outline(RENDER, false, v -> testRender(app, name, t.getText().toString()));
             render.setTag("text-preview:render");
             eds.add(render);
+            // Excl: the text selected into Auto-exclude's list (its whole sentence left out, or from there to the sentence's end).
+            TextView excl = app.outline(EXCL, false, v -> excludeSelected(app, selected(t)));
+            excl.setTag("text-preview:exclude");
+            eds.add(excl);
+            // 📖: the text selected into a word list (a synonym group of it, or a word of its own).
+            TextView book = app.outline(BOOK, false, v -> toWordList(app, selected(t)));
+            book.setTag("text-preview:wordlist");
+            eds.add(book);
             for (TextView b : eds) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.rightMargin = app.dp(6);
@@ -1589,6 +1897,7 @@ final class LogsScreen {
                             entryFiles = files;
                             mates = matesOf(shown, files);
                             inputs = inputsOf(shown, files);
+                            entryShown = shown;
                             preview(app, f.getKey(), files.containsKey(f.getKey()) ? files.get(f.getKey()) : f.getValue());
                         }
                     }, at, at + f.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1660,8 +1969,12 @@ final class LogsScreen {
             zip.setTag("logs-zip");
             TextView random = app.outline(RandomTraits.BUTTON, false, v -> randomize(app, BatchLog.files(text)));
             random.setTag("logs-randomize");
+            // Open in Avatar editor: the entry's avatar and action texts with their pictures.
+            TextView avatars = app.outline(AVATAR_EDITOR, false, v -> AvatarEditorScreen.openFiles(app, BatchLog.files(text), e.title));
+            avatars.setTag("logs-avatar-editor");
             second.add(zip);
             second.add(random);
+            second.add(avatars);
         }
         final ScrollView[] scrolledFind = scrolled;
         TextView find = app.outline("\uD83D\uDD0D", false, v -> findIn(app, body, scrolledFind[0]));

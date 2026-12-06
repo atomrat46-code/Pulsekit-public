@@ -1,0 +1,221 @@
+package pulsekit;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Utils > Chaining: named chains of programs. A Sogni program's Batch tab picks one (Chaining list); when its
+ * batch is over (SogniChat: after Autosend image and the second autosend), its pictures go through the chain's
+ * programs in order, each step's pictures on to the next step. Kept in chains.txt:
+ * "chain\tName", "about\tDescription", "step\tSogniPedit.java" lines.
+ */
+public final class Chains {
+  private Chains() {}
+
+  public static final String TITLE = "Chaining";
+  public static final String FILE = "chains.txt";
+  /** Params' rows (the Batch tab): Chaining list ticked, and the chain picked. */
+  public static final String LIST = "--pk-chain-list", NAME = "--pk-chain-name";
+  public static final String LIST_LABEL = "Chaining list: when the batch is over (SogniChat: after its autosends), its pictures go through the chain picked below, step by step";
+  public static final String NAME_LABEL = "Chain (Utils > Chaining makes them)";
+
+  /** Where chains.txt is (set by the app). */
+  public static volatile File dir;
+
+  /** A chain: its name, description and programs in order. */
+  public static final class Chain {
+    public String name = "", about = "";
+    public final List<String> steps = new ArrayList<String>();
+
+    /** "SogniPedit → ImageUpscaler". */
+    public String said() {
+      if (this.steps.isEmpty()) return "(no programs yet)";
+      StringBuilder sb = new StringBuilder();
+      for (String s : this.steps) sb.append(sb.length() == 0 ? "" : " → ").append(SogniSections.app(s));
+      return sb.toString();
+    }
+  }
+
+  /** The chains, in the order made. */
+  public static synchronized List<Chain> all() {
+    List<Chain> out = new ArrayList<Chain>();
+    if (dir == null) return out;
+    try {
+      File f = new File(dir, FILE);
+      if (!f.isFile()) return out;
+      Chain c = null;
+      for (String raw : new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n")) {
+        int tab = raw.indexOf('\t');
+        if (tab < 0) continue;
+        String k = raw.substring(0, tab), v = raw.substring(tab + 1).trim();
+        if (k.equals("chain")) {
+          c = new Chain();
+          c.name = v;
+          out.add(c);
+        } else if (c != null && k.equals("about")) c.about = v;
+        else if (c != null && k.equals("step") && v.length() > 0) c.steps.add(v);
+      }
+    } catch (Exception ignored) {
+      // none
+    }
+    return out;
+  }
+
+  public static synchronized void save(List<Chain> chains) {
+    if (dir == null) return;
+    StringBuilder sb = new StringBuilder();
+    for (Chain c : chains) {
+      sb.append("chain\t").append(one(c.name)).append('\n');
+      if (c.about.length() > 0) sb.append("about\t").append(one(c.about)).append('\n');
+      for (String s : c.steps) sb.append("step\t").append(one(s)).append('\n');
+    }
+    try {
+      dir.mkdirs();
+      File f = new File(dir, FILE), tmp = new File(dir, FILE + ".tmp");
+      java.nio.file.Files.write(tmp.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+      if (!tmp.renameTo(f)) {
+        java.nio.file.Files.write(f.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+        tmp.delete();
+      }
+    } catch (Exception ignored) {
+      // not saved
+    }
+  }
+
+  static String one(String s) {
+    return s == null ? "" : s.replace('\n', ' ').replace('\t', ' ').trim();
+  }
+
+  public static List<String> names() {
+    List<String> out = new ArrayList<String>();
+    for (Chain c : all()) out.add(c.name);
+    return out;
+  }
+
+  public static Chain get(String name) {
+    if (name == null) return null;
+    for (Chain c : all()) if (c.name.equalsIgnoreCase(name.trim())) return c;
+    return null;
+  }
+
+  /** A new chain (false: no name, or one of that name is there). */
+  public static synchronized boolean add(String name, String about) {
+    String n = one(name);
+    if (n.isEmpty() || get(n) != null) return false;
+    List<Chain> all = all();
+    Chain c = new Chain();
+    c.name = n;
+    c.about = one(about);
+    all.add(c);
+    save(all);
+    return true;
+  }
+
+  public static synchronized void delete(String name) {
+    List<Chain> all = all();
+    for (java.util.Iterator<Chain> it = all.iterator(); it.hasNext();) if (it.next().name.equalsIgnoreCase(name)) it.remove();
+    save(all);
+  }
+
+  /** The chain's steps as given (its programs in order). */
+  public static synchronized void setSteps(String name, List<String> steps) {
+    List<Chain> all = all();
+    for (Chain c : all) if (c.name.equalsIgnoreCase(name)) {
+      c.steps.clear();
+      c.steps.addAll(steps);
+    }
+    save(all);
+  }
+
+  public static synchronized void addStep(String name, String program) {
+    Chain c = get(name);
+    if (c == null || program == null || program.trim().isEmpty()) return;
+    List<String> steps = new ArrayList<String>(c.steps);
+    steps.add(program.trim());
+    setSteps(name, steps);
+  }
+
+  /** The Batch tab's rows: Chaining list, and the chain (a list of the chains made). */
+  public static List<ProgramParams.Param> rows() {
+    List<ProgramParams.Param> out = new ArrayList<ProgramParams.Param>();
+    out.add(pulsekit.Chain.flag(LIST, LIST_LABEL));
+    ProgramParams.Param n = pulsekit.Chain.value(NAME, NAME_LABEL, "");
+    List<String> names = names();
+    n.dropdown = true;
+    n.choices = new String[names.size() + 1];
+    n.choiceValues = new String[names.size() + 1];
+    n.choices[0] = names.isEmpty() ? "None (Utils > Chaining: Add new chain)" : "(none)";
+    n.choiceValues[0] = "";
+    for (int i = 0; i < names.size(); i++) {
+      n.choices[i + 1] = names.get(i);
+      n.choiceValues[i + 1] = names.get(i);
+    }
+    n.showWhen = LIST;
+    out.add(n);
+    return out;
+  }
+
+  /** The chain the saved Params pick (Chaining list ticked, a chain with programs), or null. */
+  public static Chain picked(String saved) {
+    if (saved == null) return null;
+    List<String> a = JavaRun.split(saved);
+    if (!a.contains(LIST)) return null;
+    String n = ChatFolder.arg(a, NAME);
+    Chain c = n == null || n.trim().isEmpty() ? null : get(n);
+    return c == null || c.steps.isEmpty() ? null : c;
+  }
+
+  /** The rows taken off a run's arguments. */
+  public static void strip(List<String> argv) {
+    if (argv == null) return;
+    while (argv.remove(LIST)) {}
+    DownloadMove.takeValue(argv, NAME);
+  }
+
+  /** A picture or a video clip a step can go on with (pictures to a picture program, clips to a video program such as SogniJoin). */
+  public static boolean usable(String path) {
+    return path != null && (picture(path) || video(path)) && new File(path).isFile();
+  }
+
+  public static boolean picture(String path) {
+    return path != null && path.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(png|jpe?g|webp)");
+  }
+
+  public static boolean video(String path) {
+    return path != null && path.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(mp4|m4v|mov|webm)");
+  }
+
+  /** A program whose input is a video (its usage's first input: <input.mp4>, <video>): it gets the clips, not the pictures. */
+  public static boolean takesVideo(String usage) {
+    String first = PyJavHints.firstInput(usage);
+    return first != null && first.replaceAll("[<>]", "").trim().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(mp4|m4v|mov|webm)|.*video.*|.*clip.*");
+  }
+
+  /**
+   * Step `step` of `chain`: its program once on each picture ({name, path}), its own Params as they are (its prompt
+   * kept), the results named "<picture>_<program>"; null when the program takes no picture.
+   */
+  public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> all, String usage) {
+    String program = chain.steps.get(step);
+    // A video program gets the clips, a picture program the pictures.
+    boolean clips = takesVideo(usage);
+    List<Object[]> pictures = new ArrayList<Object[]>();
+    for (Object[] p : all) if (clips ? video(String.valueOf(p[1])) : picture(String.valueOf(p[1]))) pictures.add(p);
+    if (pictures.isEmpty()) return null;
+    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, "", usage, clips);
+    if (q == null) return null;
+    q.outNames.clear();
+    String suffix = "_" + SogniSections.app(program).replaceAll("[^A-Za-z0-9]+", "");
+    for (Object[] p : pictures) q.outNames.add(String.valueOf(p[0]).replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + suffix);
+    q.kind = "chain: " + chain.name;
+    q.chainName = chain.name;
+    q.chainStep = step;
+    q.noShow = true;
+    q.notes.clear();
+    q.notes.add(TITLE + " \"" + chain.name + "\": step " + (step + 1) + " of " + chain.steps.size() + " (" + SogniSections.app(program) + ") on " + pictures.size()
+        + (clips ? (pictures.size() == 1 ? " clip" : " clips") : pictures.size() == 1 ? " picture" : " pictures") + "; its Params as they are, put back after");
+    return q;
+  }
+}

@@ -21,8 +21,11 @@ public final class RecentRefs {
 
   /** The kept pictures, the newest first (those still there). */
   public static synchronized List<File> list(File base) {
+    return list(new File(base, DIR), false);
+  }
+
+  static List<File> list(File dir, boolean unused) {
     List<File> out = new ArrayList<File>();
-    File dir = new File(base, DIR);
     File order = new File(dir, ORDER);
     if (!order.isFile()) return out;
     try {
@@ -38,12 +41,29 @@ public final class RecentRefs {
     return out;
   }
 
+  /** The videos picked last in a video row (copies in recent-videos/, the newest first, at most MAX_VIDEOS: they are large). */
+  static final String VIDEO_DIR = "recent-videos";
+  public static final int MAX_VIDEOS = 6;
+
+  public static synchronized List<File> videos(File base) {
+    return list(new File(base, VIDEO_DIR), false);
+  }
+
+  /** A video picked: kept (a copy) as the newest; the same one (name and size) once. Its copy, or null. */
+  public static synchronized File addVideo(File base, File video) {
+    if (base == null || video == null || !video.isFile() || MediaDir.kind(video.getName()) != MediaDir.VIDEO) return null;
+    return keep(new File(base, VIDEO_DIR), video, MAX_VIDEOS);
+  }
+
   /** A picture used: kept (a copy) as the newest; the same picture (name and size) once. Its copy, or null. */
   public static synchronized File add(File base, File picture) {
     if (base == null || picture == null || !picture.isFile() || MediaDir.kind(picture.getName()) != MediaDir.PICTURE) return null;
-    File dir = new File(base, DIR);
+    return keep(new File(base, DIR), picture, MAX);
+  }
+
+  static File keep(File dir, File picture, int max) {
     if (!dir.isDirectory() && !dir.mkdirs()) return null;
-    List<File> now = list(base);
+    List<File> now = list(dir, false);
     File kept = null;
     for (File f : now) if (f.getName().equalsIgnoreCase(picture.getName()) && f.length() == picture.length()) kept = f;
     try {
@@ -56,7 +76,7 @@ public final class RecentRefs {
       }
       now.remove(kept);
       now.add(0, kept);
-      while (now.size() > MAX) {
+      while (now.size() > max) {
         File old = now.remove(now.size() - 1);
         old.delete();
       }

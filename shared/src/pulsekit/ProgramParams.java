@@ -46,6 +46,8 @@ public final class ProgramParams {
     }
     /** A file that can also come from the prompt library's reference files (Browse DB, on the phone). */
     public boolean refs;
+    /** A video input row (SogniJoin's, SogniVideoUpscale's): a video tapped in Choose file is picked (not played), Recent lists videos. */
+    public boolean video;
     /**
      * An audio input that a MIDI file can stand in for (DrumMidi's): a MIDI picked with Browse DB is
      * rendered with the kit's sounds to a WAV, which the program gets.
@@ -168,6 +170,8 @@ public final class ProgramParams {
     boolean rtv = has(out, "--ref1") && has(out, "--ref12");
     // SogniVideoUpscale: a video made larger on Sogni (RelayVSR or FlashVSR).
     boolean videoUp = has(out, "--upscaler") && has(out, "--detail");
+    // SogniJoin: a video carried on (MiniMax H3 Extend Video).
+    boolean join = has(out, "--extend_output");
     // SogniPedit: Krea 2 Identity Edit of a picture, with Skin Detail and other Krea 2 LoRAs.
     boolean pic = has(out, "--image2") && has(out, "--skin_detail");
     // SogniPadd: a picture from a prompt alone, with Krea 2 LoRAs.
@@ -245,6 +249,7 @@ public final class ProgramParams {
       if (compareHits && !p.flag && p.isFile() && "mid".equals(p.ext)) p.refs = true;
       if (video) knownVideo(p);
       if (videoUp) knownVideoUp(p);
+      if (join) knownJoin(p);
       if (rtv) {
         knownVideo(p);
         knownRtv(p);
@@ -405,13 +410,16 @@ public final class ProgramParams {
       wl.label = WordLists.LABEL;
       List<String> names = WordLists.names();
       wl.dropdown = true;
-      wl.choices = new String[names.size() + 1];
-      wl.choiceValues = new String[names.size() + 1];
+      // (none), All word lists (every list's groups), then each list.
+      wl.choices = new String[names.size() + 2];
+      wl.choiceValues = new String[names.size() + 2];
       wl.choices[0] = "(none)";
       wl.choiceValues[0] = "";
+      wl.choices[1] = WordLists.ALL_LABEL;
+      wl.choiceValues[1] = WordLists.ALL;
       for (int k = 0; k < names.size(); k++) {
-        wl.choices[k + 1] = names.get(k);
-        wl.choiceValues[k + 1] = names.get(k);
+        wl.choices[k + 2] = names.get(k);
+        wl.choiceValues[k + 2] = names.get(k);
       }
       int at = -1;
       for (int k = 0; k < out.size(); k++) if (out.get(k).token.equals("--send_group")) at = k;
@@ -427,6 +435,30 @@ public final class ProgramParams {
       as.optional = true;
       as.label = AutoRender.AUTOSEND_IMAGE_LABEL;
       out.add(as);
+    }
+    // Do not render: the answers only collected into groups (nothing rendered); first among the Batch tab's render rows.
+    if (chat && !has(out, AutoRender.NO_RENDER)) {
+      Param nr = new Param();
+      nr.token = AutoRender.NO_RENDER;
+      nr.flag = true;
+      nr.takesValue = false;
+      nr.optional = true;
+      nr.label = AutoRender.NO_RENDER_LABEL;
+      int at = -1;
+      for (int k = 0; k < out.size(); k++) if (out.get(k).token.equals("--auto_render")) at = k;
+      if (at >= 0) out.add(at, nr);
+      else out.add(nr);
+    }
+    // Secondary autosend: the first autosend's pictures sent on once more (its own Configure).
+    if (chat && !has(out, AutoRender.AUTOSEND2)) {
+      Param a2 = new Param();
+      a2.token = AutoRender.AUTOSEND2;
+      a2.flag = true;
+      a2.takesValue = false;
+      a2.optional = true;
+      a2.label = AutoRender.AUTOSEND2_LABEL;
+      a2.showWhen = AutoRender.AUTOSEND_IMAGE;
+      out.add(a2);
     }
     // Use the renderer's LoRA drop-out: Auto render's runs leave out the LoRA picked in the program's Leave one LoRA out.
     if (chat && !has(out, AutoRender.USE_LORA_OFF)) {
@@ -531,6 +563,8 @@ public final class ProgramParams {
     // SogniPadd's Chain (and Chain to); the Sogni prompt programs' Batch prompt (and its text).
     String chainName = padd ? "SogniPadd.java" : textVideo ? "SogniTextVideo.java" : video ? "SogniVideo.java" : pic ? "SogniPedit.java" : sogniMusic ? "SogniMusic.java" : chat ? "SogniChat.java" : null;
     if (chainName != null) for (Param r : Chain.rows(chainName)) if (!has(out, r.token)) out.add(r);
+    // Chaining list (Utils > Chaining's chains): the batch's pictures through a chain of programs when it is over.
+    if (chainName != null) for (Param r : Chains.rows()) if (!has(out, r.token)) out.add(r);
     // Any program without a --saveprompt of its own: Save this run into DB (PyJav takes the switch off and stores the run).
     if (!out.isEmpty() && !has(out, "--saveprompt") && !has(out, PromptKeep.SAVE_RUN)) {
       Param save = new Param();
@@ -544,7 +578,7 @@ public final class ProgramParams {
     // SogniMusic, MidiDrumGen and DrumMidi_CRT: their result into the AudioMixer (Pulsekit adds it).
     if ((drumMidi || drumGen || sogniMusic || drumAlong) && !has(out, MixerOut.FLAG)) out.add(MixerOut.param());
     // Tabs: the Sogni programs' Input, Output, Batch and Settings; DrumMidi's Input, Output and Settings.
-    if (pic || video || padd || textVideo || sogniMusic || chat || rtv || videoUp) for (Param p : out) p.tab = sogniTab(p);
+    if (pic || video || padd || textVideo || sogniMusic || chat || rtv || videoUp || join) for (Param p : out) p.tab = sogniTab(p);
     else if (drumMidi) for (Param p : out) p.tab = drumMidiTab(p);
     return out;
   }
@@ -1206,7 +1240,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;
@@ -1957,6 +1991,7 @@ public final class ProgramParams {
       p.ext = "any";
       p.refs = true;
       p.label = "Video to upscale";
+      p.video = true;
       p.hint = "an MP4, MOV or WebM of up to 100 MB";
     } else if (!p.flag) {
       p.label = "Output name";
@@ -1987,6 +2022,54 @@ public final class ProgramParams {
       p.label = "FlashVSR seed";
       p.hint = "empty: 0 (repeatable); -1 random";
       p.showWhen = "--upscaler=flashvsr";
+    } else if (p.token.equals("--unlimited")) p.label = "Unlimited Plan (the subscription pays; fair use limits apply)";
+    else if (p.token.equals("--confirm_cost")) p.label = "Confirm the charge";
+    else if (p.token.equals("--max_cost")) {
+      p.label = "Max cost (capacity units)";
+      p.hint = "e.g. 100; empty for no limit";
+    }
+  }
+
+  /** SogniJoin's labels: the video, what happens next, the length, the result, the model, and the switches to try Sogni's arguments. */
+  private static void knownJoin(Param p) {
+    if (!p.flag && !p.output) {
+      p.ext = "any";
+      p.refs = true;
+      p.label = "Video to carry on";
+      p.video = true;
+      p.hint = "an MP4, MOV or WebM of at least a second, up to 100 MB";
+    } else if (!p.flag) {
+      p.label = "Output name";
+      p.hint = "optional; <video>-extended.mp4";
+    } else if (p.token.equals("--prompt")) {
+      p.label = "What happens next";
+      p.hint = "the closing shot carried on: the same people, place and voices, and what they do next";
+    } else if (p.token.equals("--duration")) {
+      p.label = "Length rendered (s)";
+      p.hint = "5 to 15; empty: Sogni's 5 (the new part is about a second shorter)";
+    } else if (p.token.equals("--extend_output")) {
+      p.label = "Result";
+      p.dropdown = true;
+      p.choices = new String[] {"Full video (the source and the new part)", "New part only"};
+      p.choiceValues = new String[] {"extended", "continuation"};
+    } else if (p.token.equals("--model")) {
+      p.label = "Model";
+      p.dropdown = true;
+      p.choices = new String[] {"FastH3 Turbo (default)", "FastH3 Two-Stage (720, 1080, 1440)", "Standard", "Balanced"};
+      p.choiceValues = new String[] {"turbo", "2stage", "standard", "balanced"};
+    } else if (p.token.equals("--resolution")) {
+      p.label = "Resolution";
+      p.dropdown = true;
+      p.choices = new String[] {"(default: 768)", "768", "720 two-stage", "1080 two-stage", "1440 two-stage, 2K"};
+      p.choiceValues = new String[] {"", "768", "720", "1080", "1440"};
+    } else if (p.token.equals("--no_audio")) p.label = "No sound";
+    else if (p.token.equals("--exact")) p.label = "The prompt as written (no prompt processing)";
+    else if (p.token.equals("--tool")) {
+      p.label = "Sogni tool (to try another)";
+      p.hint = "empty: extend_video";
+    } else if (p.token.equals("--arg")) {
+      p.label = "Extra argument for Sogni (name=value; - removes one)";
+      p.hint = "e.g. extendOutput=continuation, sourceVideoIndex=-";
     } else if (p.token.equals("--unlimited")) p.label = "Unlimited Plan (the subscription pays; fair use limits apply)";
     else if (p.token.equals("--confirm_cost")) p.label = "Confirm the charge";
     else if (p.token.equals("--max_cost")) {
@@ -2100,7 +2183,7 @@ public final class ProgramParams {
    * Preview button, which works while the file picked is a picture.
    */
   public static boolean previewsPicture(Param p) {
-    if (p == null || !p.isFile() || p.output || p.dir || p.join || p.newChat || p.plugin || p.midiAsAudio) return false;
+    if (p == null || !p.isFile() || p.output || p.dir || p.join || p.newChat || p.plugin || p.midiAsAudio || p.video) return false;
     if (isAudio(p) || "mid".equals(p.ext) || "mp4".equals(p.ext)) return false;
     return p.refs || p.ext != null && p.ext.toLowerCase().matches("png|jpe?g|webp|gif|bmp|image");
   }
