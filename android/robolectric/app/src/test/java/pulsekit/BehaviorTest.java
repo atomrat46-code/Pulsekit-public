@@ -17517,6 +17517,52 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Crash-log 17: a long output shown by its newest part (Save and Copy have it all); Please wait not making the output again; SogniChat's answers kept before they are saved, saved again from its Params. */
+  @Test
+  public void s346_answers_kept_while_saved() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    LogView lv = (LogView) get("pkPyLog");
+    StringBuilder big = new StringBuilder();
+    for (int i = 0; i < 20000; i++) big.append("Word list line ").append(i).append('\n');
+    lv.setText(big.toString());
+    out.append("log: ").append(lv.getText().length() == big.length()).append(' ').append(LogView.newest(big).length() <= LogView.SHOWN + LogView.EARLIER.length() + 1)
+        .append(' ').append(LogView.newest(big).startsWith(LogView.EARLIER)).append(' ').append(LogView.newest(big).contains("Word list line 19999")).append('\n');
+    // Please wait: the status line only.
+    app.pyJav.pkRunLog = "Run output";
+    lv.setText("Run output");
+    app.pyJav.pkNoteTop(null, "Please wait: saving 3 s");
+    out.append("wait: ").append(lv.getText()).append('\n');
+    // Answers kept, then saved again from SogniChat's Params.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("Kept_1.txt", "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair.".getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("Kept_2.txt", "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Short red hair.".getBytes("UTF-8")));
+    PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", java.util.Arrays.asList("--prompt", "x", "--input_dir", "/in"), "--prompt \"x\"", answers, "chats:/in", java.util.Arrays.asList("p1.jpg", "p2.jpg"));
+    PendingAnswers.Kept k = PendingAnswers.read(app.getFilesDir(), "SogniChat.java");
+    out.append("kept: ").append(k.answers.size()).append(' ').append(k.answers.get(1).name).append(' ').append(k.argv).append(' ').append(k.done).append(' ')
+        .append(PendingAnswers.read(app.getFilesDir(), "SogniPadd.java") == null).append('\n');
+    PyJavParams.open(app, "SogniChat.java", "", PyJavParams.programTextOf(app, "SogniChat.java"));
+    idle();
+    View bar = PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-save-again");
+    out.append("bar: ").append(bar != null ? ((TextView) bar).getText().toString().replaceAll("\\(\\d+\\.\\d+\\. \\d+:\\d+\\)", "(when)") : "none").append('\n');
+    TextOffer.said = null;
+    bar.performClick();
+    PyJav.pkSaveAgainThread.join(20000);
+    idle();
+    out.append("again: ").append(TextOffer.said != null && TextOffer.said.contains("2")).append(' ').append(PendingAnswers.read(app.getFilesDir(), null) == null).append(' ')
+        .append(((TextView) get("pkPyLog")).getText().toString().contains(PendingAnswers.RESUME)).append(' ').append(ChatFolder.done("chats:/in").contains("p2.jpg")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("log: true true true true\n") && r.contains("wait: Run output\n")
+        && r.contains("kept: 2 Kept_2.txt [--prompt, x, --input_dir, /in] [p1.jpg, p2.jpg] true\n")
+        && r.contains("bar: \u25b6 " + PendingAnswers.RESUME + " \u00b7 2 answers of SogniChat (Pulsekit stopped while saving them) (when)\n")
+        && r.contains("again: true true true true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Hundreds of log entries: a type pruned by the files' names; File > Logs counts the types from one reading; Export all written an entry at a time. SogniChat's sentence words: their patterns made once. */
   @Test
   public void s345_many_logs() throws Exception {

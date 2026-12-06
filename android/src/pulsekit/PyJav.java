@@ -1178,6 +1178,11 @@ final class PyJav {
     String pkTopShownNotes;
 
     void pkNoteTop(String line, String live) {
+        // (A status that changes each second, Please wait: on its own line only, the output not made again each second.)
+        if (line == null && live != null) {
+            if (this.pkPyHint != null) this.pkPyHint.setText(live);
+            return;
+        }
         if (line != null) this.pkTopNotes.add(line);
         java.util.List<String> all = new java.util.ArrayList<String>(this.pkTopNotes);
         if (live != null) all.add(live);
@@ -2266,7 +2271,9 @@ final class PyJav {
         // (Silent auto mode too: no Document ready, the answer saved, sent and rendered by itself.)
         final boolean chatFolder = ok && pulsekit.ChatFolder.autoSaved(program, argv);
         // The folder's files answered kept (Skip already processed leaves them out next time), also after a run some failed in.
-        if (pulsekit.ChatFolder.folderRun(program, argv)) pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(argv), pulsekit.ChatFolder.answered(madeLog));
+        // (Answers saved here: marked once they are saved, Pulsekit stopping before that leaving them unprocessed.)
+        final boolean markLater = ok && pulsekit.ChatFolder.autoSaved(program, argv);
+        if (pulsekit.ChatFolder.folderRun(program, argv) && !markLater) pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(argv), pulsekit.ChatFolder.answered(madeLog));
         // (One answer with Document ready: saved when it closes, as shown there, %g the group Send to group used.)
         final boolean readyShown = ok && !inBatch && !chatFolder && pulsekit.TextReady.wanted(program) && pulsekit.TextReady.textOf(made == null ? null : made.files) != null;
         // (Saved, sent as sections and then rendered off the screen's thread: a folder's answers took long enough
@@ -2286,8 +2293,9 @@ final class PyJav {
             final java.util.function.Consumer<String> said = line -> {
                 app.runOnUiThread(() -> {
                     this.pkAddLogLine(line);
-                    // At the top too (the end of a folder run's log is far down).
-                    if (!line.startsWith("Skipped ")) this.pkNoteTop(line, null);
+                    // At the top too (the end of a folder run's log is far down): what was done, not each word list group's line
+                    // (All word lists: hundreds, the whole output made again for each ran Pulsekit out of memory).
+                    if (!line.startsWith("Skipped ") && !line.startsWith("Word list ")) this.pkNoteTop(line, null);
                 });
                 if (runEntry != null) runEntry.addAfter(line);
             };
@@ -2303,9 +2311,16 @@ final class PyJav {
                             if (!r.trim().isEmpty()) rendered.add(new String[] {f.name, r});
                         }
                     }
+                    // Kept first: Pulsekit stopping before they are saved, they are saved again from SogniChat's Params.
+                    boolean folderDone = markLater && pulsekit.ChatFolder.folderRun(program, argv);
+                    pulsekit.PendingAnswers.keep(app.getFilesDir(), program, argv, PyJavParams.load(app, program), pulsekit.ChatFolder.answers(made == null ? null : made.files),
+                        folderDone ? pulsekit.ChatFolder.key(argv) : null, folderDone ? pulsekit.ChatFolder.answered(madeLog) : null);
                     TextOffer.saveAnswers(app, program, argv, made, said);
+                    pulsekit.PendingAnswers.clear(app.getFilesDir());
+                    if (markLater && pulsekit.ChatFolder.folderRun(program, argv)) pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(argv), pulsekit.ChatFolder.answered(madeLog));
                 } catch (Throwable ex) {
-                    said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
+                    said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage())
+                        + " (kept: " + pulsekit.PendingAnswers.RESUME + " in " + pulsekit.SogniSections.app(program) + "'s Params)");
                 } finally {
                     TextOffer.stage = null;
                     try {
@@ -3637,6 +3652,44 @@ final class PyJav {
                 pulsekit.BatchSave.clear(app.getFilesDir());
                 app.setNow("The kept batch was discarded");
             }).show();
+    }
+
+    /** The tests: the last Save the answers again's thread. */
+    static volatile Thread pkSaveAgainThread;
+
+    /** The answers kept when Pulsekit stopped while saving them (PendingAnswers): saved again, as their run would have. */
+    void pkSaveAnswersAgain(final pulsekit.PendingAnswers.Kept k) {
+        if (k == null) return;
+        // Its run's Avatars tab, Word lists and the rest as its Params had them (taken off a copy).
+        java.util.List<String> raw = pulsekit.JavaRun.split(k.params);
+        pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), k.program, raw);
+        pulsekit.AnswerParts.take(k.program, raw);
+        app.openKitView("py");
+        this.pkAddLogLine(pulsekit.PendingAnswers.RESUME + ": " + k.said());
+        final java.util.function.Consumer<String> said = line -> app.runOnUiThread(() -> {
+            this.pkAddLogLine(line);
+            if (!line.startsWith("Skipped ") && !line.startsWith("Word list ")) this.pkNoteTop(line, null);
+        });
+        Thread t = new Thread(() -> {
+            try {
+                RunKeeper.start(app, pulsekit.SogniSections.app(k.program) + ": saving the answers");
+                TextOffer.saveAnswers(app, k.program, new java.util.ArrayList<String>(k.argv), new pulsekit.JavaRun.Result("Succeeded", k.answers, 0), said);
+                pulsekit.PendingAnswers.clear(app.getFilesDir());
+                // (Its folder's files: processed now.)
+                if (!k.doneKey.isEmpty() && !k.done.isEmpty()) pulsekit.ChatFolder.markDone(k.doneKey, k.done);
+            } catch (Throwable ex) {
+                said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
+            } finally {
+                TextOffer.stage = null;
+                try {
+                    RunKeeper.stop(app);
+                } catch (Throwable ignored) {
+                    // the notification goes with the app
+                }
+            }
+        }, "pulsekit-answers-again");
+        pkSaveAgainThread = t;
+        t.start();
     }
 
     /** The kept batch gone on with: its runs left, as a batch again. */

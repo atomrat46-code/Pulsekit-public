@@ -330,10 +330,16 @@ final class TextOffer {
                 String line = e.getKey() + ": added to " + wordTo + "'s group " + e.getKey() + " " + e.getValue()[0] + (e.getValue()[0] == 1 ? " time" : " times")
                     + (e.getValue()[1] > 0 ? " (" + e.getValue()[1] + " there already, not added again)" : "");
                 if (partsLog != null) partsLog.addAfter("Word list " + line);
-                if (log != null) log.accept("Word list " + line);
+            }
+            // (One line in the output, not one for each group: the groups are in the batch log and File > Logs, Words and groups.)
+            if (log != null && !wordCounts.isEmpty()) {
+                int added = 0;
+                for (int[] c : wordCounts.values()) added += c[0];
+                log.accept("Word list " + WordLists.shown(WordLists.inUse) + ": " + added + " added to " + wordCounts.size() + (wordCounts.size() == 1 ? " group" : " groups")
+                    + " (each in File > Logs, Words and groups)");
             }
             // Unmatched files: each named (a tap on the name opens it in Text preview), and in the Words and groups log.
-            if (WordLists.inUse != null && (!unmatched.isEmpty() || !noAvatar.isEmpty())) {
+            if (WordLists.inUse != null && (!unmatched.isEmpty() || !noAvatar.isEmpty() || !wordCounts.isEmpty())) {
                 if (partsLog != null) {
                     partsLog.addAfter("Unmatched files (no word of " + WordLists.shown(WordLists.inUse) + "): " + unmatched.size());
                     for (String[] u : unmatched) {
