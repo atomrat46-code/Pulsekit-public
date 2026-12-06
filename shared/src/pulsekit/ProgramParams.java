@@ -1744,6 +1744,9 @@ public final class ProgramParams {
       p.tab = RANDOM_RUN;
       p.label = "Run until this many avatars are made";
       p.hint = "10 (default)";
+    } else if (t.equals("--use_additional_text")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Use the additional text (unticked: kept, not written)";
     } else if (t.equals("--additional_text")) {
       p.tab = RANDOM_CONFIG;
       p.textWindow = true;

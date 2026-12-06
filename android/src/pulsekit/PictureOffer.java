@@ -330,6 +330,99 @@ final class PictureOffer {
         return frame != null ? frame.getAbsolutePath() : path;
     }
 
+    /** Randomize's sources. */
+    static final String SRC_REFS = "db-ref", SRC_RESULTS = "db-result";
+    static final java.util.regex.Pattern PICTURE = java.util.regex.Pattern.compile("(?i).+\\.(png|jpe?g|webp)$");
+
+    /** A file Choose file gave: its folder as Randomize's source ("tree|<tree>|<document>", "dir|<path>"), or "" when not known. */
+    static String sourceOfPicked(java.io.File f) {
+        String[] o = f == null ? null : MediaBrowser.ORIGIN.get(f.getAbsolutePath());
+        if (o == null || o.length < 2 || o[1] == null || o[1].isEmpty()) return "";
+        return o[0] != null && !o[0].isEmpty() ? "tree|" + o[0] + "|" + o[1] : "dir|" + o[1];
+    }
+
+    static String sourceLabel(String src) {
+        if (src == null || src.isEmpty()) return "(not known: pick the file with Choose file or Browse DB; else the file itself is used)";
+        if (SRC_REFS.equals(src)) return "the DB's Reference files";
+        if (SRC_RESULTS.equals(src)) return "the DB's Result files";
+        String[] p = src.split("\\|", 3);
+        return "the folder " + MediaDir.label(p.length == 3 ? FolderPaths.fromDocId(p[2]) != null ? FolderPaths.fromDocId(p[2]) : p[2] : p.length > 1 ? p[1] : src);
+    }
+
+    /** What Randomize picked last (the tests). */
+    static volatile String randomRefSaid;
+
+    /**
+     * Randomize (Use extra Reference file and it ticked, the source known): each call a random picture from the source, as a
+     * file of its own; null when Randomize is off, else the pictures there are read once.
+     */
+    static java.util.function.Supplier<String> refEach(final MainActivity app, String programKey) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        if (!prefs.getBoolean(programKey + "-ref-on", false) || !prefs.getBoolean(programKey + "-ref-random", false)) return null;
+        final String src = prefs.getString(programKey + "-ref-src", "");
+        if (src.isEmpty()) return null;
+        final java.io.File dir = new java.io.File(app.getFilesDir(), "autosend-ref-random");
+        dir.mkdirs();
+        final java.util.Random random = new java.util.Random();
+        if (SRC_REFS.equals(src) || SRC_RESULTS.equals(src)) {
+            final java.util.List<PromptVault.StoredFile> pool = new java.util.ArrayList<PromptVault.StoredFile>();
+            for (PromptVault.StoredFile f : RefBrowser.files(app, SRC_RESULTS.equals(src))) if (f.name != null && PICTURE.matcher(f.name).matches()) pool.add(f);
+            if (pool.isEmpty()) return null;
+            return () -> {
+                try {
+                    PromptVault.StoredFile f = pool.get(random.nextInt(pool.size()));
+                    byte[] b = PromptVault.open(app.getFilesDir()).fileBytes(f.versionId, f.which);
+                    if (b == null || b.length == 0) return null;
+                    java.io.File to = new java.io.File(dir, f.name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                    java.nio.file.Files.write(to.toPath(), b);
+                    randomRefSaid = f.name;
+                    return to.getAbsolutePath();
+                } catch (Exception ex) {
+                    return null;
+                }
+            };
+        }
+        final String[] p = src.split("\\|", 3);
+        if (p[0].equals("dir") && p.length > 1) {
+            java.io.File[] all = new java.io.File(p[1]).listFiles();
+            final java.util.List<java.io.File> pool = new java.util.ArrayList<java.io.File>();
+            if (all != null) for (java.io.File f : all) if (f.isFile() && PICTURE.matcher(f.getName()).matches()) pool.add(f);
+            if (pool.isEmpty()) return null;
+            return () -> {
+                java.io.File f = pool.get(random.nextInt(pool.size()));
+                randomRefSaid = f.getName();
+                return f.getAbsolutePath();
+            };
+        }
+        if (p[0].equals("tree") && p.length == 3) {
+            final android.net.Uri tree = android.net.Uri.parse(p[1]);
+            final java.util.List<String[]> pool = new java.util.ArrayList<String[]>();
+            try (android.database.Cursor c = app.getContentResolver().query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, p[2]),
+                new String[] {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    String name = c.getString(1);
+                    if (name != null && PICTURE.matcher(name).matches()) pool.add(new String[] {c.getString(0), name});
+                }
+            } catch (Exception ex) {
+                return null;
+            }
+            if (pool.isEmpty()) return null;
+            return () -> {
+                String[] d = pool.get(random.nextInt(pool.size()));
+                java.io.File to = new java.io.File(dir, d[1].replaceAll("[\\\\/:*?\"<>|]", "_"));
+                try (java.io.InputStream in = app.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, d[0]))) {
+                    if (in == null) return null;
+                    java.nio.file.Files.copy(in, to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    randomRefSaid = d[1];
+                    return to.getAbsolutePath();
+                } catch (Exception ex) {
+                    return null;
+                }
+            };
+        }
+        return null;
+    }
+
     /** The Output folder row when none is picked. */
     static final String NO_OUTDIR = "(none: the program's own folder)";
 
@@ -473,10 +566,27 @@ final class PictureOffer {
         useRef.setTag("autosend-ref-on");
         useRef.setChecked(prefs.getBoolean(programKey + "-ref-on", false));
         box.addView(useRef);
+        // Randomize: each picture's reference a random picture from where the file was picked (its folder, Reference or Result files).
+        final android.widget.CheckBox randomRef = new android.widget.CheckBox(app);
+        randomRef.setText("Randomize: a random picture from where the file was picked, for each picture sent");
+        randomRef.setTag("autosend-ref-random");
+        randomRef.setChecked(prefs.getBoolean(programKey + "-ref-random", false));
+        box.addView(randomRef);
+        final TextView randomFrom = app.text("", 12, false);
+        randomFrom.setTag("autosend-ref-random-from");
+        box.addView(randomFrom);
+        final Runnable[] randomLine = {null};
         final String[] ref = {prefs.getString(programKey + "-ref", "")};
         final TextView refName = app.text(ref[0].isEmpty() ? "(no file)" : new java.io.File(ref[0]).getName(), 12, false);
         refName.setTag("autosend-ref-name");
+        // Where the file was picked (Randomize's source): "db-ref", "db-result", "tree|<tree>|<document>" or "dir|<path>"; "": not known.
+        final String[] refSrc = {prefs.getString(programKey + "-ref-src", "")};
+        final String[] srcNext = {null};
+        final boolean[] byTook = {false};
         final java.util.function.BiConsumer<String, java.io.File> took = (n, f) -> {
+            if (srcNext[0] != null) refSrc[0] = srcNext[0];
+            srcNext[0] = null;
+            byTook[0] = true;
             // Kept in Pulsekit's own folder (the input folder is emptied by runs).
             try {
                 java.io.File dir = new java.io.File(app.getFilesDir(), "autosend-ref");
@@ -493,12 +603,20 @@ final class PictureOffer {
             useRef.setChecked(true);
         };
         LinearLayout refRow = app.row();
-        TextView choose = app.outline("Choose file", false, v -> MediaBrowser.choose(app, (n, f) -> took.accept(n, f), null));
+        TextView choose = app.outline("Choose file", false, v -> MediaBrowser.choose(app, (n, f) -> {
+            srcNext[0] = sourceOfPicked(f);
+            took.accept(n, f);
+        }, null));
         choose.setTag("autosend-ref-choose");
-        TextView db = app.outline("Browse DB", false, v -> RefBrowser.browse(app, null, (n, f) -> took.accept(n, f)));
+        TextView db = app.outline("Browse DB", false, v -> RefBrowser.browse(app, null, (n, f) -> {
+            srcNext[0] = RefBrowser.lastPickResults ? SRC_RESULTS : SRC_REFS;
+            took.accept(n, f);
+        }));
         db.setTag("autosend-ref-db");
         TextView clear = app.outline("Clear", false, v -> {
             ref[0] = "";
+            refSrc[0] = "";
+            byTook[0] = true;
             refName.setText("(no file)");
         });
         clear.setTag("autosend-ref-clear");
@@ -535,6 +653,10 @@ final class PictureOffer {
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
             public void afterTextChanged(android.text.Editable e) {
                 if (!ref[0].isEmpty()) useRef.setChecked(true);
+                // (Recent: where it came from is not known.)
+                if (!byTook[0]) refSrc[0] = "";
+                byTook[0] = false;
+                if (randomLine[0] != null) randomLine[0].run();
             }
         });
         final android.widget.CheckBox swap = new android.widget.CheckBox(app);
@@ -542,6 +664,8 @@ final class PictureOffer {
         swap.setTag("autosend-swap");
         swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
         box.addView(swap);
+        randomLine[0] = () -> randomFrom.setText("Random from: " + sourceLabel(refSrc[0]));
+        randomLine[0].run();
         // Output folder (optional): where this autosend's results go (else the program's own folder).
         final String[] outdir = {prefs.getString(programKey + "-outdir", "")};
         final android.widget.CheckBox useOut = new android.widget.CheckBox(app);
@@ -618,7 +742,8 @@ final class PictureOffer {
         // Save (bottom left): the settings kept, nothing run; Export: written into a file.
         final Runnable keep = () -> prefs.edit().putString(programKey, programs.get(Math.max(0, pick.getSelectedItemPosition()))).putString(promptKey, prompt.getText().toString().trim())
             .putBoolean(programKey + "-ref-on", useRef.isChecked()).putString(programKey + "-ref", ref[0]).putBoolean(programKey + "-swap", swap.isChecked())
-            .putBoolean(programKey + "-outdir-on", useOut.isChecked() && !outdir[0].isEmpty()).putString(programKey + "-outdir", outdir[0]).apply();
+            .putBoolean(programKey + "-outdir-on", useOut.isChecked() && !outdir[0].isEmpty()).putString(programKey + "-outdir", outdir[0])
+            .putBoolean(programKey + "-ref-random", randomRef.isChecked()).putString(programKey + "-ref-src", refSrc[0]).apply();
         autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
                 keep.run();

@@ -265,6 +265,12 @@ public final class AutoRender {
   }
 
   static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, clips, null);
+  }
+
+  /** As above; `refEach`: each picture's own extra reference (Randomize: a random one from where the file was picked), else `extraRef`. */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
+      java.util.function.Supplier<String> refEach) {
     if (pictures == null || pictures.isEmpty()) return null;
     List<String> slots = clips ? new ArrayList<String>() : pictureSlots(ps);
     String slot = slots.isEmpty() ? null : slots.get(0);
@@ -286,7 +292,10 @@ public final class AutoRender {
         ProgramParams.Param p = ps.get(i);
         if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
         else if (p.token.equals(slot)) values[i] = path;
-        else if (refSlot != null && p.token.equals(refSlot)) values[i] = extraRef;
+        else if (refSlot != null && p.token.equals(refSlot)) {
+          String own = refEach == null ? null : refEach.get();
+          values[i] = own != null && !own.isEmpty() ? own : extraRef;
+        }
         else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
         else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
       }
