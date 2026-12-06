@@ -182,6 +182,12 @@ public final class AnswerParts {
     while (argv.remove(AutoRender.NO_RENDER)) nr = true;
     AutoRender.noRender = nr;
     if (nr) as = false;
+    boolean[] files = new boolean[AutoRender.NR_FILES.length];
+    for (int i = 0; i < files.length; i++) while (argv.remove(AutoRender.NR_FILES[i])) files[i] = true;
+    AutoRender.writeAnswer = !nr || files[0];
+    AutoRender.writeAvatar = !nr || files[1];
+    AutoRender.writeBackground = !nr || files[2];
+    AutoRender.writeAction = !nr || files[3];
     while (argv.remove(AutoRender.AUTOSEND2)) {}
     Chains.strip(argv);
     AutoRender.autosendImage = as;

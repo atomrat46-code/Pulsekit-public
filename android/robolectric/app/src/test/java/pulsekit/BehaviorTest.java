@@ -17517,6 +17517,67 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Do not render's files: none ticked, only the groups' sections (no answer, avatar or background file); avatar files ticked, those alone. Crash-log 14: a section found from the newest. */
+  @Test
+  public void s341_no_render_files() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s341");
+    WordLists.save("Hair colors", "Blonde = blonde\nRed hair = redhead\n");
+    // The rows: under Do not render, shown when it is ticked.
+    String rows = "";
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java")))
+      if (java.util.Arrays.asList(AutoRender.NR_FILES).contains(q.token)) rows += q.tab + ":" + q.showWhen + " ";
+    out.append("rows: ").append(rows.trim()).append('\n');
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    String answer = "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair. **Background:** A grey wall.";
+    int batches = Logs.entries(BatchLog.TYPE).size();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, WordLists.TOKEN, "Hair colors",
+        AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("none: ").append(AutoRender.writeAnswer).append(AutoRender.writeAvatar).append(AutoRender.writeBackground).append(AutoRender.writeAction).append(' ');
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("Testi_1.txt", answer.getBytes("UTF-8")));
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    int blonde = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Blonde".equals(x.group)) blonde++;
+    out.append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(blonde).append(" | ").append(TextOffer.said.replaceAll(";.*", "")).append('\n');
+    // Avatar files ticked: the avatar file only (the answer and its background not).
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_AVATAR, WordLists.TOKEN, "Hair colors",
+        AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
+    AnswerParts.take("SogniChat.java", argv);
+    one.clear();
+    one.add(new JavaRun.FileOut("Testi_2.txt", answer.replace("blonde", "redhead").getBytes("UTF-8")));
+    n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    java.util.Map<String, String> files = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    String kinds = "";
+    for (String k : new java.util.TreeSet<String>(files.keySet())) kinds += k.replaceAll("^Testi_2.*?_(Avatar|Background|Action)\\d*\\.txt$", "$1").replaceAll("^Testi_2.*\\.txt$", "answer") + " ";
+    out.append("avatar: ").append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(kinds.trim()).append('\n');
+    // Rendering again: everything as the Avatars tab says.
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("render: ").append(AutoRender.writeAnswer).append(AutoRender.writeAvatar).append(AutoRender.writeBackground).append(AutoRender.writeAction).append('\n');
+    // Crash-log 14: thousands of sections, each new one grouped at once (found from the newest).
+    PromptVault big = PromptVault.open(app.getFilesDir());
+    big.holdSaves();
+    long t0 = System.currentTimeMillis();
+    for (int i = 0; i < 4000; i++) {
+      PromptVault.SogniSection sec = big.addSogniSection("SogniPadd", "Prompt: many " + i + "\n", true);
+      big.groupSogniSection(sec.id, "Many");
+    }
+    long took = System.currentTimeMillis() - t0;
+    big.releaseSaves();
+    out.append("many: ").append(took < 3000).append('\n');
+    String r = out.toString();
+    System.out.println(r + " took " + took);
+    String rowsWant = "Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER;
+    boolean ok = r.contains("rows: " + rowsWant + "\n") && r.contains("none: falsefalsefalsefalse 0 0 1 | Do not render: 1 answer collected, no answer files written\n")
+        && r.contains("avatar: 0 1 Avatar\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Folder import's groups read off the screen's thread: waited for, and shown. */
   private void importGroupsRead() throws Exception {
     for (int k = 0; k < 3; k++) {
@@ -17774,7 +17835,7 @@ public class BehaviorTest {
     out.append("row: ").append(tabs).append('\n');
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("off: true null false false false\n") && r.contains("on: false SogniPadd.java true\n") && r.contains("row: Batch before --auto_render\n");
+    boolean ok = r.contains("off: true null false false false\n") && r.contains("on: false SogniPadd.java true\n") && r.contains("row: Batch before " + AutoRender.NR_ANSWER + "\n");
     if (!ok) throw new AssertionError(r);
   }
 

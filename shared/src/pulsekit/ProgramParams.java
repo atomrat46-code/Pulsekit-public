@@ -448,6 +448,17 @@ public final class ProgramParams {
       for (int k = 0; k < out.size(); k++) if (out.get(k).token.equals("--auto_render")) at = k;
       if (at >= 0) out.add(at, nr);
       else out.add(nr);
+      // Its files: each kind written only when ticked (none: only the sections in the groups).
+      for (int i = AutoRender.NR_FILES.length - 1; i >= 0; i--) {
+        Param w = new Param();
+        w.token = AutoRender.NR_FILES[i];
+        w.flag = true;
+        w.takesValue = false;
+        w.optional = true;
+        w.label = AutoRender.NR_LABELS[i];
+        w.showWhen = AutoRender.NO_RENDER;
+        out.add(out.indexOf(nr) + 1, w);
+      }
     }
     // Secondary autosend: the first autosend's pictures sent on once more (its own Configure).
     if (chat && !has(out, AutoRender.AUTOSEND2)) {
@@ -1240,7 +1251,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;

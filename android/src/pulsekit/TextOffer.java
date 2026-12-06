@@ -93,7 +93,15 @@ final class TextOffer {
         if (vault != null) vault.holdSaves();
         // Group by word list: its own vault when the answers are not sent (one save at the end too).
         PromptVault wordVault = vault;
-        if (wordVault == null && WordLists.inUse != null && (AnswerParts.avatarsOn)) {
+        // Do not render: its ticked files only (none: the groups' sections alone); the avatar text made for the word list all the same.
+        final boolean nr = AutoRender.noRender;
+        final boolean writeAnswer = !nr || AutoRender.writeAnswer;
+        final boolean writeAvatar = nr ? AutoRender.writeAvatar : AnswerParts.avatarsOn;
+        final boolean writeBackground = nr ? AutoRender.writeBackground : AnswerParts.backgroundsOn;
+        final boolean writeAction = nr ? AutoRender.writeAction : AnswerParts.actionsOn;
+        final boolean groupAvatar = WordLists.inUse != null && (nr || AnswerParts.avatarsOn);
+        int collected = 0;
+        if (wordVault == null && groupAvatar) {
             try {
                 wordVault = PromptVault.open(app.getFilesDir());
                 wordVault.holdSaves();
@@ -141,30 +149,47 @@ final class TextOffer {
                     // not sent; the answer is saved all the same
                 }
             }
-            stage = "answer " + k + " of " + answers.size() + ": writing its file";
-            String got = ArtJava.publish(app, ChatFolder.cutName(f.name, given != null || named, group), text.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
-            if (got == null) continue;
-            // Kept for Auto render: the answer renamed with the pictures made from it.
-            AnswerNames.saved(f.name, got, ArtJava.SAVED.get(got));
-            n++;
-            where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
-            if (AnswerParts.avatarsOn || AnswerParts.backgroundsOn || AnswerParts.actionsOn) {
-                String answerName = got.contains("/") ? got.substring(got.lastIndexOf('/') + 1) : got;
+            String got;
+            if (writeAnswer) {
+                stage = "answer " + k + " of " + answers.size() + ": writing its file";
+                got = ArtJava.publish(app, ChatFolder.cutName(f.name, given != null || named, group), text.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
+                if (got == null) continue;
+                // Kept for Auto render: the answer renamed with the pictures made from it.
+                AnswerNames.saved(f.name, got, ArtJava.SAVED.get(got));
+                n++;
+                where = got.contains("/") ? got.substring(0, got.lastIndexOf('/')) : "Download";
+            } else {
+                // Do not render, answer files unticked: not written, and the raw chat the run wrote deleted (the groups have it).
+                got = null;
+                collected++;
+                for (java.util.Map.Entry<String, String> sv : new java.util.ArrayList<java.util.Map.Entry<String, String>>(ArtJava.SAVED.entrySet())) {
+                    if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
+                }
+            }
+            if (writeAvatar || groupAvatar || writeBackground || writeAction) {
+                String cut = ChatFolder.cutName(f.name, given != null || named, group);
+                String answerName = got != null ? (got.contains("/") ? got.substring(got.lastIndexOf('/') + 1) : got) : cut.replaceAll("^.*/", "");
+                // (The answer's address: none when it was not written.)
+                String answerAddr = got == null ? null : ArtJava.SAVED.get(got) != null ? ArtJava.SAVED.get(got) : got;
                 String[] made = new String[6];
                 for (int part = 0; part < 2; part++) {
                     boolean avatar = part == 0;
-                    if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
+                    if (avatar ? !(writeAvatar || groupAvatar) : !writeBackground) continue;
                     String piece = AnswerParts.part(text, avatar);
                     // No avatar section (a picture of a place, a refusal): no avatar file; with a word list, the whole answer
                     // looked through instead (a scene to Setting's and Lighting's groups), named under Without an avatar section.
                     boolean whole = avatar && piece.trim().isEmpty() && WordLists.inUse != null && !text.trim().isEmpty();
                     if (piece.trim().isEmpty() && !whole) continue;
+                    // (Not written: Do not render with avatar files unticked; the avatar text only into the word list's groups, by the answer's name.)
+                    boolean unwritten = avatar && !whole && !writeAvatar;
                     if (whole) {
-                        String answerAt = ArtJava.SAVED.get(got);
                         made[0] = answerName;
-                        made[1] = answerAt != null ? answerAt : got;
+                        made[1] = answerAddr;
                         noAvatar.add(new String[] {made[0], made[1]});
                         piece = text;
+                    } else if (unwritten) {
+                        made[0] = answerName;
+                        made[1] = answerAddr;
                     } else {
                     stage = "answer " + k + " of " + answers.size() + ": writing its " + (avatar ? "avatar" : "background");
                     String name = AnswerParts.fileName(answerName, avatar);
@@ -173,6 +198,7 @@ final class TextOffer {
                     String addr = ArtJava.SAVED.get(at);
                     made[part * 2] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
                     made[part * 2 + 1] = addr != null ? addr : at;
+                    if (where == null) where = at.contains("/") ? at.substring(0, at.lastIndexOf('/')) : "Download";
                     // Auto render avatars: rendered in a round of its own when everything else is finished.
                     AnswerParts.forRound(f.name, made[part * 2], made[part * 2 + 1], piece, avatar);
                     }
@@ -204,8 +230,8 @@ final class TextOffer {
                             }
                         }
                     }
-                    // (The whole answer: no avatar file made of it, nothing to render or randomize.)
-                    if (whole) {
+                    // (The whole answer, or an avatar text not written: no avatar file made of it, nothing to render or randomize.)
+                    if (whole || unwritten) {
                         made[0] = null;
                         made[1] = null;
                         continue;
@@ -221,7 +247,7 @@ final class TextOffer {
                     }
                 }
                 // Create actions: what she does, her pose and the other people (not rendered).
-                if (AnswerParts.actionsOn) {
+                if (writeAction) {
                     String piece = AnswerParts.actionPart(text);
                     if (!piece.trim().isEmpty()) {
                         stage = "answer " + k + " of " + answers.size() + ": writing its action";
@@ -230,23 +256,24 @@ final class TextOffer {
                             String addr = ArtJava.SAVED.get(at);
                             made[4] = at.contains("/") ? at.substring(at.lastIndexOf('/') + 1) : at;
                             made[5] = addr != null ? addr : at;
+                            if (where == null) where = at.contains("/") ? at.substring(0, at.lastIndexOf('/')) : "Download";
                         }
                     }
                 }
                 if (made[0] != null || made[2] != null || made[4] != null) {
                     AnswerParts.MADE_FOR.put(f.name, made);
-                    String answerAt = ArtJava.SAVED.get(got);
-                    madeParts.add(f.name, answerName, answerAt != null ? answerAt : got, made[0], made[1], made[2], made[3], made[4], made[5]);
+                    madeParts.add(f.name, answerName, answerAddr, made[0], made[1], made[2], made[3], made[4], made[5]);
                 }
             }
         }
-        if (!madeParts.isEmpty()) {
-            BatchLog.Entry partsLog = madeParts.log(where);
+        {
+            // (No files written, Do not render: the word list's lines and its log all the same.)
+            BatchLog.Entry partsLog = madeParts.isEmpty() ? null : madeParts.log(where);
             if (partsLog != null) for (String[] r : randoms) {
                 partsLog.file(r[0], r[1]);
                 partsLog.addAfter("Random avatar: " + r[0] + " (from the last " + RandomTraits.EVERY + " avatar texts)");
             }
-            partsNote = "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)" + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.shown(WordLists.inUse) + ")" : "");
+            partsNote = (madeParts.isEmpty() ? "" : "; avatars, backgrounds and actions written: " + madeParts.count() + " (File > Logs, Batches)") + (grouped > 0 ? "; " + grouped + " avatar texts into word list groups (" + WordLists.shown(WordLists.inUse) + ")" : "");
             if (partsLog != null && grouped > 0) partsLog.addAfter("Group by word list (" + WordLists.shown(WordLists.inUse) + "): " + grouped + (grouped == 1 ? " avatar text" : " avatar texts") + " sent to the groups of their words");
             // Each word: how many avatar texts went into its group (and how many were there already).
             for (java.util.Map.Entry<String, int[]> e : wordCounts.entrySet()) {
@@ -260,12 +287,12 @@ final class TextOffer {
                 if (partsLog != null) {
                     partsLog.addAfter("Unmatched files (no word of " + WordLists.shown(WordLists.inUse) + "): " + unmatched.size());
                     for (String[] u : unmatched) {
-                        partsLog.file(u[0], u[1]);
+                        if (u[1] != null) partsLog.file(u[0], u[1]);
                         partsLog.addAfter("  " + u[0]);
                     }
                     if (!noAvatar.isEmpty()) partsLog.addAfter("Without an avatar section (matched as a whole text): " + noAvatar.size());
                     for (String[] u : noAvatar) {
-                        partsLog.file(u[0], u[1]);
+                        if (u[1] != null) partsLog.file(u[0], u[1]);
                         partsLog.addAfter("  " + u[0]);
                     }
                 }
@@ -278,11 +305,11 @@ final class TextOffer {
                     for (String[] u : noAvatar) wl.append(u[0]).append('\n');
                 }
                 // (Hidden lines: where each named file is, so a tap on its name opens it.)
-                for (String[] u : unmatched) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
-                for (String[] u : noAvatar) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
+                for (String[] u : unmatched) if (u[1] != null) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
+                for (String[] u : noAvatar) if (u[1] != null) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
                 Logs.put(Logs.WORDS, "Word list " + WordLists.shown(WordLists.inUse) + ": SogniChat's answers", wl.toString());
             }
-            if (WordLists.inUse != null && wordCounts.isEmpty() && AnswerParts.avatarsOn) {
+            if (WordLists.inUse != null && wordCounts.isEmpty() && groupAvatar) {
                 if (partsLog != null) partsLog.addAfter("Word list " + WordLists.inUse + ": no avatar text had one of its words");
                 if (log != null) log.accept("Word list " + WordLists.inUse + ": no avatar text had one of its words");
             }
@@ -304,7 +331,8 @@ final class TextOffer {
                 }
             }
         }
-        String line = (n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + partsNote;
+        String line = (collected > 0 && n == 0 ? "Do not render: " + collected + (collected == 1 ? " answer" : " answers") + " collected, no answer files written"
+            : n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + partsNote;
         said = line;
         if (log != null) log.accept(line);
         return n;
