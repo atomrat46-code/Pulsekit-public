@@ -17517,6 +17517,35 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Auto render random avatars: its row on the Avatar tab; each Random_Avatar file into the avatar round (named Random_Avatar_img<n>), only when ticked. */
+  @Test
+  public void s342_render_random_avatars() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String tab = "";
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) if (q.token.equals(AnswerParts.RENDER_RANDOMS)) tab = q.tab;
+    out.append("row: ").append(tab).append('\n');
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    for (int round = 0; round < 2; round++) {
+      boolean on = round == 0;
+      java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--auto_render", AnswerParts.CREATE_AVATARS, AnswerParts.RANDOM_AVATAR));
+      if (on) argv.add(AnswerParts.RENDER_RANDOMS);
+      AnswerParts.take("SogniChat.java", argv);
+      RandomTraits.restart();
+      java.util.List<JavaRun.FileOut> many = new java.util.ArrayList<JavaRun.FileOut>();
+      for (int i = 0; i < RandomTraits.EVERY; i++)
+        many.add(new JavaRun.FileOut("R" + round + "_" + i + ".txt", ("=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair " + i + ". *   **Eyes:** Green.").getBytes("UTF-8")));
+      TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", many, 0), null);
+      String names = "";
+      boolean waiting = AnswerParts.roundWaiting();
+      for (String[] r : AnswerParts.avatarRound()) names += r[0].replaceAll("\\d+", "N") + ">" + r[2].replaceAll("\\d+", "N") + " ";
+      out.append(on ? "on: " : "off: ").append(AnswerParts.renderRandomsOn).append(' ').append(waiting).append(' ').append(names.trim()).append('\n');
+    }
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("row: " + AnswerParts.TAB + "\n") && r.contains("on: true true Random_AvatarN.txt>Random_Avatar_imgN\n") && r.contains("off: false false \n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Do not render's files: none ticked, only the groups' sections (no answer, avatar or background file); avatar files ticked, those alone. Crash-log 14: a section found from the newest. */
   @Test
   public void s341_no_render_files() throws Exception {
@@ -19866,7 +19895,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --auto_render_randoms --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

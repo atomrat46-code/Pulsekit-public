@@ -252,6 +252,8 @@ final class TextOffer {
                             String rname = AnswerParts.fileName("Random", "Avatar");
                             String rat = ArtJava.publish(app, rname, random.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
                             if (rat != null) randoms.add(new String[] {rat.contains("/") ? rat.substring(rat.lastIndexOf('/') + 1) : rat, ArtJava.SAVED.get(rat) != null ? ArtJava.SAVED.get(rat) : rat});
+                            // Auto render random avatars: rendered in the avatar round too.
+                            if (rat != null) AnswerParts.forRound(f.name, rat.replaceAll("^.*/", ""), ArtJava.SAVED.get(rat) != null ? ArtJava.SAVED.get(rat) : rat, random, true);
                             // Into the Send to program's groups too: its own group Random, and the word list's groups of its words.
                             PromptVault rv = wordVault != null ? wordVault : vault;
                             if (rv != null) {
