@@ -1742,6 +1742,10 @@ public final class ProgramParams {
       p.tab = RANDOM_RUN;
       p.label = "Run until this many avatars are made";
       p.hint = "10 (default)";
+    } else if (t.equals("--max_chars")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Longest avatar, in characters: the render's prompt (Dark Beast Krea 2 takes 6,000 at most)";
+      p.hint = "2500 (default); 0: no limit";
     } else if (t.equals("--until_stop")) {
       p.tab = RANDOM_RUN;
       p.label = "Run until Stop is pressed (not a count)";

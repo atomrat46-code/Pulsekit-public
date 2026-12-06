@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
  *   --sections <names>    the properties used, separated by ";" (empty: every one that at least 5 texts have).
  *   --count N             how many avatars are made (default 10).
+ *   --max_chars N         each avatar at most N characters long (default 2500; 0: no limit): the render's prompt (Dark Beast
+ *                         Krea 2 takes 6,000 at most); a section with no text that fits is left out of that avatar.
  *   --until_stop          made until Stop is pressed (Pulsekit's Stop), not a count.
  *   --pause S             seconds between avatars (default 0; 2 with --until_stop).
  *   --outdir <folder>     where the avatar text files go (Download's subfolder in Pulsekit).
@@ -42,7 +44,7 @@ import java.util.regex.Pattern;
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]";
   static final String TITLE = "Randomized character";
   static final int MIN_TEXTS = 5;
   /** Headings of the whole person, not one part (left out unless picked: they repeat the parts). */
@@ -186,6 +188,14 @@ public final class Avatar_Randomizer {
 
   /** One avatar: each property from a text that has it, picked at random (a part written once). */
   static String make(List<Map<String, String>> texts, List<String> chosen, Map<String, List<Integer>> having, Random random) {
+    return make(texts, chosen, having, random, 0);
+  }
+
+  /**
+   * As above, the whole at most `maxChars` long (0: no limit): a property's text picked at random among those that still fit
+   * (a model takes so long a prompt only: Dark Beast Krea 2 6,000 characters); a property none of whose texts fits, left out.
+   */
+  static String make(List<Map<String, String>> texts, List<String> chosen, Map<String, List<Integer>> having, Random random, int maxChars) {
     StringBuilder sb = new StringBuilder("**").append(TITLE).append("**\n");
     Set<String> written = new HashSet<String>();
     int n = 0;
@@ -196,8 +206,20 @@ public final class Avatar_Randomizer {
       boolean twice = false;
       for (String p : ps) twice |= written.contains(p);
       if (twice) continue;
+      String line = null;
+      if (maxChars <= 0) line = texts.get(have.get(random.nextInt(have.size()))).get(k);
+      else {
+        int room = maxChars - sb.length() - ("*   **" + k + ":** \n").length();
+        List<String> fit = new ArrayList<String>();
+        for (Integer i : have) {
+          String v = texts.get(i).get(k);
+          if (v.length() <= room) fit.add(v);
+        }
+        if (!fit.isEmpty()) line = fit.get(random.nextInt(fit.size()));
+      }
+      if (line == null) continue;
       written.addAll(ps);
-      sb.append("*   **").append(k).append(":** ").append(texts.get(have.get(random.nextInt(have.size()))).get(k)).append('\n');
+      sb.append("*   **").append(k).append(":** ").append(line).append('\n');
       n++;
     }
     return n == 0 ? null : sb.toString().trim() + "\n";
@@ -227,6 +249,13 @@ public final class Avatar_Randomizer {
       if (p.length() > 0) pause = Math.max(0, Double.parseDouble(p));
     } catch (NumberFormatException ex) {
       System.out.println("--pause: not a number, " + pause + " s");
+    }
+    int maxChars = 2500;
+    try {
+      String m = arg(a, "--max_chars", "").trim();
+      if (m.length() > 0) maxChars = Math.max(0, Integer.parseInt(m));
+    } catch (NumberFormatException ex) {
+      System.out.println("--max_chars: not a number, " + maxChars);
     }
     String toProgram = arg(a, "--to_program", "Avatar_Randomizer").trim(), toGroup = arg(a, "--to_group", "Random avatars").trim();
     if (toProgram.isEmpty()) toProgram = "Avatar_Randomizer";
@@ -320,6 +349,7 @@ public final class Avatar_Randomizer {
       System.out.println("Failed: none of the properties picked is in the texts");
       return 1;
     }
+    if (maxChars > 0) System.out.println("Each avatar at most " + maxChars + " characters (a section's text picked among those that fit)");
     System.out.println(untilStop ? "Making avatars until Stop" + (pause > 0 ? ", one every " + pause + " s" : "") : "Making " + count + " avatar" + (count == 1 ? "" : "s"));
 
     String work = System.getProperty("pulsekit.work");
@@ -339,7 +369,7 @@ public final class Avatar_Randomizer {
           stopped = true;
           break;
         }
-        String avatar = make(texts, chosen, having, random);
+        String avatar = make(texts, chosen, having, random, maxChars);
         if (avatar == null) break;
         made++;
         String name = "Random_Avatar_" + stamp + "_" + made + ".txt";
