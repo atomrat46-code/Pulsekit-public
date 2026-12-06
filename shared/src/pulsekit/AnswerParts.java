@@ -178,12 +178,16 @@ public final class AnswerParts {
     TextReady.sendGroupOn = sg;
     boolean as = false;
     while (argv.remove(AutoRender.AUTOSEND_IMAGE)) as = true;
+    boolean nr = false;
+    while (argv.remove(AutoRender.NO_RENDER)) nr = true;
+    AutoRender.noRender = nr;
+    if (nr) as = false;
     while (argv.remove(AutoRender.AUTOSEND2)) {}
     Chains.strip(argv);
     AutoRender.autosendImage = as;
     backgroundsOn = b;
-    renderAvatarsOn = r && a;
-    renderBackgroundsOn = rb && b;
+    renderAvatarsOn = r && a && !AutoRender.noRender;
+    renderBackgroundsOn = rb && b && !AutoRender.noRender;
     AVATAR_ROUND.clear();
     // A new run: the folder run's entry (if this is one) set again when it begins; the answers' files known afresh.
     ChatFolder.lastLog = null;

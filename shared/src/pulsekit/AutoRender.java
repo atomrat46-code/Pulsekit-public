@@ -27,7 +27,7 @@ public final class AutoRender {
 
   /** The program Auto render renders with ("SogniPadd.java"), or null (not ticked, or no Send to program). */
   public static String target(List<String> argv) {
-    if (argv == null || !argv.contains("--auto_render")) return null;
+    if (noRender || argv == null || argv.contains(NO_RENDER) || !argv.contains("--auto_render")) return null;
     String p = ChatFolder.arg(argv, "--send_program");
     return p == null ? null : SogniSections.app(p.replaceAll("(?i)\\.java$", "") + ".java") + ".java";
   }
@@ -199,6 +199,10 @@ public final class AutoRender {
   public static final String AUTOSEND_IMAGE = "--autosend_image";
   public static final String AUTOSEND_IMAGE_LABEL = "Autosend image: each picture Auto render makes is sent on, when the batch is over, to the program and prompt set in Configure (off the screen; the results named <picture>_autosend, in the batch log)";
   public static volatile boolean autosendImage;
+  /** SogniChat's Do not render (its Batch tab): the answers saved and grouped (Send to group, Group by word list), nothing rendered. */
+  public static final String NO_RENDER = "--no_render";
+  public static final String NO_RENDER_LABEL = "Do not render: the answers are only collected into the Send to program's groups (by Send to group and Group by word list); no Auto render, no avatar or background renders, no Autosend. Untick it to render again";
+  public static volatile boolean noRender;
   /** Secondary autosend (SogniChat's Batch tab): the first autosend's pictures sent on again, to the program set in its own Configure. */
   public static final String AUTOSEND2 = "--secondary_autosend";
   public static final String AUTOSEND2_LABEL = "Secondary autosend: once Autosend image is over, each picture it made is sent on again, to the program and prompt set in this Configure (results <picture>_autosend2)";

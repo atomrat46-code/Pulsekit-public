@@ -17517,6 +17517,28 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** SogniChat's Do not render: the answers only grouped, nothing rendered (Auto render, avatar and background rounds, Autosend off). */
+  @Test
+  public void s334_no_render() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--auto_render", "--send_program", "SogniPadd", AutoRender.NO_RENDER, AutoRender.AUTOSEND_IMAGE,
+        "--create_avatars", AnswerParts.RENDER_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("off: ").append(AutoRender.noRender).append(' ').append(AutoRender.target(argv)).append(' ').append(AnswerParts.renderAvatarsOn).append(' ').append(AutoRender.autosendImage).append(' ')
+        .append(argv.contains(AutoRender.NO_RENDER)).append('\n');
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", "--auto_render", "--send_program", "SogniPadd", "--create_avatars", AnswerParts.RENDER_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("on: ").append(AutoRender.noRender).append(' ').append(AutoRender.target(argv)).append(' ').append(AnswerParts.renderAvatarsOn).append('\n');
+    String tabs = "";
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    for (int i = 0; i < ps.size(); i++) if (ps.get(i).token.equals(AutoRender.NO_RENDER)) tabs = ps.get(i).tab + " before " + (i + 1 < ps.size() ? ps.get(i + 1).token : "");
+    out.append("row: ").append(tabs).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("off: true null false false false\n") && r.contains("on: false SogniPadd.java true\n") && r.contains("row: Batch before --auto_render\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Group by word list: All word lists, every list's groups looked for. */
   @Test
   public void s333_all_word_lists() throws Exception {
