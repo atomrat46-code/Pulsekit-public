@@ -17517,6 +17517,38 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Folder import's Save as: the scan's results saved as a .txt file (nothing scanned: said so). */
+  @Test
+  public void s339_folder_import_save_as() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s339");
+    WordLists.save("Accessories", "Bow = bow\n");
+    WordListsScreen.folderImport(app, "Accessories");
+    idle();
+    View v = WordListsScreen.importer.getWindow().getDecorView();
+    TextView output = (TextView) v.findViewWithTag("import-output");
+    output.setText("");
+    org.robolectric.Shadows.shadowOf(app).clearNextStartedActivities();
+    WordListsScreen.importer.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    out.append("empty: ").append(org.robolectric.Shadows.shadowOf(app).getNextStartedActivity() == null).append(' ').append(WordListsScreen.importer.isShowing()).append('\n');
+    String said = "Files processed: 2, with words of Accessories: 1\nBow: added to SogniPadd's group Bow 1 time\n";
+    output.setText(said);
+    WordListsScreen.importer.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    android.content.Intent asked = org.robolectric.Shadows.shadowOf(app).getNextStartedActivity();
+    out.append("asked: ").append(asked != null && android.content.Intent.ACTION_CREATE_DOCUMENT.equals(asked.getAction())).append(' ')
+        .append(asked == null ? "" : asked.getStringExtra(android.content.Intent.EXTRA_TITLE).replaceAll("\\d{8}-\\d{4}", "N")).append(' ').append(WordListsScreen.importer.isShowing()).append('\n');
+    File saved = new File(app.getCacheDir(), "s339.txt");
+    SaveText.write(app, android.net.Uri.fromFile(saved));
+    out.append("saved: ").append(saved.isFile() && new String(java.nio.file.Files.readAllBytes(saved.toPath()), "UTF-8").equals(said)).append('\n');
+    WordListsScreen.importer.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("empty: true true\n") && r.contains("asked: true WordList_Accessories_results_N.txt true\n") && r.contains("saved: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** A text kept on one line (a group's) has its avatar section found; a text without one is matched as a whole and named under Without an avatar section, its name opening it. */
   @Test
   public void s338_without_avatar_section() throws Exception {

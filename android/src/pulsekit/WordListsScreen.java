@@ -302,8 +302,19 @@ final class WordListsScreen {
         sv.addView(col);
         importer = new AlertDialog.Builder(app).setTitle("Folder import \u00b7 " + list).setView(sv)
             .setPositiveButton("Scan", null)
+            .setNeutralButton("Save as", null)
             .setNegativeButton("Close", null).create();
-        importer.setOnShowListener(d -> importer.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        importer.setOnShowListener(d -> {
+        // Save as: the scan's results (the output as shown) as a .txt file, its place picked.
+        importer.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            String said = output.getText() == null ? "" : output.getText().toString();
+            if (said.trim().isEmpty() || !said.startsWith("Files processed")) {
+                android.widget.Toast.makeText(app, "Nothing to save yet: Scan first", 0).show();
+                return;
+            }
+            SaveText.save(app, resultsName(list), said);
+        });
+        importer.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             boolean byGroup = fromGroup.isChecked();
             prefs.edit().putBoolean(IMPORT_KEY + "deep", deep.isChecked()).putBoolean(IMPORT_KEY + "skip", skip.isChecked()).putBoolean(IMPORT_KEY + "group", byGroup).apply();
             String target = apps.get(Math.max(0, toApp.getSelectedItemPosition()));
@@ -321,8 +332,15 @@ final class WordListsScreen {
                 }
                 scanFolder(app, list, folder[0], deep.isChecked(), skip.isChecked(), target, output, recount);
             }
-        }));
+        });
+        });
         importer.show();
+    }
+
+    /** Save as's file name: "WordList_Accessories_results_20261206-1019.txt". */
+    static String resultsName(String list) {
+        String n = WordLists.shown(list).replaceAll("[^A-Za-z0-9]+", "_").replaceAll("^_|_$", "");
+        return "WordList_" + (n.isEmpty() ? "scan" : n) + "_results_" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt";
     }
 
     static android.widget.Spinner spinner(MainActivity app, java.util.List<String> items, String tag) {
