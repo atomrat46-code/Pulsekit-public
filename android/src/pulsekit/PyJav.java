@@ -2398,6 +2398,21 @@ final class PyJav {
         this.pkOffer("the playlist", ok && "PlayList.java".equals(app.pyName), () -> PlaylistScreen.afterRun(app, made));
         // Collections: the Collections viewer (on the collection it names).
         this.pkOffer("the collections", ok && "Collections.java".equals(app.pyName), () -> CollectionsScreen.show(app, MediaCollections.opened(madeLog)));
+        // Avatar_Randomizer: the avatars it made (its files, else those it put in a group); --auto_render renders them.
+        if ("Avatar_Randomizer.java".equals(program)) {
+            java.util.List<String[]> randoms = pulsekit.AvatarGroups.takeMade();
+            if (made != null && made.files != null) {
+                java.util.List<String[]> files = new java.util.ArrayList<String[]>();
+                for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.startsWith("Random_Avatar") && f.name.endsWith(".txt")) files.add(new String[] {f.name, new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8)});
+                if (!files.isEmpty()) randoms = files;
+            }
+            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains("--auto_render") && !randoms.isEmpty() && batch == null) {
+                final java.util.List<String[]> toRender = randoms;
+                final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
+                final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
+                app.handler.post(() -> this.pkRenderRandoms(toRender, renderer, imageDir));
+            }
+        }
         // BatchRun's plan starts the batch; each run of it (and JoinVideo at the end) leads to the next step.
         if (batch != null && batch.takes(program)) {
             pkLastStopped = status.startsWith("Stopped");
@@ -2938,6 +2953,17 @@ final class PyJav {
         // Render, Clean up: the program open before back on the screen; Picture ready shows what it made (no summary window).
         if (q.silent) {
             if (q.quietWas != null && q.program.equals(app.pyName)) this.pkQuietBack(q.quietWas);
+            // Render (Clean up, Upscale, Edit): stopped, or over with no picture: said where it is seen (a toast).
+            String what = q.runs.isEmpty() || q.labels.isEmpty() ? "" : " " + q.labels.get(0);
+            String kind = q.kind == null ? "Render" : Character.toUpperCase(q.kind.charAt(0)) + q.kind.substring(1);
+            if (q.stopping) silentSaid = kind + what + ": stopped";
+            else if (q.ok == 0 || q.pictures.isEmpty() && q.made.isEmpty() && q.failed > 0) silentSaid = kind + what + " failed: no picture made (" + pulsekit.SogniSections.app(q.program) + "; File > Logs has the run)";
+            else silentSaid = null;
+            if (silentSaid != null) {
+                app.setNow(silentSaid);
+                this.pkToast(silentSaid);
+                this.pkAddLogLine(silentSaid);
+            }
             return;
         }
         // (Not after SogniChat's Auto render or its avatar round: it went on by itself, and an OK waited for blocked what came next.)
@@ -3041,6 +3067,52 @@ final class PyJav {
         this.pkBatchNext(q);
     }
 
+    /** What Avatar_Randomizer's Auto render said last (the tests). */
+    static volatile String randomRenderSaid;
+
+    /** Avatar_Randomizer's Auto render: each avatar it made rendered by `renderer` (SogniPadd), as the avatar round renders one. */
+    void pkRenderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir) {
+        String target = renderer == null || renderer.trim().isEmpty() ? "SogniPadd.java" : renderer.trim();
+        if (!target.toLowerCase().matches(".+\\.(java|py|jar)$")) target = target + ".java";
+        if (pulsekit.BatchQueue.current() != null) {
+            randomRenderSaid = "Avatar_Randomizer: Auto render left out (a batch is running)";
+            this.pkAddLogLine(randomRenderSaid);
+            this.pkToast(randomRenderSaid);
+            return;
+        }
+        String text = pulsekit.PyJavParams.programTextOf(app, target);
+        if (text == null) {
+            randomRenderSaid = "Avatar_Randomizer: Auto render left out (" + target + " not found)";
+            this.pkAddLogLine(randomRenderSaid);
+            this.pkToast(randomRenderSaid);
+            return;
+        }
+        java.util.List<String[]> answers = new java.util.ArrayList<String[]>();
+        for (String[] a : avatars) answers.add(new String[] {a[0], a[1], a[0].replaceAll("\\.txt$", "") + "_img", "avatar"});
+        pulsekit.BatchQueue q = pulsekit.AutoRender.start(target, pulsekit.ProgramParams.parse(text), pulsekit.PyJavParams.load(app, target), answers, true);
+        if (q == null) {
+            randomRenderSaid = "Avatar_Randomizer: Auto render left out (" + pulsekit.SogniSections.app(target) + " has no prompt row)";
+            this.pkAddLogLine(randomRenderSaid);
+            this.pkToast(randomRenderSaid);
+            return;
+        }
+        q.chatAuto = false;
+        q.kind = "random";
+        q.notes.clear();
+        q.notes.add("Avatar_Randomizer's Auto render: each avatar as " + pulsekit.SogniSections.app(target) + "'s prompt (as the avatar round renders one); its Params put back after");
+        // Its Output folder for pictures (else the render program's own).
+        if (imageDir != null && !imageDir.trim().isEmpty()) {
+            q.outDirs.clear();
+            for (int i = 0; i < q.runs.size(); i++) q.outDirs.add(imageDir.trim());
+        }
+        ReadyBack.toProgram(app, target, "Avatar_Randomizer.java");
+        randomRenderSaid = "Avatar_Randomizer: rendering " + q.runs.size() + " avatar" + (q.runs.size() == 1 ? "" : "s") + " with " + pulsekit.SogniSections.app(target) + " (pictures named Random_Avatar_<date>_<n>_img)";
+        this.pkAddLogLine(randomRenderSaid);
+        this.pkNoteTop(randomRenderSaid, null);
+        this.pkToast(randomRenderSaid);
+        this.pkBatchNext(q);
+    }
+
     /** Render (an avatar text's Text preview): SogniPadd renders it once, in the background; Picture ready shows it. */
     void pkTestRender(String label, String text) {
         String target = "SogniPadd.java";
@@ -3063,6 +3135,7 @@ final class PyJav {
         this.pkSilent(q);
         testRenderSaid = "Rendering " + label + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
+        this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
     }
@@ -3088,6 +3161,7 @@ final class PyJav {
         this.pkSilent(q);
         testRenderSaid = (people ? "Removing people from " : "Cleaning up ") + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
+        this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
     }
@@ -3270,6 +3344,7 @@ final class PyJav {
         this.pkSilent(q);
         testRenderSaid = "Upscaling " + name + " with ImageUpscaler\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
+        this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
     }
@@ -3297,6 +3372,7 @@ final class PyJav {
         this.pkSilent(q);
         testRenderSaid = "Editing " + name + " with SogniPedit\u2026 (Picture ready shows it when it is made)";
         app.setNow(testRenderSaid);
+        this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
     }
@@ -3333,6 +3409,7 @@ final class PyJav {
         }
         testRenderSaid = "Sending " + name + " to " + target + "\u2026 (it shows what it made when it is ready)";
         app.setNow(testRenderSaid);
+        this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
     }
@@ -3416,6 +3493,18 @@ final class PyJav {
 
     /** Autosend image is waiting for a run to finish (said once). */
     boolean pkChatSendWaiting;
+
+    /** What a silent run's end said last (stopped, failed), or null (the tests). */
+    static volatile String silentSaid;
+
+    /** A line said where it is seen (the status line is under the dialog the button was in). */
+    void pkToast(String said) {
+        try {
+            android.widget.Toast.makeText(app, said, 1).show();
+        } catch (Exception ignored) {
+            // the status line and the log have it
+        }
+    }
 
     /** A silent run that could not start: said, and a batch log entry of its own (failed, and why). */
     void pkSilentFailed(String program, String kind, String name, String why) {

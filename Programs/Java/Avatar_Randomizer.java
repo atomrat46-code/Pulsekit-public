@@ -1,0 +1,371 @@
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Avatar_Randomizer: new avatar texts made of the properties (Hair, Eyes, Skin, Clothing...) of existing ones, each
+ * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
+ * groups SogniChat's word lists filled), or from a folder of text files.
+ *
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--seed N]
+ *
+ *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
+ *   --groups <names>      only these groups, separated by ";" (empty: every group).
+ *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
+ *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
+ *   --sections <names>    the properties used, separated by ";" (empty: every one that at least 5 texts have).
+ *   --count N             how many avatars are made (default 10).
+ *   --until_stop          made until Stop is pressed (Pulsekit's Stop), not a count.
+ *   --pause S             seconds between avatars (default 0; 2 with --until_stop).
+ *   --outdir <folder>     where the avatar text files go (Download's subfolder in Pulsekit).
+ *   --image_outdir <f>    where Auto render's pictures go.
+ *   --to_program P        the program whose group gets each avatar (default Avatar_Randomizer).
+ *   --to_group G          that group (default Random avatars).
+ *   --no_group            no group: the text files only.
+ *   --auto_render         each avatar rendered (by --render_program, default SogniPadd) when the run is over.
+ *   --seed N              the same avatars again with the same texts.
+ */
+public final class Avatar_Randomizer {
+  private Avatar_Randomizer() {}
+
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--seed N]";
+  static final String TITLE = "Randomized character";
+  static final int MIN_TEXTS = 5;
+  /** Headings of the whole person, not one part (left out unless picked: they repeat the parts). */
+  static final Set<String> GENERIC = new HashSet<String>(java.util.Arrays.asList("appearance", "subject", "person", "woman", "character", "overall", "description", "general", "overview",
+      "physical appearance", "subject and appearance", "the woman", "the subject", "physical features", "details", "style", "composition", "setting", "background", "lighting"));
+
+  public static void main(String[] args) throws Exception {
+    int code = run(args);
+    if (code != 0 && System.getProperty("pulsekit.work") == null) System.exit(code);
+  }
+
+  static String arg(String[] a, String key, String def) {
+    for (int i = 0; i + 1 < a.length; i++) if (a[i].equals(key)) return a[i + 1];
+    return def;
+  }
+
+  static boolean has(String[] a, String key) {
+    for (String s : a) if (s.equals(key)) return true;
+    return false;
+  }
+
+  static List<String> list(String s) {
+    List<String> out = new ArrayList<String>();
+    if (s == null) return out;
+    for (String n : s.split("[;,\\n]")) if (n.trim().length() > 0) out.add(n.trim());
+    return out;
+  }
+
+  /** A folder picked on the phone (content://.../tree/primary%3AAvatars): its path on the phone's storage. */
+  static String localPath(String dir) {
+    if (!dir.startsWith("content:")) return dir;
+    int t = dir.indexOf("/tree/");
+    if (t < 0) return dir;
+    String id = dir.substring(t + 6);
+    int doc = id.indexOf("/document/");
+    if (doc >= 0) id = id.substring(doc + 10);
+    try {
+      id = java.net.URLDecoder.decode(id.replace("+", "%2B"), "UTF-8");
+    } catch (Exception ex) {
+      return dir;
+    }
+    int colon = id.indexOf(':');
+    if (colon < 0) return dir;
+    String vol = id.substring(0, colon), rest = id.substring(colon + 1);
+    return ("primary".equalsIgnoreCase(vol) ? "/storage/emulated/0" : "/storage/" + vol) + (rest.isEmpty() ? "" : "/" + rest);
+  }
+
+  // ---- Pulsekit (by reflection: nothing but the JDK needed) ----
+
+  static Class<?> groups() {
+    try {
+      ClassLoader cl = Thread.currentThread().getContextClassLoader();
+      if (cl == null) cl = Avatar_Randomizer.class.getClassLoader();
+      Class<?> c = Class.forName("pulsekit.AvatarGroups", true, cl);
+      return c.getField("vault").get(null) == null ? null : c;
+    } catch (Throwable notInApp) {
+      return null;
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  static List<String> call(Class<?> c, String name, Object... args) throws Exception {
+    Class<?>[] types = new Class<?>[args.length];
+    for (int i = 0; i < args.length; i++) types[i] = String.class;
+    Method m = c.getMethod(name, types);
+    try {
+      return (List<String>) m.invoke(null, args);
+    } catch (java.lang.reflect.InvocationTargetException ex) {
+      Throwable t = ex.getCause() == null ? ex : ex.getCause();
+      throw t instanceof Exception ? (Exception) t : new Exception(t.toString());
+    }
+  }
+
+  // ---- The properties ----
+
+  static final Pattern HEADING = Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*([^*]+?):?\\*\\*:?\\s*$");
+  static final Pattern FIELD = Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?\\s*(.*)$");
+
+  static String key(String label) {
+    String k = label == null ? "" : label.replaceAll("[:*]+", " ").replaceAll("\\s+", " ").trim();
+    if (k.isEmpty()) return k;
+    k = k.toLowerCase(Locale.ROOT);
+    return Character.toUpperCase(k.charAt(0)) + k.substring(1);
+  }
+
+  /** A text on one line (a group's export): its lines back, at each "* **Field:**" and each "**Heading:**". */
+  static String unflatten(String text) {
+    String t = text.replace("\r", "");
+    t = t.replaceAll("[ \\t]+([*\\-+][ \\t]+\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))", "\n$1");
+    t = t.replaceAll("(?<=[.!?\"\u201d)])[ \\t]+(\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:?))", "\n$1");
+    // A heading with its text after it on the line: the heading a line of its own.
+    t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))[ \\t]+(?=\\S)", "$1\n");
+    return t;
+  }
+
+  /** A text's properties: each field ("* **Hair:** ...", and the lines under it), and a heading's own sentences. */
+  static Map<String, String> properties(String text) {
+    Map<String, String> out = new LinkedHashMap<String, String>();
+    String name = null;
+    StringBuilder body = new StringBuilder();
+    for (String line : unflatten(text).split("\n")) {
+      Matcher f = FIELD.matcher(line), h = HEADING.matcher(line);
+      if (f.matches() || h.matches()) {
+        put(out, name, body);
+        name = f.matches() ? f.group(1) : h.group(1);
+        body.setLength(0);
+        if (f.matches() && f.group(2).trim().length() > 0) body.append(f.group(2).trim());
+        continue;
+      }
+      if (line.trim().isEmpty() || name == null) continue;
+      body.append(body.length() == 0 ? "" : " ").append(line.trim().replaceAll("^[*\\-+]\\s+", ""));
+    }
+    put(out, name, body);
+    return out;
+  }
+
+  static void put(Map<String, String> out, String name, StringBuilder body) {
+    String b = body.toString().replace("**", "").trim();
+    if (name == null || b.isEmpty()) return;
+    String k = key(name);
+    // (The avatar's own title, an earlier Randomized character's, is not a property.)
+    if (k.equalsIgnoreCase(TITLE) || out.containsKey(k)) return;
+    out.put(k, b);
+  }
+
+  /** Words that name the same part ("top" is clothing): a part written once. */
+  static final String[][] SAME = {{"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
+      {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant"}, {"face", "facial", "complexion"}, {"hair", "hairstyle"}};
+  static final Set<String> FILLER = new HashSet<String>(java.util.Arrays.asList("and", "of", "the", "her", "details", "features", "detail", "other", "overall", "head"));
+
+  static Set<String> parts(String property) {
+    Set<String> out = new HashSet<String>();
+    for (String w : property.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
+      if (w.isEmpty() || FILLER.contains(w)) continue;
+      String part = w;
+      for (String[] g : SAME) for (String x : g) if (x.equals(w)) part = g[0];
+      out.add(part);
+    }
+    return out;
+  }
+
+  /** One avatar: each property from a text that has it, picked at random (a part written once). */
+  static String make(List<Map<String, String>> texts, List<String> chosen, Map<String, List<Integer>> having, Random random) {
+    StringBuilder sb = new StringBuilder("**").append(TITLE).append("**\n");
+    Set<String> written = new HashSet<String>();
+    int n = 0;
+    for (String k : chosen) {
+      List<Integer> have = having.get(k);
+      if (have == null || have.isEmpty()) continue;
+      Set<String> ps = parts(k);
+      boolean twice = false;
+      for (String p : ps) twice |= written.contains(p);
+      if (twice) continue;
+      written.addAll(ps);
+      sb.append("*   **").append(k).append(":** ").append(texts.get(have.get(random.nextInt(have.size()))).get(k)).append('\n');
+      n++;
+    }
+    return n == 0 ? null : sb.toString().trim() + "\n";
+  }
+
+  static int run(String[] a) throws Exception {
+    if (has(a, "--help") || has(a, "-h")) {
+      System.out.println(USAGE);
+      return 0;
+    }
+    String from = arg(a, "--from_program", "SogniPadd").trim();
+    if (from.isEmpty()) from = "SogniPadd";
+    String include = arg(a, "--groups", ""), exclude = arg(a, "--exclude_groups", "Chat nassut; Uudet; Random; Random avatars");
+    if (exclude.trim().isEmpty()) exclude = "Chat nassut; Uudet; Random; Random avatars";
+    if (exclude.trim().equalsIgnoreCase("none")) exclude = "";
+    String inputDir = arg(a, "--text_dir", "").trim();
+    boolean untilStop = has(a, "--until_stop"), noGroup = has(a, "--no_group");
+    int count = 10;
+    try {
+      count = Math.max(1, Integer.parseInt(arg(a, "--count", "10").trim()));
+    } catch (NumberFormatException ex) {
+      System.out.println("--count: not a number (" + arg(a, "--count", "") + "), 10 made");
+    }
+    double pause = untilStop ? 2 : 0;
+    try {
+      String p = arg(a, "--pause", "").trim();
+      if (p.length() > 0) pause = Math.max(0, Double.parseDouble(p));
+    } catch (NumberFormatException ex) {
+      System.out.println("--pause: not a number, " + pause + " s");
+    }
+    String toProgram = arg(a, "--to_program", "Avatar_Randomizer").trim(), toGroup = arg(a, "--to_group", "Random avatars").trim();
+    if (toProgram.isEmpty()) toProgram = "Avatar_Randomizer";
+    if (toGroup.isEmpty()) toGroup = "Random avatars";
+    String seed = arg(a, "--seed", "").trim();
+    Random random = new Random();
+    if (seed.length() > 0) {
+      try {
+        random = new Random(Long.parseLong(seed));
+      } catch (NumberFormatException ex) {
+        random = new Random(seed.hashCode());
+      }
+    }
+
+    // The avatar texts: a folder's, else the program's groups.
+    Class<?> pk = groups();
+    List<String> raw = new ArrayList<String>();
+    String source;
+    if (inputDir.length() > 0) {
+      File d = new File(localPath(inputDir));
+      File[] fs = d.isDirectory() ? d.listFiles() : null;
+      if (fs == null) {
+        System.out.println("Failed: " + inputDir + " is not a folder");
+        return 2;
+      }
+      java.util.Arrays.sort(fs);
+      for (File f : fs) if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) raw.add(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+      source = fs.length + " files of " + d.getName();
+    } else if (pk != null) {
+      raw = call(pk, "texts", from, include, exclude);
+      source = from + "'s groups" + (list(include).isEmpty() ? "" : " " + list(include)) + (list(exclude).isEmpty() ? "" : ", without " + list(exclude));
+    } else {
+      System.out.println("Failed: outside Pulsekit give --text_dir (a folder of avatar text files)");
+      System.out.println(USAGE);
+      return 2;
+    }
+    List<Map<String, String>> texts = new ArrayList<Map<String, String>>();
+    for (String t : raw) {
+      Map<String, String> p = properties(t);
+      if (!p.isEmpty()) texts.add(p);
+    }
+    if (texts.size() < 2) {
+      System.out.println("Failed: " + texts.size() + " avatar text" + (texts.size() == 1 ? "" : "s") + " with properties in " + source + " (at least 2 needed)");
+      return 1;
+    }
+    // Each property's texts, the most common first.
+    Map<String, List<Integer>> having = new LinkedHashMap<String, List<Integer>>();
+    Map<String, Integer> counts = new HashMap<String, Integer>();
+    for (int i = 0; i < texts.size(); i++) for (String k : texts.get(i).keySet()) {
+      List<Integer> l = having.get(k);
+      if (l == null) having.put(k, l = new ArrayList<Integer>());
+      l.add(Integer.valueOf(i));
+      counts.put(k, l.size());
+    }
+    List<String> order = new ArrayList<String>(having.keySet());
+    final Map<String, Integer> cs = counts;
+    java.util.Collections.sort(order, new java.util.Comparator<String>() {
+      public int compare(String x, String y) {
+        return cs.get(y).compareTo(cs.get(x));
+      }
+    });
+    List<String> wanted = list(arg(a, "--sections", ""));
+    Set<String> wantedKeys = new HashSet<String>();
+    for (String w : wanted) wantedKeys.add(key(w));
+    List<String> chosen = new ArrayList<String>();
+    for (String k : order) {
+      if (wantedKeys.isEmpty() ? counts.get(k) >= MIN_TEXTS && !GENERIC.contains(k.toLowerCase(Locale.ROOT)) : wantedKeys.contains(k)) chosen.add(k);
+    }
+    List<String> missing = new ArrayList<String>();
+    for (String k : wantedKeys) if (!having.containsKey(k)) missing.add(k);
+    System.out.println("Avatar_Randomizer: " + texts.size() + " avatar texts from " + source);
+    StringBuilder props = new StringBuilder();
+    for (String k : chosen) props.append(props.length() == 0 ? "" : ", ").append(k).append(" (").append(counts.get(k)).append(')');
+    System.out.println("Properties: " + (props.length() == 0 ? "none" : props));
+    if (!missing.isEmpty()) System.out.println("Not in any text (left out): " + missing);
+    if (chosen.isEmpty()) {
+      System.out.println("Failed: none of the properties picked is in the texts");
+      return 1;
+    }
+    System.out.println(untilStop ? "Making avatars until Stop" + (pause > 0 ? ", one every " + pause + " s" : "") : "Making " + count + " avatar" + (count == 1 ? "" : "s"));
+
+    String work = System.getProperty("pulsekit.work");
+    File out = work != null && work.length() > 0 ? new File(work) : new File(arg(a, "--outdir", ".").trim().isEmpty() ? "." : arg(a, "--outdir", ".").trim());
+    if (!out.isDirectory() && !out.mkdirs()) {
+      System.out.println("Failed: could not make " + out.getPath());
+      return 1;
+    }
+    boolean toGroups = !noGroup && pk != null;
+    if (toGroups) pk.getMethod("start").invoke(null);
+    String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(new java.util.Date());
+    int made = 0, grouped = 0, same = 0;
+    boolean stopped = false;
+    try {
+      while (untilStop || made < count) {
+        if (Thread.currentThread().isInterrupted()) {
+          stopped = true;
+          break;
+        }
+        String avatar = make(texts, chosen, having, random);
+        if (avatar == null) break;
+        made++;
+        String name = "Random_Avatar_" + stamp + "_" + made + ".txt";
+        FileOutputStream fo = new FileOutputStream(new File(out, name));
+        try {
+          fo.write(avatar.getBytes(StandardCharsets.UTF_8));
+        } finally {
+          fo.close();
+        }
+        String said = "";
+        if (toGroups) {
+          Method add = pk.getMethod("add", String.class, String.class, String.class, String.class);
+          try {
+            said = String.valueOf(add.invoke(null, toProgram, toGroup, name, avatar));
+          } catch (java.lang.reflect.InvocationTargetException ex) {
+            said = "not in the group (" + (ex.getCause() == null ? ex : ex.getCause()) + ")";
+          }
+          if (said.startsWith("Sent")) grouped++;
+          else same++;
+        }
+        System.out.println(made + ". " + name + (said.isEmpty() ? "" : ": " + said));
+        if (pause > 0 && (untilStop || made < count)) {
+          try {
+            Thread.sleep((long) (pause * 1000));
+          } catch (InterruptedException ex) {
+            stopped = true;
+            break;
+          }
+        }
+      }
+    } finally {
+      if (toGroups) {
+        try {
+          pk.getMethod("finish").invoke(null);
+        } catch (Exception ex) {
+          System.out.println("The group's avatars could not be saved: " + ex);
+        }
+      }
+    }
+    System.out.println((stopped ? "Stopped: " : "Done: ") + made + " avatar" + (made == 1 ? "" : "s") + " made"
+        + (toGroups ? ", " + grouped + " into " + toProgram + "'s group " + toGroup + (same > 0 ? " (" + same + " there already)" : "") : ""));
+    if (has(a, "--auto_render") && made > 0) System.out.println("Auto render: " + made + " avatar" + (made == 1 ? "" : "s") + " rendered next, by " + arg(a, "--render_program", "SogniPadd"));
+    return 0;
+  }
+}

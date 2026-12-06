@@ -224,6 +224,9 @@ final class DrumMidiSettingsPage {
         ProgramFolder.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
         PictureCopies.shrinker = new PictureShrink();
         ChatFolder.doneDir = new File(System.getProperty("user.home", "."), ".pulsekit");
+        // Avatar_Randomizer: the groups it draws from and writes into (the prompt database), the properties seen.
+        AvatarGroups.vault = () -> PromptVault.open(PromptDb.dir());
+        AvatarGroups.seenFile = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "avatar-properties.txt");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo), read with VLC.
         FirstFrames.grab = f -> VlcPlayer.available() ? VideoFrames.frame(f.getPath(), 0, 0) : null;
         SogniHistory.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
