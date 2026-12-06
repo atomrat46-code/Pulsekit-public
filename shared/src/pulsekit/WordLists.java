@@ -220,12 +220,30 @@ public final class WordLists {
     public final List<String> lines = new ArrayList<String>();
     /** The texts with an avatar section but no word of the list (they need a word or a rule). */
     public final List<String> unmatched = new ArrayList<String>();
+    /** The texts with no avatar section (a refusal, a picture of a place): matched as a whole; named under Without an avatar section. */
+    public final List<String> noAvatarFiles = new ArrayList<String>();
+    /** A name's address (Folder import: where the file is), for the log's names to open. */
+    public final java.util.Map<String, String> where = new java.util.LinkedHashMap<String, String>();
     public final java.util.Map<String, int[]> perGroup = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);
+
+    /** Unmatched files and Without an avatar section, each file named on a line of its own. */
+    public String namesSaid() {
+      StringBuilder sb = new StringBuilder();
+      if (!unmatched.isEmpty()) {
+        sb.append("\nUnmatched files (").append(unmatched.size()).append("):\n");
+        for (String u : unmatched) sb.append(u).append('\n');
+      }
+      if (!noAvatarFiles.isEmpty()) {
+        sb.append("\nWithout an avatar section (").append(noAvatarFiles.size()).append("; matched as a whole text):\n");
+        for (String u : noAvatarFiles) sb.append(u).append('\n');
+      }
+      return sb.toString();
+    }
 
     public String summary(String list, String app) {
       StringBuilder sb = new StringBuilder();
       sb.append("Files processed: ").append(files).append(", with words of ").append(list).append(": ").append(matched)
-          .append(noAvatar > 0 ? ", without an avatar section: " + noAvatar : "").append('\n');
+          .append(noAvatar > 0 ? ", without an avatar section: " + noAvatar + " (matched as a whole text)" : "").append('\n');
       for (java.util.Map.Entry<String, int[]> e : perGroup.entrySet())
         sb.append(e.getKey()).append(": added to ").append(app).append("'s group ").append(e.getKey()).append(' ').append(e.getValue()[0]).append(e.getValue()[0] == 1 ? " time" : " times")
             .append(e.getValue()[1] > 0 ? " (" + e.getValue()[1] + " there already)" : "").append('\n');
@@ -246,31 +264,37 @@ public final class WordLists {
       if (stop != null && stop.getAsBoolean()) break;
       s.files++;
       String name = t[0], text = t[1] == null ? "" : t[1];
+      String at = t.length > 2 && t[2] != null ? t[2] : name;
+      if (t.length > 2 && t[2] != null) s.where.put(name, t[2]);
       String avatar = name.matches("(?i).*_Avatar\\d*\\.txt$") || name.matches("(?i)Random_Avatar\\d*\\.txt$") ? text : AnswerParts.partWith(text, true, false);
-      if (avatar == null || avatar.trim().isEmpty()) {
+      boolean whole = avatar == null || avatar.trim().isEmpty();
+      // No avatar section (a picture of a place, a refusal): the whole text looked through instead (a scene to Setting's
+      // and Lighting's groups; a refusal, no word, to Unmatched), and named under Without an avatar section.
+      if (whole) {
         s.noAvatar++;
-        if (done != null) done.accept(name);
-        continue;
+        s.noAvatarFiles.add(name);
+        avatar = text;
       }
-      List<String> groups = matches(list, avatar);
+      List<String> groups = avatar.trim().isEmpty() ? new ArrayList<String>() : matches(list, avatar);
       if (!groups.isEmpty()) s.matched++;
       for (String g : groups) {
         String said = index.send(vault, name, avatar, g);
         int[] c = s.perGroup.get(g);
         if (c == null) s.perGroup.put(g, c = new int[2]);
+        String note = whole ? " (whole text, no avatar section)" : "";
         if (said.startsWith("Sent")) {
           s.added++;
           c[0]++;
-          s.lines.add(name + ": " + g + " \u2192 added to " + app + "'s group " + g);
+          s.lines.add(name + ": " + g + " \u2192 added to " + app + "'s group " + g + note);
         } else {
           s.there++;
           c[1]++;
-          s.lines.add(name + ": " + g + " \u2192 there already");
+          s.lines.add(name + ": " + g + " \u2192 there already" + note);
         }
       }
       if (groups.isEmpty()) {
-        s.lines.add(name + ": no word of " + list);
-        s.unmatched.add(t.length > 2 && t[2] != null ? t[2] : name);
+        s.lines.add(name + ": no word of " + list + (whole ? " (no avatar section; the whole text)" : ""));
+        s.unmatched.add(name);
       }
       if (done != null) done.accept(name);
     }
@@ -281,10 +305,9 @@ public final class WordLists {
   public static void log(String list, String from, String app, Scan s) {
     StringBuilder sb = new StringBuilder(s.summary(list, app)).append('\n');
     for (String l : s.lines) sb.append(l).append('\n');
-    if (!s.unmatched.isEmpty()) {
-      sb.append("\nUnmatched files (").append(s.unmatched.size()).append("):\n");
-      for (String u : s.unmatched) sb.append(u).append('\n');
-    }
+    sb.append(s.namesSaid());
+    // (Hidden lines: where each named file is, so a tap on its name opens it.)
+    for (java.util.Map.Entry<String, String> f : s.where.entrySet()) sb.append(BatchLog.FILE_MARK).append(f.getKey()).append('\t').append(f.getValue()).append('\n');
     Logs.put(Logs.WORDS, "Word list " + list + ": " + from, sb.toString());
   }
 

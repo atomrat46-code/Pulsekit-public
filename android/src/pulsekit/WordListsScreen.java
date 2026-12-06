@@ -415,7 +415,7 @@ final class WordListsScreen {
                             if (done.contains((String) t[0])) continue;
                             try {
                                 String text = read(app, t[1]);
-                                if (text != null) return new String[] {((String) t[0]).replaceAll("^.*/", ""), text, (String) t[0]};
+                                if (text != null) return new String[] {((String) t[0]).replaceAll("^.*/", ""), text, t[1] instanceof java.io.File ? ((java.io.File) t[1]).getAbsolutePath() : String.valueOf(t[1])};
                             } catch (Exception ignored) {
                                 // left out
                             }
@@ -432,7 +432,7 @@ final class WordListsScreen {
                 }
                 ChatFolder.markDone(scanKey(folder), read);
                 WordLists.log(list, MediaDir.label(folder), target, s);
-                said = s.summary(list, target) + "\n" + String.join("\n", s.lines);
+                said = s.summary(list, target) + "\n" + String.join("\n", s.lines) + "\n" + s.namesSaid();
             } catch (Exception ex) {
                 said = "Could not scan: " + ex.getMessage();
             }
@@ -467,7 +467,7 @@ final class WordListsScreen {
                     vault.releaseSaves();
                 }
                 WordLists.log(list, fromApp + "'s group " + group, target, s);
-                said = s.summary(list, target) + "\n" + String.join("\n", s.lines);
+                said = s.summary(list, target) + "\n" + String.join("\n", s.lines) + "\n" + s.namesSaid();
             } catch (Exception ex) {
                 said = "Could not scan: " + ex.getMessage();
             }

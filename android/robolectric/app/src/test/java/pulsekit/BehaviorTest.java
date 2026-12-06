@@ -17517,6 +17517,43 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A text kept on one line (a group's) has its avatar section found; a text without one is matched as a whole and named under Without an avatar section, its name opening it. */
+  @Test
+  public void s338_without_avatar_section() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    String flat = "**Composition and Background:** The subject is centered. The background is a sandy beach. **The Woman:** *   **Hair:** Long blonde hair. *   **Eyes:** Green eyes. **Lighting** Warm sunset light on the beach.";
+    String av = AnswerParts.partWith(flat, true, false);
+    out.append("flat: ").append(av.contains("**The Woman:**")).append(' ').append(av.contains("blonde")).append(' ').append(av.contains("beach")).append(' ').append(av.split("\n").length > 2).append('\n');
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s338");
+    WordLists.save("Mixed", "Blonde = blonde\nBeach = beach\n");
+    final String[][] texts = {{"flat.txt", flat, "/x/flat.txt"}, {"scene.txt", "A sandy beach at sunset, the waves rolling in under an orange sky.", "/x/scene.txt"},
+        {"refusal.txt", "I'm sorry, but I can't help with that request.", "/x/refusal.txt"}};
+    final int[] at = {0};
+    WordLists.Scan sc = WordLists.scan("Mixed", () -> at[0] < texts.length ? texts[at[0]++] : null, vault, "SogniPadd", null, null);
+    java.util.Map<String, Integer> per = new java.util.TreeMap<String, Integer>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) per.merge(x.group == null ? "" : x.group, 1, Integer::sum);
+    out.append("scan: ").append(sc.noAvatarFiles).append(' ').append(sc.unmatched).append(' ').append(per).append('\n');
+    out.append("said: ").append(sc.namesSaid().contains("Without an avatar section (2; matched as a whole text):\nscene.txt\nrefusal.txt\n")).append('\n');
+    Logs.clearAll(Logs.WORDS);
+    WordLists.log("Mixed", "a folder", "SogniPadd", sc);
+    Logs.Entry e = Logs.entries(Logs.WORDS).get(0);
+    LogsScreen.open(app, e, () -> {});
+    idle();
+    TextView body = (TextView) LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-text");
+    CharSequence shown = body.getText();
+    int links = shown instanceof android.text.Spanned ? ((android.text.Spanned) shown).getSpans(0, shown.length(), android.text.style.ClickableSpan.class).length : 0;
+    out.append("log: ").append(shown.toString().contains(BatchLog.FILE_MARK)).append(' ').append(links >= 3).append(' ').append(LogsScreen.openFiles.get("scene.txt")).append('\n');
+    LogsScreen.entry.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("flat: true true false true\n") && r.contains("scan: [scene.txt, refusal.txt] [refusal.txt] {Beach=1, Blonde=1}\n") && r.contains("said: true\n")
+        && r.contains("log: false true /x/scene.txt\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Group by word list: a text with words of several groups goes into each (once each), also when it is in another group already. */
   @Test
   public void s337_text_into_every_group() throws Exception {
@@ -18424,12 +18461,12 @@ public class BehaviorTest {
     WordLists.save("Hair", "blond\n");
     final java.util.Iterator<String[]> texts = java.util.Arrays.asList(new String[] {"a_Avatar1.txt", "**Hair**\n*   **Hair:** Blond.\n"}, new String[] {"b_Avatar1.txt", "**Hair**\n*   **Hair:** Auburn.\n", "sub/b_Avatar1.txt"}).iterator();
     WordLists.Scan sc = WordLists.scan("Hair", () -> texts.hasNext() ? texts.next() : null, PromptVault.open(app.getFilesDir()), "SogniPadd", null, null);
-    out.append("unmatched: ").append(sc.unmatched).append('\n');
+    out.append("unmatched: ").append(sc.unmatched).append(sc.where.get("b_Avatar1.txt")).append('\n');
     String r = out.toString();
     System.out.println(r);
     boolean ok = r.contains("deleted: **Subject** / *   **Hair:** Blonde. /  / **Clothing** / *   **Top:** A red top.")
         && r.contains("converted: **Face** / * **Look:** She has an beautiful smile. Her look is. She is sad.") && r.contains("edits: +ugly=beautiful +horr*= +grim* ~sad \n")
-        && r.contains("saved: ~gloomy -mark  backups 1 true\n") && r.contains("unmatched: [sub/b_Avatar1.txt]\n");
+        && r.contains("saved: ~gloomy -mark  backups 1 true\n") && r.contains("unmatched: [b_Avatar1.txt]sub/b_Avatar1.txt\n");
     if (!ok) throw new AssertionError(r);
   }
 

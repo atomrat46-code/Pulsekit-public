@@ -449,7 +449,9 @@ public final class AnswerParts {
       "tattoos", "beard", "physical", "features", "appearance", "head", "brows", "freckles", "build", "attire", "wardrobe", "action", "activity",
       "object", "headwear", "tears", "anatomy", "torso", "woman", "girl", "man", "exposed", "chest", "positioning", "position", "legs", "arms", "wings", "wing", "gown", "costume", "decolletage", "fairy", "skirt", "lingerie", "robe", "armor", "armour", "accents", "figure", "props", "styling",
       // (Her, by what she is in the picture: "The Rider" on the rooster, "The Princess".)
-      "rider", "lady", "heroine", "princess", "queen", "bride", "dancer", "mermaid", "elf", "witch", "angel", "goddess", "nymph", "warrior", "knight", "character"};
+      "rider", "lady", "heroine", "princess", "queen", "bride", "dancer", "mermaid", "elf", "witch", "angel", "goddess", "nymph", "warrior", "knight", "character",
+      // (The people a picture is of: "Main Subjects", "The Female", "Characters", "Foreground Figures".)
+      "subjects", "characters", "figures", "female", "women", "girls"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
       "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
@@ -645,6 +647,7 @@ public final class AnswerParts {
   /** As above; `keepOthers`: the other people's sentences kept (Create actions takes them). */
   static String partWith(String text, boolean avatar, boolean keepOthers) {
     if (text == null) return "";
+    text = lines(text);
     // An answer of plain paragraphs (no headings, no fields): her sentences sorted into the avatar's sections, as a Subject
     // section's are; the place's and the light's into a Background section.
     if (!hasHeadings(text)) {
@@ -833,8 +836,25 @@ public final class AnswerParts {
 
   /** Whether a text has a heading or a field (else it is plain paragraphs). */
   static boolean hasHeadings(String text) {
+    text = lines(text);
     for (String line : text.replace("\r", "").split("\n")) if (HEADING.matcher(line).matches() || FIELD.matcher(line).matches() || INLINE_HEADING.matcher(line).find()) return true;
     return false;
+  }
+
+  static final Pattern FLAT_FIELD = Pattern.compile("[ \\t]+[*\\-+][ \\t]+(\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))");
+  static final Pattern FLAT_BARE = Pattern.compile("(?:^|(?<=[.!?\"\u201d)])[ \\t]+)(\\*\\*[^*\\n:]{1,60}\\*\\*)(?:[ \\t]+(?=\\S)|(?=\\n)|$)");
+  static final Pattern FLAT_HEADING = Pattern.compile("([^\\s*])[ \\t]+(\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))");
+
+  /**
+   * A text kept on one line (a group's section: "**Subject:** ... *   **Hair:** ... **Lighting:** ..."): its headings and
+   * fields back on lines of their own, as the answer had them. A text of several lines is as it is.
+   */
+  static String lines(String text) {
+    if (text == null || text.indexOf('\n') >= 0 || text.indexOf("**") < 0) return text;
+    String t = FLAT_FIELD.matcher(text).replaceAll("\n*   $1");
+    t = FLAT_HEADING.matcher(t).replaceAll("$1\n$2");
+    // ("**Body and Pose** The subject is...": a heading with no colon, at the start or after a sentence, on a line of its own.)
+    return FLAT_BARE.matcher(t).replaceAll("\n$1\n").replaceFirst("^\n", "");
   }
 
   /** A section of no part's own ("General Observations", "Notes", "Description"): split between the avatar and the background. */
