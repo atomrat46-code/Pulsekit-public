@@ -17554,9 +17554,18 @@ public class BehaviorTest {
     idle();
     out.append("again: ").append(TextOffer.said != null && TextOffer.said.contains("2")).append(' ').append(PendingAnswers.read(app.getFilesDir(), null) == null).append(' ')
         .append(((TextView) get("pkPyLog")).getText().toString().contains(PendingAnswers.RESUME)).append(' ').append(ChatFolder.done("chats:/in").contains("p2.jpg")).append('\n');
+    // The running line: another program's batch said with its name.
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("--prompt", "p" + i));
+    BatchQueue bq = BatchQueue.restore("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a", "b", "c"), null, null);
+    bq.nextArgs();
+    out.append("running: ").append(JavaRun.runningTop("SogniChat.java", null, System.currentTimeMillis()).replaceAll("\\d+:\\d+", "T")).append(" | ")
+        .append(JavaRun.runningTop("SogniPadd.java", null, System.currentTimeMillis()).replaceAll("\\d+:\\d+", "T")).append('\n');
+    BatchQueue.stop();
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("log: true true true true\n") && r.contains("wait: Run output\n")
+    boolean ok = r.contains("running: SogniChat.java: Running\u2026 T \u00b7 SogniPadd batch 1/3 | SogniPadd.java: Running\u2026 T \u00b7 Batch 1/3\n")
+        && r.contains("log: true true true true\n") && r.contains("wait: Run output\n")
         && r.contains("kept: 2 Kept_2.txt [--prompt, x, --input_dir, /in] [p1.jpg, p2.jpg] true\n")
         && r.contains("bar: \u25b6 " + PendingAnswers.RESUME + " \u00b7 2 answers of SogniChat (Pulsekit stopped while saving them) (when)\n")
         && r.contains("again: true true true true\n");
