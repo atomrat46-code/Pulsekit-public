@@ -17552,6 +17552,20 @@ public class BehaviorTest {
     BatchQueue q = AutoRender.startSendAll("SogniPedit.java", ps, "", list, "p", "", "/fixed.png", false, false, () -> "/r/ref" + (++n[0]) + ".png");
     out.append("runs: ").append(q.params.get(0).contains("/r/ref1.png")).append(' ').append(q.params.get(1).contains("/r/ref2.png")).append(' ').append(q.params.get(0).contains("/fixed.png")).append('\n');
     BatchQueue.stop();
+    // A file picked before its source was kept: found by its name among the DB's Reference files, a random one of them each time.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    DbImport.store(app, "rand one.png", png.toByteArray(), false);
+    DbImport.store(app, "rand-two.png", png.toByteArray(), false);
+    prefs.edit().putBoolean(key + "-ref-random", true).putString(key + "-ref-src", "").putString(key + "-ref", new java.io.File(app.getFilesDir(), "autosend-ref/rand_one.png").getAbsolutePath()).apply();
+    java.util.function.Supplier<String> byName = PictureOffer.refEach(app, key);
+    java.util.Set<String> fromDb = new java.util.TreeSet<String>();
+    for (int i = 0; i < 40 && byName != null; i++) fromDb.add(new java.io.File(byName.get()).getName());
+    out.append("by name: ").append(byName != null).append(' ').append(fromDb.contains("rand-two.png")).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: each reference a random one of")).append('\n');
+    prefs.edit().putString(key + "-ref", "/x/unknown.png").apply();
+    out.append("unknown: ").append(PictureOffer.refEach(app, key) == null).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: where the reference file came from is not known")).append('\n');
     // The Configure window: Randomize after Use extra Reference file, and what it draws from.
     prefs.edit().putBoolean(key + "-ref-random", true).putString(key + "-ref-src", PictureOffer.SRC_REFS).apply();
     PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
@@ -17562,7 +17576,7 @@ public class BehaviorTest {
     PictureOffer.autosendAsk.dismiss();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\n"
+    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nunknown: true true\n"
         + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
   }
 

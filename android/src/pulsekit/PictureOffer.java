@@ -349,6 +349,32 @@ final class PictureOffer {
         return "the folder " + MediaDir.label(p.length == 3 ? FolderPaths.fromDocId(p[2]) != null ? FolderPaths.fromDocId(p[2]) : p[2] : p.length > 1 ? p[1] : src);
     }
 
+    /** What Randomize said last (the tests), and the run's log line. */
+    static volatile String randomNote;
+
+    static void note(MainActivity app, String line) {
+        randomNote = line;
+        try {
+            if (app.pyJav != null) app.pyJav.pkAddLogLine(line);
+        } catch (Exception ignored) {
+            // the batch goes on
+        }
+    }
+
+    /** A file kept from the DB (its name, spaces as "_"): the Reference files or the Result files that have one of its name; else "". */
+    static String sourceByName(MainActivity app, String path) {
+        if (path == null || path.isEmpty()) return "";
+        String name = new java.io.File(path).getName();
+        for (boolean results : new boolean[] {false, true}) {
+            for (PromptVault.StoredFile f : RefBrowser.files(app, results)) {
+                if (f.name == null) continue;
+                String n = f.name.replace('/', '_').replace(' ', '_');
+                if (n.equals(name) || f.name.equals(name) || n.replaceAll("[\\\\/:*?\"<>|]", "_").equals(name)) return results ? SRC_RESULTS : SRC_REFS;
+            }
+        }
+        return "";
+    }
+
     /** What Randomize picked last (the tests). */
     static volatile String randomRefSaid;
 
@@ -359,14 +385,21 @@ final class PictureOffer {
     static java.util.function.Supplier<String> refEach(final MainActivity app, String programKey) {
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
         if (!prefs.getBoolean(programKey + "-ref-on", false) || !prefs.getBoolean(programKey + "-ref-random", false)) return null;
-        final String src = prefs.getString(programKey + "-ref-src", "");
-        if (src.isEmpty()) return null;
+        String known = prefs.getString(programKey + "-ref-src", "");
+        // (Picked before its source was kept, or with Recent: the DB's Reference or Result files when one there has its name.)
+        if (known.isEmpty()) known = sourceByName(app, prefs.getString(programKey + "-ref", ""));
+        final String src = known;
+        if (src.isEmpty()) {
+            note(app, "Randomize: where the reference file came from is not known (pick it again with Choose file or Browse DB); the file itself is used");
+            return null;
+        }
         final java.io.File dir = new java.io.File(app.getFilesDir(), "autosend-ref-random");
         dir.mkdirs();
         final java.util.Random random = new java.util.Random();
         if (SRC_REFS.equals(src) || SRC_RESULTS.equals(src)) {
             final java.util.List<PromptVault.StoredFile> pool = new java.util.ArrayList<PromptVault.StoredFile>();
             for (PromptVault.StoredFile f : RefBrowser.files(app, SRC_RESULTS.equals(src))) if (f.name != null && PICTURE.matcher(f.name).matches()) pool.add(f);
+            note(app, pool.isEmpty() ? "Randomize: no pictures in " + sourceLabel(src) + "; the file itself is used" : "Randomize: each reference a random one of " + pool.size() + " pictures in " + sourceLabel(src));
             if (pool.isEmpty()) return null;
             return () -> {
                 try {
@@ -387,6 +420,7 @@ final class PictureOffer {
             java.io.File[] all = new java.io.File(p[1]).listFiles();
             final java.util.List<java.io.File> pool = new java.util.ArrayList<java.io.File>();
             if (all != null) for (java.io.File f : all) if (f.isFile() && PICTURE.matcher(f.getName()).matches()) pool.add(f);
+            note(app, pool.isEmpty() ? "Randomize: no pictures in " + sourceLabel(src) + "; the file itself is used" : "Randomize: each reference a random one of " + pool.size() + " pictures in " + sourceLabel(src));
             if (pool.isEmpty()) return null;
             return () -> {
                 java.io.File f = pool.get(random.nextInt(pool.size()));
@@ -404,8 +438,10 @@ final class PictureOffer {
                     if (name != null && PICTURE.matcher(name).matches()) pool.add(new String[] {c.getString(0), name});
                 }
             } catch (Exception ex) {
+                note(app, "Randomize: " + sourceLabel(src) + " could not be read (" + ex.getMessage() + "); the file itself is used");
                 return null;
             }
+            note(app, pool.isEmpty() ? "Randomize: no pictures in " + sourceLabel(src) + "; the file itself is used" : "Randomize: each reference a random one of " + pool.size() + " pictures in " + sourceLabel(src));
             if (pool.isEmpty()) return null;
             return () -> {
                 String[] d = pool.get(random.nextInt(pool.size()));
@@ -664,7 +700,7 @@ final class PictureOffer {
         swap.setTag("autosend-swap");
         swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
         box.addView(swap);
-        randomLine[0] = () -> randomFrom.setText("Random from: " + sourceLabel(refSrc[0]));
+        randomLine[0] = () -> randomFrom.setText("Random from: " + sourceLabel(refSrc[0].isEmpty() ? sourceByName(app, ref[0]) : refSrc[0]));
         randomLine[0].run();
         // Output folder (optional): where this autosend's results go (else the program's own folder).
         final String[] outdir = {prefs.getString(programKey + "-outdir", "")};
