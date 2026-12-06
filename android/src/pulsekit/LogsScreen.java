@@ -227,6 +227,8 @@ final class LogsScreen {
         String[] types = new String[Logs.TYPES.length + 1];
         types[0] = Logs.ALL;
         System.arraycopy(Logs.TYPES, 0, types, 1, Logs.TYPES.length);
+        // (The newest Logs.KEEP of each type kept.)
+        Logs.pruneAll();
         // (Every entry read once, counted by type: each type's chip read them all again, hundreds of files, the screen waiting.)
         final List<Logs.Entry> every = Logs.entries(Logs.ALL);
         final java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();

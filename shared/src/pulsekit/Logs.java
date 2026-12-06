@@ -37,7 +37,7 @@ public final class Logs {
   public static final String SETTING_NOTE = "Ticked, Pulsekit writes logs (program runs, errors, sound devices, kits, its starts) that File > Logs "
       + "shows, exports and copies; unticked, only program runs that failed are written.";
   public static final String EMPTY = "No logs yet. Program runs that fail are logged always; tick General settings > Logging on to log everything.";
-  static final int KEEP = 200;
+  static final int KEEP = 50;
   /** A run's output longer than this is cut in the middle. */
   static final int MAX_CHARS = 400000;
   static final String EXT = ".log";
@@ -287,6 +287,7 @@ public final class Logs {
     for (String k : keys) if (System.getProperty(k) != null) sb.append(k).append(": ").append(System.getProperty(k)).append('\n');
     Runtime rt = Runtime.getRuntime();
     sb.append("Memory: ").append(rt.maxMemory() / (1024 * 1024)).append(" MB at most, processors: ").append(rt.availableProcessors()).append('\n');
+    pruneAll();
     return write(STARTS, "Pulsekit started", sb.toString());
   }
 
@@ -348,6 +349,29 @@ public final class Logs {
     for (int i = KEEP; i < names.size(); i++) {
       new File(dir(), names.get(i)).delete();
       READ.remove(names.get(i));
+    }
+  }
+
+  /** Every type pruned to KEEP (by the files' names), so a lower KEEP takes the older ones at once (the app's start, File > Logs). */
+  public static void pruneAll() {
+    File[] files = dir().listFiles();
+    if (files == null) return;
+    java.util.Map<String, List<String>> byType = new java.util.HashMap<String, List<String>>();
+    for (File f : files) {
+      String n = f.getName();
+      int u = n.lastIndexOf('_');
+      if (!n.endsWith(EXT) || u < 0) continue;
+      List<String> l = byType.get(n.substring(u));
+      if (l == null) byType.put(n.substring(u), l = new ArrayList<String>());
+      l.add(n);
+    }
+    for (List<String> names : byType.values()) {
+      if (names.size() <= KEEP) continue;
+      Collections.sort(names, Collections.reverseOrder());
+      for (int i = KEEP; i < names.size(); i++) {
+        new File(dir(), names.get(i)).delete();
+        READ.remove(names.get(i));
+      }
     }
   }
 
