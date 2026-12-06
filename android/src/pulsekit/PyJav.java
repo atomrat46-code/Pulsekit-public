@@ -2971,7 +2971,9 @@ final class PyJav {
             return;
         }
         // (Not after SogniChat's Auto render or its avatar round: it went on by itself, and an OK waited for blocked what came next.)
-        if (q.bySections() && !q.chatAuto && !q.avatarRound) {
+        // (Nor after Avatar_Randomizer's render or its autosends: they go on by themselves too.)
+        boolean randomizer = q.kind != null && q.kind.startsWith(pulsekit.AutoRender.RANDOM_KIND);
+        if (q.bySections() && !q.chatAuto && !q.avatarRound && !randomizer) {
             runSectionsSaid = q.summary();
             try {
                 lastRunSections = new android.app.AlertDialog.Builder(app).setTitle(pulsekit.SogniSections.RUN + " \u00b7 " + pulsekit.SogniSections.app(q.program))

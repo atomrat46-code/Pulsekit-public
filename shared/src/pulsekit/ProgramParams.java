@@ -1736,12 +1736,15 @@ public final class ProgramParams {
     } else if (t.equals("--sections")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Avatar sections used: each from a text that has it, picked at random";
-      p.hint = "none ticked: every section 5 texts have (not Appearance, Subject...)";
+      p.hint = "none ticked: every section the texts have, each as often as they have it (only the length limit on the Run tab)";
       p.checkList = AvatarGroups.seen().toArray(new String[0]);
     } else if (t.equals("--count")) {
       p.tab = RANDOM_RUN;
       p.label = "Run until this many avatars are made";
       p.hint = "10 (default)";
+    } else if (t.equals("--every_section")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Every ticked section in each avatar (unticked: each as often as the texts have it: Glasses about one in seven)";
     } else if (t.equals("--max_chars")) {
       p.tab = RANDOM_RUN;
       p.label = "Longest avatar, in characters: the render's prompt (Dark Beast Krea 2 takes 6,000 at most)";
