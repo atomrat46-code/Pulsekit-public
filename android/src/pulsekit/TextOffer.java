@@ -100,6 +100,8 @@ final class TextOffer {
         final boolean writeBackground = nr ? AutoRender.writeBackground : AnswerParts.backgroundsOn;
         final boolean writeAction = nr ? AutoRender.writeAction : AnswerParts.actionsOn;
         final boolean groupAvatar = WordLists.inUse != null && (nr || AnswerParts.avatarsOn);
+        // Random avatar: rendering, with Create avatars and Random avatar ticked; Do not render, its own box (the avatar text made for it).
+        final boolean writeRandom = nr ? AutoRender.writeRandom : AnswerParts.avatarsOn && AnswerParts.randomAvatarOn;
         int collected = 0;
         if (wordVault == null && groupAvatar) {
             try {
@@ -166,7 +168,7 @@ final class TextOffer {
                     if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
                 }
             }
-            if (writeAvatar || groupAvatar || writeBackground || writeAction) {
+            if (writeAvatar || groupAvatar || writeBackground || writeAction || writeRandom) {
                 String cut = ChatFolder.cutName(f.name, given != null || named, group);
                 String answerName = got != null ? (got.contains("/") ? got.substring(got.lastIndexOf('/') + 1) : got) : cut.replaceAll("^.*/", "");
                 // (The answer's address: none when it was not written.)
@@ -174,7 +176,7 @@ final class TextOffer {
                 String[] made = new String[6];
                 for (int part = 0; part < 2; part++) {
                     boolean avatar = part == 0;
-                    if (avatar ? !(writeAvatar || groupAvatar) : !writeBackground) continue;
+                    if (avatar ? !(writeAvatar || groupAvatar || writeRandom) : !writeBackground) continue;
                     String piece = AnswerParts.part(text, avatar);
                     // No avatar section (a picture of a place, a refusal): no avatar file; with a word list, the whole answer
                     // looked through instead (a scene to Setting's and Lighting's groups), named under Without an avatar section.
@@ -234,10 +236,11 @@ final class TextOffer {
                     if (whole || unwritten) {
                         made[0] = null;
                         made[1] = null;
-                        continue;
+                        // (An avatar text not written: still one of Random avatar's.)
+                        if (whole) continue;
                     }
                     // Random avatar: the EVERY-th avatar text makes a Random_Avatar file from the last ones.
-                    if (avatar && AnswerParts.randomAvatarOn) {
+                    if (avatar && writeRandom) {
                         String random = RandomTraits.after(piece);
                         if (random != null) {
                             String rname = AnswerParts.fileName("Random", "Avatar");
@@ -269,6 +272,15 @@ final class TextOffer {
         {
             // (No files written, Do not render: the word list's lines and its log all the same.)
             BatchLog.Entry partsLog = madeParts.isEmpty() ? null : madeParts.log(where);
+            // Random avatars written with no other file (Do not render): a batch log of their own, else the run's.
+            if (partsLog == null && !randoms.isEmpty()) {
+                partsLog = ChatFolder.lastLog;
+                if (partsLog == null) {
+                    partsLog = BatchLog.begin("SogniChat: Random avatars (" + randoms.size() + ")", new java.util.ArrayList<String>(),
+                        java.util.Collections.singletonList("Program: SogniChat.java (Do not render: its Random avatar files)"));
+                    partsLog.state("finished", true);
+                }
+            }
             if (partsLog != null) for (String[] r : randoms) {
                 partsLog.file(r[0], r[1]);
                 partsLog.addAfter("Random avatar: " + r[0] + " (from the last " + RandomTraits.EVERY + " avatar texts)");

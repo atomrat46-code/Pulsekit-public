@@ -17555,10 +17555,21 @@ public class BehaviorTest {
     String kinds = "";
     for (String k : new java.util.TreeSet<String>(files.keySet())) kinds += k.replaceAll("^Testi_2.*?_(Avatar|Background|Action)\\d*\\.txt$", "$1").replaceAll("^Testi_2.*\\.txt$", "answer") + " ";
     out.append("avatar: ").append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(kinds.trim()).append('\n');
+    // Random avatar files ticked alone: a Random_Avatar file after every EVERY avatar texts, no avatar files.
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_RANDOM, AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    RandomTraits.restart();
+    java.util.List<JavaRun.FileOut> many = new java.util.ArrayList<JavaRun.FileOut>();
+    for (int i = 0; i < RandomTraits.EVERY; i++) many.add(new JavaRun.FileOut("Testi_r" + i + ".txt", answer.replace("blonde", "blonde " + i).getBytes("UTF-8")));
+    int before = Logs.entries(BatchLog.TYPE).size();
+    n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", many, 0), null);
+    String rk = "";
+    if (Logs.entries(BatchLog.TYPE).size() > before) for (String k : BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).keySet()) rk += k.replaceAll("\\d+", "N") + " ";
+    out.append("random: ").append(n).append(' ').append(AutoRender.writeRandom).append(' ').append(rk.trim()).append('\n');
     // Rendering again: everything as the Avatars tab says.
     argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS));
     AnswerParts.take("SogniChat.java", argv);
-    out.append("render: ").append(AutoRender.writeAnswer).append(AutoRender.writeAvatar).append(AutoRender.writeBackground).append(AutoRender.writeAction).append('\n');
+    out.append("render: ").append(AutoRender.writeAnswer).append(AutoRender.writeAvatar).append(AutoRender.writeBackground).append(AutoRender.writeAction).append(AutoRender.writeRandom ? "" : "!").append('\n');
     // Crash-log 14: thousands of sections, each new one grouped at once (found from the newest).
     PromptVault big = PromptVault.open(app.getFilesDir());
     big.holdSaves();
@@ -17572,9 +17583,9 @@ public class BehaviorTest {
     out.append("many: ").append(took < 3000).append('\n');
     String r = out.toString();
     System.out.println(r + " took " + took);
-    String rowsWant = "Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER;
+    String rowsWant = "Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER;
     boolean ok = r.contains("rows: " + rowsWant + "\n") && r.contains("none: falsefalsefalsefalse 0 0 1 | Do not render: 1 answer collected, no answer files written\n")
-        && r.contains("avatar: 0 1 Avatar\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
+        && r.contains("avatar: 0 1 Avatar\n") && r.contains("random: 0 true Random_AvatarN.txt\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
     if (!ok) throw new AssertionError(r);
   }
 

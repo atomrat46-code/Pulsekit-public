@@ -188,6 +188,7 @@ public final class AnswerParts {
     AutoRender.writeAvatar = !nr || files[1];
     AutoRender.writeBackground = !nr || files[2];
     AutoRender.writeAction = !nr || files[3];
+    AutoRender.writeRandom = !nr || files[4];
     while (argv.remove(AutoRender.AUTOSEND2)) {}
     Chains.strip(argv);
     AutoRender.autosendImage = as;
