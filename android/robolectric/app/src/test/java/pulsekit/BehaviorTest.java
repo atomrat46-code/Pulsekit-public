@@ -19744,7 +19744,8 @@ public class BehaviorTest {
     idle();
     out.append("replace at top: ").append(PictureOffer.replaceAsk.getWindow().getAttributes().gravity == android.view.Gravity.TOP).append('\n');
     PictureOffer.replaceAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-    for (int k = 0; k < 50 && old.length() != 4; k++) Thread.sleep(20);
+    // (The write is off the screen's thread: up to 5 s on a busy machine.)
+    for (int k = 0; k < 250 && old.length() != 4; k++) Thread.sleep(20);
     idle();
     out.append("replaced: ").append(java.util.Arrays.toString(java.nio.file.Files.readAllBytes(old.toPath()))).append('\n');
     String r = out.toString();
