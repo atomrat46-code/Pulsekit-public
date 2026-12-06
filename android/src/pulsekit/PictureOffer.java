@@ -387,7 +387,9 @@ final class PictureOffer {
         if (!prefs.getBoolean(programKey + "-ref-on", false) || !prefs.getBoolean(programKey + "-ref-random", false)) return null;
         String known = prefs.getString(programKey + "-ref-src", "");
         // (Picked before its source was kept, or with Recent: the DB's Reference or Result files when one there has its name.)
-        if (known.isEmpty()) known = sourceByName(app, prefs.getString(programKey + "-ref", ""));
+        String byName = sourceByName(app, prefs.getString(programKey + "-ref", ""));
+        // (A DB source that does not have the file, while the other DB list does: that one.)
+        if (known.isEmpty() || (SRC_REFS.equals(known) || SRC_RESULTS.equals(known)) && !byName.isEmpty() && !byName.equals(known)) known = byName;
         final String src = known;
         if (src.isEmpty()) {
             note(app, "Randomize: where the reference file came from is not known (pick it again with Choose file or Browse DB); the file itself is used");

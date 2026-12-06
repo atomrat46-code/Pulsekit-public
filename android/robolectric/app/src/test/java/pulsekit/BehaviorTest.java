@@ -17567,12 +17567,13 @@ public class BehaviorTest {
     // Only among the Result files: a random one of them.
     DbImport.store(app, "res only.png", png.toByteArray(), true);
     DbImport.store(app, "res-two.png", png.toByteArray(), true);
-    prefs.edit().putString(key + "-ref", new java.io.File(app.getFilesDir(), "autosend-ref/res only.png").getAbsolutePath()).apply();
+    // (Kept as from the Reference files, though only the Result files have it: from the Result files.)
+    prefs.edit().putString(key + "-ref-src", PictureOffer.SRC_REFS).putString(key + "-ref", new java.io.File(app.getFilesDir(), "autosend-ref/res only.png").getAbsolutePath()).apply();
     java.util.function.Supplier<String> fromResults = PictureOffer.refEach(app, key);
     java.util.Set<String> res = new java.util.TreeSet<String>();
     for (int i = 0; i < 40 && fromResults != null; i++) res.add(new java.io.File(fromResults.get()).getName());
     out.append("results: ").append(res.contains("res-two.png")).append(' ').append(res.contains("rand-two.png")).append(' ').append(PictureOffer.randomNote.contains("Result files")).append('\n');
-    prefs.edit().putString(key + "-ref", "/x/unknown.png").apply();
+    prefs.edit().putString(key + "-ref-src", "").putString(key + "-ref", "/x/unknown.png").apply();
     out.append("unknown: ").append(PictureOffer.refEach(app, key) == null).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: where the reference file came from is not known")).append('\n');
     // The Configure window: Randomize after Use extra Reference file, and what it draws from.
     prefs.edit().putBoolean(key + "-ref-random", true).putString(key + "-ref-src", PictureOffer.SRC_REFS).apply();
