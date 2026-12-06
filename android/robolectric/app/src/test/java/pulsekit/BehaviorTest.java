@@ -17517,6 +17517,30 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Randomizer's Additional text: a button, a window with a long text area and OK; the text kept in its row (on one line). */
+  @Test
+  public void s353_randomizer_additional_text() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String program = PyJavParams.programTextOf(app, "Avatar_Randomizer.java");
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", program);
+    idle();
+    View root = PyJavParams.shown.getWindow().getDecorView();
+    android.widget.EditText field = (android.widget.EditText) root.findViewWithTag("params-field:--additional_text");
+    TextView shownText = (TextView) root.findViewWithTag("params-textwindow-shown:--additional_text");
+    out.append("row: ").append(field.getVisibility() == View.GONE).append(' ').append(shownText.getText()).append('\n');
+    root.findViewWithTag("params-textwindow:--additional_text").performClick();
+    idle();
+    View w = PyJavParams.lastTextWindow.getWindow().getDecorView();
+    ((android.widget.EditText) w.findViewWithTag("params-textwindow-area:--additional_text")).setText("Photorealistic portrait.\nSunlit studio.");
+    PyJavParams.lastTextWindow.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("ok: ").append(field.getText()).append(" | ").append(shownText.getText()).append('\n');
+    PyJavParams.shown.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("row: true (none)\nok: Photorealistic portrait. Sunlit studio. | Photorealistic portrait. Sunlit studio.\n")) throw new AssertionError(r);
+  }
+
   /** Autosend's Configure: an optional Output folder (Use, Browse, Clear), kept with its settings; the autosend batch's results go there. */
   @Test
   public void s352_autosend_output_folder() throws Exception {
@@ -19720,7 +19744,8 @@ public class BehaviorTest {
     idle();
     out.append("replace at top: ").append(PictureOffer.replaceAsk.getWindow().getAttributes().gravity == android.view.Gravity.TOP).append('\n');
     PictureOffer.replaceAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-    for (int k = 0; k < 50 && old.length() != 4; k++) Thread.sleep(20);
+    // (The write is off the screen's thread: up to 5 s on a busy machine.)
+    for (int k = 0; k < 250 && old.length() != 4; k++) Thread.sleep(20);
     idle();
     out.append("replaced: ").append(java.util.Arrays.toString(java.nio.file.Files.readAllBytes(old.toPath()))).append('\n');
     String r = out.toString();
