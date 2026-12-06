@@ -17517,6 +17517,73 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Folder import's groups read off the screen's thread: waited for, and shown. */
+  private void importGroupsRead() throws Exception {
+    for (int k = 0; k < 3; k++) {
+      java.util.List<Thread> ts;
+      synchronized (WordListsScreen.GROUP_THREADS) {
+        ts = new java.util.ArrayList<Thread>(WordListsScreen.GROUP_THREADS);
+      }
+      for (Thread t : ts) t.join(5000);
+      idle();
+    }
+  }
+
+  /** crash-log 13: Folder import opened, and its program changed, while the database is held (a scan going on): the window opens at once, its groups shown once read. */
+  @Test
+  public void s340_folder_import_database_busy() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    final PromptVault vault = PromptVault.open(app.getFilesDir());
+    PromptVault.SogniSection sec = vault.addSogniSection("SogniPedit", "Prompt: hats " + System.nanoTime() + "\n");
+    vault.groupSogniSection(sec.id, "Hats");
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s340");
+    WordLists.save("Setting", "Beach = beach\n");
+    // The window seen once (the programs and groups remembered), then the database held by another thread.
+    WordListsScreen.folderImport(app, "Setting");
+    idle();
+    importGroupsRead();
+    android.widget.Spinner first = (android.widget.Spinner) WordListsScreen.importer.getWindow().getDecorView().findViewWithTag("import-group-program");
+    for (int i = 0; i < first.getCount(); i++) if ("SogniPedit".equals(first.getItemAtPosition(i))) first.setSelection(i);
+    idle();
+    importGroupsRead();
+    WordListsScreen.importer.dismiss();
+    final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1), let = new java.util.concurrent.CountDownLatch(1);
+    Thread holder = new Thread(() -> {
+      synchronized (vault) {
+        held.countDown();
+        try {
+          let.await(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+      }
+    });
+    holder.start();
+    held.await();
+    long t0 = System.currentTimeMillis();
+    WordListsScreen.folderImport(app, "Setting");
+    idle();
+    View v = WordListsScreen.importer.getWindow().getDecorView();
+    ((android.widget.RadioButton) v.findViewWithTag("import-from-group")).setChecked(true);
+    android.widget.Spinner prog = (android.widget.Spinner) v.findViewWithTag("import-group-program");
+    int pedit = -1;
+    for (int i = 0; i < prog.getCount(); i++) if ("SogniPedit".equals(prog.getItemAtPosition(i))) pedit = i;
+    prog.setSelection(pedit);
+    idle();
+    long took = System.currentTimeMillis() - t0;
+    android.widget.Spinner names = (android.widget.Spinner) v.findViewWithTag("import-group-name");
+    out.append("busy: ").append(took < 2000).append(' ').append(pedit >= 0).append(' ').append(names.getCount() > 0 ? String.valueOf(names.getItemAtPosition(0)) : "none").append('\n');
+    let.countDown();
+    holder.join();
+    importGroupsRead();
+    out.append("read: ").append(names.getCount() > 0 ? String.valueOf(names.getItemAtPosition(0)) : "none").append('\n');
+    WordListsScreen.importer.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("busy: true true Hats\n") && r.contains("read: Hats\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Folder import's Save as: the scan's results saved as a .txt file (nothing scanned: said so). */
   @Test
   public void s339_folder_import_save_as() throws Exception {
@@ -17628,6 +17695,7 @@ public class BehaviorTest {
     WordLists.save("Setting", "Beach = beach\n");
     WordListsScreen.folderImport(app, "Setting");
     idle();
+    importGroupsRead();
     View v = WordListsScreen.importer.getWindow().getDecorView();
     ((android.widget.RadioButton) v.findViewWithTag("import-from-group")).setChecked(true);
     android.widget.Spinner prog = (android.widget.Spinner) v.findViewWithTag("import-group-program");
@@ -17635,12 +17703,14 @@ public class BehaviorTest {
     for (int i = 0; i < prog.getCount(); i++) if ("SogniPedit".equals(prog.getItemAtPosition(i))) pedit = i;
     prog.setSelection(pedit);
     idle();
+    importGroupsRead();
     android.widget.Spinner target = (android.widget.Spinner) v.findViewWithTag("import-target");
     target.setSelection(pedit);
     idle();
     WordListsScreen.importer.dismiss();
     WordListsScreen.folderImport(app, "Setting");
     idle();
+    importGroupsRead();
     v = WordListsScreen.importer.getWindow().getDecorView();
     out.append("again: ").append(((android.widget.RadioButton) v.findViewWithTag("import-from-group")).isChecked()).append(' ')
         .append(((android.widget.Spinner) v.findViewWithTag("import-group-program")).getSelectedItem()).append(' ')
