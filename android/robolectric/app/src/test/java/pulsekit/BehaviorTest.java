@@ -17517,6 +17517,44 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Word lists' Folder import remembers the source, the program, its group and the target as they are picked. */
+  @Test
+  public void s336_folder_import_remembers() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (String[] r : new String[][] {{"SogniPadd", "Red"}, {"SogniPadd", "Blue"}, {"SogniPedit", "Hats"}}) {
+      PromptVault.SogniSection sec = vault.addSogniSection(r[0], "Prompt: " + r[1] + " " + System.nanoTime() + "\n");
+      vault.groupSogniSection(sec.id, r[1]);
+    }
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s336");
+    WordLists.save("Setting", "Beach = beach\n");
+    WordListsScreen.folderImport(app, "Setting");
+    idle();
+    View v = WordListsScreen.importer.getWindow().getDecorView();
+    ((android.widget.RadioButton) v.findViewWithTag("import-from-group")).setChecked(true);
+    android.widget.Spinner prog = (android.widget.Spinner) v.findViewWithTag("import-group-program");
+    int pedit = -1;
+    for (int i = 0; i < prog.getCount(); i++) if ("SogniPedit".equals(prog.getItemAtPosition(i))) pedit = i;
+    prog.setSelection(pedit);
+    idle();
+    android.widget.Spinner target = (android.widget.Spinner) v.findViewWithTag("import-target");
+    target.setSelection(pedit);
+    idle();
+    WordListsScreen.importer.dismiss();
+    WordListsScreen.folderImport(app, "Setting");
+    idle();
+    v = WordListsScreen.importer.getWindow().getDecorView();
+    out.append("again: ").append(((android.widget.RadioButton) v.findViewWithTag("import-from-group")).isChecked()).append(' ')
+        .append(((android.widget.Spinner) v.findViewWithTag("import-group-program")).getSelectedItem()).append(' ')
+        .append(((android.widget.Spinner) v.findViewWithTag("import-group-name")).getSelectedItem()).append(' ')
+        .append(((android.widget.Spinner) v.findViewWithTag("import-target")).getSelectedItem()).append('\n');
+    WordListsScreen.importer.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.contains("again: true SogniPedit Hats SogniPedit\n")) throw new AssertionError(r);
+  }
+
   /** Program Section Collections: Extract all groups (each group in a zip of its own, into a new folder under Download, the status saying which). */
   @Test
   public void s335_extract_all_groups() throws Exception {
