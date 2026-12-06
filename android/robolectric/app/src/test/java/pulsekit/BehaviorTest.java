@@ -17517,6 +17517,40 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Program Section Collections: Extract all groups (each group in a zip of its own, into a new folder under Download, the status saying which). */
+  @Test
+  public void s335_extract_all_groups() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    String[][] rows = {{"Red", "Prompt: A red kite.\n"}, {"Red", "Prompt: A red boat.\n"}, {"Blue", "Prompt: A blue sky.\n"}};
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", r[1]);
+      vault.groupSogniSection(sec.id, r[0]);
+      Thread.sleep(3);
+    }
+    PyJavRecent.remember(app.getFilesDir(), "SogniPadd.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPadd.java"), null);
+    ProgramCollectionsScreen.show(app);
+    idle();
+    View pv = ProgramCollectionsScreen.last.getWindow().getDecorView();
+    out.append("button: ").append(pv.findViewWithTag("program-collections-extract") != null).append('\n');
+    ProgramCollectionsScreen.extractAll(app, "SogniPadd");
+    idle();
+    View ev = ProgramCollectionsScreen.extractWin.getWindow().getDecorView();
+    ((android.widget.EditText) ev.findViewWithTag("extract-name")).setText("groups-s335");
+    ev.findViewWithTag("extract-go").performClick();
+    ProgramCollectionsScreen.extractThread.join(20000);
+    idle();
+    out.append("status: ").append(((TextView) ev.findViewWithTag("extract-status")).getText()).append('\n');
+    ProgramCollectionsScreen.extractWin.dismiss();
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("button: true\n") && r.contains("status: Done: 2 groups (3 sections) zipped");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** SogniChat's Do not render: the answers only grouped, nothing rendered (Auto render, avatar and background rounds, Autosend off). */
   @Test
   public void s334_no_render() throws Exception {
