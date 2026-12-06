@@ -273,7 +273,30 @@ public final class TextReady {
   /**
    * An added word as a pattern: "*" any letters ("horr*": horrible, horrid), whole words only, case aside.
    */
+  /** The words' patterns, made once (the answers' every sentence asked for each added word's again). */
+  private static final java.util.Map<String, java.util.regex.Pattern> WORD_PATTERNS = new java.util.concurrent.ConcurrentHashMap<String, java.util.regex.Pattern>();
+  private static final java.util.Map<String, java.util.regex.Pattern> FORM_PATTERNS = new java.util.concurrent.ConcurrentHashMap<String, java.util.regex.Pattern>();
+
   public static java.util.regex.Pattern wordPattern(String w) {
+    java.util.regex.Pattern p = WORD_PATTERNS.get(w);
+    if (p == null) {
+      if (WORD_PATTERNS.size() > 5000) WORD_PATTERNS.clear();
+      WORD_PATTERNS.put(w, p = makeWordPattern(w));
+    }
+    return p;
+  }
+
+  /** A deleted word with its forms ("mark": marks, marked), made once. */
+  static java.util.regex.Pattern formPattern(String w) {
+    java.util.regex.Pattern p = FORM_PATTERNS.get(w);
+    if (p == null) {
+      if (FORM_PATTERNS.size() > 5000) FORM_PATTERNS.clear();
+      FORM_PATTERNS.put(w, p = java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:s|es|ed|ing|y)?(?![\\w-])"));
+    }
+    return p;
+  }
+
+  static java.util.regex.Pattern makeWordPattern(String w) {
     StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])");
     String[] parts = w.trim().split("\\*", -1);
     for (int i = 0; i < parts.length; i++) {
@@ -320,7 +343,18 @@ public final class TextReady {
   }
 
   /** An item's word as found in a sentence ("cast with forehead": cast; "blur (about her...)": blur; "geometrically correct / incorrect": geometrically correct). */
+  private static final java.util.Map<String, String> ITEM_WORDS = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
   public static String itemWord(String item) {
+    String w = ITEM_WORDS.get(item);
+    if (w == null) {
+      if (ITEM_WORDS.size() > 5000) ITEM_WORDS.clear();
+      ITEM_WORDS.put(item, w = makeItemWord(item));
+    }
+    return w;
+  }
+
+  static String makeItemWord(String item) {
     return item.replaceAll("(?i)\\s+with\\s+.*$", "").replaceAll("\\s*\\(.*$", "").replaceAll("\\s*/.*$", "").replaceAll("[\"*]", "").trim();
   }
 
@@ -362,7 +396,7 @@ public final class TextReady {
       String w = itemWord(item);
       if (w.isEmpty()) continue;
       // (Its forms too: "mark" takes "marks", "marked".)
-      sentence = sentence.replaceAll("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:s|es|ed|ing|y)?(?![\\w-])", " ");
+      sentence = formPattern(w).matcher(sentence).replaceAll(" ");
     }
     if (SPOILERS.matcher(sentence).find()) return true;
     // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
@@ -457,10 +491,13 @@ public final class TextReady {
     return sentencesOut(text, (java.util.function.Predicate<String>) sentence -> REFUSAL.matcher(sentence.trim()).find()).trim();
   }
 
+  static final java.util.regex.Pattern SENTENCE_END = java.util.regex.Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
+  static final java.util.regex.Pattern HEADING_LINE = java.util.regex.Pattern.compile("^(\\s*)([*\\-+]\\s+)?\\*\\*[^*]+\\*\\*\\s*:?\\s*$");
+
   static String sentencesOut(String text, java.util.function.Predicate<String> drop) {
     StringBuilder out = new StringBuilder();
     // (A dot inside a name, "photo.png.jpg", does not end the sentence: only one followed by a space or the line's end.)
-    java.util.regex.Pattern end = java.util.regex.Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
+    java.util.regex.Pattern end = SENTENCE_END;
     for (String line : text.split("\n", -1)) {
       if (line.trim().isEmpty()) {
         out.append(line).append('\n');
@@ -519,7 +556,7 @@ public final class TextReady {
 
   /** A heading with no text after it: its level (0 unbulleted, else 1 + its indent); -1 for any other line. */
   static int headingLevel(String line) {
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\s*)([*\\-+]\\s+)?\\*\\*[^*]+\\*\\*\\s*:?\\s*$").matcher(line);
+    java.util.regex.Matcher m = HEADING_LINE.matcher(line);
     if (!m.matches()) return -1;
     return m.group(2) == null ? 0 : 1 + m.group(1).length();
   }

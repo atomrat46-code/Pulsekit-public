@@ -106,15 +106,27 @@ public final class Logs {
     List<Entry> out = new ArrayList<Entry>();
     File[] files = dir().listFiles();
     if (files == null) return out;
+    // (One type's entries: its files by their names' ending, the others not read.)
+    String end = type == null || ALL.equals(type) ? EXT : "_" + slug(type) + EXT;
     for (File f : files) {
-      if (!f.isFile() || !f.getName().endsWith(EXT)) continue;
-      Entry e = read(f);
+      if (!f.getName().endsWith(end)) continue;
+      Entry e = cachedRead(f);
       if (e == null) continue;
       if (type == null || ALL.equals(type) || type.equals(e.type)) out.add(e);
     }
     // The names start with the time (to the millisecond), so the newest come first by name.
     Collections.sort(out, (a, b) -> b.file.getName().compareTo(a.file.getName()));
     return out;
+  }
+
+  static Entry cachedRead(File f) {
+    long mod = f.lastModified();
+    Object[] c = READ.get(f.getName());
+    if (c != null && ((Long) c[0]).longValue() == mod) return (Entry) c[1];
+    if (!f.isFile()) return null;
+    Entry e = read(f);
+    if (e != null) READ.put(f.getName(), new Object[] {Long.valueOf(mod), e});
+    return e;
   }
 
   static Entry read(File f) {
@@ -150,7 +162,22 @@ public final class Logs {
   /** The entries' texts one after another into `to` (Export). */
   public static void export(List<Entry> entries, File to) throws Exception {
     if (to.getParentFile() != null) to.getParentFile().mkdirs();
-    Files.write(to.toPath(), joined(entries).getBytes(StandardCharsets.UTF_8));
+    java.io.OutputStream out = new java.io.FileOutputStream(to);
+    try {
+      write(entries, out);
+    } finally {
+      out.close();
+    }
+  }
+
+  /** The entries' texts one after another into `out`, an entry at a time (Export all: hundreds of them held as one text ran the phone out of memory). */
+  public static void write(List<Entry> entries, java.io.OutputStream out) throws java.io.IOException {
+    java.io.Writer w = new java.io.BufferedWriter(new java.io.OutputStreamWriter(out, StandardCharsets.UTF_8));
+    for (Entry e : entries) {
+      w.write(BatchLog.shown(text(e)));
+      w.write("\n----------------------------------------\n\n");
+    }
+    w.flush();
   }
 
   /** The entries' texts one after another, a line between them. */
@@ -309,7 +336,21 @@ public final class Logs {
 
   /** The newest KEEP of the type stay. */
   private static void prune(String type) {
-    List<Entry> all = entries(type);
-    for (int i = KEEP; i < all.size(); i++) all.get(i).file.delete();
+    // By the files' names alone (they end in the type and start with the time): reading every entry for each one
+    // written, hundreds of them, kept SogniChat's answers waiting.
+    File[] files = dir().listFiles();
+    if (files == null) return;
+    String end = "_" + slug(type) + EXT;
+    List<String> names = new ArrayList<String>();
+    for (File f : files) if (f.getName().endsWith(end)) names.add(f.getName());
+    if (names.size() <= KEEP) return;
+    Collections.sort(names, Collections.reverseOrder());
+    for (int i = KEEP; i < names.size(); i++) {
+      new File(dir(), names.get(i)).delete();
+      READ.remove(names.get(i));
+    }
   }
+
+  /** The entries read (by file name, with the time it was last changed): the list asks for hundreds each time it is shown. */
+  private static final java.util.Map<String, Object[]> READ = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
 }

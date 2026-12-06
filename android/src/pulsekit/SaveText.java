@@ -18,6 +18,27 @@ final class SaveText {
     /** Text waiting for the save dialog to return a place. */
     private static String pending;
 
+    /** Something written straight into the place picked (Export all: too big to hold as one text). */
+    interface Stream {
+        void write(java.io.OutputStream out) throws Exception;
+    }
+
+    private static Stream pendingStream;
+
+    /** As save, the content written by `stream` into the file picked, off the screen's thread. */
+    static void saveStream(MainActivity app, String file, Stream stream) {
+        pending = null;
+        pendingStream = stream;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(file.toLowerCase().endsWith(".txt") ? "text/plain" : "application/octet-stream");
+        intent.putExtra(Intent.EXTRA_TITLE, file);
+        app.startActivityForResult(intent, SAVE);
+    }
+
+    /** The tests: the last streamed save's thread. */
+    static volatile Thread streamThread;
+
     private SaveText() {}
 
     static void attach(final MainActivity app, final TextView view, final Name name) {
@@ -61,6 +82,7 @@ final class SaveText {
 
     static void save(MainActivity app, String file, String text) {
         pending = text;
+        pendingStream = null;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         // Not text/plain for code (vst_render.py): the picker would add .txt to its name.
@@ -70,7 +92,32 @@ final class SaveText {
     }
 
     /** The place the save dialog returned. */
-    static void write(MainActivity app, Uri uri) {
+    static void write(final MainActivity app, final Uri uri) {
+        final Stream stream = pendingStream;
+        pendingStream = null;
+        if (stream != null) {
+            app.setNow("Saving\u2026");
+            Thread t = new Thread(() -> {
+                String said;
+                try {
+                    java.io.OutputStream out = app.getContentResolver().openOutputStream(uri);
+                    if (out == null) throw new java.io.IOException("no output");
+                    try {
+                        stream.write(out);
+                    } finally {
+                        out.close();
+                    }
+                    said = "Saved";
+                } catch (Throwable ex) {
+                    said = "Could not save: " + ex.getMessage();
+                }
+                final String line = said;
+                app.runOnUiThread(() -> app.setNow(line));
+            }, "pulsekit-save-stream");
+            streamThread = t;
+            t.start();
+            return;
+        }
         String text = pending;
         pending = null;
         if (text == null) return;

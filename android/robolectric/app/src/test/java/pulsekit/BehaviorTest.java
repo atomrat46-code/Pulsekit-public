@@ -17517,6 +17517,42 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Hundreds of log entries: a type pruned by the files' names; File > Logs counts the types from one reading; Export all written an entry at a time. SogniChat's sentence words: their patterns made once. */
+  @Test
+  public void s345_many_logs() throws Exception {
+    StringBuilder out = new StringBuilder();
+    Logs.clearAll(Logs.ALL);
+    for (Logs.Entry e : Logs.entries(Logs.ALL)) e.file.delete();
+    long t0 = System.currentTimeMillis();
+    for (int i = 0; i < Logs.KEEP + 50; i++) Logs.put(Logs.WORDS, "Word list run " + i, "Earrings: added " + i);
+    for (int i = 0; i < 30; i++) Logs.put(Logs.ERRORS, "Busy " + i, "the screen was busy");
+    long took = System.currentTimeMillis() - t0;
+    out.append("pruned: ").append(Logs.entries(Logs.WORDS).size()).append(' ').append(Logs.entries(Logs.ERRORS).size()).append(' ').append(Logs.entries(Logs.WORDS).get(0).title).append('\n');
+    LogsScreen.type = Logs.ALL;
+    LogsScreen.show(app);
+    idle();
+    View lv = LogsScreen.last.getWindow().getDecorView();
+    out.append("chips: ").append(((TextView) lv.findViewWithTag("logs-type:" + Logs.WORDS)).getText()).append(" | ").append(((TextView) lv.findViewWithTag("logs-type:" + Logs.ALL)).getText()).append('\n');
+    org.robolectric.Shadows.shadowOf(app).clearNextStartedActivities();
+    lv.findViewWithTag("logs-export-all").performClick();
+    idle();
+    android.content.Intent asked = org.robolectric.Shadows.shadowOf(app).getNextStartedActivity();
+    File to = new File(app.getCacheDir(), "s345-logs.txt");
+    SaveText.write(app, android.net.Uri.fromFile(to));
+    SaveText.streamThread.join(10000);
+    idle();
+    String saved = new String(java.nio.file.Files.readAllBytes(to.toPath()), "UTF-8");
+    out.append("export: ").append(asked != null).append(' ').append(saved.split("----------------------------------------", -1).length - 1).append(' ').append(saved.contains("Earrings: added 249")).append('\n');
+    LogsScreen.last.dismiss();
+    out.append("patterns: ").append(TextReady.wordPattern("cast*") == TextReady.wordPattern("cast*")).append('\n');
+    for (Logs.Entry e : Logs.entries(Logs.ALL)) e.file.delete();
+    String r = out.toString();
+    System.out.println(r + " took " + took);
+    boolean ok = r.contains("pruned: " + Logs.KEEP + " 30 Word list run " + (Logs.KEEP + 49) + "\n") && r.contains("chips: " + Logs.WORDS + " (" + Logs.KEEP + ") | " + Logs.ALL + " (" + (Logs.KEEP + 30) + ")\n")
+        && r.contains("export: true " + (Logs.KEEP + 30) + " true\n") && r.contains("patterns: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Groups: a rescan replaces an answer's older section (Keep newest versions deletes those there); a list looks in the background section or the whole answer; "-phrase" leaves a phrase out. */
   @Test
   public void s344_groups_newest_parts_left_out() throws Exception {
