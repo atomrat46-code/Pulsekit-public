@@ -17564,6 +17564,14 @@ public class BehaviorTest {
     java.util.Set<String> fromDb = new java.util.TreeSet<String>();
     for (int i = 0; i < 40 && byName != null; i++) fromDb.add(new java.io.File(byName.get()).getName());
     out.append("by name: ").append(byName != null).append(' ').append(fromDb.contains("rand-two.png")).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: each reference a random one of")).append('\n');
+    // Only among the Result files: a random one of them.
+    DbImport.store(app, "res only.png", png.toByteArray(), true);
+    DbImport.store(app, "res-two.png", png.toByteArray(), true);
+    prefs.edit().putString(key + "-ref", new java.io.File(app.getFilesDir(), "autosend-ref/res only.png").getAbsolutePath()).apply();
+    java.util.function.Supplier<String> fromResults = PictureOffer.refEach(app, key);
+    java.util.Set<String> res = new java.util.TreeSet<String>();
+    for (int i = 0; i < 40 && fromResults != null; i++) res.add(new java.io.File(fromResults.get()).getName());
+    out.append("results: ").append(res.contains("res-two.png")).append(' ').append(res.contains("rand-two.png")).append(' ').append(PictureOffer.randomNote.contains("Result files")).append('\n');
     prefs.edit().putString(key + "-ref", "/x/unknown.png").apply();
     out.append("unknown: ").append(PictureOffer.refEach(app, key) == null).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: where the reference file came from is not known")).append('\n');
     // The Configure window: Randomize after Use extra Reference file, and what it draws from.
@@ -17576,7 +17584,7 @@ public class BehaviorTest {
     PictureOffer.autosendAsk.dismiss();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nunknown: true true\n"
+    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
         + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
   }
 
