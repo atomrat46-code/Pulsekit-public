@@ -17771,7 +17771,9 @@ public class BehaviorTest {
     for (String k : new java.util.TreeSet<String>(files.keySet())) kinds += k.replaceAll("^Testi_2.*?_(Avatar|Background|Action)\\d*\\.txt$", "$1").replaceAll("^Testi_2.*\\.txt$", "answer") + " ";
     out.append("avatar: ").append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(kinds.trim()).append('\n');
     // Random avatar files ticked alone: a Random_Avatar file after every EVERY avatar texts, no avatar files.
-    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_RANDOM, AnswerParts.CREATE_AVATARS, WordLists.TOKEN, "Hair colors"));
+    // (A list looking in the whole answer: the Random avatar's text is its whole answer.)
+    WordLists.save("Whole test", "@whole\nWhole blonde = blonde\n");
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_RANDOM, AnswerParts.CREATE_AVATARS, WordLists.TOKEN, WordLists.ALL));
     AnswerParts.take("SogniChat.java", argv);
     RandomTraits.restart();
     java.util.List<JavaRun.FileOut> many = new java.util.ArrayList<JavaRun.FileOut>();
@@ -17784,7 +17786,7 @@ public class BehaviorTest {
     // The Random avatar into the Send to program's group Random, and into its words' groups (Blonde: 1 before, the 10 avatar texts, the Random avatar).
     java.util.Map<String, Integer> rg = new java.util.TreeMap<String, Integer>();
     for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) rg.merge(x.group == null ? "" : x.group, 1, Integer::sum);
-    out.append("random groups: ").append(rg.get("Random")).append(' ').append(rg.get("Blonde")).append('\n');
+    out.append("random groups: ").append(rg.get("Random")).append(' ').append(rg.get("Blonde")).append(' ').append(rg.get("Whole blonde")).append('\n');
     // Rendering again: everything as the Avatars tab says.
     argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS));
     AnswerParts.take("SogniChat.java", argv);
@@ -17804,7 +17806,7 @@ public class BehaviorTest {
     System.out.println(r + " took " + took);
     String rowsWant = "Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER;
     boolean ok = r.contains("rows: " + rowsWant + "\n") && r.contains("none: falsefalsefalsefalse 0 0 1 | Do not render: 1 answer collected, no answer files written\n")
-        && r.contains("avatar: 0 1 Avatar\n") && r.contains("random: 0 true Random_AvatarN.txt\n") && r.contains("random groups: 1 12\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
+        && r.contains("avatar: 0 1 Avatar\n") && r.contains("random: 0 true Random_AvatarN.txt\n") && r.contains("random groups: 1 12 11\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
     if (!ok) throw new AssertionError(r);
   }
 

@@ -269,8 +269,8 @@ final class TextOffer {
                                     String rn = rat != null ? rat.replaceAll("^.*/", "") : rname;
                                     if (groupIndex[0].send(rv, rn, random, RANDOM_GROUP).startsWith("Sent")) randomGrouped[0]++;
                                     else randomGrouped[1]++;
-                                    // (Its avatar-section lists only: a Random avatar has no background.)
-                                    if (WordLists.inUse != null) for (String[] fw : WordLists.matchParts(WordLists.inUse, random, null, null)) {
+                                    // (A Random avatar has no background: its text is its avatar section and its whole answer.)
+                                    if (WordLists.inUse != null) for (String[] fw : WordLists.matchParts(WordLists.inUse, random, null, random)) {
                                         if (groupIndex[0].send(rv, rn, random, fw[0]).startsWith("Sent")) randomGrouped[2]++;
                                     }
                                     randomTo = to;
