@@ -17517,6 +17517,112 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Crash-log 15: the library sealed in 1 MB chunks (its own data key, sealed by the keystore's), written as it goes; an older file (sealed whole) still opens; a chunk changed or cut off is refused. */
+  @Test
+  public void s343_vault_in_chunks() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    StringBuilder t = new StringBuilder();
+    while (t.length() < 2000) t.append("Long blonde hair, green eyes, a red dress. ");
+    vault.holdSaves();
+    for (int i = 0; i < 2000; i++) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", "Prompt: " + i + " " + t + "\n", true);
+      vault.groupSogniSection(sec.id, "G" + (i % 10));
+    }
+    vault.releaseSaves();
+    File f = PromptVault.fileIn(app.getFilesDir());
+    byte[] raw = java.nio.file.Files.readAllBytes(f.toPath());
+    out.append("sealed: ").append(new String(raw, 0, 4, "US-ASCII")).append(' ').append(raw.length > 3 * PromptVault.CHUNK).append('\n');
+    // Read again from the file.
+    f.setLastModified(f.lastModified() - 5000);
+    PromptVault again = PromptVault.open(app.getFilesDir());
+    int g3 = 0;
+    for (PromptVault.SogniSection x : again.sogniSections("SogniPadd")) if ("G3".equals(x.group)) g3++;
+    out.append("again: ").append(again.sogniSections("SogniPadd").size()).append(' ').append(g3).append('\n');
+    // An older file (sealed whole by the keystore's key): opened, and written in chunks at the next save.
+    byte[] plainBytes = PromptVault.sealedFile(f);
+    java.nio.file.Files.write(f.toPath(), PromptVault.encryptWhole(plainBytes));
+    f.setLastModified(f.lastModified() - 10000);
+    PromptVault old = PromptVault.open(app.getFilesDir());
+    out.append("old: ").append(new String(java.nio.file.Files.readAllBytes(f.toPath()), 0, 4, "US-ASCII")).append(' ').append(old.sogniSections("SogniPadd").size()).append(' ');
+    old.addSogniSection("SogniPadd", "Prompt: one more\n");
+    out.append(new String(java.nio.file.Files.readAllBytes(f.toPath()), 0, 4, "US-ASCII")).append('\n');
+    // A byte changed in a chunk, the last chunk cut off: refused.
+    raw = java.nio.file.Files.readAllBytes(f.toPath());
+    byte[] bad = raw.clone();
+    bad[bad.length / 2] ^= 1;
+    File tf = new File(app.getCacheDir(), "bad.vault");
+    java.nio.file.Files.write(tf.toPath(), bad);
+    String changed;
+    try {
+      PromptVault.sealedFile(tf);
+      changed = "opened";
+    } catch (Exception ex) {
+      changed = "refused";
+    }
+    // (Cut at a chunk's end: the chunks counted to the one before the last.)
+    java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(raw);
+    b.position(4);
+    int ivLen = b.getInt();
+    b.position(b.position() + ivLen);
+    int keyLen = b.getInt();
+    b.position(b.position() + keyLen);
+    int lastStart = 0;
+    while (b.remaining() > 0) {
+      lastStart = b.position();
+      int len = b.getInt();
+      b.position(b.position() + 12 + len);
+    }
+    java.nio.file.Files.write(tf.toPath(), java.util.Arrays.copyOf(raw, lastStart));
+    String cut;
+    try {
+      PromptVault.sealedFile(tf);
+      cut = "opened";
+    } catch (Exception ex) {
+      cut = "refused";
+    }
+    out.append("damaged: ").append(changed).append(' ').append(cut).append('\n');
+    PromptVault end = PromptVault.open(app.getFilesDir());
+    end.holdSaves();
+    for (PromptVault.SogniSection x : end.sogniSections("SogniPadd")) end.deleteSogniSection(x.id);
+    end.releaseSaves();
+    // Crash-log 16: Program Section Collections opened while another thread opens the library: shown once it is open, the screen not kept waiting.
+    PromptVault.fileIn(app.getFilesDir()).setLastModified(PromptVault.fileIn(app.getFilesDir()).lastModified() - 20000);
+    final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1), let = new java.util.concurrent.CountDownLatch(1);
+    Thread holder = new Thread(() -> {
+      synchronized (PromptVault.class) {
+        held.countDown();
+        try {
+          let.await(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+      }
+    });
+    holder.start();
+    held.await();
+    ProgramCollectionsScreen.last = null;
+    long t0 = System.currentTimeMillis();
+    ProgramCollectionsScreen.show(app);
+    long took = System.currentTimeMillis() - t0;
+    boolean waited = ProgramCollectionsScreen.last == null;
+    let.countDown();
+    holder.join();
+    for (int i = 0; i < 100 && ProgramCollectionsScreen.last == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("busy: ").append(took < 2000).append(' ').append(waited).append(' ').append(ProgramCollectionsScreen.last != null && ProgramCollectionsScreen.last.isShowing()).append('\n');
+    if (ProgramCollectionsScreen.last != null) ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("sealed: PKV2 true\n") && r.contains("again: 2000 200\n") && r.contains("old: PKV1 2000 PKV2\n") && r.contains("damaged: refused refused\n") && r.contains("busy: true true true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Auto render random avatars: its row on the Avatar tab; each Random_Avatar file into the avatar round (named Random_Avatar_img<n>), only when ticked. */
   @Test
   public void s342_render_random_avatars() throws Exception {

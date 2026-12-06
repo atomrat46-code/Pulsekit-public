@@ -89,6 +89,160 @@ public final class PromptVault {
 
   private static final int MAGIC = 0x504B4442;
   private static final byte[] FILE_MAGIC = new byte[] {'P', 'K', 'V', '1'};
+  /**
+   * Sealed in chunks: a data key of its own (sealed by the keystore's key), then the data in CHUNK pieces, each AES-GCM with
+   * its own IV, its number and whether it is the last as its associated data (a piece missing, moved or cut off is found).
+   */
+  /** Sections read twice under one id (a reload's doubling), left out; the next save writes the library without them. */
+  public int droppedSections;
+  private static final byte[] FILE_MAGIC2 = new byte[] {'P', 'K', 'V', '2'};
+  static final int CHUNK = 1 << 20;
+  private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+
+  private static boolean starts(byte[] raw, byte[] magic) {
+    if (raw == null || raw.length < magic.length) return false;
+    for (int i = 0; i < magic.length; i++) if (raw[i] != magic[i]) return false;
+    return true;
+  }
+
+  private static byte[] aad(long index, boolean last) {
+    return java.nio.ByteBuffer.allocate(9).putLong(index).put((byte) (last ? 1 : 0)).array();
+  }
+
+  /** Writes FILE_MAGIC2, the sealed data key, then the chunks as they fill; close writes the last one. */
+  static final class SealOut extends java.io.OutputStream {
+    private final java.io.OutputStream to;
+    private final javax.crypto.spec.SecretKeySpec dataKey;
+    private final byte[] buf = new byte[CHUNK];
+    private int n;
+    private long index;
+    private boolean closed;
+
+    SealOut(java.io.OutputStream to) throws Exception {
+      this.to = to;
+      byte[] raw = new byte[32];
+      RANDOM.nextBytes(raw);
+      this.dataKey = new javax.crypto.spec.SecretKeySpec(raw, "AES");
+      Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
+      wrap.init(Cipher.ENCRYPT_MODE, key());
+      byte[] iv = wrap.getIV();
+      byte[] sealed = wrap.doFinal(raw);
+      java.util.Arrays.fill(raw, (byte) 0);
+      DataOutputStream d = new DataOutputStream(to);
+      d.write(FILE_MAGIC2);
+      d.writeInt(iv.length);
+      d.write(iv);
+      d.writeInt(sealed.length);
+      d.write(sealed);
+      d.flush();
+    }
+
+    @Override
+    public void write(int b) throws java.io.IOException {
+      this.buf[this.n++] = (byte) b;
+      if (this.n == CHUNK) this.chunk(false);
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws java.io.IOException {
+      while (len > 0) {
+        int k = Math.min(len, CHUNK - this.n);
+        System.arraycopy(b, off, this.buf, this.n, k);
+        this.n += k;
+        off += k;
+        len -= k;
+        if (this.n == CHUNK) this.chunk(false);
+      }
+    }
+
+    private void chunk(boolean last) throws java.io.IOException {
+      try {
+        byte[] iv = new byte[12];
+        RANDOM.nextBytes(iv);
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, this.dataKey, new GCMParameterSpec(128, iv));
+        c.updateAAD(aad(this.index, last));
+        byte[] body = c.doFinal(this.buf, 0, this.n);
+        DataOutputStream d = new DataOutputStream(this.to);
+        d.writeInt(body.length);
+        d.write(iv);
+        d.write(body);
+        d.flush();
+        this.index++;
+        this.n = 0;
+      } catch (java.io.IOException ex) {
+        throw ex;
+      } catch (Exception ex) {
+        throw new java.io.IOException("Could not encrypt the database: " + ex.getMessage(), ex);
+      }
+    }
+
+    @Override
+    public void close() throws java.io.IOException {
+      if (this.closed) return;
+      this.closed = true;
+      this.chunk(true);
+      this.to.close();
+    }
+  }
+
+  /** The data of FILE_MAGIC2's chunks in `in` (from its start): counted first, then opened into one array of its size. */
+  static byte[] openSealed(java.nio.ByteBuffer in) throws Exception {
+    in.position(FILE_MAGIC2.length);
+    byte[] iv = new byte[in.getInt()];
+    in.get(iv);
+    byte[] sealed = new byte[in.getInt()];
+    in.get(sealed);
+    Cipher unwrap = Cipher.getInstance("AES/GCM/NoPadding");
+    unwrap.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
+    byte[] raw = unwrap.doFinal(sealed);
+    javax.crypto.spec.SecretKeySpec dataKey = new javax.crypto.spec.SecretKeySpec(raw, "AES");
+    java.util.Arrays.fill(raw, (byte) 0);
+    int start = in.position();
+    long total = 0;
+    while (in.remaining() >= 4) {
+      int len = in.getInt();
+      if (len < 16 || in.remaining() < 12 + len) throw new IllegalStateException("Prompt database is damaged");
+      in.position(in.position() + 12 + len);
+      total += len - 16;
+    }
+    if (in.remaining() != 0 || total > Integer.MAX_VALUE - 8) throw new IllegalStateException("Prompt database is damaged");
+    byte[] out = new byte[(int) total];
+    in.position(start);
+    int at = 0;
+    long index = 0;
+    while (in.remaining() > 0) {
+      int len = in.getInt();
+      byte[] civ = new byte[12];
+      in.get(civ);
+      boolean last = in.remaining() == len;
+      Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+      c.init(Cipher.DECRYPT_MODE, dataKey, new GCMParameterSpec(128, civ));
+      c.updateAAD(aad(index, last));
+      java.nio.ByteBuffer body = in.slice();
+      body.limit(len);
+      at += c.doFinal(body, java.nio.ByteBuffer.wrap(out, at, out.length - at));
+      in.position(in.position() + len);
+      index++;
+    }
+    if (index == 0 || at != out.length) throw new IllegalStateException("Prompt database is damaged");
+    return out;
+  }
+
+  /** The library file opened when sealed in chunks (mapped, not read into memory first); null when it is in another format. */
+  static byte[] sealedFile(File f) throws Exception {
+    java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r");
+    try {
+      byte[] head = new byte[FILE_MAGIC2.length];
+      if (raf.length() < head.length) return null;
+      raf.readFully(head);
+      if (!starts(head, FILE_MAGIC2)) return null;
+      java.nio.MappedByteBuffer map = raf.getChannel().map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, raf.length());
+      return openSealed(map);
+    } finally {
+      raf.close();
+    }
+  }
   private static final int MAX_BYTES = 128 * 1024 * 1024;
 
   private final File file;
@@ -214,6 +368,10 @@ public final class PromptVault {
     prompts.clear();
     versions.clear();
     library.clear();
+    // (The sections and groups too: kept, each reload added the file's sections again, the library doubling.)
+    sogniSections.clear();
+    sectionGroups.clear();
+    collections = "";
     nextId = 1;
     stamp = 0;
     load();
@@ -1212,8 +1370,23 @@ public final class PromptVault {
 
   private void write() throws Exception {
     writes++;
-    ByteArrayOutputStream plain = new ByteArrayOutputStream();
-    DataOutputStream out = new DataOutputStream(plain);
+    // Written as it goes into the file (sealed in chunks when encrypted): the whole library held once more, then encrypted
+    // at once, ran the phone out of memory (a 70 MB library of sections).
+    File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+    java.io.OutputStream fileOut = new java.io.BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
+    java.io.OutputStream sink;
+    try {
+      if (plain) {
+        fileOut.write(PLAIN_MAGIC);
+        sink = fileOut;
+      } else sink = new SealOut(fileOut);
+    } catch (Exception ex) {
+      fileOut.close();
+      tmp.delete();
+      throw ex;
+    }
+    DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(sink, 1 << 16));
+    try {
     out.writeInt(MAGIC);
     out.writeInt(10);
     blobsUsed.clear();
@@ -1326,15 +1499,16 @@ public final class PromptVault {
       writeUtf(out, g.name);
       writeUtf(out, g.note == null ? "" : g.note);
     }
-    out.flush();
-    byte[] cipher = seal(plain.toByteArray());
-    File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-    FileOutputStream fos = new FileOutputStream(tmp);
-    try {
-      fos.write(cipher);
-    } finally {
-      fos.close();
+    } catch (Exception ex) {
+      try {
+        out.close();
+      } catch (Exception ignored) {
+        // as far as it got
+      }
+      tmp.delete();
+      throw ex;
     }
+    out.close();
     if (file.exists() && !file.delete()) throw new IllegalStateException("Could not replace the prompt database");
     if (!tmp.renameTo(file)) throw new IllegalStateException("Could not store the prompt database");
     stamp = file.lastModified();
@@ -1350,7 +1524,14 @@ public final class PromptVault {
   }
 
   private void read() throws Exception {
-    FileInputStream in = new FileInputStream(file);
+    byte[] plain = sealedFile(file);
+    if (plain == null) plain = unseal(readAll(file));
+    stamp = file.lastModified();
+    readFrom(plain);
+  }
+
+  private static byte[] readAll(File f) throws Exception {
+    FileInputStream in = new FileInputStream(f);
     byte[] raw;
     try {
       ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -1361,8 +1542,10 @@ public final class PromptVault {
     } finally {
       in.close();
     }
-    stamp = file.lastModified();
-    byte[] plain = unseal(raw);
+    return raw;
+  }
+
+  private void readFrom(byte[] plain) throws Exception {
     DataInputStream data = new DataInputStream(new ByteArrayInputStream(plain));
     if (data.readInt() != MAGIC) throw new IllegalStateException("Prompt database is damaged");
     int version = data.readInt();
@@ -1449,25 +1632,31 @@ public final class PromptVault {
       }
       if (version >= 9 && data.available() >= 4) {
         int nsec = data.readInt();
+        // (A section kept twice under one id, a reload's doubling: once.)
+        java.util.Set<Long> seen = new java.util.HashSet<Long>();
         for (int i = 0; i < nsec; i++) {
           SogniSection sec = new SogniSection();
           sec.id = data.readLong();
           sec.app = readUtf(data);
           sec.text = readUtf(data);
           sec.created = data.readLong();
-          sogniSections.add(sec);
+          if (seen.add(sec.id)) sogniSections.add(sec);
+          else droppedSections++;
         }
       }
       if (version >= 10 && data.available() >= 4) {
         collections = readUtf(data);
+        // (The sections by id, once: each mark looked through all of them, tens of thousands of times over.)
+        java.util.Map<Long, SogniSection> byId = new java.util.HashMap<Long, SogniSection>();
+        for (SogniSection sec : sogniSections) byId.put(sec.id, sec);
         if (data.available() >= 4) {
           int nmarks = data.readInt();
           for (int i = 0; i < nmarks && data.available() >= 12; i++) {
             long id = data.readLong();
             int m = data.readInt();
             String group = readUtf(data);
-            for (SogniSection sec : sogniSections) {
-              if (sec.id != id) continue;
+            SogniSection sec = byId.get(id);
+            if (sec != null) {
               sec.favourite = (m & 1) != 0;
               sec.fin = (m & 2) != 0;
               sec.group = group;
@@ -1480,8 +1669,8 @@ public final class PromptVault {
             long id = data.readLong();
             String name = readUtf(data);
             String note = readUtf(data);
-            for (SogniSection sec : sogniSections) {
-              if (sec.id != id) continue;
+            SogniSection sec = byId.get(id);
+            if (sec != null) {
               sec.name = name;
               sec.note = note;
             }
@@ -1494,7 +1683,8 @@ public final class PromptVault {
             g.app = readUtf(data);
             g.name = readUtf(data);
             g.note = readUtf(data);
-            sectionGroups.add(g);
+            // (A group kept twice, a reload's doubling: once.)
+            if (keptGroup(g.app, g.name) == null) sectionGroups.add(g);
           }
         }
       }
@@ -1693,6 +1883,15 @@ public final class PromptVault {
   }
 
   private static byte[] encrypt(byte[] plain) throws Exception {
+    ByteArrayOutputStream bos = new ByteArrayOutputStream(plain.length + plain.length / CHUNK * 32 + 128);
+    SealOut o = new SealOut(bos);
+    o.write(plain, 0, plain.length);
+    o.close();
+    return bos.toByteArray();
+  }
+
+  /** The keystore sealing it all at once (before PKV2): its copies of a big library ran the phone out of memory. Kept for reading the old files' format in tests. */
+  static byte[] encryptWhole(byte[] plain) throws Exception {
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(Cipher.ENCRYPT_MODE, key());
     byte[] iv = cipher.getIV();
@@ -1705,6 +1904,7 @@ public final class PromptVault {
   }
 
   private static byte[] decrypt(byte[] raw) throws Exception {
+    if (starts(raw, FILE_MAGIC2)) return openSealed(java.nio.ByteBuffer.wrap(raw));
     if (raw.length < FILE_MAGIC.length + 12 + 16) throw new IllegalStateException("Prompt database is damaged");
     for (int i = 0; i < FILE_MAGIC.length; i++) {
       if (raw[i] != FILE_MAGIC[i]) throw new IllegalStateException("Prompt database is damaged");

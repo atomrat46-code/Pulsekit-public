@@ -47,6 +47,27 @@ final class ProgramCollectionsScreen {
     }
 
     static void show(final MainActivity app) {
+        // (The database opened off the screen's thread: another thread opening or saving a big library held it, and the
+        // screen waiting made Android close Pulsekit. Opened in time: shown at once; else when it is open.)
+        if (PromptVault.ready(app.getFilesDir()) == null) {
+            Boolean opened = WordListsScreen.within(WordListsScreen.VAULT_WAIT, () -> PromptVault.open(app.getFilesDir()) != null);
+            if (opened == null) {
+                app.setNow("Opening the database\u2026 (" + TITLE + " shows when it is open)");
+                new Thread(() -> {
+                    try {
+                        PromptVault.open(app.getFilesDir());
+                    } catch (Exception ignored) {
+                        // shown with the recent programs only
+                    }
+                    app.runOnUiThread(() -> showNow(app));
+                }, "pulsekit-collections-open").start();
+                return;
+            }
+        }
+        showNow(app);
+    }
+
+    static void showNow(final MainActivity app) {
         java.util.List<String> apps = new java.util.ArrayList<String>();
         for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
             String a = SogniSections.app(p);
