@@ -104,7 +104,7 @@ public final class SogniJoin {
           if (v.isEmpty()) continue;
           int eq = v.indexOf('=');
           if (eq <= 0) {
-            say("Failed: --arg is name=value (e.g. --arg extendOutput=continuation; several separated by ;)");
+            say("Failed: --arg is name=value (e.g. --arg keepOriginalAudio=false; several separated by ;)");
             return 2;
           }
           extra.put(v.substring(0, eq).trim(), value(v.substring(eq + 1).trim()));
@@ -263,12 +263,10 @@ public final class SogniJoin {
     Map<String, Object> args = new LinkedHashMap<String, Object>();
     args.put("prompt", SogniApi.h3Fields(prompt));
     args.put("videoModel", model);
-    args.put("sourceVideoIndex", Integer.valueOf(-1));
-    args.put("extendOutput", extendOutput);
+    // (Sogni's own list, from its validation: videoIndex, videoModel, duration, keepOriginalAudio, prompt. Others: --arg.)
+    args.put("videoIndex", Integer.valueOf(-1));
     if (duration > 0) args.put("duration", Double.valueOf(duration));
-    if (resolution > 0) args.put("targetResolution", Integer.valueOf(resolution));
-    if (!audio) args.put("generateAudio", Boolean.FALSE);
-    if (exact) args.put("skipPromptProcessing", Boolean.TRUE);
+    args.put("keepOriginalAudio", Boolean.valueOf(audio));
     for (Map.Entry<String, Object> e : extra.entrySet()) {
       if ("-".equals(e.getValue())) args.remove(e.getKey());
       else args.put(e.getKey(), e.getValue());
@@ -280,7 +278,7 @@ public final class SogniJoin {
     List<Object> deps = new ArrayList<Object>();
     Map<String, Object> d = new LinkedHashMap<String, Object>();
     d.put("sourceStepId", "$input_media");
-    d.put("targetArgument", "sourceVideoIndex");
+    d.put("targetArgument", "videoIndex");
     d.put("transform", "video_index");
     d.put("sourceArtifactIndex", Integer.valueOf(0));
     d.put("mediaType", "video");

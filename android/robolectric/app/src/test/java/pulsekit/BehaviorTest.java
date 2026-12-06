@@ -17517,6 +17517,86 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Groups: a rescan replaces an answer's older section (Keep newest versions deletes those there); a list looks in the background section or the whole answer; "-phrase" leaves a phrase out. */
+  @Test
+  public void s344_groups_newest_parts_left_out() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    // A: the same answer again with a newer text: its section replaced, not a second one.
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, "SogniPadd");
+    String first = index.send(vault, "answer_7.txt", "**Hair:** Long blonde hair.", "Blonde");
+    String again = index.send(vault, "answer_7.txt", "**Subject**\n*   **Hair:** Long blonde hair, wavy.", "Blonde");
+    String same = index.send(vault, "answer_7.txt", "**Subject**\n*   **Hair:** Long blonde hair, wavy.", "Blonde");
+    java.util.List<String> texts = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if ("Blonde".equals(x.group)) texts.add(SectionCollection.formOf(x).prompt.replace('\n', '|'));
+    out.append("replace: ").append(first.startsWith("Sent")).append(' ').append(again.startsWith(TextReady.REPLACED)).append(' ').append(same.startsWith(TextReady.ALREADY)).append(' ').append(texts).append('\n');
+    // Keep newest versions: older sections of the same answer (made before the replacing) deleted, the newest kept.
+    for (int i = 0; i < 3; i++) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", "Prompt: earrings version " + i + "\n", true);
+      vault.nameSogniSection(sec.id, "answer_9", "");
+      vault.groupSogniSection(sec.id, "Earrings");
+    }
+    PromptVault.SogniSection other = vault.addSogniSection("SogniPadd", "Prompt: other answer\n", true);
+    vault.nameSogniSection(other.id, "answer_10", "");
+    vault.groupSogniSection(other.id, "Earrings");
+    out.append("older: ").append(SectionCollection.olderVersions(vault.sogniSections("SogniPadd")).size()).append(' ');
+    ProgramCollectionsScreen.olderSaid = null;
+    ProgramCollectionsScreen.keepNewest(app, "SogniPadd", null);
+    for (int i = 0; i < 100 && ProgramCollectionsScreen.last2 == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    ProgramCollectionsScreen.last2.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 100 && ProgramCollectionsScreen.olderSaid == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    java.util.List<String> left = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if ("Earrings".equals(x.group)) left.add(SectionCollection.formOf(x).prompt);
+    java.util.Collections.sort(left);
+    out.append(ProgramCollectionsScreen.olderSaid).append(" | ").append(left).append('\n');
+    // B and C: Setting looks in the background section; Bow leaves "cupid's bow" out; a list-wide phrase left out.
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s344");
+    WordLists.save("Setting", "@background\nBeach = beach, sand, -beach waves\n");
+    WordLists.save("Accessories", "Bow = bow, -cupid's bow\nCrown = crown, tiara\n-crown of her head\n");
+    String answer = "**The Woman**\n*   **Hair:** Blonde beach waves, gathered at the crown of her head.\n*   **Lips:** Full, with a defined cupid's bow.\n\n"
+        + "**Background**\n*   **Setting:** A sandy beach with the sea behind her.";
+    String avatar = AnswerParts.partWith(answer, true, false), background = AnswerParts.partWith(answer, false, false);
+    java.util.List<String> got = new java.util.ArrayList<String>();
+    for (String[] g : WordLists.matchParts(WordLists.ALL, avatar, background, answer)) got.add(g[0] + (g[1].equals(background) ? ":background" : g[1].equals(avatar) ? ":avatar" : ":other"));
+    out.append("parts: ").append(WordLists.part("Setting")).append(' ').append(WordLists.part("Accessories")).append(' ').append(got).append(' ')
+        .append(WordLists.matches("Accessories", "A big satin bow and a gold tiara.")).append('\n');
+    // The scan: the Beach group gets the background section's text.
+    final String[][] one = {{"answer_beach.txt", answer}};
+    final int[] at = {0};
+    WordLists.Scan sc = WordLists.scan(WordLists.ALL, () -> at[0] < one.length ? one[at[0]++] : null, vault, "SogniPadd", null, null);
+    String beach = "";
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if ("Beach".equals(x.group)) beach = SectionCollection.formOf(x).prompt;
+    out.append("scan: ").append(sc.perGroup.keySet()).append(' ').append(beach.contains("sandy beach")).append(' ').append(beach.contains("Blonde")).append('\n');
+    // The editor: where to look, kept as the list's line.
+    WordListsScreen.edit(app, "Setting");
+    idle();
+    View ev = WordListsScreen.editor.getWindow().getDecorView();
+    android.widget.Spinner part = (android.widget.Spinner) ev.findViewWithTag("wordlist-part");
+    String shown = ((android.widget.EditText) ev.findViewWithTag("wordlist-words")).getText().toString();
+    out.append("editor: ").append(part.getSelectedItem()).append(' ').append(shown.contains("@")).append(' ');
+    part.setSelection(2);
+    WordListsScreen.editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append(WordLists.part("Setting")).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("replace: true true true [**Subject** *   **Hair:** Long blonde hair, wavy.]\n")
+        && r.contains("older: 2 SogniPadd: 2 older versions deleted from 1 group | [earrings version 2, other answer]\n")
+        && r.contains("parts: background avatar [Beach:background] [Bow, Crown]\n")
+        && r.contains("scan: [Beach] true false\n") && r.contains("editor: the background section false whole\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Crash-log 15: the library sealed in 1 MB chunks (its own data key, sealed by the keystore's), written as it goes; an older file (sealed whole) still opens; a chunk changed or cut off is refused. */
   @Test
   public void s343_vault_in_chunks() throws Exception {

@@ -552,12 +552,19 @@ final class WordListsScreen {
         title.setTag("wordlist-name");
         title.setText(name == null ? "" : name);
         col.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        // Where the words are looked for: the avatar section, the background section (places, light) or the whole answer.
+        col.addView(app.text("Look for the words in", 12, false));
+        final java.util.List<String> partLabels = java.util.Arrays.asList(WordLists.PART_LABELS);
+        final android.widget.Spinner part = spinner(app, partLabels, "wordlist-part");
+        part.setSelection(java.util.Arrays.asList(WordLists.PARTS).indexOf(name == null ? WordLists.AVATAR : WordLists.part(name)));
+        col.addView(part, new LinearLayout.LayoutParams(-1, -2));
         final EditText words = new EditText(app);
-        words.setHint("One word per line:\nblond\nbrunette\nredhead");
+        words.setHint("One word per line:\nblond\nbrunette\nredhead\n\nA phrase left out, \"-\" before it:\nBow = bow, hair bow, -cupid's bow");
         words.setMinLines(8);
         words.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
         words.setTag("wordlist-words");
-        words.setText(name == null ? "" : WordLists.text(name));
+        // (Its "@background" line is the choice above, not shown among the words.)
+        words.setText(name == null ? "" : WordLists.withPart(WordLists.text(name), WordLists.AVATAR));
         col.addView(words, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout row = app.row();
         // Synonyms: words ticked into one group ("Red hair = redhead, red-head, red-haired"); Folder import: texts scanned into the groups.
@@ -571,14 +578,14 @@ final class WordListsScreen {
                 return;
             }
             // (Kept as it is now: the scan reads the list.)
-            WordLists.save(n, words.getText().toString());
+            WordLists.save(n, WordLists.withPart(words.getText().toString(), WordLists.PARTS[Math.max(0, part.getSelectedItemPosition())]));
             folderImport(app, n);
         });
         imp.setTag("wordlist-import");
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-2, -2);
         ilp.leftMargin = app.dp(6);
         row.addView(imp, ilp);
-        TextView saveAs = app.outline("Save as", false, v -> SaveText.save(app, WordLists.fileName(title.getText().toString().isEmpty() ? "wordlist" : title.getText().toString()), words.getText().toString()));
+        TextView saveAs = app.outline("Save as", false, v -> SaveText.save(app, WordLists.fileName(title.getText().toString().isEmpty() ? "wordlist" : title.getText().toString()), WordLists.withPart(words.getText().toString(), WordLists.PARTS[Math.max(0, part.getSelectedItemPosition())])));
         saveAs.setTag("wordlist-save-as");
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
         slp.leftMargin = app.dp(6);
@@ -614,7 +621,7 @@ final class WordListsScreen {
             }
             // Renamed: the old name's file goes.
             if (name != null && !name.equals(n)) WordLists.delete(name);
-            boolean ok = WordLists.save(n, words.getText().toString());
+            boolean ok = WordLists.save(n, WordLists.withPart(words.getText().toString(), WordLists.PARTS[Math.max(0, part.getSelectedItemPosition())]));
             app.setNow(ok ? "Word list " + n + " saved (" + WordLists.words(n).size() + " words)" : "Word list " + n + " could not be saved");
             android.widget.Toast.makeText(app, ok ? "Saved" : "Could not be saved", 0).show();
             if (ok) {

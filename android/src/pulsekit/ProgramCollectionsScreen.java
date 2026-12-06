@@ -111,11 +111,22 @@ final class ProgramCollectionsScreen {
         final java.util.List<String> appsE = apps;
         android.widget.TextView extract = app.outline(EXTRACT, false, v -> extractAll(app, appsE.get(Math.max(0, pick.getSelectedItemPosition()))));
         extract.setTag("program-collections-extract");
+        LinearLayout tools = app.row();
+        tools.addView(extract);
         LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-2, -2);
         el.topMargin = app.dp(4);
         el.bottomMargin = app.dp(4);
-        col.addView(extract, el);
+        col.addView(tools, el);
         final FrameLayout under = new FrameLayout(app);
+        final Runnable[] refill = new Runnable[1];
+        // Keep newest versions: in every group of the program, an answer's older sections (rescans) deleted, asked first.
+        android.widget.TextView older = app.outline(OLDER, false, v -> keepNewest(app, appsE.get(Math.max(0, pick.getSelectedItemPosition())), () -> {
+            if (refill[0] != null) refill[0].run();
+        }));
+        older.setTag("program-collections-older");
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, -2);
+        ol.leftMargin = app.dp(6);
+        tools.addView(older, ol);
         under.setTag("program-collections-view");
         col.addView(under, new LinearLayout.LayoutParams(-1, 0, 1f));
         final java.util.List<String> appsF = apps;
@@ -127,6 +138,7 @@ final class ProgramCollectionsScreen {
             if (sc.root.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) sc.root.getParent()).removeView(sc.root);
             under.addView(sc.root, new FrameLayout.LayoutParams(-1, -1));
         };
+        refill[0] = () -> fill[0].run();
         pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
@@ -167,6 +179,53 @@ final class ProgramCollectionsScreen {
     }
 
     static final String EXTRACT = "Extract all groups";
+    static final String OLDER = "Keep newest versions";
+    /** What Keep newest versions said last (the tests). */
+    static volatile String olderSaid;
+
+    /** Every group of `program`: the older versions of its answers (a rescan stored them again) counted, then deleted when asked. */
+    static void keepNewest(final MainActivity app, final String program, final Runnable after) {
+        app.setNow("Looking for older versions in " + program + "'s groups\u2026");
+        new Thread(() -> {
+            java.util.List<PromptVault.SogniSection> older;
+            final PromptVault v;
+            try {
+                v = PromptVault.open(app.getFilesDir());
+                older = SectionCollection.olderVersions(v.sogniSections(program));
+            } catch (Exception ex) {
+                final String why = "Could not read the groups: " + ex.getMessage();
+                app.runOnUiThread(() -> app.setNow(why));
+                return;
+            }
+            final java.util.List<PromptVault.SogniSection> gone = older;
+            final java.util.Set<String> groups = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+            for (PromptVault.SogniSection x : gone) groups.add(x.group == null ? "" : x.group);
+            app.runOnUiThread(() -> {
+                if (gone.isEmpty()) {
+                    olderSaid = program + ": one version of each answer in every group already";
+                    app.setNow(olderSaid);
+                    android.widget.Toast.makeText(app, olderSaid, 0).show();
+                    return;
+                }
+                last2 = new AlertDialog.Builder(app).setTitle(OLDER + " \u00b7 " + program)
+                    .setMessage(gone.size() + (gone.size() == 1 ? " older version" : " older versions") + " of answers in " + groups.size() + (groups.size() == 1 ? " group" : " groups")
+                        + " (a rescan stored the answer again with its newer text). Delete them, the newest of each answer kept?")
+                    .setPositiveButton("Delete", (d, w) -> new Thread(() -> {
+                        final int n = SectionCollectionScreen.deleteAll(v, gone);
+                        app.runOnUiThread(() -> {
+                            olderSaid = program + ": " + n + (n == 1 ? " older version" : " older versions") + " deleted from " + groups.size() + (groups.size() == 1 ? " group" : " groups");
+                            app.setNow(olderSaid);
+                            android.widget.Toast.makeText(app, olderSaid, 1).show();
+                            if (after != null) after.run();
+                        });
+                    }, "pulsekit-older-versions").start())
+                    .setNegativeButton("Cancel", null).show();
+            });
+        }, "pulsekit-older-versions").start();
+    }
+
+    /** The Keep newest versions question (the tests). */
+    static AlertDialog last2;
     /** Extract all groups' window and what its status said last (the tests). */
     static AlertDialog extractWin;
     static volatile String extractSaid = "";

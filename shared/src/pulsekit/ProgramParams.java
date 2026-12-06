@@ -2080,7 +2080,7 @@ public final class ProgramParams {
       p.hint = "empty: extend_video";
     } else if (p.token.equals("--arg")) {
       p.label = "Extra argument for Sogni (name=value; - removes one)";
-      p.hint = "e.g. extendOutput=continuation, sourceVideoIndex=-";
+      p.hint = "e.g. keepOriginalAudio=false, duration=-";
     } else if (p.token.equals("--unlimited")) p.label = "Unlimited Plan (the subscription pays; fair use limits apply)";
     else if (p.token.equals("--confirm_cost")) p.label = "Confirm the charge";
     else if (p.token.equals("--max_cost")) {

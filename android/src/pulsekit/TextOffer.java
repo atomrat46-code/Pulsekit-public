@@ -212,7 +212,11 @@ final class TextOffer {
                     }
                     // Group by word list: the avatar text into the Send to program's group of each word of the list it has.
                     if (avatar && WordLists.inUse != null) {
-                        java.util.List<String> words = WordLists.matches(WordLists.inUse, piece);
+                        // (Each list in its own part: the avatar section, the background section or the whole answer.)
+                        String bgForList = WordLists.wantsBackground(WordLists.inUse) ? (whole ? text : AnswerParts.partWith(text, false, false)) : null;
+                        java.util.List<String[]> found = WordLists.matchParts(WordLists.inUse, piece, bgForList, text);
+                        java.util.List<String> words = new java.util.ArrayList<String>();
+                        for (String[] fw : found) words.add(fw[0]);
                         // No word of the list in it: named under Unmatched files (it needs a word or a rule).
                         if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1]});
                         if (!words.isEmpty()) {
@@ -222,12 +226,14 @@ final class TextOffer {
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
                                 // The program's sections by group and text, made once for the answers (a text into each group it matches).
                                 if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
-                                for (String w : words) {
-                                    String said = groupIndex[0].send(wv, made[0], piece, w);
+                                for (String[] fw : found) {
+                                    String w = fw[0];
+                                    String said = groupIndex[0].send(wv, made[0], fw[1], w);
                                     // Each word's count: sent, or there already (the same text in a group: not added again).
                                     int[] c = wordCounts.get(w);
                                     if (c == null) wordCounts.put(w, c = new int[2]);
-                                    if (said.startsWith("Sent")) {
+                                    // (An older version of the answer replaced: counted as added.)
+                                    if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) {
                                         grouped++;
                                         c[0]++;
                                     } else c[1]++;
@@ -263,8 +269,9 @@ final class TextOffer {
                                     String rn = rat != null ? rat.replaceAll("^.*/", "") : rname;
                                     if (groupIndex[0].send(rv, rn, random, RANDOM_GROUP).startsWith("Sent")) randomGrouped[0]++;
                                     else randomGrouped[1]++;
-                                    if (WordLists.inUse != null) for (String w : WordLists.matches(WordLists.inUse, random)) {
-                                        if (groupIndex[0].send(rv, rn, random, w).startsWith("Sent")) randomGrouped[2]++;
+                                    // (Its avatar-section lists only: a Random avatar has no background.)
+                                    if (WordLists.inUse != null) for (String[] fw : WordLists.matchParts(WordLists.inUse, random, null, null)) {
+                                        if (groupIndex[0].send(rv, rn, random, fw[0]).startsWith("Sent")) randomGrouped[2]++;
                                     }
                                     randomTo = to;
                                 } catch (Exception ex) {

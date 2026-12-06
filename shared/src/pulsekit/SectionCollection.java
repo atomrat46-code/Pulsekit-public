@@ -511,6 +511,27 @@ public final class SectionCollection {
       return -1;
     }
   }
+  /**
+   * Older versions: a group's sections of the same answer (the same name: a rescan stored its avatar text again when it
+   * was found differently), all but the newest of each. Sections with no name are left alone.
+   */
+  public static List<PromptVault.SogniSection> olderVersions(List<PromptVault.SogniSection> secs) {
+    java.util.Map<String, PromptVault.SogniSection> newest = new java.util.HashMap<String, PromptVault.SogniSection>();
+    for (PromptVault.SogniSection x : secs) {
+      if (x.name == null || x.name.trim().isEmpty()) continue;
+      String k = (x.group == null ? "" : x.group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + x.name.trim().toLowerCase(java.util.Locale.ROOT);
+      PromptVault.SogniSection have = newest.get(k);
+      if (have == null || x.id > have.id) newest.put(k, x);
+    }
+    List<PromptVault.SogniSection> out = new java.util.ArrayList<PromptVault.SogniSection>();
+    for (PromptVault.SogniSection x : secs) {
+      if (x.name == null || x.name.trim().isEmpty()) continue;
+      String k = (x.group == null ? "" : x.group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + x.name.trim().toLowerCase(java.util.Locale.ROOT);
+      if (newest.get(k) != x) out.add(x);
+    }
+    return out;
+  }
+
   /** Remove duplicate entries: a group's sections whose prompt is the same as an earlier one's (case, spaces and quotes aside). */
   public static List<PromptVault.SogniSection> duplicates(List<PromptVault.SogniSection> secs) {
     List<PromptVault.SogniSection> out = new java.util.ArrayList<PromptVault.SogniSection>();

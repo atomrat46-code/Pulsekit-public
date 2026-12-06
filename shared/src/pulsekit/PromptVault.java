@@ -1872,6 +1872,16 @@ public final class PromptVault {
     save();
   }
 
+  /** Sections deleted at once, one save (thousands one by one went through the list each time); how many went. */
+  public synchronized int deleteSogniSections(java.util.Collection<Long> ids) throws Exception {
+    final java.util.Set<Long> gone = new java.util.HashSet<Long>(ids);
+    int before = sogniSections.size();
+    for (java.util.Iterator<SogniSection> it = sogniSections.iterator(); it.hasNext();) if (gone.contains(it.next().id)) it.remove();
+    int n = before - sogniSections.size();
+    if (n > 0) save();
+    return n;
+  }
+
   public synchronized boolean deleteSogniSection(long id) throws Exception {
     for (int i = 0; i < sogniSections.size(); i++) {
       if (sogniSections.get(i).id != id) continue;

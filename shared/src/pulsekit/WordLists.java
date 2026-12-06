@@ -62,6 +62,79 @@ public final class WordLists {
     return out;
   }
 
+  /**
+   * Where a list's words are looked for: the answer's avatar section (as it has been), its background section (Setting,
+   * Lighting: the place and the light are not in the avatar's), or the whole answer (Framing: the camera's).
+   * A line "@background" or "@whole" in the list says which; the group gets that part's text.
+   */
+  public static final String PART_MARK = "@", AVATAR = "avatar", BACKGROUND = "background", WHOLE = "whole";
+  public static final String[] PARTS = {AVATAR, BACKGROUND, WHOLE};
+  public static final String[] PART_LABELS = {"the avatar section", "the background section", "the whole answer"};
+
+  public static String part(String list) {
+    // (From the entries kept: a scan asks for every text.)
+    for (String[] e : cached(list)) {
+      if (!e[0].startsWith(PART_MARK)) continue;
+      String p = e[0].substring(1);
+      if (p.equals(BACKGROUND) || p.equals(WHOLE)) return p;
+    }
+    return AVATAR;
+  }
+
+  /** The list's text with its part line as given (none for the avatar section). */
+  public static String withPart(String text, String part) {
+    StringBuilder sb = new StringBuilder();
+    if (part != null && !part.equals(AVATAR)) sb.append(PART_MARK).append(part).append('\n');
+    for (String l : (text == null ? "" : text).split("\n")) if (!l.trim().startsWith(PART_MARK)) sb.append(l).append('\n');
+    return sb.toString();
+  }
+
+  /** The lists a list name stands for (All word lists: every one). */
+  static List<String> listsOf(String list) {
+    List<String> out = new ArrayList<String>();
+    if (ALL.equals(list)) out.addAll(names());
+    else if (list != null) out.add(list);
+    return out;
+  }
+
+  /** Whether one of the lists looks in the background section (it is made from the answer only then). */
+  public static boolean wantsBackground(String list) {
+    for (String n : listsOf(list)) if (BACKGROUND.equals(part(n))) return true;
+    return false;
+  }
+
+  /**
+   * The groups of `list` in an answer: each list looks in its own part (`avatar`, `background`, `whole`; a part not
+   * given: that list passed over). {group, the text it was found in (the group's section)}, a group once.
+   */
+  public static List<String[]> matchParts(String list, String avatar, String background, String whole) {
+    List<String[]> out = new ArrayList<String[]>();
+    for (String n : listsOf(list)) {
+      String p = part(n);
+      String t = BACKGROUND.equals(p) ? background : WHOLE.equals(p) ? whole : avatar;
+      if (t == null || t.trim().isEmpty()) continue;
+      for (String g : matches(n, t)) {
+        boolean have = false;
+        for (String[] o : out) have |= o[0].equalsIgnoreCase(g);
+        if (!have) out.add(new String[] {g, t});
+      }
+    }
+    return out;
+  }
+
+  /** `low` with each phrase (lower case) blanked out where it stands as words ("cupid's bow": its "bow" not a Bow). */
+  static String without(String low, List<String> phrases) {
+    for (String x : phrases) {
+      if (x.isEmpty() || low.indexOf(x) < 0) continue;
+      java.util.regex.Matcher m = pattern(x).matcher(low);
+      StringBuffer sb = new StringBuffer();
+      while (m.find()) m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group().replaceAll("\\S", " ")));
+      m.appendTail(sb);
+      low = sb.toString();
+    }
+    return low;
+  }
+
   public static String text(String name) {
     StringBuilder sb = new StringBuilder();
     for (String w : words(name)) sb.append(w).append('\n');
@@ -120,6 +193,11 @@ public final class WordLists {
   public static List<String[]> entries(String list) {
     List<String[]> out = new ArrayList<String[]>();
     for (String line : words(list)) {
+      // ("@background": where the list's words are looked for, not a word: a row of its own.)
+      if (line.startsWith(PART_MARK)) {
+        out.add(new String[] {line.toLowerCase(Locale.ROOT).replaceAll("\\s+", "")});
+        continue;
+      }
       int eq = line.indexOf('=');
       if (eq <= 0) {
         out.add(new String[] {line.toLowerCase(Locale.ROOT), line});
@@ -192,15 +270,27 @@ public final class WordLists {
     // (The text lower-cased once; a word not in it at all is passed over before any pattern: a folder's thousands
     // of texts against every list's words compiled a pattern each time, a core busy for minutes until Android closed Pulsekit.)
     String low = text.toLowerCase(Locale.ROOT);
+    // Phrases left out ("-cupid's bow"): a line of its own for the whole list, a "-" word in a group for that group.
+    List<String> outAll = new ArrayList<String>();
+    for (String[] e : all) if (e[0].startsWith("-")) outAll.add(e[0].substring(1).trim().toLowerCase(Locale.ROOT));
+    if (!outAll.isEmpty()) low = without(low, outAll);
     for (String[] e : all) {
+      if (e[0].startsWith("-") || e[0].startsWith(PART_MARK) || e.length < 2) continue;
       // (A group once: "Brunette" and "brunette", or two synonyms in one text.)
       boolean have = false;
       for (String o : out) have |= o.equalsIgnoreCase(e[0]);
       if (have) continue;
+      String in = low;
+      List<String> outHere = null;
+      for (int k = 2; k < e.length; k++) if (e[k].startsWith("-")) {
+        if (outHere == null) outHere = new ArrayList<String>();
+        outHere.add(e[k].substring(1).trim().toLowerCase(Locale.ROOT));
+      }
+      if (outHere != null) in = without(low, outHere);
       for (int k = 1; k < e.length; k++) {
         String w = e[k].toLowerCase(Locale.ROOT);
-        if (w.isEmpty() || low.indexOf(w) < 0) continue;
-        if (pattern(w).matcher(low).find()) {
+        if (w.isEmpty() || w.startsWith("-") || in.indexOf(w) < 0) continue;
+        if (pattern(w).matcher(in).find()) {
           out.add(e[0]);
           break;
         }
@@ -217,6 +307,8 @@ public final class WordLists {
   /** What a scan did: files read, matched and the group operations, as lines (the output and the log). */
   public static final class Scan {
     public int files, matched, added, there, noAvatar;
+    /** Answers whose older version in a group was replaced by this one (a rescan: one section per answer). */
+    public int replaced;
     public final List<String> lines = new ArrayList<String>();
     /** The texts with an avatar section but no word of the list (they need a word or a rule). */
     public final List<String> unmatched = new ArrayList<String>();
@@ -266,7 +358,8 @@ public final class WordLists {
       String name = t[0], text = t[1] == null ? "" : t[1];
       String at = t.length > 2 && t[2] != null ? t[2] : name;
       if (t.length > 2 && t[2] != null) s.where.put(name, t[2]);
-      String avatar = name.matches("(?i).*_Avatar\\d*\\.txt$") || name.matches("(?i)Random_Avatar\\d*\\.txt$") ? text : AnswerParts.partWith(text, true, false);
+      boolean avatarFile = name.matches("(?i).*_Avatar\\d*\\.txt$") || name.matches("(?i)Random_Avatar\\d*\\.txt$");
+      String avatar = avatarFile ? text : AnswerParts.partWith(text, true, false);
       boolean whole = avatar == null || avatar.trim().isEmpty();
       // No avatar section (a picture of a place, a refusal): the whole text looked through instead (a scene to Setting's
       // and Lighting's groups; a refusal, no word, to Unmatched), and named under Without an avatar section.
@@ -275,14 +368,23 @@ public final class WordLists {
         s.noAvatarFiles.add(name);
         avatar = text;
       }
-      List<String> groups = avatar.trim().isEmpty() ? new ArrayList<String>() : matches(list, avatar);
+      // Each list in its own part: the avatar section, the background section (Setting, Lighting) or the whole answer.
+      String background = avatarFile || !wantsBackground(list) ? null : whole ? text : AnswerParts.partWith(text, false, false);
+      List<String[]> found = avatar.trim().isEmpty() ? new ArrayList<String[]>() : matchParts(list, avatar, background, text);
+      List<String> groups = new ArrayList<String>();
+      for (String[] f : found) groups.add(f[0]);
       if (!groups.isEmpty()) s.matched++;
-      for (String g : groups) {
-        String said = index.send(vault, name, avatar, g);
+      for (String[] f : found) {
+        String g = f[0];
+        String said = index.send(vault, name, f[1], g);
         int[] c = s.perGroup.get(g);
         if (c == null) s.perGroup.put(g, c = new int[2]);
         String note = whole ? " (whole text, no avatar section)" : "";
-        if (said.startsWith("Sent")) {
+        if (said.startsWith(TextReady.REPLACED)) {
+          s.replaced++;
+          c[0]++;
+          s.lines.add(name + ": " + g + " \u2192 its older version in " + app + "'s group " + g + " replaced" + note);
+        } else if (said.startsWith("Sent")) {
           s.added++;
           c[0]++;
           s.lines.add(name + ": " + g + " \u2192 added to " + app + "'s group " + g + note);
