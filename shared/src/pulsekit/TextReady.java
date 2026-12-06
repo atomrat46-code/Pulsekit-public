@@ -99,6 +99,40 @@ public final class TextReady {
     return toGroup(vault, app, DownloadMove.nameFor(fileName, choices(null)).replaceAll("\\.[A-Za-z0-9]{1,5}$", ""), text, group);
   }
 
+  /**
+   * Group by word list (SogniChat's, Folder import's): the program's sections by group and text, made once for a whole run
+   * (each add looked through every section before: thousands of sections for each of a text's groups). A text goes into
+   * each group it matches once; the same text in another group does not keep it out (it reached only its first group).
+   */
+  public static final class GroupIndex {
+    final java.util.Set<String> keys = new java.util.HashSet<String>();
+    final String app;
+
+    public GroupIndex(PromptVault vault, String app) {
+      this.app = app;
+      if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) this.keys.add(key(s.group, plainOf(s)));
+    }
+
+    static String key(String group, String plain) {
+      return (group == null ? "" : group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + plain;
+    }
+
+    /** The text into the group (named after its file), unless it is in that group already; what was done, said ("Sent..." when added). */
+    public String send(PromptVault vault, String fileName, String text, String group) throws Exception {
+      String k = key(group, plain(text));
+      if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
+      SectionCollection.Form f = new SectionCollection.Form();
+      String name = DownloadMove.nameFor(fileName, choices(null)).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+      f.name = name.trim().isEmpty() ? customName(text) : name.trim();
+      f.prompt = text == null ? "" : text.trim();
+      f.group = group == null ? SectionCollection.NO_GROUP_PICK : group;
+      String bad = SectionCollection.addInGroup(vault, this.app, f);
+      if (bad != null) return bad;
+      this.keys.add(k);
+      return "Sent to " + this.app + "'s group " + group + " as a section";
+    }
+  }
+
   /** The text as a section named `name` in the program's group (Custom text's Add into program's group; Send to group). */
   public static String toGroup(PromptVault vault, String app, String name, String text, String group) throws Exception {
     // The same text there already (case, spaces and quotes aside): not added again.

@@ -240,6 +240,8 @@ public final class WordLists {
    */
   public static Scan scan(String list, Source source, PromptVault vault, String app, java.util.function.Consumer<String> done, java.util.function.BooleanSupplier stop) throws Exception {
     Scan s = new Scan();
+    // The program's sections by group and text, once for the scan (a text into each group it matches).
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, app);
     for (String[] t = source.next(); t != null; t = source.next()) {
       if (stop != null && stop.getAsBoolean()) break;
       s.files++;
@@ -253,7 +255,7 @@ public final class WordLists {
       List<String> groups = matches(list, avatar);
       if (!groups.isEmpty()) s.matched++;
       for (String g : groups) {
-        String said = TextReady.sendToGroup(vault, app, name, avatar, g);
+        String said = index.send(vault, name, avatar, g);
         int[] c = s.perGroup.get(g);
         if (c == null) s.perGroup.put(g, c = new int[2]);
         if (said.startsWith("Sent")) {

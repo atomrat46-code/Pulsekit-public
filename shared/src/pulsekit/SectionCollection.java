@@ -231,6 +231,20 @@ public final class SectionCollection {
     return add(vault, from.app, f, from);
   }
 
+  /**
+   * Group by word list: the form as a section in its group even when the same text is in another group of the program
+   * (a text with words of several groups goes into each); the caller makes sure it is not in this group already.
+   */
+  public static String addInGroup(PromptVault vault, String app, Form f) throws Exception {
+    if (f.prompt == null || f.prompt.trim().isEmpty()) return "A section needs its prompt";
+    PromptVault.SogniSection s = vault.addSogniSection(app, textOf(f), true);
+    if (tidy(f.name).length() > 0 || (f.note != null && f.note.trim().length() > 0)) vault.nameSogniSection(s.id, f.name, f.note);
+    String g = f.group == null || NO_GROUP_PICK.equals(f.group) ? "" : tidy(f.group);
+    if (g.length() > 0) vault.groupSogniSection(s.id, g);
+    lastAdded = s;
+    return null;
+  }
+
   static String add(PromptVault vault, String app, Form f, PromptVault.SogniSection from) throws Exception {
     if (f.prompt == null || f.prompt.trim().isEmpty()) return "A section needs its prompt";
     String t = textOf(f);

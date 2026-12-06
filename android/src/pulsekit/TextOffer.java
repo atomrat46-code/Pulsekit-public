@@ -110,6 +110,7 @@ final class TextOffer {
         final java.util.List<String[]> unmatched = new java.util.ArrayList<String[]>();
         // Group by word list: {sent, there already} for each word, and the program's name (said in the log).
         final java.util.Map<String, int[]> wordCounts = new java.util.TreeMap<String, int[]>();
+        final TextReady.GroupIndex[] groupIndex = {null};
         String wordTo = null;
         LogsScreen.loadRandomOff(app);
         String partsNote = "";
@@ -172,8 +173,10 @@ final class TextOffer {
                                 PromptVault wv = wordVault;
                                 if (wv == null) throw new Exception("the database could not be opened");
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
+                                // The program's sections by group and text, made once for the answers (a text into each group it matches).
+                                if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
                                 for (String w : words) {
-                                    String said = TextReady.sendToGroup(wv, to, made[0], piece, w);
+                                    String said = groupIndex[0].send(wv, made[0], piece, w);
                                     // Each word's count: sent, or there already (the same text in a group: not added again).
                                     int[] c = wordCounts.get(w);
                                     if (c == null) wordCounts.put(w, c = new int[2]);

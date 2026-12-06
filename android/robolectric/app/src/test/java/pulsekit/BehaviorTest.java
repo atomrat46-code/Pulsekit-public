@@ -17517,6 +17517,34 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Group by word list: a text with words of several groups goes into each (once each), also when it is in another group already. */
+  @Test
+  public void s337_text_into_every_group() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s337");
+    WordLists.save("Hair colors", "Blonde = blonde\n");
+    WordLists.save("Accessories", "Earrings = earrings, hoop earrings\n");
+    String text = "**Subject**\n*   **Hair:** Long blonde hair. **Accessories:** Small hoop earrings.";
+    // Already in SogniChat's Send to group (Chat nassut).
+    TextReady.sendToGroup(vault, "SogniPadd", "a_Avatar1.txt", text, "Chat nassut");
+    final String[][] one = {{"a_Avatar1.txt", text}};
+    final int[] at = {0};
+    WordLists.Scan sc = WordLists.scan(WordLists.ALL, () -> at[0] < one.length ? one[at[0]++] : null, vault, "SogniPadd", null, null);
+    java.util.Map<String, Integer> per = new java.util.TreeMap<String, Integer>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) per.merge(x.group == null ? "" : x.group, 1, Integer::sum);
+    out.append("first: added ").append(sc.added).append(" there ").append(sc.there).append(" | ").append(per).append('\n');
+    at[0] = 0;
+    sc = WordLists.scan(WordLists.ALL, () -> at[0] < one.length ? one[at[0]++] : null, vault, "SogniPadd", null, null);
+    out.append("again: added ").append(sc.added).append(" there ").append(sc.there).append(" | ").append(vault.sogniSections("SogniPadd").size()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("first: added 2 there 0 | {Blonde=1, Chat nassut=1, Earrings=1}\n") && r.contains("again: added 0 there 2 | 3\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Word lists' Folder import remembers the source, the program, its group and the target as they are picked. */
   @Test
   public void s336_folder_import_remembers() throws Exception {
