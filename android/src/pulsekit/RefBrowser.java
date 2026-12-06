@@ -277,7 +277,11 @@ final class RefBrowser {
         return lp;
     }
 
+    /** The tab shown (Result files: true), and the one the last file used came from (Autosend's Randomize: its source). */
+    static volatile boolean browsingResults, lastPickResults;
+
     static void browse(final Activity activity, final boolean results, final String only, final Picked picked) {
+        browsingResults = results;
         FileFilter.use(FileFilter.BROWSE);
         final List<PromptVault.StoredFile> files = shown(activity, results, only);
         final PromptVault vault;
@@ -520,6 +524,7 @@ final class RefBrowser {
             }
             // Written again from the library when the phone empties the temp folder (InputOrigins).
             InputOrigins.record(activity.getFilesDir(), out.getAbsolutePath(), file.versionId, file.which);
+            lastPickResults = browsingResults;
             picked.picked(file.name, out);
             return true;
         } catch (Exception ex) {

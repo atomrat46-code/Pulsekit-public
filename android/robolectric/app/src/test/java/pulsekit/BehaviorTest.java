@@ -17517,6 +17517,55 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Additional text's Use switch; Autosend's Randomize: the source the file was picked from, a random picture from it for each picture sent. */
+  @Test
+  public void s354_additional_text_use_random_reference() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> rp = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    for (ProgramParams.Param p : rp) if (p.token.equals("--use_additional_text")) out.append("use: ").append(p.tab).append(' ').append(p.takesValue).append('\n');
+    // Where Choose file's file was: its folder (a path, or a picked folder's document).
+    java.io.File pics = new java.io.File(app.getFilesDir(), "refs-random");
+    pics.mkdirs();
+    for (String n : new String[] {"a.png", "b.jpg", "c.webp", "notes.txt"}) java.nio.file.Files.write(new java.io.File(pics, n).toPath(), new byte[] {1, 2});
+    java.io.File picked = new java.io.File(app.getCacheDir(), "a.png");
+    java.nio.file.Files.write(picked.toPath(), new byte[] {1});
+    MediaBrowser.ORIGIN.put(picked.getAbsolutePath(), new String[] {"", pics.getAbsolutePath()});
+    String src = PictureOffer.sourceOfPicked(picked);
+    MediaBrowser.ORIGIN.put(picked.getAbsolutePath(), new String[] {"content://t/tree/primary%3AX", "primary:X/Refs"});
+    out.append("source: ").append(src.equals("dir|" + pics.getAbsolutePath())).append(' ').append(PictureOffer.sourceOfPicked(picked)).append(' ').append(PictureOffer.sourceLabel(PictureOffer.SRC_RESULTS)).append('\n');
+    // Randomize on: each call a picture of the folder (not its text file); off: none.
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    String key = PictureOffer.RANDOM_SEND_KEY;
+    prefs.edit().putBoolean(key + "-ref-on", true).putBoolean(key + "-ref-random", true).putString(key + "-ref-src", src).apply();
+    java.util.function.Supplier<String> each = PictureOffer.refEach(app, key);
+    java.util.Set<String> got = new java.util.TreeSet<String>();
+    for (int i = 0; i < 60; i++) got.add(new java.io.File(each.get()).getName());
+    out.append("random: ").append(got).append('\n');
+    prefs.edit().putBoolean(key + "-ref-random", false).apply();
+    out.append("off: ").append(PictureOffer.refEach(app, key) == null).append('\n');
+    // Each picture sent with its own reference.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    java.util.List<Object[]> list = new java.util.ArrayList<Object[]>();
+    list.add(new Object[] {"x1.png", "/x/x1.png", null});
+    list.add(new Object[] {"x2.png", "/x/x2.png", null});
+    final int[] n = {0};
+    BatchQueue q = AutoRender.startSendAll("SogniPedit.java", ps, "", list, "p", "", "/fixed.png", false, false, () -> "/r/ref" + (++n[0]) + ".png");
+    out.append("runs: ").append(q.params.get(0).contains("/r/ref1.png")).append(' ').append(q.params.get(1).contains("/r/ref2.png")).append(' ').append(q.params.get(0).contains("/fixed.png")).append('\n');
+    BatchQueue.stop();
+    // The Configure window: Randomize after Use extra Reference file, and what it draws from.
+    prefs.edit().putBoolean(key + "-ref-random", true).putString(key + "-ref-src", PictureOffer.SRC_REFS).apply();
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    PictureOffer.configureRandomSend(app);
+    idle();
+    View w = PictureOffer.autosendAsk.getWindow().getDecorView();
+    out.append("window: ").append(((android.widget.CheckBox) w.findViewWithTag("autosend-ref-random")).isChecked()).append(' ').append(((TextView) w.findViewWithTag("autosend-ref-random-from")).getText()).append('\n');
+    PictureOffer.autosendAsk.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\n"
+        + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Additional text: a button, a window with a long text area and OK; the text kept in its row (on one line). */
   @Test
   public void s353_randomizer_additional_text() throws Exception {
