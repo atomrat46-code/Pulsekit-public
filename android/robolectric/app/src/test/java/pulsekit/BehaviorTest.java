@@ -17517,6 +17517,177 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Do not render's files: none ticked, only the groups' sections (no answer, avatar or background file); avatar files ticked, those alone. Crash-log 14: a section found from the newest. */
+  @Test
+  public void s341_no_render_files() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s341");
+    WordLists.save("Hair colors", "Blonde = blonde\nRed hair = redhead\n");
+    // The rows: under Do not render, shown when it is ticked.
+    String rows = "";
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java")))
+      if (java.util.Arrays.asList(AutoRender.NR_FILES).contains(q.token)) rows += q.tab + ":" + q.showWhen + " ";
+    out.append("rows: ").append(rows.trim()).append('\n');
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    String answer = "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair. **Background:** A grey wall.";
+    int batches = Logs.entries(BatchLog.TYPE).size();
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, WordLists.TOKEN, "Hair colors",
+        AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("none: ").append(AutoRender.writeAnswer).append(AutoRender.writeAvatar).append(AutoRender.writeBackground).append(AutoRender.writeAction).append(' ');
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("Testi_1.txt", answer.getBytes("UTF-8")));
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    int blonde = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("Blonde".equals(x.group)) blonde++;
+    out.append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(blonde).append(" | ").append(TextOffer.said.replaceAll(";.*", "")).append('\n');
+    // Avatar files ticked: the avatar file only (the answer and its background not).
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_AVATAR, WordLists.TOKEN, "Hair colors",
+        AnswerParts.CREATE_AVATARS, AnswerParts.CREATE_BACKGROUNDS));
+    AnswerParts.take("SogniChat.java", argv);
+    one.clear();
+    one.add(new JavaRun.FileOut("Testi_2.txt", answer.replace("blonde", "redhead").getBytes("UTF-8")));
+    n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    java.util.Map<String, String> files = BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0)));
+    String kinds = "";
+    for (String k : new java.util.TreeSet<String>(files.keySet())) kinds += k.replaceAll("^Testi_2.*?_(Avatar|Background|Action)\\d*\\.txt$", "$1").replaceAll("^Testi_2.*\\.txt$", "answer") + " ";
+    out.append("avatar: ").append(n).append(' ').append(Logs.entries(BatchLog.TYPE).size() - batches).append(' ').append(kinds.trim()).append('\n');
+    // Random avatar files ticked alone: a Random_Avatar file after every EVERY avatar texts, no avatar files.
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, AutoRender.NR_RANDOM, AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    RandomTraits.restart();
+    java.util.List<JavaRun.FileOut> many = new java.util.ArrayList<JavaRun.FileOut>();
+    for (int i = 0; i < RandomTraits.EVERY; i++) many.add(new JavaRun.FileOut("Testi_r" + i + ".txt", answer.replace("blonde", "blonde " + i).getBytes("UTF-8")));
+    int before = Logs.entries(BatchLog.TYPE).size();
+    n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", many, 0), null);
+    String rk = "";
+    if (Logs.entries(BatchLog.TYPE).size() > before) for (String k : BatchLog.files(Logs.text(Logs.entries(BatchLog.TYPE).get(0))).keySet()) rk += k.replaceAll("\\d+", "N") + " ";
+    out.append("random: ").append(n).append(' ').append(AutoRender.writeRandom).append(' ').append(rk.trim()).append('\n');
+    // Rendering again: everything as the Avatars tab says.
+    argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("render: ").append(AutoRender.writeAnswer).append(AutoRender.writeAvatar).append(AutoRender.writeBackground).append(AutoRender.writeAction).append(AutoRender.writeRandom ? "" : "!").append('\n');
+    // Crash-log 14: thousands of sections, each new one grouped at once (found from the newest).
+    PromptVault big = PromptVault.open(app.getFilesDir());
+    big.holdSaves();
+    long t0 = System.currentTimeMillis();
+    for (int i = 0; i < 4000; i++) {
+      PromptVault.SogniSection sec = big.addSogniSection("SogniPadd", "Prompt: many " + i + "\n", true);
+      big.groupSogniSection(sec.id, "Many");
+    }
+    long took = System.currentTimeMillis() - t0;
+    big.releaseSaves();
+    out.append("many: ").append(took < 3000).append('\n');
+    String r = out.toString();
+    System.out.println(r + " took " + took);
+    String rowsWant = "Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER + " Batch:" + AutoRender.NO_RENDER;
+    boolean ok = r.contains("rows: " + rowsWant + "\n") && r.contains("none: falsefalsefalsefalse 0 0 1 | Do not render: 1 answer collected, no answer files written\n")
+        && r.contains("avatar: 0 1 Avatar\n") && r.contains("random: 0 true Random_AvatarN.txt\n") && r.contains("render: truetruetruetrue\n") && r.contains("many: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Folder import's groups read off the screen's thread: waited for, and shown. */
+  private void importGroupsRead() throws Exception {
+    for (int k = 0; k < 3; k++) {
+      java.util.List<Thread> ts;
+      synchronized (WordListsScreen.GROUP_THREADS) {
+        ts = new java.util.ArrayList<Thread>(WordListsScreen.GROUP_THREADS);
+      }
+      for (Thread t : ts) t.join(5000);
+      idle();
+    }
+  }
+
+  /** crash-log 13: Folder import opened, and its program changed, while the database is held (a scan going on): the window opens at once, its groups shown once read. */
+  @Test
+  public void s340_folder_import_database_busy() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    final PromptVault vault = PromptVault.open(app.getFilesDir());
+    PromptVault.SogniSection sec = vault.addSogniSection("SogniPedit", "Prompt: hats " + System.nanoTime() + "\n");
+    vault.groupSogniSection(sec.id, "Hats");
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s340");
+    WordLists.save("Setting", "Beach = beach\n");
+    // The window seen once (the programs and groups remembered), then the database held by another thread.
+    WordListsScreen.folderImport(app, "Setting");
+    idle();
+    importGroupsRead();
+    android.widget.Spinner first = (android.widget.Spinner) WordListsScreen.importer.getWindow().getDecorView().findViewWithTag("import-group-program");
+    for (int i = 0; i < first.getCount(); i++) if ("SogniPedit".equals(first.getItemAtPosition(i))) first.setSelection(i);
+    idle();
+    importGroupsRead();
+    WordListsScreen.importer.dismiss();
+    final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1), let = new java.util.concurrent.CountDownLatch(1);
+    Thread holder = new Thread(() -> {
+      synchronized (vault) {
+        held.countDown();
+        try {
+          let.await(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+      }
+    });
+    holder.start();
+    held.await();
+    long t0 = System.currentTimeMillis();
+    WordListsScreen.folderImport(app, "Setting");
+    idle();
+    View v = WordListsScreen.importer.getWindow().getDecorView();
+    ((android.widget.RadioButton) v.findViewWithTag("import-from-group")).setChecked(true);
+    android.widget.Spinner prog = (android.widget.Spinner) v.findViewWithTag("import-group-program");
+    int pedit = -1;
+    for (int i = 0; i < prog.getCount(); i++) if ("SogniPedit".equals(prog.getItemAtPosition(i))) pedit = i;
+    prog.setSelection(pedit);
+    idle();
+    long took = System.currentTimeMillis() - t0;
+    android.widget.Spinner names = (android.widget.Spinner) v.findViewWithTag("import-group-name");
+    out.append("busy: ").append(took < 2000).append(' ').append(pedit >= 0).append(' ').append(names.getCount() > 0 ? String.valueOf(names.getItemAtPosition(0)) : "none").append('\n');
+    let.countDown();
+    holder.join();
+    importGroupsRead();
+    out.append("read: ").append(names.getCount() > 0 ? String.valueOf(names.getItemAtPosition(0)) : "none").append('\n');
+    WordListsScreen.importer.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("busy: true true Hats\n") && r.contains("read: Hats\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Folder import's Save as: the scan's results saved as a .txt file (nothing scanned: said so). */
+  @Test
+  public void s339_folder_import_save_as() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s339");
+    WordLists.save("Accessories", "Bow = bow\n");
+    WordListsScreen.folderImport(app, "Accessories");
+    idle();
+    View v = WordListsScreen.importer.getWindow().getDecorView();
+    TextView output = (TextView) v.findViewWithTag("import-output");
+    output.setText("");
+    org.robolectric.Shadows.shadowOf(app).clearNextStartedActivities();
+    WordListsScreen.importer.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    out.append("empty: ").append(org.robolectric.Shadows.shadowOf(app).getNextStartedActivity() == null).append(' ').append(WordListsScreen.importer.isShowing()).append('\n');
+    String said = "Files processed: 2, with words of Accessories: 1\nBow: added to SogniPadd's group Bow 1 time\n";
+    output.setText(said);
+    WordListsScreen.importer.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    android.content.Intent asked = org.robolectric.Shadows.shadowOf(app).getNextStartedActivity();
+    out.append("asked: ").append(asked != null && android.content.Intent.ACTION_CREATE_DOCUMENT.equals(asked.getAction())).append(' ')
+        .append(asked == null ? "" : asked.getStringExtra(android.content.Intent.EXTRA_TITLE).replaceAll("\\d{8}-\\d{4}", "N")).append(' ').append(WordListsScreen.importer.isShowing()).append('\n');
+    File saved = new File(app.getCacheDir(), "s339.txt");
+    SaveText.write(app, android.net.Uri.fromFile(saved));
+    out.append("saved: ").append(saved.isFile() && new String(java.nio.file.Files.readAllBytes(saved.toPath()), "UTF-8").equals(said)).append('\n');
+    WordListsScreen.importer.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("empty: true true\n") && r.contains("asked: true WordList_Accessories_results_N.txt true\n") && r.contains("saved: true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** A text kept on one line (a group's) has its avatar section found; a text without one is matched as a whole and named under Without an avatar section, its name opening it. */
   @Test
   public void s338_without_avatar_section() throws Exception {
@@ -17596,6 +17767,7 @@ public class BehaviorTest {
     WordLists.save("Setting", "Beach = beach\n");
     WordListsScreen.folderImport(app, "Setting");
     idle();
+    importGroupsRead();
     View v = WordListsScreen.importer.getWindow().getDecorView();
     ((android.widget.RadioButton) v.findViewWithTag("import-from-group")).setChecked(true);
     android.widget.Spinner prog = (android.widget.Spinner) v.findViewWithTag("import-group-program");
@@ -17603,12 +17775,14 @@ public class BehaviorTest {
     for (int i = 0; i < prog.getCount(); i++) if ("SogniPedit".equals(prog.getItemAtPosition(i))) pedit = i;
     prog.setSelection(pedit);
     idle();
+    importGroupsRead();
     android.widget.Spinner target = (android.widget.Spinner) v.findViewWithTag("import-target");
     target.setSelection(pedit);
     idle();
     WordListsScreen.importer.dismiss();
     WordListsScreen.folderImport(app, "Setting");
     idle();
+    importGroupsRead();
     v = WordListsScreen.importer.getWindow().getDecorView();
     out.append("again: ").append(((android.widget.RadioButton) v.findViewWithTag("import-from-group")).isChecked()).append(' ')
         .append(((android.widget.Spinner) v.findViewWithTag("import-group-program")).getSelectedItem()).append(' ')
@@ -17672,7 +17846,7 @@ public class BehaviorTest {
     out.append("row: ").append(tabs).append('\n');
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("off: true null false false false\n") && r.contains("on: false SogniPadd.java true\n") && r.contains("row: Batch before --auto_render\n");
+    boolean ok = r.contains("off: true null false false false\n") && r.contains("on: false SogniPadd.java true\n") && r.contains("row: Batch before " + AutoRender.NR_ANSWER + "\n");
     if (!ok) throw new AssertionError(r);
   }
 

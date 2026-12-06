@@ -203,6 +203,16 @@ public final class AutoRender {
   public static final String NO_RENDER = "--no_render";
   public static final String NO_RENDER_LABEL = "Do not render: the answers are only collected into the Send to program's groups (by Send to group and Group by word list); no Auto render, no avatar or background renders, no Autosend. Untick it to render again";
   public static volatile boolean noRender;
+
+  /** Do not render's files: which of an answer's files are written (none ticked: only the groups' sections). */
+  public static final String NR_ANSWER = "--nr_answer_files", NR_AVATAR = "--nr_avatar_files", NR_BACKGROUND = "--nr_background_files", NR_ACTION = "--nr_action_files",
+      NR_RANDOM = "--nr_random_files";
+  public static final String[] NR_FILES = {NR_ANSWER, NR_AVATAR, NR_BACKGROUND, NR_ACTION, NR_RANDOM};
+  public static final String[] NR_LABELS = {"Do not render: write the answer files (and keep the raw chats)", "Do not render: write the avatar files (X_Avatar.txt)",
+      "Do not render: write the background files (X_Background.txt)", "Do not render: write the action files (X_Action.txt)",
+      "Do not render: write the Random avatar files (Random_Avatar.txt, every " + RandomTraits.EVERY + " avatar texts; its properties as Configure has them)"};
+  /** As ticked for this run (all true when rendering: the Avatars tab's Create boxes decide then). */
+  public static volatile boolean writeAnswer = true, writeAvatar = true, writeBackground = true, writeAction = true, writeRandom = true;
   /** Secondary autosend (SogniChat's Batch tab): the first autosend's pictures sent on again, to the program set in its own Configure. */
   public static final String AUTOSEND2 = "--secondary_autosend";
   public static final String AUTOSEND2_LABEL = "Secondary autosend: once Autosend image is over, each picture it made is sent on again, to the program and prompt set in this Configure (results <picture>_autosend2)";

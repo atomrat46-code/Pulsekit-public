@@ -214,30 +214,45 @@ final class WordListsScreen {
         // The group: a program and one of its groups (SogniPadd's Chat nassut).
         final LinearLayout groupPart = app.col();
         final java.util.List<String> apps = new java.util.ArrayList<String>();
-        PromptVault vault0 = null;
-        try {
-            vault0 = PromptVault.open(app.getFilesDir());
-            apps.addAll(vault0.sogniSectionApps());
-        } catch (Exception ignored) {
-            // none
-        }
+        // (The database read off the screen's thread, waited for a moment: a scan going on holds it, and the screen
+        // waiting for it made Android close Pulsekit. Not read in time: the programs seen last.)
+        final PromptVault vault = within(VAULT_WAIT, () -> PromptVault.open(app.getFilesDir()));
+        java.util.List<String> appsNow = vault == null ? null : within(VAULT_WAIT, vault::sogniSectionApps);
+        if (appsNow != null) APPS_SEEN = new java.util.ArrayList<String>(appsNow);
+        if (APPS_SEEN != null) apps.addAll(APPS_SEEN);
         if (!apps.contains("SogniPadd")) apps.add(0, "SogniPadd");
-        final PromptVault vault = vault0;
         final android.widget.Spinner fromApp = spinner(app, apps, "import-group-program");
         final android.widget.Spinner fromName = spinner(app, new java.util.ArrayList<String>(), "import-group-name");
-        final Runnable groupsOf = () -> {
-            java.util.List<String> gs = new java.util.ArrayList<String>();
-            try {
-                if (vault != null) gs.addAll(SogniSections.groupNames(vault.sogniSections(apps.get(Math.max(0, fromApp.getSelectedItemPosition())))));
-            } catch (Exception ignored) {
-                // none
-            }
+        // The program's groups: those seen last at once, then read off the screen's thread and shown when read.
+        final java.util.function.Consumer<java.util.List<String>> showGroups = gs -> {
             android.widget.ArrayAdapter<String> a = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, gs);
             a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             fromName.setAdapter(a);
             // The group picked last (for this program), picked again.
             int at = gs.indexOf(prefs.getString(IMPORT_KEY + "groupName", ""));
             if (at >= 0) fromName.setSelection(at);
+        };
+        final Runnable groupsOf = () -> {
+            final String of = apps.get(Math.max(0, fromApp.getSelectedItemPosition()));
+            java.util.List<String> seen = GROUPS_SEEN.get(of);
+            showGroups.accept(seen != null ? new java.util.ArrayList<String>(seen) : new java.util.ArrayList<String>());
+            Thread t = new Thread(() -> {
+                java.util.List<String> gs;
+                try {
+                    PromptVault v = vault != null ? vault : PromptVault.open(app.getFilesDir());
+                    gs = SogniSections.groupNames(v.sogniSections(of));
+                } catch (Exception ex) {
+                    return;
+                }
+                final java.util.List<String> read = new java.util.ArrayList<String>(gs);
+                GROUPS_SEEN.put(of, read);
+                app.runOnUiThread(() -> {
+                    if (of.equals(apps.get(Math.max(0, fromApp.getSelectedItemPosition()))) && !read.equals(seen)) showGroups.accept(new java.util.ArrayList<String>(read));
+                });
+            }, "pulsekit-importgroups");
+            t.setDaemon(true);
+            GROUP_THREADS.add(t);
+            t.start();
         };
         // The program, group and target picked last: picked again when the window opens (each kept as it is picked).
         int appAt = apps.indexOf(prefs.getString(IMPORT_KEY + "app", ""));
@@ -302,8 +317,19 @@ final class WordListsScreen {
         sv.addView(col);
         importer = new AlertDialog.Builder(app).setTitle("Folder import \u00b7 " + list).setView(sv)
             .setPositiveButton("Scan", null)
+            .setNeutralButton("Save as", null)
             .setNegativeButton("Close", null).create();
-        importer.setOnShowListener(d -> importer.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        importer.setOnShowListener(d -> {
+        // Save as: the scan's results (the output as shown) as a .txt file, its place picked.
+        importer.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            String said = output.getText() == null ? "" : output.getText().toString();
+            if (said.trim().isEmpty() || !said.startsWith("Files processed")) {
+                android.widget.Toast.makeText(app, "Nothing to save yet: Scan first", 0).show();
+                return;
+            }
+            SaveText.save(app, resultsName(list), said);
+        });
+        importer.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             boolean byGroup = fromGroup.isChecked();
             prefs.edit().putBoolean(IMPORT_KEY + "deep", deep.isChecked()).putBoolean(IMPORT_KEY + "skip", skip.isChecked()).putBoolean(IMPORT_KEY + "group", byGroup).apply();
             String target = apps.get(Math.max(0, toApp.getSelectedItemPosition()));
@@ -321,8 +347,45 @@ final class WordListsScreen {
                 }
                 scanFolder(app, list, folder[0], deep.isChecked(), skip.isChecked(), target, output, recount);
             }
-        }));
+        });
+        });
         importer.show();
+    }
+
+    /** How long the window waits for the database (a scan going on holds it). */
+    static final long VAULT_WAIT = 300;
+    /** The programs and their groups as read last (shown at once; read again off the screen's thread). */
+    static volatile java.util.List<String> APPS_SEEN;
+    static final java.util.Map<String, java.util.List<String>> GROUPS_SEEN = new java.util.concurrent.ConcurrentHashMap<String, java.util.List<String>>();
+    /** The group readings started (tests wait for them). */
+    static final java.util.List<Thread> GROUP_THREADS = java.util.Collections.synchronizedList(new java.util.ArrayList<Thread>());
+
+    /** `c` run off the screen's thread, waited for `ms` at most: its result, or null when not in time (or failed). */
+    static <T> T within(long ms, java.util.concurrent.Callable<T> c) {
+        final Object[] got = {null};
+        Thread t = new Thread(() -> {
+            try {
+                got[0] = c.call();
+            } catch (Exception ignored) {
+                // none
+            }
+        }, "pulsekit-vaultread");
+        t.setDaemon(true);
+        t.start();
+        try {
+            t.join(ms);
+        } catch (InterruptedException ignored) {
+            // as far as it got
+        }
+        @SuppressWarnings("unchecked")
+        T r = t.isAlive() ? null : (T) got[0];
+        return r;
+    }
+
+    /** Save as's file name: "WordList_Accessories_results_20261206-1019.txt". */
+    static String resultsName(String list) {
+        String n = WordLists.shown(list).replaceAll("[^A-Za-z0-9]+", "_").replaceAll("^_|_$", "");
+        return "WordList_" + (n.isEmpty() ? "scan" : n) + "_results_" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt";
     }
 
     static android.widget.Spinner spinner(MainActivity app, java.util.List<String> items, String tag) {

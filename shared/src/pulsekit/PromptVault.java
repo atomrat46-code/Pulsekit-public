@@ -1556,25 +1556,21 @@ public final class PromptVault {
 
   /** Edit section: the section's entries changed (its date kept); false when it is gone. */
   public synchronized boolean updateSogniSection(long id, String text) throws Exception {
-    for (SogniSection sec : sogniSections) {
-      if (sec.id != id) continue;
-      sec.text = text == null ? "" : text;
-      save();
-      return true;
-    }
-    return false;
+    SogniSection sec = sectionById(id);
+    if (sec == null) return false;
+    sec.text = text == null ? "" : text;
+    save();
+    return true;
   }
 
   /** A section marked (or not) as a favourite and as final; false when it is gone. */
   public synchronized boolean markSogniSection(long id, boolean favourite, boolean fin) throws Exception {
-    for (SogniSection sec : sogniSections) {
-      if (sec.id != id) continue;
-      sec.favourite = favourite;
-      sec.fin = fin;
-      save();
-      return true;
-    }
-    return false;
+    SogniSection sec = sectionById(id);
+    if (sec == null) return false;
+    sec.favourite = favourite;
+    sec.fin = fin;
+    save();
+    return true;
   }
 
   private static boolean marked(SogniSection sec) {
@@ -1583,20 +1579,18 @@ public final class PromptVault {
 
   /** A section added to a group by its name ("" takes it out); false when it is gone. */
   public synchronized boolean groupSogniSection(long id, String group) throws Exception {
-    for (SogniSection sec : sogniSections) {
-      if (sec.id != id) continue;
-      sec.group = group == null ? "" : group.replaceAll("\\s+", " ").trim();
-      // A group used by name is kept from then on (Section Collection lists it while it is empty too).
-      if (!sec.group.isEmpty() && keptGroup(sec.app, sec.group) == null) {
-        SectionGroup g = new SectionGroup();
-        g.app = sec.app;
-        g.name = sec.group;
-        sectionGroups.add(g);
-      }
-      save();
-      return true;
+    SogniSection sec = sectionById(id);
+    if (sec == null) return false;
+    sec.group = group == null ? "" : SPACES.matcher(group).replaceAll(" ").trim();
+    // A group used by name is kept from then on (Section Collection lists it while it is empty too).
+    if (!sec.group.isEmpty() && keptGroup(sec.app, sec.group) == null) {
+      SectionGroup g = new SectionGroup();
+      g.app = sec.app;
+      g.name = sec.group;
+      sectionGroups.add(g);
     }
-    return false;
+    save();
+    return true;
   }
 
   private static boolean empty(String s) {
@@ -1604,19 +1598,17 @@ public final class PromptVault {
   }
 
   private static String tidy(String s) {
-    return s == null ? "" : s.replaceAll("\\s+", " ").trim();
+    return s == null ? "" : SPACES.matcher(s).replaceAll(" ").trim();
   }
 
   /** Edit name: a section's name and description; false when it is gone. */
   public synchronized boolean nameSogniSection(long id, String name, String note) throws Exception {
-    for (SogniSection sec : sogniSections) {
-      if (sec.id != id) continue;
-      sec.name = tidy(name);
-      sec.note = note == null ? "" : note.trim();
-      save();
-      return true;
-    }
-    return false;
+    SogniSection sec = sectionById(id);
+    if (sec == null) return false;
+    sec.name = tidy(name);
+    sec.note = note == null ? "" : note.trim();
+    save();
+    return true;
   }
 
   /**
@@ -1637,8 +1629,17 @@ public final class PromptVault {
     return new ArrayList<SectionGroup>(by.values());
   }
 
+  /** A section by its id: looked for from the newest (just added, as Group by word list's thousands are), not from the oldest. */
+  private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
+
+  private SogniSection sectionById(long id) {
+    for (int i = sogniSections.size() - 1; i >= 0; i--) if (sogniSections.get(i).id == id) return sogniSections.get(i);
+    return null;
+  }
+
   private SectionGroup keptGroup(String app, String name) {
-    for (SectionGroup g : sectionGroups) if (g.app.equalsIgnoreCase(app) && g.name.equalsIgnoreCase(tidy(name))) return g;
+    String n = tidy(name);
+    for (SectionGroup g : sectionGroups) if (g.app.equalsIgnoreCase(app) && g.name.equalsIgnoreCase(n)) return g;
     return null;
   }
 
