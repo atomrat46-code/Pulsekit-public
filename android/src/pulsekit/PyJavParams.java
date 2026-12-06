@@ -566,6 +566,11 @@ public final class PyJavParams {
         box.addView(checkListRow(activity, p, field));
         continue;
       }
+      if (p.textWindow) {
+        // A long text in its own window (Avatar_Randomizer's Additional text): the button and the text's start.
+        box.addView(textWindowRow(activity, p, field));
+        continue;
+      }
       if (p.pickGroups) {
         // Avatar_Randomizer's groups: typed, or ticked from the program's groups (Pick groups).
         box.addView(field);
@@ -1355,6 +1360,53 @@ public final class PyJavParams {
   static volatile String resetSaid;
   /** The tests: Input group's list of groups shown last. */
   static AlertDialog lastGroups;
+
+  /** The Additional text button, and its window shown last (the tests). */
+  static final String ADDITIONAL_TEXT = "Additional text";
+  static AlertDialog lastTextWindow;
+
+  /** The row: the button (a window with a long text area and OK) and the text's start; the field (hidden) has the text, on one line. */
+  static View textWindowRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-textwindow-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> {
+      String t = field.getText().toString().trim();
+      shown.setText(t.isEmpty() ? "(" + p.hint + ")" : t.length() > 120 ? t.substring(0, 120) + "\u2026" : t);
+    };
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText(ADDITIONAL_TEXT);
+    open.setAllCaps(false);
+    open.setTag("params-textwindow:" + p.token);
+    open.setOnClickListener(v -> {
+      final EditText area = new EditText(activity);
+      area.setTag("params-textwindow-area:" + p.token);
+      area.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      area.setSingleLine(false);
+      area.setMinLines(8);
+      area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+      area.setText(field.getText().toString());
+      area.setHint("Written last in each avatar, after the random sections");
+      lastTextWindow = new AlertDialog.Builder(activity).setTitle(ADDITIONAL_TEXT).setView(area)
+          .setPositiveButton("OK", (d, w) -> {
+            // (On one line: the Params keep each value on one.)
+            field.setText(area.getText().toString().replaceAll("\\s*\\n\\s*", " ").trim());
+            show.run();
+          })
+          .setNegativeButton("Cancel", null).show();
+    });
+    LinearLayout row = new LinearLayout(activity);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.addView(open);
+    col.addView(row);
+    col.addView(shown);
+    return col;
+  }
 
   /** Avatar_Randomizer's group rows' button, and its window shown last (the tests). */
   static final String PICK_GROUPS = "Pick groups";

@@ -112,6 +112,8 @@ public final class ProgramParams {
     public String[] checkList;
     /** A list of the program's groups (Avatar_Randomizer's): Pick groups ticks them from --from_program's groups. */
     public boolean pickGroups;
+    /** A long text written in its own window (Avatar_Randomizer's Additional text): the row a button and the text's start. */
+    public boolean textWindow;
 
     public boolean isFile() {
       return ext != null && !output;
@@ -1742,6 +1744,11 @@ public final class ProgramParams {
       p.tab = RANDOM_RUN;
       p.label = "Run until this many avatars are made";
       p.hint = "10 (default)";
+    } else if (t.equals("--additional_text")) {
+      p.tab = RANDOM_CONFIG;
+      p.textWindow = true;
+      p.label = "Additional text: written last in each avatar, after the random sections";
+      p.hint = "none";
     } else if (t.equals("--every_section")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Every ticked section in each avatar (unticked: each as often as the texts have it: Glasses about one in seven)";
