@@ -1,0 +1,193 @@
+package pulsekit;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Avatar_Randomizer's way into Pulsekit (called by reflection, so the program needs nothing but the JDK): a
+ * program's groups and their avatar texts as its source, and the avatars it makes into a program's group.
+ * The app sets `vault` (how the database is opened) when it starts.
+ */
+public final class AvatarGroups {
+  private AvatarGroups() {}
+
+  /** Opens the app's database (set by the app; null outside Pulsekit). */
+  public static volatile java.util.concurrent.Callable<PromptVault> vault;
+  /** Where the avatar properties seen are kept (one a line; set by the app): Params' Config lists them. */
+  public static volatile java.io.File seenFile;
+
+  /** The groups Avatar_Randomizer leaves out unless picked: unsorted ones of every answer. */
+  public static final String DEFAULT_EXCLUDED = "Chat nassut; Uudet; Random; Random avatars";
+
+  /** A ";"- or ","-separated list of names, lower case, trimmed. */
+  static java.util.Set<String> names(String list) {
+    java.util.Set<String> out = new java.util.HashSet<String>();
+    if (list == null) return out;
+    for (String n : list.split("[;,\\n]")) if (!n.trim().isEmpty()) out.add(n.trim().toLowerCase(Locale.ROOT));
+    return out;
+  }
+
+  static PromptVault open() throws Exception {
+    java.util.concurrent.Callable<PromptVault> v = vault;
+    if (v == null) throw new IllegalStateException("Pulsekit's database is not open here");
+    return v.call();
+  }
+
+  /** The program's groups ("name\tsections"), A to Z, any case of a name one group. */
+  public static List<String> groups(String program) throws Exception {
+    Map<String, int[]> count = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);
+    for (PromptVault.SogniSection s : open().sogniSections(SogniSections.app(program))) {
+      String g = s.group == null ? "" : s.group.trim();
+      if (g.isEmpty()) continue;
+      int[] c = count.get(g);
+      if (c == null) count.put(g, c = new int[1]);
+      c[0]++;
+    }
+    List<String> out = new ArrayList<String>();
+    for (Map.Entry<String, int[]> e : count.entrySet()) out.add(e.getKey() + "\t" + e.getValue()[0]);
+    return out;
+  }
+
+  /**
+   * The avatar texts of the program's groups: those of `include` (empty: every group) but not of `exclude`, each
+   * answer once (it is in many groups), its avatar part when it is a whole answer, its lines put back.
+   */
+  public static List<String> texts(String program, String include, String exclude) throws Exception {
+    java.util.Set<String> in = names(include), out = names(exclude);
+    Map<String, int[]> seen = new LinkedHashMap<String, int[]>();
+    List<String> texts = new ArrayList<String>();
+    java.util.Set<String> answers = new java.util.HashSet<String>();
+    for (PromptVault.SogniSection s : open().sogniSections(SogniSections.app(program))) {
+      String g = s.group == null ? "" : s.group.trim().toLowerCase(Locale.ROOT);
+      if (g.isEmpty() || out.contains(g) || !in.isEmpty() && !in.contains(g)) continue;
+      // (One answer in many groups: once, by its name, else by its text.)
+      String key = s.name != null && !s.name.trim().isEmpty() ? "n:" + s.name.trim().toLowerCase(Locale.ROOT) : "t:" + TextReady.plainOf(s);
+      if (!answers.add(key)) continue;
+      String t = avatarOf(SectionCollection.formOf(s).prompt);
+      if (t.trim().isEmpty()) continue;
+      texts.add(t);
+      for (String k : RandomTraits.properties(t).keySet()) {
+        int[] c = seen.get(k);
+        if (c == null) seen.put(k, c = new int[1]);
+        c[0]++;
+      }
+    }
+    // (Those many texts have: Config's list stays short.)
+    List<String> common = new ArrayList<String>();
+    for (Map.Entry<String, int[]> e : seen.entrySet()) if (e.getValue()[0] >= KEEP_MIN) common.add(e.getKey());
+    keepSeen(common);
+    return texts;
+  }
+
+  /** A section's avatar text with its lines (a whole answer's avatar part; a one-line text split at its headings). */
+  static String avatarOf(String text) {
+    if (text == null) return "";
+    String av = AnswerParts.partWith(text, true, false);
+    if (av != null && !av.trim().isEmpty() && !RandomTraits.properties(av).isEmpty()) return av;
+    return AnswerParts.lines(text);
+  }
+
+  /** The properties seen (Params' Config: the checkbox list), common ones first. */
+  public static List<String> seen() {
+    LinkedHashSet<String> out = new LinkedHashSet<String>(java.util.Arrays.asList(RandomTraits.COMMON));
+    java.io.File f = seenFile;
+    try {
+      if (f != null && f.isFile()) for (String n : new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) if (!n.trim().isEmpty()) out.add(n.trim());
+    } catch (Exception ignored) {
+      // the common ones
+    }
+    return new ArrayList<String>(out);
+  }
+
+  /** A property common() names: at least this many texts have it. */
+  static final int SEEN_MIN = 5;
+  /** A property Config lists after a run: at least this many of the run's texts had it. */
+  static final int KEEP_MIN = 20;
+
+  static synchronized void keepSeen(java.util.Collection<String> found) {
+    java.io.File f = seenFile;
+    if (f == null) return;
+    try {
+      LinkedHashSet<String> all = new LinkedHashSet<String>(seen());
+      int before = all.size();
+      all.addAll(found);
+      if (all.size() == before) return;
+      StringBuilder sb = new StringBuilder();
+      for (String n : all) sb.append(n).append('\n');
+      if (f.getParentFile() != null) f.getParentFile().mkdirs();
+      java.nio.file.Files.write(f.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // not kept
+    }
+  }
+
+  /** The properties in `texts` that at least SEEN_MIN have, most common first. */
+  public static List<String> common(List<String> texts) {
+    List<Map<String, String>> ps = new ArrayList<Map<String, String>>();
+    for (String t : texts) ps.add(RandomTraits.properties(t));
+    List<String> out = new ArrayList<String>();
+    for (Object[] c : RandomTraits.choices(ps)) if ((Integer) c[1] >= SEEN_MIN) out.add((String) c[0]);
+    return out;
+  }
+
+  // The run's group writes: the database held between saves (one encrypted write per FLUSH avatars, not each).
+  static PromptVault writing;
+  static TextReady.GroupIndex index;
+  static int unsaved;
+  static final int FLUSH = 20;
+  /** What this run put in groups ({name, text}), for Auto render (taken by the app when the run is over). */
+  static final List<String[]> MADE = new ArrayList<String[]>();
+
+  /** The avatar as a section of `program`'s group (made when missing); what was done. */
+  public static synchronized String add(String program, String group, String name, String text) throws Exception {
+    if (writing == null) {
+      writing = open();
+      writing.holdSaves();
+      index = new TextReady.GroupIndex(writing, SogniSections.app(program));
+    } else if (!index.app.equals(SogniSections.app(program))) {
+      index = new TextReady.GroupIndex(writing, SogniSections.app(program));
+    }
+    String said = index.send(writing, name, text, group);
+    MADE.add(new String[] {name, text});
+    if (++unsaved >= FLUSH) {
+      unsaved = 0;
+      writing.releaseSaves();
+      writing.holdSaves();
+    }
+    return said;
+  }
+
+  /** The run's writes saved (the program calls it when it is over, stopped or not). */
+  public static synchronized void finish() throws Exception {
+    PromptVault v = writing;
+    writing = null;
+    index = null;
+    unsaved = 0;
+    if (v != null) v.releaseSaves();
+  }
+
+  /** The avatars the last run made ({name, text}), taken (none left). */
+  public static synchronized List<String[]> takeMade() {
+    List<String[]> out = new ArrayList<String[]>(MADE);
+    MADE.clear();
+    return out;
+  }
+
+  /** A run starts: nothing made yet. */
+  public static synchronized void start() {
+    MADE.clear();
+  }
+
+  /** The group texts' properties and how many have each (the run's log). */
+  public static Map<String, Integer> counts(List<String> texts) {
+    Map<String, Integer> out = new LinkedHashMap<String, Integer>();
+    List<Map<String, String>> ps = new ArrayList<Map<String, String>>();
+    for (String t : texts) ps.add(RandomTraits.properties(t));
+    for (Object[] c : RandomTraits.choices(ps)) out.put((String) c[0], (Integer) c[1]);
+    return out;
+  }
+}

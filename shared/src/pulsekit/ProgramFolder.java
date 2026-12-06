@@ -89,7 +89,7 @@ public final class ProgramFolder {
 
   /** SogniMusic's --outdir: where Pulsekit keeps the run's tracks, WAVs and zip, as typed (% codes in it); null when not given. */
   public static String outdirArg(String program, java.util.List<String> argv) {
-    if (!"SogniMusic.java".equals(program) || argv == null) return null;
+    if (!"SogniMusic.java".equals(program) && !"Avatar_Randomizer.java".equals(program) || argv == null) return null;
     int at = argv.indexOf("--outdir");
     if (at < 0 || at + 1 >= argv.size()) return null;
     String v = argv.get(at + 1) == null ? "" : argv.get(at + 1).trim();

@@ -556,6 +556,30 @@ public final class PyJavParams {
       field.setTag("params-field:" + p.token);
       field.setText(values[i]);
       fields[i] = field;
+      if (p.checkList != null) {
+        // A check list (Avatar_Randomizer's Config): a checkbox for each name; the row's value the ticked ones.
+        box.addView(checkListRow(activity, p, field));
+        continue;
+      }
+      if (p.pickGroups) {
+        // Avatar_Randomizer's groups: typed, or ticked from the program's groups (Pick groups).
+        box.addView(field);
+        android.widget.Button pick = new android.widget.Button(activity);
+        pick.setText(PICK_GROUPS);
+        pick.setAllCaps(false);
+        pick.setTag("params-pick-groups:" + p.token);
+        final EditText target = field;
+        pick.setOnClickListener(v -> {
+          String from = "SogniPadd";
+          for (int k = 0; k < ps.size(); k++) if (ps.get(k).token.equals("--from_program") && fields[k] != null && !fields[k].getText().toString().trim().isEmpty()) from = fields[k].getText().toString().trim();
+          pickGroups(activity, from, target);
+        });
+        LinearLayout pickRow = new LinearLayout(activity);
+        pickRow.setOrientation(LinearLayout.HORIZONTAL);
+        pickRow.addView(pick);
+        box.addView(spaced(activity, pickRow));
+        continue;
+      }
       if (p.importList) {
         // A list row with Import (vst_render's Kits left out): a text file's lines into it.
         LinearLayout row = new LinearLayout(activity);
@@ -1302,6 +1326,91 @@ public final class PyJavParams {
   static volatile String resetSaid;
   /** The tests: Input group's list of groups shown last. */
   static AlertDialog lastGroups;
+
+  /** Avatar_Randomizer's group rows' button, and its window shown last (the tests). */
+  static final String PICK_GROUPS = "Pick groups";
+  static AlertDialog lastPickGroups;
+
+  /** The program's groups (and their sections) ticked as the field has them; OK: the ticked ones into it ("A; B"). */
+  static void pickGroups(final android.content.Context activity, final String program, final EditText target) {
+    final java.util.List<String> names = new java.util.ArrayList<String>();
+    final java.util.List<String> labels = new java.util.ArrayList<String>();
+    try {
+      for (String g : AvatarGroups.groups(program)) {
+        String[] nc = g.split("\t");
+        names.add(nc[0]);
+        labels.add(nc[0] + " (" + (nc.length > 1 ? nc[1] : "0") + ")");
+      }
+    } catch (Exception ex) {
+      android.widget.Toast.makeText(activity, "Could not read " + program + "'s groups: " + ex.getMessage(), 1).show();
+      return;
+    }
+    if (names.isEmpty()) {
+      android.widget.Toast.makeText(activity, SogniSections.app(program) + " has no groups", 1).show();
+      return;
+    }
+    java.util.Set<String> have = new java.util.HashSet<String>();
+    for (String n : target.getText().toString().split("[;,]")) if (!n.trim().isEmpty()) have.add(n.trim().toLowerCase(java.util.Locale.ROOT));
+    final boolean[] on = new boolean[names.size()];
+    for (int k = 0; k < on.length; k++) on[k] = have.contains(names.get(k).toLowerCase(java.util.Locale.ROOT));
+    lastPickGroups = new AlertDialog.Builder(activity).setTitle(SogniSections.app(program) + ": " + PICK_GROUPS)
+        .setMultiChoiceItems(labels.toArray(new String[0]), on, (d, w, checked) -> on[w] = checked)
+        .setPositiveButton("OK", (d, w) -> {
+          StringBuilder sb = new StringBuilder();
+          for (int k = 0; k < on.length; k++) if (on[k]) sb.append(sb.length() == 0 ? "" : "; ").append(names.get(k));
+          target.setText(sb.toString());
+        })
+        .setNeutralButton("None", (d, w) -> target.setText(""))
+        .setNegativeButton("Cancel", null).show();
+  }
+
+  /** A check list: Check all / Uncheck all, a checkbox for each name (and any in the value not listed); the field (hidden) has the ticked ones. */
+  static View checkListRow(final android.content.Context activity, ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<String>(java.util.Arrays.asList(p.checkList));
+    java.util.Set<String> ticked = new java.util.HashSet<String>();
+    for (String n : field.getText().toString().split("[;,]")) {
+      if (n.trim().isEmpty()) continue;
+      all.add(n.trim());
+      ticked.add(n.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    if (!p.hint.isEmpty()) {
+      TextView note = new TextView(activity);
+      note.setText(p.hint);
+      note.setTextSize(12);
+      col.addView(note);
+    }
+    final java.util.List<android.widget.CheckBox> boxes = new java.util.ArrayList<android.widget.CheckBox>();
+    final android.widget.Button every = new android.widget.Button(activity);
+    every.setAllCaps(false);
+    every.setTag("params-checklist-all:" + p.token);
+    final Runnable write = () -> {
+      StringBuilder sb = new StringBuilder();
+      for (android.widget.CheckBox b : boxes) if (b.isChecked()) sb.append(sb.length() == 0 ? "" : "; ").append(b.getText());
+      field.setText(sb.toString());
+      every.setText(sb.length() > 0 ? "Uncheck all" : "Check all");
+    };
+    every.setOnClickListener(v -> {
+      boolean any = field.getText().toString().trim().length() > 0;
+      for (android.widget.CheckBox b : boxes) b.setChecked(!any);
+      write.run();
+    });
+    col.addView(every, new LinearLayout.LayoutParams(-2, -2));
+    for (String n : all) {
+      android.widget.CheckBox b = new android.widget.CheckBox(activity);
+      b.setText(n);
+      b.setTag("params-checklist:" + p.token + ":" + n);
+      b.setChecked(ticked.contains(n.toLowerCase(java.util.Locale.ROOT)));
+      b.setOnCheckedChangeListener((x, on) -> write.run());
+      boxes.add(b);
+      col.addView(b);
+    }
+    every.setText(ticked.isEmpty() ? "Check all" : "Uncheck all");
+    return col;
+  }
 
   static void clipSay(Activity activity, String text) {
     clipSaid = text;

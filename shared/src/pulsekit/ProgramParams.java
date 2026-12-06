@@ -105,6 +105,13 @@ public final class ProgramParams {
     public String showWhen;
     /** A list row with Import: a text file's lines (or comma-separated names; # comments left out) put into it (vst_render's Kits left out). */
     public boolean importList;
+    /**
+     * A check list (Avatar_Randomizer's Config: the avatar properties): a checkbox for each of these, the row's value the
+     * ticked ones ("Hair; Eyes"); none ticked: the program's own choice.
+     */
+    public String[] checkList;
+    /** A list of the program's groups (Avatar_Randomizer's): Pick groups ticks them from --from_program's groups. */
+    public boolean pickGroups;
 
     public boolean isFile() {
       return ext != null && !output;
@@ -172,6 +179,8 @@ public final class ProgramParams {
     boolean videoUp = has(out, "--upscaler") && has(out, "--detail");
     // SogniJoin: a video carried on (MiniMax H3 Extend Video).
     boolean join = has(out, "--extend_output");
+    // Avatar_Randomizer: avatars made of other avatar texts' properties (a program's groups as the source).
+    boolean randomizer = has(out, "--from_program") && has(out, "--to_group");
     // SogniPedit: Krea 2 Identity Edit of a picture, with Skin Detail and other Krea 2 LoRAs.
     boolean pic = has(out, "--image2") && has(out, "--skin_detail");
     // SogniPadd: a picture from a prompt alone, with Krea 2 LoRAs.
@@ -264,6 +273,7 @@ public final class ProgramParams {
       }
       if (splitWav || cutWav || wav2mp3) knownWavFolder(p);
       if (wav2mp3) knownWav2Mp3(p);
+      if (randomizer) knownRandomizer(p);
       // Aspect ratio 2 (SogniPadd, SogniTextVideo): each picture or video made again in that shape.
       if (p.flag && p.token.equals("--aspect2") && (padd || textVideo)) {
         p.label = "Aspect ratio 2: each " + (textVideo ? "video" : "picture") + " made again in this shape (the same as the first: not made)";
@@ -1240,7 +1250,9 @@ public final class ProgramParams {
   public static final String HITS = "Hit model";
   /** The Sogni programs' Batch tab (Batch folder, group, usage warning, Chain, Batch prompt, Auto render). */
   public static final String BATCH = "Batch";
-  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
+  /** Avatar_Randomizer's tabs. */
+  public static final String RANDOM_CONFIG = "Config", RANDOM_RUN = "Run";
+  public static final String[] VST_TABS = {INPUT, RANDOM_CONFIG, RANDOM_RUN, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
 
   /** A Sogni program's row's tab: Input (what it starts from), Output (where its files go), Batch, else Settings. */
   static String sogniTab(Param p) {
@@ -1692,6 +1704,81 @@ public final class ProgramParams {
     } else if (p.token.equals("--album")) {
       p.label = "Album (ID3 tag)";
       p.hint = "optional";
+    }
+  }
+
+
+  /** Avatar_Randomizer's rows: where the texts come from (Input), the properties (Config), how many (Run), where they go (Output). */
+  private static void knownRandomizer(Param p) {
+    String t = p.token;
+    if (t.equals("--from_program")) {
+      p.tab = INPUT;
+      p.label = "Program whose groups the avatar texts come from";
+      p.hint = "SogniPadd (default)";
+    } else if (t.equals("--groups")) {
+      p.tab = INPUT;
+      p.pickGroups = true;
+      p.label = "Groups: only these (Pick groups)";
+      p.hint = "empty: every group";
+    } else if (t.equals("--exclude_groups")) {
+      p.tab = INPUT;
+      p.pickGroups = true;
+      p.label = "Groups left out: big unsorted ones (Pick groups)";
+      p.hint = "empty: " + AvatarGroups.DEFAULT_EXCLUDED + "; none: none left out";
+    } else if (t.equals("--text_dir")) {
+      p.tab = INPUT;
+      p.dir = true;
+      p.label = "Or a folder of avatar text files (instead of the groups)";
+      p.hint = "empty: the groups";
+    } else if (t.equals("--sections")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Avatar sections used: each from a text that has it, picked at random";
+      p.hint = "none ticked: every section 5 texts have (not Appearance, Subject...)";
+      p.checkList = AvatarGroups.seen().toArray(new String[0]);
+    } else if (t.equals("--count")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Run until this many avatars are made";
+      p.hint = "10 (default)";
+    } else if (t.equals("--until_stop")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Run until Stop is pressed (not a count)";
+    } else if (t.equals("--pause")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Seconds between avatars";
+      p.hint = "0 (default); 2 with Run until Stop";
+    } else if (t.equals("--auto_render")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Auto render the avatars made (when the run is over)";
+    } else if (t.equals("--render_program")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Program that renders them";
+      p.hint = "SogniPadd (default)";
+      p.showWhen = "--auto_render";
+    } else if (t.equals("--seed")) {
+      p.tab = RANDOM_RUN;
+      p.label = "Seed: the same avatars again from the same texts";
+      p.hint = "empty: new ones each run";
+    } else if (t.equals("--outdir")) {
+      p.tab = OUTPUT;
+      p.dir = true;
+      p.label = "Output folder: the avatar text files (Random_Avatar_<date>_<n>.txt)";
+      p.hint = "Download's subfolder, e.g. Avatars/%ddmmyyyy; empty: Download";
+    } else if (t.equals("--image_outdir")) {
+      p.tab = OUTPUT;
+      p.dir = true;
+      p.label = "Output folder: Auto render's pictures";
+      p.hint = "Download's subfolder; empty: the render program's own folder";
+    } else if (t.equals("--to_program")) {
+      p.tab = OUTPUT;
+      p.label = "Program whose group gets the avatars";
+      p.hint = "Avatar_Randomizer (default)";
+    } else if (t.equals("--to_group")) {
+      p.tab = OUTPUT;
+      p.label = "Its group";
+      p.hint = "Random avatars (default)";
+    } else if (t.equals("--no_group")) {
+      p.tab = OUTPUT;
+      p.label = "Not into a group: the text files only";
     }
   }
 

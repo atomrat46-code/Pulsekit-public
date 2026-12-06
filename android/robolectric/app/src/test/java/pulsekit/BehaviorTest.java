@@ -17517,6 +17517,58 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Randomizer: its Params (tabs, Config's check list, Pick groups); its groups read (unsorted ones left out, an answer once) and written; Render's start and failure toasts. */
+  @Test
+  public void s349_avatar_randomizer() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // Params: Input, Config, Run, Output; the sections a check list, ticks into the row's value.
+    String program = PyJavParams.programTextOf(app, "Avatar_Randomizer.java");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(program);
+    out.append("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", program);
+    idle();
+    View root = PyJavParams.shown.getWindow().getDecorView();
+    android.widget.EditText sections = (android.widget.EditText) root.findViewWithTag("params-field:--sections");
+    ((android.widget.CheckBox) root.findViewWithTag("params-checklist:--sections:Hair")).performClick();
+    ((android.widget.CheckBox) root.findViewWithTag("params-checklist:--sections:Eyes")).performClick();
+    out.append("config: ").append(sections.getText()).append(' ').append(sections.getVisibility() == View.GONE).append(' ').append(root.findViewWithTag("params-pick-groups:--exclude_groups") != null).append('\n');
+    PyJavParams.shown.dismiss();
+    // Groups: SogniPadd's, Chat nassut left out by default, the same answer in two groups once.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (String a : new String[] {"SogniPadd", "Avatar_Randomizer"}) for (PromptVault.SogniSection old : vault.sogniSections(a)) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    final java.io.File dir = app.getFilesDir();
+    AvatarGroups.vault = () -> PromptVault.open(dir);
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, "SogniPadd");
+    index.send(vault, "answer_1.txt", "**Subject** *   **Hair:** Long blonde hair. *   **Eyes:** Blue eyes.", "Blonde");
+    index.send(vault, "answer_1.txt", "**Subject** *   **Hair:** Long blonde hair. *   **Eyes:** Blue eyes.", "Blue eyes");
+    index.send(vault, "answer_2.txt", "**Subject** *   **Hair:** Short red hair. *   **Eyes:** Green eyes.", "Red hair");
+    index.send(vault, "answer_3.txt", "**Subject** *   **Hair:** Black hair.", "Chat nassut");
+    java.util.List<String> texts = AvatarGroups.texts("SogniPadd.java", "", AvatarGroups.DEFAULT_EXCLUDED);
+    java.util.List<String> only = AvatarGroups.texts("SogniPadd.java", "red HAIR", "");
+    out.append("texts: ").append(texts.size()).append(' ').append(only.size()).append(' ').append(RandomTraits.properties(texts.get(0)).keySet()).append(' ').append(AvatarGroups.groups("SogniPadd")).append('\n');
+    // Into Avatar_Randomizer's group: saved when the run finishes; what it made taken once.
+    AvatarGroups.start();
+    String said = AvatarGroups.add("Avatar_Randomizer", "Random avatars", "Random_Avatar_1.txt", "**Randomized character**\n*   **Hair:** Short red hair.\n");
+    AvatarGroups.finish();
+    java.util.List<String> groups = SogniSections.groupNames(PromptVault.open(dir).sogniSections("Avatar_Randomizer"));
+    out.append("written: ").append(said.startsWith("Sent")).append(' ').append(groups).append(' ').append(AvatarGroups.takeMade().size()).append(' ').append(AvatarGroups.takeMade().size()).append('\n');
+    // A silent render over with no picture: said in a toast.
+    BatchQueue q = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("Anna_avatar"), java.util.Arrays.asList("Anna_avatar"), null);
+    q.silent = true;
+    q.kind = "render";
+    q.failed = 1;
+    app.pyJav.pkBatchOver(q);
+    idle();
+    out.append("failed: ").append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("tabs: [Input, Config, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
+        + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\n")) throw new AssertionError(r);
+  }
+
   /** Word lists: a Delete after each list, asked first (Cancel keeps it, Delete deletes it and shows the lists again). */
   @Test
   public void s348_word_list_delete_buttons() throws Exception {
