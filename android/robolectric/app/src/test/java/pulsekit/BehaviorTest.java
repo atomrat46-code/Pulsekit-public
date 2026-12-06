@@ -17517,6 +17517,35 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Word lists: a Delete after each list, asked first (Cancel keeps it, Delete deletes it and shows the lists again). */
+  @Test
+  public void s348_word_list_delete_buttons() throws Exception {
+    StringBuilder out = new StringBuilder();
+    WordLists.dir = new java.io.File(app.getFilesDir(), "wordlists-del");
+    WordLists.save("Hair colours", "blond\nbrunette\n");
+    WordLists.save("Hats", "beret\n");
+    WordListsScreen.show(app);
+    idle();
+    View del = WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist-del:Hats");
+    out.append("buttons: ").append(del != null).append(' ').append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist-del:Hair colours") != null).append('\n');
+    del.performClick();
+    idle();
+    out.append("asked: ").append(WordListsScreen.deleteAsk.isShowing()).append(' ').append(WordListsScreen.deleteAsk.getButton(AlertDialog.BUTTON_POSITIVE).getText()).append('\n');
+    WordListsScreen.deleteAsk.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    out.append("cancel: ").append(WordLists.names()).append('\n');
+    WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist-del:Hats").performClick();
+    idle();
+    WordListsScreen.deleteAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("deleted: ").append(WordLists.names()).append(' ').append(WordListsScreen.listsSaid).append(' ')
+        .append(WordListsScreen.last.isShowing()).append(' ').append(WordListsScreen.last.getWindow().getDecorView().findViewWithTag("wordlist:Hats") == null).append('\n');
+    WordListsScreen.last.dismiss();
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("buttons: true true\nasked: true Delete\ncancel: [Hair colours, Hats]\ndeleted: [Hair colours] Word list Hats deleted true true\n")) throw new AssertionError(r);
+  }
+
   /** Group names in any case are one group (the export zips "Brown hair" with an older "brown hair"); "nude" as a colour stays in the avatar. */
   @Test
   public void s347_group_case_nude_colour() throws Exception {
