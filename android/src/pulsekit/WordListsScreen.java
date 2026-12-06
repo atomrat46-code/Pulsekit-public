@@ -205,7 +205,11 @@ final class WordListsScreen {
         folderPart.addView(counts);
         folderPart.addView(deep);
         folderPart.addView(skip);
-        deep.setOnCheckedChangeListener((b, on) -> recount.run());
+        deep.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean(IMPORT_KEY + "deep", on).apply();
+            recount.run();
+        });
+        skip.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(IMPORT_KEY + "skip", on).apply());
         col.addView(folderPart);
         // The group: a program and one of its groups (SogniPadd's Chat nassut).
         final LinearLayout groupPart = app.col();
@@ -231,9 +235,16 @@ final class WordListsScreen {
             android.widget.ArrayAdapter<String> a = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, gs);
             a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             fromName.setAdapter(a);
+            // The group picked last (for this program), picked again.
+            int at = gs.indexOf(prefs.getString(IMPORT_KEY + "groupName", ""));
+            if (at >= 0) fromName.setSelection(at);
         };
+        // The program, group and target picked last: picked again when the window opens (each kept as it is picked).
+        int appAt = apps.indexOf(prefs.getString(IMPORT_KEY + "app", ""));
+        if (appAt >= 0) fromApp.setSelection(appAt);
         fromApp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v, int i, long id) {
+                prefs.edit().putString(IMPORT_KEY + "app", apps.get(i)).apply();
                 groupsOf.run();
             }
 
@@ -249,6 +260,25 @@ final class WordListsScreen {
         // Where the matches go: the program whose groups get them.
         col.addView(app.text("Add into the groups of", 12, false));
         final android.widget.Spinner toApp = spinner(app, apps, "import-target");
+        int toAt = apps.indexOf(prefs.getString(IMPORT_KEY + "target", ""));
+        if (toAt >= 0) toApp.setSelection(toAt);
+        toApp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v, int i, long id) {
+                prefs.edit().putString(IMPORT_KEY + "target", apps.get(i)).apply();
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
+        fromName.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, android.view.View v, int i, long id) {
+                Object g = fromName.getSelectedItem();
+                if (g != null) prefs.edit().putString(IMPORT_KEY + "groupName", String.valueOf(g)).apply();
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
         col.addView(toApp);
         final TextView output = app.text("", 12, false);
         output.setTag("import-output");
@@ -260,6 +290,13 @@ final class WordListsScreen {
             groupPart.setVisibility(f ? android.view.View.GONE : android.view.View.VISIBLE);
         });
         source.check(prefs.getBoolean(IMPORT_KEY + "group", false) ? fromGroup.getId() : fromFolder.getId());
+        // The source too, kept as it is picked.
+        source.setOnCheckedChangeListener((g, id) -> {
+            boolean f = id == fromFolder.getId();
+            folderPart.setVisibility(f ? android.view.View.VISIBLE : android.view.View.GONE);
+            groupPart.setVisibility(f ? android.view.View.GONE : android.view.View.VISIBLE);
+            prefs.edit().putBoolean(IMPORT_KEY + "group", !f).apply();
+        });
         recount.run();
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
@@ -378,7 +415,7 @@ final class WordListsScreen {
                             if (done.contains((String) t[0])) continue;
                             try {
                                 String text = read(app, t[1]);
-                                if (text != null) return new String[] {((String) t[0]).replaceAll("^.*/", ""), text, (String) t[0]};
+                                if (text != null) return new String[] {((String) t[0]).replaceAll("^.*/", ""), text, t[1] instanceof java.io.File ? ((java.io.File) t[1]).getAbsolutePath() : String.valueOf(t[1])};
                             } catch (Exception ignored) {
                                 // left out
                             }
@@ -395,7 +432,7 @@ final class WordListsScreen {
                 }
                 ChatFolder.markDone(scanKey(folder), read);
                 WordLists.log(list, MediaDir.label(folder), target, s);
-                said = s.summary(list, target) + "\n" + String.join("\n", s.lines);
+                said = s.summary(list, target) + "\n" + String.join("\n", s.lines) + "\n" + s.namesSaid();
             } catch (Exception ex) {
                 said = "Could not scan: " + ex.getMessage();
             }
@@ -430,7 +467,7 @@ final class WordListsScreen {
                     vault.releaseSaves();
                 }
                 WordLists.log(list, fromApp + "'s group " + group, target, s);
-                said = s.summary(list, target) + "\n" + String.join("\n", s.lines);
+                said = s.summary(list, target) + "\n" + String.join("\n", s.lines) + "\n" + s.namesSaid();
             } catch (Exception ex) {
                 said = "Could not scan: " + ex.getMessage();
             }

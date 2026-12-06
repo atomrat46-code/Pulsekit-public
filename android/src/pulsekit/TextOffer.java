@@ -108,8 +108,11 @@ final class TextOffer {
         int grouped = 0;
         // Group by word list: the avatar texts with none of its words ({name, where}).
         final java.util.List<String[]> unmatched = new java.util.ArrayList<String[]>();
+        // Group by word list: the answers with no avatar section ({name, where}), matched as a whole text.
+        final java.util.List<String[]> noAvatar = new java.util.ArrayList<String[]>();
         // Group by word list: {sent, there already} for each word, and the program's name (said in the log).
         final java.util.Map<String, int[]> wordCounts = new java.util.TreeMap<String, int[]>();
+        final TextReady.GroupIndex[] groupIndex = {null};
         String wordTo = null;
         LogsScreen.loadRandomOff(app);
         String partsNote = "";
@@ -152,7 +155,17 @@ final class TextOffer {
                     boolean avatar = part == 0;
                     if (avatar ? !AnswerParts.avatarsOn : !AnswerParts.backgroundsOn) continue;
                     String piece = AnswerParts.part(text, avatar);
-                    if (piece.trim().isEmpty()) continue;
+                    // No avatar section (a picture of a place, a refusal): no avatar file; with a word list, the whole answer
+                    // looked through instead (a scene to Setting's and Lighting's groups), named under Without an avatar section.
+                    boolean whole = avatar && piece.trim().isEmpty() && WordLists.inUse != null && !text.trim().isEmpty();
+                    if (piece.trim().isEmpty() && !whole) continue;
+                    if (whole) {
+                        String answerAt = ArtJava.SAVED.get(got);
+                        made[0] = answerName;
+                        made[1] = answerAt != null ? answerAt : got;
+                        noAvatar.add(new String[] {made[0], made[1]});
+                        piece = text;
+                    } else {
                     stage = "answer " + k + " of " + answers.size() + ": writing its " + (avatar ? "avatar" : "background");
                     String name = AnswerParts.fileName(answerName, avatar);
                     String at = ArtJava.publish(app, name, piece.getBytes(java.nio.charset.StandardCharsets.UTF_8), sub);
@@ -162,6 +175,7 @@ final class TextOffer {
                     made[part * 2 + 1] = addr != null ? addr : at;
                     // Auto render avatars: rendered in a round of its own when everything else is finished.
                     AnswerParts.forRound(f.name, made[part * 2], made[part * 2 + 1], piece, avatar);
+                    }
                     // Group by word list: the avatar text into the Send to program's group of each word of the list it has.
                     if (avatar && WordLists.inUse != null) {
                         java.util.List<String> words = WordLists.matches(WordLists.inUse, piece);
@@ -172,8 +186,10 @@ final class TextOffer {
                                 PromptVault wv = wordVault;
                                 if (wv == null) throw new Exception("the database could not be opened");
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
+                                // The program's sections by group and text, made once for the answers (a text into each group it matches).
+                                if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
                                 for (String w : words) {
-                                    String said = TextReady.sendToGroup(wv, to, made[0], piece, w);
+                                    String said = groupIndex[0].send(wv, made[0], piece, w);
                                     // Each word's count: sent, or there already (the same text in a group: not added again).
                                     int[] c = wordCounts.get(w);
                                     if (c == null) wordCounts.put(w, c = new int[2]);
@@ -187,6 +203,12 @@ final class TextOffer {
                                 if (log != null) log.accept("Group by word list: could not send " + made[0] + " (" + ex.getMessage() + ")");
                             }
                         }
+                    }
+                    // (The whole answer: no avatar file made of it, nothing to render or randomize.)
+                    if (whole) {
+                        made[0] = null;
+                        made[1] = null;
+                        continue;
                     }
                     // Random avatar: the EVERY-th avatar text makes a Random_Avatar file from the last ones.
                     if (avatar && AnswerParts.randomAvatarOn) {
@@ -234,10 +256,15 @@ final class TextOffer {
                 if (log != null) log.accept("Word list " + line);
             }
             // Unmatched files: each named (a tap on the name opens it in Text preview), and in the Words and groups log.
-            if (WordLists.inUse != null && !unmatched.isEmpty()) {
+            if (WordLists.inUse != null && (!unmatched.isEmpty() || !noAvatar.isEmpty())) {
                 if (partsLog != null) {
                     partsLog.addAfter("Unmatched files (no word of " + WordLists.shown(WordLists.inUse) + "): " + unmatched.size());
                     for (String[] u : unmatched) {
+                        partsLog.file(u[0], u[1]);
+                        partsLog.addAfter("  " + u[0]);
+                    }
+                    if (!noAvatar.isEmpty()) partsLog.addAfter("Without an avatar section (matched as a whole text): " + noAvatar.size());
+                    for (String[] u : noAvatar) {
                         partsLog.file(u[0], u[1]);
                         partsLog.addAfter("  " + u[0]);
                     }
@@ -245,7 +272,14 @@ final class TextOffer {
                 StringBuilder wl = new StringBuilder();
                 for (java.util.Map.Entry<String, int[]> e : wordCounts.entrySet()) wl.append(e.getKey()).append(": ").append(e.getValue()[0]).append(" added").append(e.getValue()[1] > 0 ? ", " + e.getValue()[1] + " there already" : "").append('\n');
                 wl.append("\nUnmatched files (").append(unmatched.size()).append("):\n");
-                for (String[] u : unmatched) wl.append(u[0]).append("  ").append(u[1]).append('\n');
+                for (String[] u : unmatched) wl.append(u[0]).append('\n');
+                if (!noAvatar.isEmpty()) {
+                    wl.append("\nWithout an avatar section (").append(noAvatar.size()).append("; matched as a whole text):\n");
+                    for (String[] u : noAvatar) wl.append(u[0]).append('\n');
+                }
+                // (Hidden lines: where each named file is, so a tap on its name opens it.)
+                for (String[] u : unmatched) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
+                for (String[] u : noAvatar) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
                 Logs.put(Logs.WORDS, "Word list " + WordLists.shown(WordLists.inUse) + ": SogniChat's answers", wl.toString());
             }
             if (WordLists.inUse != null && wordCounts.isEmpty() && AnswerParts.avatarsOn) {

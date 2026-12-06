@@ -1874,11 +1874,13 @@ final class LogsScreen {
         final String text = Logs.text(e);
         // Batches: the hidden lines (where its files are) left out, and the files' names open their previews.
         final boolean batch = BatchLog.TYPE.equals(e.type);
-        final String shown = batch ? BatchLog.shown(text) : text;
+        // (Another log with files named, Words and groups: its names open their previews too.)
+        final boolean named = batch || text.startsWith(BatchLog.FILE_MARK) || text.contains("\n" + BatchLog.FILE_MARK);
+        final String shown = named ? BatchLog.shown(text) : text;
         TextView body = app.text(shown, 11, false);
         body.setTag("logs-text");
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
-        final java.util.Map<String, String> files = batch ? BatchLog.files(text) : new java.util.HashMap<String, String>();
+        final java.util.Map<String, String> files = named ? BatchLog.files(text) : new java.util.HashMap<String, String>();
         openFiles = files;
         if (!files.isEmpty() || batch && shown.contains(ChatFolder.EMPTY_MARK)) {
             android.text.SpannableString s = new android.text.SpannableString(shown);
