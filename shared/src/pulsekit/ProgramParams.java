@@ -1252,7 +1252,7 @@ public final class ProgramParams {
   public static final String BATCH = "Batch";
   /** Avatar_Randomizer's tabs. */
   public static final String RANDOM_CONFIG = "Config", RANDOM_RUN = "Run";
-  public static final String[] VST_TABS = {INPUT, RANDOM_CONFIG, RANDOM_RUN, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
+  public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
 
   /** A Sogni program's row's tab: Input (what it starts from), Output (where its files go), Batch, else Settings. */
   static String sogniTab(Param p) {
@@ -1340,7 +1340,10 @@ public final class ProgramParams {
   /** The tabs the rows are on, in order (none: the page has no tabs). */
   public static List<String> tabs(List<Param> ps) {
     List<String> out = new ArrayList<String>();
-    for (String t : VST_TABS) for (Param p : ps) if (t.equals(p.tab) && !out.contains(t)) out.add(t);
+    // (Avatar_Randomizer's: Input, Config, Run, Output.)
+    String[] order = VST_TABS;
+    for (Param p : ps) if (RANDOM_CONFIG.equals(p.tab)) order = new String[] {INPUT, RANDOM_CONFIG, RANDOM_RUN, OUTPUT};
+    for (String t : order) for (Param p : ps) if (t.equals(p.tab) && !out.contains(t)) out.add(t);
     for (Param p : ps) if (p.tab != null && !out.contains(p.tab)) out.add(p.tab);
     return out;
   }
