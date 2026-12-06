@@ -70,6 +70,7 @@ public final class WordLists {
 
   /** Saved (made when new); false when it could not be. */
   public static boolean save(String name, String text) {
+    ENTRIES.clear();
     if (name == null || name.trim().isEmpty() || dir == null) return false;
     try {
       dir.mkdirs();
@@ -81,6 +82,7 @@ public final class WordLists {
   }
 
   public static boolean delete(String name) {
+    ENTRIES.clear();
     return dir != null && name != null && new File(dir, fileName(name)).delete();
   }
 
@@ -88,6 +90,33 @@ public final class WordLists {
    * The list's entries: {group, its words...}. A plain line is a word and its own group ("blond"); a synonyms line
    * "Red hair = redhead, red-head, red-haired" is a group of those words (the group's name matches too).
    */
+  /** Each word's whole-word pattern, made once (lower case; the texts are lower-cased before). */
+  private static final java.util.Map<String, java.util.regex.Pattern> PATTERNS = new java.util.concurrent.ConcurrentHashMap<String, java.util.regex.Pattern>();
+
+  static java.util.regex.Pattern pattern(String w) {
+    java.util.regex.Pattern p = PATTERNS.get(w);
+    if (p == null) {
+      if (PATTERNS.size() > 20000) PATTERNS.clear();
+      p = java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?![\\w-])");
+      PATTERNS.put(w, p);
+    }
+    return p;
+  }
+
+  /** A list's entries, read once until its file changes (a scan asks for them for every text). */
+  private static final java.util.Map<String, Object[]> ENTRIES = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+
+  @SuppressWarnings("unchecked")
+  static List<String[]> cached(String list) {
+    File f = dir == null || list == null ? null : new File(dir, fileName(list));
+    long stamp = f == null || !f.isFile() ? -1 : f.lastModified() * 31 + f.length();
+    Object[] c = ENTRIES.get(list == null ? "" : list);
+    if (c != null && ((Long) c[0]).longValue() == stamp && c[2] == dir) return (List<String[]>) c[1];
+    List<String[]> e = entries(list);
+    ENTRIES.put(list == null ? "" : list, new Object[] {Long.valueOf(stamp), e, dir});
+    return e;
+  }
+
   public static List<String[]> entries(String list) {
     List<String[]> out = new ArrayList<String[]>();
     for (String line : words(list)) {
@@ -158,15 +187,20 @@ public final class WordLists {
     if (text == null) return out;
     // All word lists: every list's groups looked for (slower, more groups).
     List<String[]> all = new ArrayList<String[]>();
-    if (ALL.equals(list)) for (String n : names()) all.addAll(entries(n));
-    else all = entries(list);
+    if (ALL.equals(list)) for (String n : names()) all.addAll(cached(n));
+    else all = cached(list);
+    // (The text lower-cased once; a word not in it at all is passed over before any pattern: a folder's thousands
+    // of texts against every list's words compiled a pattern each time, a core busy for minutes until Android closed Pulsekit.)
+    String low = text.toLowerCase(Locale.ROOT);
     for (String[] e : all) {
       // (A group once: "Brunette" and "brunette", or two synonyms in one text.)
       boolean have = false;
       for (String o : out) have |= o.equalsIgnoreCase(e[0]);
       if (have) continue;
       for (int k = 1; k < e.length; k++) {
-        if (java.util.regex.Pattern.compile("(?i)(?<![\\w-])" + java.util.regex.Pattern.quote(e[k]) + "(?![\\w-])").matcher(text).find()) {
+        String w = e[k].toLowerCase(Locale.ROOT);
+        if (w.isEmpty() || low.indexOf(w) < 0) continue;
+        if (pattern(w).matcher(low).find()) {
           out.add(e[0]);
           break;
         }
