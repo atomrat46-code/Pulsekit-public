@@ -3971,9 +3971,11 @@ final class PyJav {
             final java.io.File into = new java.io.File(new java.io.File(app.getCacheDir(), "folder-run"), app0);
             this.pkAddLogLine(app0 + ": reading the folder " + pulsekit.MediaDir.label(folder) + "\u2026");
             new Thread(() -> {
-                int n = MidiFolder.copyFor(app, program, android.net.Uri.parse(folder), into, argv.contains("--subfolders"));
+                // Only the files the run takes copied (Skip already processed, Max files): not the whole folder.
+                StringBuilder about = new StringBuilder();
+                int n = MidiFolder.copyFor(app, program, android.net.Uri.parse(folder), into, argv.contains("--subfolders"), argv, folder, about);
                 app.runOnUiThread(() -> {
-                    this.pkAddLogLine(app0 + ": " + n + " file" + (n == 1 ? "" : "s") + " from " + pulsekit.MediaDir.label(folder));
+                    this.pkAddLogLine(app0 + ": " + n + " file" + (n == 1 ? "" : "s") + " copied from " + pulsekit.MediaDir.label(folder) + (about.length() > 0 ? " (" + about + ")" : ""));
                     this.pkFolderRunFrom(program, ps, argv, folder, app0, into);
                 });
             }, "pulsekit-folder-copy").start();

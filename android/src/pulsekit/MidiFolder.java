@@ -122,13 +122,24 @@ final class MidiFolder {
             skipped = kids.size() - fresh.size();
             kids = fresh;
         }
-        int max = ChatFolder.max(argv), n = 0;
+        int max = ChatFolder.max(argv), n = 0, direct = 0;
         dest.mkdirs();
+        // Each file SogniChat is to read: where it is, when Pulsekit can read it there (pictures, videos and sound
+        // with the media permission), else a copy (only the files asked about, at most Max files).
+        List<File> given = new ArrayList<File>();
         for (int i = 0; i < kids.size() && i < max; i++) {
+            File real = realFile(kids.get(i)[0]);
+            if (real != null && real.getName().equals(kids.get(i)[1]) && real.isFile() && real.canRead() && real.length() > 0) {
+                given.add(real);
+                n++;
+                direct++;
+                continue;
+            }
             try {
                 InputStream in = ctx.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, kids.get(i)[0]));
                 if (in == null) continue;
-                FileOutputStream o = new FileOutputStream(new File(dest, safe(kids.get(i)[1])));
+                File to = new File(dest, safe(kids.get(i)[1]));
+                FileOutputStream o = new FileOutputStream(to);
                 try {
                     byte[] b = new byte[8192];
                     for (int r; (r = in.read(b)) > 0; ) o.write(b, 0, r);
@@ -136,6 +147,7 @@ final class MidiFolder {
                     o.close();
                     in.close();
                 }
+                given.add(to);
                 n++;
             } catch (Exception ignored) {
                 // left out; the others are asked about
@@ -143,8 +155,18 @@ final class MidiFolder {
         }
         if (note.length() > 0) note.append("; ");
         note.append(n).append(n == 1 ? " file" : " files").append(" from ").append(MediaDir.label(v))
+            .append(direct == n ? " (read where they are)" : direct > 0 ? " (" + direct + " read where they are, " + (n - direct) + " copied)" : " (copied)")
             .append(kids.size() > max ? " (the first " + max + " of " + kids.size() + " by name: Max files)" : "")
             .append(skipped > 0 ? "; " + skipped + " answered before left out (Skip already processed)" : "");
+        // Given one by one (SogniChat does not list the folder): videos as their first frames.
+        List<String> notes = new ArrayList<String>();
+        List<File> asked = FirstFrames.replaced(given, notes);
+        for (String x : notes) note.append("; ").append(x.replaceFirst("^Note: ", ""));
+        out.add("--listed");
+        for (File f : asked) {
+            out.add("--dir_file");
+            out.add(f.getAbsolutePath());
+        }
         out.set(at + 1, dest.getAbsolutePath());
         // The list of answered files is kept by the picked folder's address, not its copy's path.
         out.add("--done_key");
@@ -164,11 +186,50 @@ final class MidiFolder {
 
     /** As above; `deep` (Include subfolders): its subfolders' files too, into folders of the same names. */
     static int copyFor(Context ctx, String program, Uri tree, File dest, boolean deep) {
+        return copyFor(ctx, program, tree, dest, deep, null, null, null);
+    }
+
+    /**
+     * As above, only the files the run takes (with the run's arguments `argv`): A to Z by their path in the folder,
+     * those done before (Skip already processed, `folder` as given) and copies (Strict duplicate rule) left out,
+     * then the first Max files; the others are not copied (a folder of 4500 files for 150 runs took minutes). `note` says so.
+     */
+    static int copyFor(Context ctx, String program, Uri tree, File dest, boolean deep, List<String> argv, String folder, StringBuilder note) {
         deleteAll(dest);
         dest.mkdirs();
         int n = 0;
         List<String[]> kids = new ArrayList<String[]>();
         if (!listKids(ctx, program, tree, startDoc(tree), "", deep, kids, 0)) return 0;
+        if (argv != null) {
+            int listed = kids.size();
+            java.util.Collections.sort(kids, (a, b) -> {
+                int d = a[1].compareToIgnoreCase(b[1]);
+                return d != 0 ? d : a[1].compareTo(b[1]);
+            });
+            int copies = 0, done = 0;
+            if (argv.contains(ChatFolder.STRICT)) {
+                List<String> names = new ArrayList<String>();
+                for (String[] k : kids) names.add(k[1]);
+                java.util.Set<String> dup = new java.util.HashSet<String>(ChatFolder.copies(names));
+                List<String[]> fewer = new ArrayList<String[]>();
+                for (String[] k : kids) if (!dup.contains(k[1])) fewer.add(k);
+                copies = kids.size() - fewer.size();
+                kids = fewer;
+            }
+            if (argv.contains("--skip_done") && folder != null) {
+                java.util.Set<String> seen = ChatFolder.done(FolderRuns.doneKey(program, folder));
+                List<String[]> fresh = new ArrayList<String[]>();
+                for (String[] k : kids) if (!seen.contains(k[1])) fresh.add(k);
+                done = kids.size() - fresh.size();
+                kids = fresh;
+            }
+            int max = ChatFolder.max(argv);
+            int left = Math.max(0, kids.size() - max);
+            if (kids.size() > max) kids = new ArrayList<String[]>(kids.subList(0, max));
+            if (note != null) note.append(listed).append(listed == 1 ? " file" : " files").append(" in the folder")
+                .append(done > 0 ? "; " + done + " done before left out" : "").append(copies > 0 ? "; " + copies + (copies == 1 ? " copy" : " copies") + " left out" : "")
+                .append(left > 0 ? "; the first " + max + " copied (Max files), " + left + " left for later runs" : "");
+        }
         for (String[] k : kids) {
             try {
                 InputStream in = ctx.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, k[0]));
@@ -215,6 +276,21 @@ final class MidiFolder {
         }
         for (String[] d : dirs) listKids(ctx, takes, tree, d[0], under + safe(d[1]) + "/", true, kids, depth + 1);
         return true;
+    }
+
+    /**
+     * A picked file's own place ("primary:Pictures/a.jpg" is /storage/emulated/0/Pictures/a.jpg, "1A2B-3C4D:x.png" a card's,
+     * "raw:/storage/..." as it is), or null when its document id names none (then it is copied).
+     */
+    static File realFile(String docId) {
+        if (docId == null) return null;
+        if (docId.startsWith("raw:")) return new File(docId.substring(4));
+        int colon = docId.indexOf(':');
+        if (colon <= 0) return null;
+        String vol = docId.substring(0, colon), rest = docId.substring(colon + 1);
+        if (rest.isEmpty() || rest.startsWith("/") && !"primary".equalsIgnoreCase(vol)) return null;
+        if (!"primary".equalsIgnoreCase(vol) && !vol.matches("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) return null;
+        return new File(("primary".equalsIgnoreCase(vol) ? "/storage/emulated/0" : "/storage/" + vol) + "/" + rest);
     }
 
     /** Where a folder's address starts: a folder in a picked one (its document's address: Use this folder) or the picked one itself. */

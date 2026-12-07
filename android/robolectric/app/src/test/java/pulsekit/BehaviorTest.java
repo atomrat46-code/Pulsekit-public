@@ -17528,6 +17528,14 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A picked folder's file read where it is: its document id as its place (else it is copied). */
+  @Test
+  public void s363_picked_file_real_place() throws Exception {
+    String r = MidiFolder.realFile("primary:Pictures/Avatars/a.jpg") + " | " + MidiFolder.realFile("1A2B-3C4D:Music/b.mp3") + " | " + MidiFolder.realFile("raw:/storage/emulated/0/Download/c.txt")
+        + " | " + MidiFolder.realFile("msf:1234") + " | " + MidiFolder.realFile("primary:") + " | " + MidiFolder.realFile(null);
+    if (!r.equals("/storage/emulated/0/Pictures/Avatars/a.jpg | /storage/1A2B-3C4D/Music/b.mp3 | /storage/emulated/0/Download/c.txt | null | null | null")) throw new AssertionError(r);
+  }
+
   /** No Plugins button in PyJav; a log type's own Search; the word list's Add says added or there; sections left out completely (→ / ←); no word of the list: Unsorted. */
   @Test
   public void s362_unsorted_exclude_search() throws Exception {
