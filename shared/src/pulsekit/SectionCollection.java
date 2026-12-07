@@ -540,6 +540,22 @@ public final class SectionCollection {
     return out;
   }
 
+  /**
+   * Rem. all dupl.: in every group, the sections whose prompt is the same as another's there (case, spaces and quotes
+   * aside), all but the oldest (a recovery or a rescan saving the same answers again).
+   */
+  public static List<PromptVault.SogniSection> duplicatesInGroups(List<PromptVault.SogniSection> secs) {
+    List<PromptVault.SogniSection> byAge = new java.util.ArrayList<PromptVault.SogniSection>(secs);
+    java.util.Collections.sort(byAge, (a, b) -> Long.compare(a.id, b.id));
+    List<PromptVault.SogniSection> out = new java.util.ArrayList<PromptVault.SogniSection>();
+    java.util.Set<String> seen = new java.util.HashSet<String>();
+    for (PromptVault.SogniSection x : byAge) {
+      String k = (x.group == null ? "" : x.group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + TextReady.plainOf(x);
+      if (!seen.add(k)) out.add(x);
+    }
+    return out;
+  }
+
   /** A file name of a section (its label and id), for a zip. */
   static String fileOf(PromptVault.SogniSection x) {
     String n = SogniSections.label(x).replaceAll("[\\\\/:*?\"<>|\\s]+", "_");

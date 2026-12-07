@@ -17528,6 +17528,57 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Program Section Collections: Extract all, Keep newest, Rem. all dupl. (every group's same prompts but the oldest deleted). */
+  @Test
+  public void s366_remove_all_duplicates() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    // Blonde: the same prompt three times (a second recovery), and another; Red: the same prompt once (another group: not a duplicate).
+    String[][] rows = {{"Blonde", "Prompt: Long blonde hair.\n"}, {"Blonde", "Prompt: long blonde  hair.\n"}, {"Blonde", "Prompt: Long blonde hair.\n"}, {"Blonde", "Prompt: Short blonde hair.\n"}, {"Red", "Prompt: Long blonde hair.\n"}};
+    long firstId = 0;
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", r[1], true);
+      vault.groupSogniSection(sec.id, r[0]);
+      if (firstId == 0) firstId = sec.id;
+    }
+    out.append("found: ").append(SectionCollection.duplicatesInGroups(vault.sogniSections("SogniPadd")).size()).append('\n');
+    ProgramCollectionsScreen.show(app);
+    idle();
+    View pv = ProgramCollectionsScreen.last.getWindow().getDecorView();
+    out.append("buttons: ").append(((TextView) pv.findViewWithTag("program-collections-extract")).getText()).append(" | ").append(((TextView) pv.findViewWithTag("program-collections-older")).getText())
+        .append(" | ").append(((TextView) pv.findViewWithTag("program-collections-duplicates")).getText()).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    ProgramCollectionsScreen.duplAsk = null;
+    ProgramCollectionsScreen.duplSaid = null;
+    ProgramCollectionsScreen.removeDuplicates(app, "SogniPadd", null);
+    for (int i = 0; i < 250 && ProgramCollectionsScreen.duplAsk == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    String asked = String.valueOf(((TextView) ProgramCollectionsScreen.duplAsk.findViewById(android.R.id.message)).getText());
+    ProgramCollectionsScreen.duplAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 250 && ProgramCollectionsScreen.duplSaid == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    java.util.List<String> left = new java.util.ArrayList<String>();
+    boolean oldestKept = false;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) {
+      left.add(x.group + ":" + SectionCollection.formOf(x).prompt);
+      if (x.id == firstId) oldestKept = true;
+    }
+    java.util.Collections.sort(left);
+    out.append("asked: ").append(asked.startsWith("2 sections are duplicates in 1 group")).append('\n');
+    out.append("left: ").append(left).append(' ').append(oldestKept).append(" | ").append(ProgramCollectionsScreen.duplSaid).append('\n');
+    String r = out.toString();
+    if (!r.equals("found: 2\nbuttons: Extract all | Keep newest | Rem. all dupl.\nasked: true\n"
+        + "left: [Blonde:Long blonde hair., Blonde:Short blonde hair., Red:Long blonde hair.] true | SogniPadd: 2 duplicates deleted from 1 group\n")) throw new AssertionError(r);
+  }
+
   /** A folder run's time limit from its last output; Recover answers: a SogniChat run's answers read from its log, the files whose answers the log lost asked about again. */
   @Test
   public void s365_recover_answers() throws Exception {
