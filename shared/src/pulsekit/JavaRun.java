@@ -34,6 +34,22 @@ public final class JavaRun {
     return RUN_MS;
   }
 
+  /**
+   * A run that goes through many files (SogniChat's input folder: --input_dir, or --dir_file given more than once):
+   * its time limit is from the last thing it printed, not from its start (150 pictures at 36 s each took 90 minutes;
+   * a 75 minute limit stopped it at the 125th).
+   */
+  public static boolean manyFiles(List<String> argv) {
+    // (Avatar_Randomizer's Until Stop too: it prints each avatar, and goes on until Stop.)
+    return argv != null && (argv.contains("--input_dir") || argv.contains("--until_stop") || java.util.Collections.frequency(argv, "--dir_file") > 1);
+  }
+
+  /** The run's end: `end`, or for a run of many files `limit` after it printed last (when that is later). */
+  public static long endFor(long end, long limit, Live live, boolean many) {
+    if (!many || live == null) return end;
+    return Math.max(end, live.lastAdd + limit);
+  }
+
   private static int indexOf(byte[] data, byte[] needle) {
     outer:
     for (int i = 0; i + needle.length <= data.length; i++) {
@@ -57,6 +73,8 @@ public final class JavaRun {
 
     /** Its File > Downloads run (0: none): the workflow id is kept there the moment the program prints it. */
     public volatile long download;
+    /** When the run printed something last (a folder run is kept going while it does). */
+    public volatile long lastAdd = System.currentTimeMillis();
     private volatile boolean workflowKept;
 
     /** The run's File > Downloads run: its workflow id kept there (now, when it was printed already). */
@@ -73,6 +91,7 @@ public final class JavaRun {
 
     public void add(String s) {
       if (s == null) return;
+      this.lastAdd = System.currentTimeMillis();
       this.text.append(s);
       if (this.text.length() > 200000) this.text.delete(0, this.text.length() - 100000);
       synchronized (this.stamped) {
@@ -1186,7 +1205,9 @@ public final class JavaRun {
     byte[] buf = new byte[4096];
     long deadline = System.currentTimeMillis() + waitMs;
     Live live = live();
-    while (System.currentTimeMillis() < deadline) {
+    // A folder of files: kept going while it prints (the limit from its last output).
+    boolean many = manyFiles(cmd);
+    while (System.currentTimeMillis() < (deadline = endFor(deadline, waitMs, live, many))) {
       if (live != null && live.aborted()) break;
       while (in.available() > 0) {
         int n = in.read(buf);
@@ -1200,7 +1221,7 @@ public final class JavaRun {
     if (proc.isAlive()) {
       proc.destroyForcibly();
       boolean stopped = live != null && live.aborted();
-      bos.write((stopped ? "\nAborted." : "\nTimed out (" + (waitMs / 1000) + "s).").getBytes(StandardCharsets.UTF_8));
+      bos.write((stopped ? "\nAborted." : many ? "\nTimed out (no output for " + (waitMs / 1000) + "s)." : "\nTimed out (" + (waitMs / 1000) + "s).").getBytes(StandardCharsets.UTF_8));
     }
     int n;
     try {

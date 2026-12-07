@@ -17528,6 +17528,50 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A folder run's time limit from its last output; Recover answers: a SogniChat run's answers read from its log, the files whose answers the log lost asked about again. */
+  @Test
+  public void s365_recover_answers() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // The limit: from the start for one file, from the last output for a folder.
+    JavaRun.Live live = new JavaRun.Live();
+    live.lastAdd = 1000000L;
+    out.append("limit: ").append(JavaRun.manyFiles(java.util.Arrays.asList("--input_dir", "/x"))).append(JavaRun.manyFiles(java.util.Arrays.asList("--file", "a.png"))).append(JavaRun.manyFiles(java.util.Arrays.asList("--until_stop", "--count", "10")))
+        .append(' ').append(JavaRun.endFor(500L, 100L, live, true)).append(' ').append(JavaRun.endFor(500L, 100L, live, false)).append('\n');
+    // The run's batch log: three files answered (the third one's answer not in the run's log).
+    long now = System.currentTimeMillis();
+    ChatFolder.doneDir = new java.io.File(app.getFilesDir(), "done-s365");
+    BatchLog.Entry b = BatchLog.begin("SogniChat: input folder Pics (3 files)", java.util.Arrays.asList("a.png", "b.png", "c.png"), null);
+    for (int i = 0; i < 3; i++) b.run(i, BatchLog.DONE, null);
+    b.state("finished", true);
+    String log = "Program: SogniChat.java\nArguments: answer_%g%.txt --prompt \"Describe it.\" --input_dir /cache/chat-folder --done_key content://pics\nExit code: 124\nStarted: " + Logs.time(now) + "\n\nOutput:\n"
+        + "=== File 1 of 3: a.png ===\nModel m1\nPrompt: Describe it. [+ picture a.png, 2.69 MB]\n\nA quiet beach at dawn.\n\n**Sky:** Pink.\n\nTokens: 10 in, 20 out\nWrote answer_%g%-a.txt\nSucceeded: answer_%g%-a.txt\n\n"
+        + "[... 5000 characters left out ...]\n\n"
+        + "=== File 3 of 3: c.png ===\nModel m1\nPrompt: Describe it. [+ picture c.png, 1 MB]\nTimed out (4500s).\n";
+    ChatRecover.Found f = ChatRecover.read(log);
+    String chat = new String(f.answers.get(0).bytes, "UTF-8");
+    out.append("found: ").append(ChatRecover.has(log)).append(' ').append(f.answers.size()).append(' ').append(f.answers.get(0).name).append(' ').append(f.sources).append(' ').append(ChatFolder.key(f.argv)).append('\n');
+    out.append("chat: ").append(chat.replace("\n", "|")).append('\n');
+    out.append("batch: ").append(ChatRecover.answeredInBatch(ChatRecover.started(log))).append('\n');
+    // Marked processed, then the ones not recovered unmarked.
+    ChatFolder.markDone("content://pics", java.util.Arrays.asList("a.png", "b.png", "c.png"));
+    LogsScreen.recoverAnswers(app, log);
+    idle();
+    String asked = String.valueOf(((TextView) LogsScreen.recoverAsk.findViewById(android.R.id.message)).getText());
+    out.append("asked: ").append(asked.startsWith("1 answer found in this log.")).append(' ').append(asked.contains("2 files the run answered are not in the log")).append('\n');
+    LogsScreen.recoverAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("done after: ").append(new java.util.TreeSet<String>(ChatFolder.done("content://pics"))).append(" | ").append(LogsScreen.recoverSaid).append('\n');
+    for (int i = 0; i < 250 && PyJav.pkSaveAgainThread != null && PyJav.pkSaveAgainThread.isAlive(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    PendingAnswers.clear(app.getFilesDir());
+    String r = out.toString();
+    if (!r.equals("limit: truefalsetrue 1000100 500\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
+        + "chat: SogniChat conversation|Model: m1||=== You ===|Describe it.||Picture a.png is attached.||=== Sogni ===|A quiet beach at dawn.||**Sky:** Pink.|\n"
+        + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n")) throw new AssertionError(r);
+  }
+
   /** A scenery answer (no one in it): all of it the background, no avatar; a person's Lighting kept; a refusal none; with a word list, Unsorted backgrounds. */
   @Test
   public void s364_scenery_backgrounds() throws Exception {
