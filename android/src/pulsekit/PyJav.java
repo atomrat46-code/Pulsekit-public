@@ -3370,7 +3370,7 @@ final class PyJav {
         pulsekit.BatchQueue q = program == null ? null
             : pulsekit.Chains.startStep(c, step, pulsekit.ProgramParams.parse(program), PyJavParams.load(app, target), pkPictures(pics, log), pulsekit.PyJavHints.status(target, program, null),
                 stepPrompt, ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), ref == null ? null : PictureOffer.refEach(app, key), own ? PictureOffer.altPromptOf(app, key) : null,
-                own && PictureOffer.altMultiple(app, key));
+                own && PictureOffer.altMultiple(app, key), own && PictureOffer.pairsTicked(app, key));
         if (q != null && own) PictureOffer.outdirInto(app, key, q);
         if (q == null) {
             chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: "
@@ -3426,11 +3426,10 @@ final class PyJav {
         q.randomSend2 = then2;
         q.collect = then2;
         if (second) {
+            // (One for each run: with Multiple, a picture's second run "_alt", for a chain step's Process both output videos.)
+            java.util.List<String> names = pulsekit.AutoRender.secondNames(q, new java.util.ArrayList<Integer>(pulsekit.AutoRender.ALT_RUNS));
             q.outNames.clear();
-            for (Object[] p : list) {
-                String stem = String.valueOf(p[0]).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
-                q.outNames.add(stem.endsWith("_autosend") ? stem + "2" : stem + "_autosend2");
-            }
+            q.outNames.addAll(names);
         }
         q.notes.add("Avatar_Randomizer's " + (second ? "Secondary autosend: the autosend's" : "Autosend image: the rendered") + " pictures sent on to " + target);
         PictureOffer.outdirInto(app, key, q);
@@ -3468,11 +3467,9 @@ final class PyJav {
             return;
         }
         q.kind = pulsekit.AutoRender.KIND2;
+        java.util.List<String> names = pulsekit.AutoRender.secondNames(q, new java.util.ArrayList<Integer>(pulsekit.AutoRender.ALT_RUNS));
         q.outNames.clear();
-        for (Object[] p : list) {
-            String stem = String.valueOf(p[0]).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
-            q.outNames.add(stem.endsWith("_autosend") ? stem + "2" : stem + "_autosend2");
-        }
+        q.outNames.addAll(names);
         q.notes.add("Secondary autosend: the first autosend's pictures sent on to " + target);
         PictureOffer.outdirInto(app, PictureOffer.CHAT_SEND2_KEY, q);
         q.alsoLog = log;

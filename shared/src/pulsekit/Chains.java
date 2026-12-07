@@ -207,19 +207,26 @@ public final class Chains {
     return startStep(chain, step, ps, saved, all, usage, "", null, false, null, null, false);
   }
 
+  public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> all, String usage, String prompt, String extraRef,
+      boolean swap, java.util.function.Supplier<String> refEach, String altPrompt, boolean multiple) {
+    return startStep(chain, step, ps, saved, all, usage, prompt, extraRef, swap, refEach, altPrompt, multiple, false);
+  }
+
   /**
    * As above, with the step's own settings (its Configure, as Autosend's): `prompt` ("": the program's own), an extra
    * reference (`refEach`: Randomize's), and Variate's alternative prompt (`multiple`: both, one after the other).
    */
   public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> all, String usage, String prompt, String extraRef,
-      boolean swap, java.util.function.Supplier<String> refEach, String altPrompt, boolean multiple) {
+      boolean swap, java.util.function.Supplier<String> refEach, String altPrompt, boolean multiple, boolean pairs) {
     String program = chain.steps.get(step);
+    // Process both output videos: each file once, those the stage before made with its alternative prompt with this step's.
+    pairs = pairs && multiple && altPrompt != null && altPrompt.trim().length() > 0;
     // A video program gets the clips, a picture program the pictures.
     boolean clips = takesVideo(usage);
     List<Object[]> pictures = new ArrayList<Object[]>();
     for (Object[] p : all) if (clips ? video(String.valueOf(p[1])) : picture(String.valueOf(p[1]))) pictures.add(p);
     if (pictures.isEmpty()) return null;
-    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, prompt == null ? "" : prompt, usage, extraRef, swap, clips, refEach, altPrompt, null, multiple);
+    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, prompt == null ? "" : prompt, usage, extraRef, swap, clips, refEach, altPrompt, null, multiple, pairs ? AutoRender::madeWithAlternative : null);
     if (q == null) return null;
     List<Integer> alts = new ArrayList<Integer>(AutoRender.ALT_RUNS);
     q.outNames.clear();
@@ -234,7 +241,7 @@ public final class Chains {
     q.notes.add(TITLE + " \"" + chain.name + "\": step " + (step + 1) + " of " + chain.steps.size() + " (" + SogniSections.app(program) + ") on " + pictures.size()
         + (clips ? (pictures.size() == 1 ? " clip" : " clips") : pictures.size() == 1 ? " picture" : " pictures")
         + (prompt != null && prompt.trim().length() > 0 ? "; the step's prompt" : "; its Params as they are") + (extraRef != null ? ", an extra reference" : "") + ", put back after");
-    if (!alts.isEmpty()) q.notes.add("Variate: run" + (alts.size() == 1 ? " " : "s ") + alts + " with the alternative prompt (no extra reference)");
+    if (!alts.isEmpty()) q.notes.add("Variate" + (pairs ? " (Process both output videos: the step before's alternative prompt's files with the alternative prompt)" : "") + ": run" + (alts.size() == 1 ? " " : "s ") + alts + " with the alternative prompt (no extra reference)");
     return q;
   }
 }
