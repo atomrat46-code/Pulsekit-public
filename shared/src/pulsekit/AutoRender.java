@@ -289,6 +289,20 @@ public final class AutoRender {
   /** As above; `multiple`: each picture sent twice, with the prompt and then the alternative one (results <picture>_autosend_alt). */
   public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
       java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random, boolean multiple) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, clips, refEach, altPrompt, random, multiple, false);
+  }
+
+  /** Autosend 1's Multiple made a picture with its alternative prompt (named <picture>_autosend_alt). */
+  public static boolean fromAlternative(String name) {
+    return name != null && name.toLowerCase(java.util.Locale.ROOT).contains("_autosend_alt");
+  }
+
+  /**
+   * As above; `pairs` (Secondary autosend's Process both output images from Autosend 1): each picture once, Autosend 1's
+   * alternative prompt's pictures with the alternative prompt (no extra reference), the others with the prompt.
+   */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
+      java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random, boolean multiple, boolean pairs) {
     ALT_RUNS.clear();
     if (pictures == null || pictures.isEmpty()) return null;
     java.util.Random pick = random != null ? random : new java.util.Random();
@@ -310,7 +324,7 @@ public final class AutoRender {
       String name = (String) pic[0], path = (String) pic[1];
       if (from == null && pic[2] instanceof BatchLog.Entry) from = (BatchLog.Entry) pic[2];
       // Variate: Randomize, the prompt or the alternative one at random; Multiple, the prompt and then the alternative one.
-      boolean[] kinds = variate && multiple ? new boolean[] {false, true} : new boolean[] {variate && pick.nextBoolean()};
+      boolean[] kinds = variate && pairs ? new boolean[] {fromAlternative(name)} : variate && multiple ? new boolean[] {false, true} : new boolean[] {variate && pick.nextBoolean()};
       for (boolean alt : kinds) {
       // (The alternative: no extra reference, the picture in the first picture row.)
       if (alt) ALT_RUNS.add(params.size() + 1);
@@ -332,7 +346,7 @@ public final class AutoRender {
       params.add(ProgramParams.build(ps, values));
       labels.add(name);
       inputs.add(asInput ? path : null);
-      outs.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + (alt && multiple ? "_autosend_alt" : "_autosend"));
+      outs.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + (alt && multiple && !pairs ? "_autosend_alt" : "_autosend"));
       sent.add(path);
       }
     }
@@ -347,7 +361,7 @@ public final class AutoRender {
     q.alsoLog = from;
     q.notes.add(AUTOSEND + " image: " + pictures.size() + (pictures.size() == 1 ? " picture" : " pictures") + " from SogniChat's batch to " + program
         + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
-    if (!ALT_RUNS.isEmpty()) q.notes.add("Variate" + (multiple ? " (Multiple: each picture with the prompt, then the alternative one)" : "") + ": run" + (ALT_RUNS.size() == 1 ? " " : "s ") + ALT_RUNS + " with the alternative prompt (no extra reference)");
+    if (!ALT_RUNS.isEmpty()) q.notes.add("Variate" + (pairs ? " (Process both output images from Autosend 1: its alternative prompt's pictures with the alternative prompt)" : multiple ? " (Multiple: each picture with the prompt, then the alternative one)" : "") + ": run" + (ALT_RUNS.size() == 1 ? " " : "s ") + ALT_RUNS + " with the alternative prompt (no extra reference)");
     return q;
   }
 

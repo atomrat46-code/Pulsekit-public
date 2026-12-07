@@ -3340,7 +3340,8 @@ final class PyJav {
         java.util.List<Object[]> list = pkPictures(pics, log);
         String[] ref = PictureOffer.extraRef(app, key);
         pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
-            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, key), PictureOffer.altPromptOf(app, key), null, PictureOffer.altMultiple(app, key));
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, key), PictureOffer.altPromptOf(app, key), null, PictureOffer.altMultiple(app, key),
+            second && PictureOffer.pairsActive(app, key, PictureOffer.RANDOM_SEND_KEY));
         if (q == null) {
             randomSendSaid = "not started";
             this.pkSilentFailed(target, kind, what, program == null ? target + "'s source was not found" : target + " takes no picture");
@@ -3384,7 +3385,8 @@ final class PyJav {
         java.util.List<Object[]> list = pkPictures(pics, log);
         String[] ref = PictureOffer.extraRef(app, PictureOffer.CHAT_SEND2_KEY);
         pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
-            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND2_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND2_KEY), null, PictureOffer.altMultiple(app, PictureOffer.CHAT_SEND2_KEY));
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND2_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND2_KEY), null, PictureOffer.altMultiple(app, PictureOffer.CHAT_SEND2_KEY),
+            PictureOffer.pairsActive(app, PictureOffer.CHAT_SEND2_KEY, PictureOffer.CHAT_SEND_KEY));
         if (q == null) {
             this.pkSilentFailed(target, "secondary autosend", what, program == null ? target + "'s source was not found" : target + " takes no picture");
             if (chat != null) this.pkStartChainStep(chat, 0, pics, log);

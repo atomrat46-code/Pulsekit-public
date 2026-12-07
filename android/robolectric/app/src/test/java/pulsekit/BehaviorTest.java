@@ -17517,6 +17517,53 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Secondary autosend's Process both output images from Autosend 1: shown with Multiple; in force when Autosend 1 has Variate's Multiple too; each picture with its own prompt. */
+  @Test
+  public void s356_secondary_pairs() throws Exception {
+    StringBuilder out = new StringBuilder();
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    String first = PictureOffer.RANDOM_SEND_KEY, second = PictureOffer.RANDOM_SEND2_KEY;
+    prefs.edit().putString(second + "-alt-prompt", "Second alt").putString(second + "-alt-mode", PictureOffer.RANDOMIZE).putBoolean(second + "-alt-pairs", false).apply();
+    PictureOffer.alternativePrompt(app, second);
+    idle();
+    View w = PictureOffer.variateAsk.getWindow().getDecorView();
+    android.widget.CheckBox pairs = (android.widget.CheckBox) w.findViewWithTag("autosend-variate-pairs");
+    out.append("randomize: ").append(pairs.getVisibility() == View.VISIBLE).append('\n');
+    ((android.widget.Spinner) w.findViewWithTag("autosend-variate-mode")).setSelection(1);
+    idle();
+    out.append("multiple: ").append(pairs.getVisibility() == View.VISIBLE).append(' ').append(pairs.getText()).append('\n');
+    pairs.setChecked(true);
+    PictureOffer.variateAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PictureOffer.alternativePrompt(app, first);
+    idle();
+    View w1 = PictureOffer.variateAsk.getWindow().getDecorView();
+    ((android.widget.Spinner) w1.findViewWithTag("autosend-variate-mode")).setSelection(1);
+    idle();
+    out.append("autosend 1: ").append(w1.findViewWithTag("autosend-variate-pairs").getVisibility() == View.VISIBLE).append('\n');
+    PictureOffer.variateAsk.dismiss();
+    // In force only when both have Variate's Multiple with an alternative prompt.
+    prefs.edit().putBoolean(second + "-alt-on", true).putBoolean(first + "-alt-on", true).putString(first + "-alt-prompt", "First alt").putString(first + "-alt-mode", PictureOffer.RANDOMIZE).apply();
+    out.append("active: ").append(PictureOffer.pairsActive(app, second, first));
+    prefs.edit().putString(first + "-alt-mode", PictureOffer.MULTIPLE).apply();
+    out.append(' ').append(PictureOffer.pairsActive(app, second, first));
+    prefs.edit().putBoolean(first + "-alt-on", false).apply();
+    out.append(' ').append(PictureOffer.pairsActive(app, second, first)).append('\n');
+    // Autosend 1's two pictures: the first with the prompt (and the reference), the alternative's with the alternative prompt (none).
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    java.util.List<Object[]> list = new java.util.ArrayList<Object[]>();
+    list.add(new Object[] {"a_autosend.png", "/x/a_autosend.png", null});
+    list.add(new Object[] {"a_autosend_alt.png", "/x/a_autosend_alt.png", null});
+    BatchQueue q = AutoRender.startSendAll("SogniPedit.java", ps, "", list, "Main", "", "/r/ref.png", false, false, null, "Second alt", null, true, true);
+    String r0 = q.params.get(0), r1 = q.params.get(1);
+    out.append("pairs: ").append(q.params.size()).append(' ').append(r0.contains("Main") && r0.contains("/r/ref.png") && r0.contains("/x/a_autosend.png")).append(' ')
+        .append(r1.contains("Second alt") && !r1.contains("/r/ref.png") && r1.contains("/x/a_autosend_alt.png")).append(' ').append(AutoRender.ALT_RUNS).append('\n');
+    BatchQueue.stop();
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("randomize: false\nmultiple: true " + PictureOffer.PAIRS + "\nautosend 1: false\nactive: false true false\npairs: 2 true true [2]\n")) throw new AssertionError(r);
+  }
+
   /** Autosend's Variate: a checkbox and its button after SC; the alternative prompt kept; each picture sent with one of the two prompts at random, the alternative without the extra reference. */
   @Test
   public void s355_autosend_variate() throws Exception {
