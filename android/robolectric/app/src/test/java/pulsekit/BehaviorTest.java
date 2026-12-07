@@ -17561,13 +17561,23 @@ public class BehaviorTest {
     out.append("batch: ").append(ChatRecover.answeredInBatch(ChatRecover.started(log))).append('\n');
     // Marked processed, then the ones not recovered unmarked.
     ChatFolder.markDone("content://pics", java.util.Arrays.asList("a.png", "b.png", "c.png"));
-    LogsScreen.recoverAnswers(app, log);
+    final Logs.Entry runs = Logs.entries(Logs.RUNS).get(0);
+    LogsScreen.open(app, runs, () -> {});
+    idle();
+    LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers").performClick();
     idle();
     String asked = String.valueOf(((TextView) LogsScreen.recoverAsk.findViewById(android.R.id.message)).getText());
     out.append("asked: ").append(asked.startsWith("1 answer found in this log.")).append(' ').append(asked.contains("2 files the run answered are not in the log")).append('\n');
     LogsScreen.recoverAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("done after: ").append(new java.util.TreeSet<String>(ChatFolder.done("content://pics"))).append(" | ").append(LogsScreen.recoverSaid).append('\n');
+    // Recovered: the entry says so at its end, and has no Recover answers again.
+    LogsScreen.open(app, runs, () -> {});
+    idle();
+    String marked = Logs.text(runs);
+    out.append("again: ").append(LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers") == null).append(' ')
+        .append(marked.substring(marked.lastIndexOf(ChatRecover.DONE_MARK)).replaceAll("\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d", "<time>").trim()).append('\n');
+    LogsScreen.entry.dismiss();
     for (int i = 0; i < 250 && PyJav.pkSaveAgainThread != null && PyJav.pkSaveAgainThread.isAlive(); i++) {
       Thread.sleep(20);
       idle();
@@ -17576,7 +17586,8 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("limit: truefalsetrue 1000100 500\nbutton: true true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
         + "chat: SogniChat conversation|Model: m1||=== You ===|Describe it.||Picture a.png is attached.||=== Sogni ===|A quiet beach at dawn.||**Sky:** Pink.|\n"
-        + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n")) throw new AssertionError(r);
+        + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n"
+        + "again: true Recovered: <time>: 1 answer saved again (Recover answers); 2 files marked unprocessed to ask about again\n")) throw new AssertionError(r);
   }
 
   /** A scenery answer (no one in it): all of it the background, no avatar; a person's Lighting kept; a refusal none; with a word list, Unsorted backgrounds. */

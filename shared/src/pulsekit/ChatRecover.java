@@ -21,7 +21,26 @@ public final class ChatRecover {
 
   /** Whether a log entry is a SogniChat run with answers in it. */
   public static boolean has(String log) {
-    return log != null && log.contains("Program: SogniChat") && log.contains("\nWrote ") && log.contains("Prompt: ");
+    return log != null && log.contains("Program: SogniChat") && log.contains("\nWrote ") && log.contains("Prompt: ") && !recovered(log);
+  }
+
+  /** The line a log gets once its answers are recovered (Recover answers is not offered for it again). */
+  public static final String DONE_MARK = "Recovered: ";
+
+  public static boolean recovered(String log) {
+    return log != null && (log.startsWith(DONE_MARK) || log.contains("\n" + DONE_MARK));
+  }
+
+  /** The log entry's file marked recovered: a line at its end, when and how many. */
+  public static void markRecovered(java.io.File logFile, int answers, int askedAgain) {
+    if (logFile == null) return;
+    String line = "\n\n" + DONE_MARK + Logs.time(System.currentTimeMillis()) + ": " + answers + (answers == 1 ? " answer" : " answers") + " saved again (Recover answers)"
+        + (askedAgain > 0 ? "; " + askedAgain + (askedAgain == 1 ? " file" : " files") + " marked unprocessed to ask about again" : "") + "\n";
+    try {
+      java.nio.file.Files.write(logFile.toPath(), line.getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+    } catch (Exception ignored) {
+      // (Not marked: the button stays.)
+    }
   }
 
   /** When the run started ("Started: 2026-12-07 17:46:01" in its log), or 0. */

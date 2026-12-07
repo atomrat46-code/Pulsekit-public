@@ -54,6 +54,11 @@ final class LogsScreen {
      * middle) are marked unprocessed, so Skip already processed asks about them again.
      */
     static void recoverAnswers(final MainActivity app, final String log) {
+        recoverAnswers(app, log, null);
+    }
+
+    /** As above; `from` (its log entry) marked recovered once they are saved: no Recover answers on it again. */
+    static void recoverAnswers(final MainActivity app, final String log, final Logs.Entry from) {
         final ChatRecover.Found f = ChatRecover.read(log);
         if (f.answers.isEmpty()) {
             recoverSaid = "No answers in this log to recover";
@@ -72,6 +77,7 @@ final class LogsScreen {
             .setPositiveButton("Recover", (d, w) -> {
                 int unmarked = key == null ? 0 : ChatFolder.unmark(key, missing);
                 PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", f.argv, PyJavParams.load(app, "SogniChat.java"), f.answers);
+                if (from != null) ChatRecover.markRecovered(from.file, f.answers.size(), unmarked);
                 recoverSaid = RECOVER + ": " + f.answers.size() + " answers being saved" + (unmarked > 0 ? "; " + unmarked + " files to ask about again" : "");
                 app.setNow(recoverSaid);
                 if (entry != null) entry.dismiss();
@@ -2083,7 +2089,7 @@ final class LogsScreen {
         // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
         // (On the second row: the first one is full with Delete, Previous and Next.)
         if (ChatRecover.has(text)) {
-            TextView recover = app.outline(RECOVER, false, v -> recoverAnswers(app, text));
+            TextView recover = app.outline(RECOVER, false, v -> recoverAnswers(app, text, e));
             recover.setTag("logs-recover-answers");
             second.add(recover);
         }
