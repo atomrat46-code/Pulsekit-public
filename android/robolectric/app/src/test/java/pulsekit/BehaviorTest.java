@@ -17523,6 +17523,8 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     // SogniJoin: Sogni's videoModel list, auto first.
     for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniJoin.java"))) if (p.token.equals("--model")) out.append("join: ").append(p.choiceValues[0]).append(' ').append(java.util.Arrays.asList(p.choiceValues).contains("seedance2-5-flash")).append('\n');
+    // SogniJoin: Content filter off, ticked from the start (with the filter on Sogni can pause the run for a safety review).
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniJoin.java"))) if (p.token.equals("--no_filter")) out.append("filter: ").append(p.label).append(' ').append(p.defaultOn).append('\n');
     // Chains: none yet, then A to Z.
     Chains.save(new java.util.ArrayList<Chains.Chain>());
     out.append("none: ").append(Chains.rows().get(1).choices[0]).append('\n');
@@ -17605,7 +17607,7 @@ public class BehaviorTest {
     Chains.save(new java.util.ArrayList<Chains.Chain>());
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("join: auto true\nnone: " + Chains.NONE_YET + "\na to z: [(none), A chain, b chain]\nrandomizer: true Run Run\nnew chain: C new 4 true\nconfigured: true false | after up: false true\n"
+    if (!r.equals("join: auto true\nfilter: Content filter off (Sogni's Safe Content Filter) true\nnone: " + Chains.NONE_YET + "\na to z: [(none), A chain, b chain]\nrandomizer: true Run Run\nnew chain: C new 4 true\nconfigured: true false | after up: false true\n"
         + "step: true [p_SogniPedit]\nchain kept: true true\ndoc row: Settings false\ndocument ready: true Open test answer\ntest answer: true true\n")) throw new AssertionError(r);
   }
 
