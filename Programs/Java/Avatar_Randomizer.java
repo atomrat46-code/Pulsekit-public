@@ -19,13 +19,14 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
  *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
- *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it).
+ *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it);
+ *                         "!name": that one left out completely.
  *   --count N             how many avatars are made (default 10).
  *   --max_chars N         each avatar at most N characters long (default 2500; 0: no limit): the render's prompt (Dark Beast
  *                         Krea 2 takes 6,000 at most); a section with no text that fits is left out of that avatar.
@@ -43,12 +44,14 @@ import java.util.regex.Pattern;
  *   --auto_render         each avatar rendered (by --render_program, default SogniPadd) when the run is over.
  *   --autosend_image      in Pulsekit: each rendered picture sent on to the program and prompt in its Configure.
  *   --secondary_autosend  in Pulsekit: those pictures sent on again (its own Configure).
+ *   --stop_at_usage P     in Pulsekit: Sogni's fair-use usage read before each render, autosend and chain run;
+ *                         at P% or over (or fast rendering paused) the batch stops, and what comes after it.
  *   --seed N              the same avatars again with the same texts.
  */
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -349,12 +352,20 @@ public final class Avatar_Randomizer {
     });
     List<String> wanted = list(arg(a, "--sections", ""));
     Set<String> wantedKeys = new HashSet<String>();
-    for (String w : wanted) wantedKeys.add(key(w));
+    // "!Glasses": a section left out completely (Config's right-hand list), never in an avatar.
+    Set<String> excludedKeys = new HashSet<String>();
+    for (String w : wanted) {
+      if (w.startsWith("!")) {
+        if (w.substring(1).trim().length() > 0) excludedKeys.add(key(w.substring(1).trim()));
+      } else wantedKeys.add(key(w));
+    }
     List<String> chosen = new ArrayList<String>();
     for (String k : order) {
+      if (excludedKeys.contains(k)) continue;
       // None picked: every section the texts have (each in as often as they have it); else those picked.
       if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
     }
+    if (!excludedKeys.isEmpty()) System.out.println("Left out completely: " + excludedKeys.size() + " section" + (excludedKeys.size() == 1 ? "" : "s"));
     // Every ticked section in each avatar: only with sections ticked (none ticked: every section, each as often as the texts have it).
     if (always && wantedKeys.isEmpty()) {
       always = false;
@@ -380,6 +391,9 @@ public final class Avatar_Randomizer {
     }
     if (!extra.isEmpty()) System.out.println("Additional text last in each avatar (" + extra.length() + " characters)");
     if (maxChars > 0) System.out.println("Each avatar at most " + maxChars + " characters (a section's text picked among those that fit)");
+    String stopAt = arg(a, "--stop_at_usage", "").trim();
+    if (stopAt.matches("\\d+") && Integer.parseInt(stopAt) > 0 && has(a, "--auto_render"))
+      System.out.println("Stop at usage: the renders, autosends and chain stop when Sogni's fair-use usage is " + stopAt + "% or over");
     System.out.println(untilStop ? "Making avatars until Stop" + (pause > 0 ? ", one every " + pause + " s" : "") : "Making " + count + " avatar" + (count == 1 ? "" : "s"));
 
     String work = System.getProperty("pulsekit.work");

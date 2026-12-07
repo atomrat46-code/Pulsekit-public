@@ -1100,6 +1100,8 @@ public final class PyJavParams {
   static volatile String countsSaid;
   /** Auto-exclude's Word list editor shown last (the tests). */
   static android.app.AlertDialog wordEditor;
+  /** What the word list's Add said last (the tests). */
+  static String wordAddSaid;
   static final String WORD_EDITS = "auto-exclude-edits.txt";
 
   static void loadWordEdits(Activity activity) {
@@ -1289,9 +1291,18 @@ public final class PyJavParams {
     add.setOnClickListener(v -> {
       String w = word.getText().toString().trim();
       if (w.isEmpty()) return;
+      // Already there (case aside): said so; a word switched off or deleted is on again.
+      boolean there = false, wasOff = false;
+      for (String x : added) there |= x.equalsIgnoreCase(w);
+      for (String x : TextReady.builtInWords()) there |= x.equalsIgnoreCase(w);
+      for (String x : off) wasOff |= x.equalsIgnoreCase(w);
+      for (String x : deleted) wasOff |= x.equalsIgnoreCase(w);
       deleted.remove(w);
       off.remove(w);
-      if (!added.contains(w) && !TextReady.builtInWords().contains(w)) added.add(0, w);
+      if (!there) added.add(0, w);
+      wordAddSaid = there ? (wasOff ? "\"" + w + "\" was in the list already (switched off): on again" : "\"" + w + "\" is in the list already")
+          : "Added \"" + w + "\" to the list (Save keeps it)";
+      android.widget.Toast.makeText(app, wordAddSaid, android.widget.Toast.LENGTH_SHORT).show();
       word.setText("");
       fill[0].run();
     });
@@ -1498,15 +1509,31 @@ public final class PyJavParams {
   }
 
   /** A check list: Check all / Uncheck all, a checkbox for each name (and any in the value not listed); the field (hidden) has the ticked ones. */
-  static View checkListRow(final android.content.Context activity, ProgramParams.Param p, final EditText field) {
+  /**
+   * A checkbox list (Avatar_Randomizer's sections): ticked ones written into the field ("Hair; Eyes"). Each has → after it:
+   * moved to the right-hand list, left out completely ("!Glasses" in the field); ← there puts it back on the left.
+   */
+  static View checkListRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
     LinearLayout col = new LinearLayout(activity);
     col.setOrientation(LinearLayout.VERTICAL);
-    java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<String>(java.util.Arrays.asList(p.checkList));
-    java.util.Set<String> ticked = new java.util.HashSet<String>();
+    final java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<String>(java.util.Arrays.asList(p.checkList));
+    final java.util.Set<String> ticked = new java.util.HashSet<String>();
+    // Left out completely, in their order (the names as shown).
+    final java.util.List<String> out = new java.util.ArrayList<String>();
     for (String n : field.getText().toString().split("[;,]")) {
-      if (n.trim().isEmpty()) continue;
-      all.add(n.trim());
-      ticked.add(n.trim().toLowerCase(java.util.Locale.ROOT));
+      String t = n.trim();
+      if (t.isEmpty()) continue;
+      if (t.startsWith("!")) {
+        t = t.substring(1).trim();
+        if (t.isEmpty()) continue;
+        String shown = t;
+        for (String a : all) if (a.equalsIgnoreCase(t)) shown = a;
+        if (!containsIgnoreCase(out, shown)) out.add(shown);
+        if (!containsIgnoreCase(all, shown)) all.add(shown);
+        continue;
+      }
+      if (!containsIgnoreCase(all, t)) all.add(t);
+      ticked.add(t.toLowerCase(java.util.Locale.ROOT));
     }
     field.setVisibility(View.GONE);
     col.addView(field);
@@ -1516,33 +1543,109 @@ public final class PyJavParams {
       note.setTextSize(12);
       col.addView(note);
     }
-    final java.util.List<android.widget.CheckBox> boxes = new java.util.ArrayList<android.widget.CheckBox>();
     final android.widget.Button every = new android.widget.Button(activity);
     every.setAllCaps(false);
     every.setTag("params-checklist-all:" + p.token);
+    col.addView(every, new LinearLayout.LayoutParams(-2, -2));
+    // Two lists side by side: in the random selection (left), left out completely (right).
+    LinearLayout lists = new LinearLayout(activity);
+    lists.setOrientation(LinearLayout.HORIZONTAL);
+    final LinearLayout left = new LinearLayout(activity), right = new LinearLayout(activity);
+    left.setOrientation(LinearLayout.VERTICAL);
+    right.setOrientation(LinearLayout.VERTICAL);
+    right.setTag("params-checklist-out:" + p.token);
+    lists.addView(left, new LinearLayout.LayoutParams(0, -2, 3f));
+    lists.addView(right, new LinearLayout.LayoutParams(0, -2, 2f));
+    col.addView(lists);
+    final Runnable[] fill = new Runnable[1];
     final Runnable write = () -> {
       StringBuilder sb = new StringBuilder();
-      for (android.widget.CheckBox b : boxes) if (b.isChecked()) sb.append(sb.length() == 0 ? "" : "; ").append(b.getText());
+      for (String n : all) if (!containsIgnoreCase(out, n) && ticked.contains(n.toLowerCase(java.util.Locale.ROOT))) sb.append(sb.length() == 0 ? "" : "; ").append(n);
+      boolean any = sb.length() > 0;
+      for (String n : out) sb.append(sb.length() == 0 ? "" : "; ").append('!').append(n);
       field.setText(sb.toString());
-      every.setText(sb.length() > 0 ? "Uncheck all" : "Check all");
+      every.setText(any ? "Uncheck all" : "Check all");
     };
     every.setOnClickListener(v -> {
-      boolean any = field.getText().toString().trim().length() > 0;
-      for (android.widget.CheckBox b : boxes) b.setChecked(!any);
+      boolean any = false;
+      for (String n : all) if (!containsIgnoreCase(out, n) && ticked.contains(n.toLowerCase(java.util.Locale.ROOT))) any = true;
+      for (String n : all) {
+        if (containsIgnoreCase(out, n)) continue;
+        if (any) ticked.remove(n.toLowerCase(java.util.Locale.ROOT));
+        else ticked.add(n.toLowerCase(java.util.Locale.ROOT));
+      }
       write.run();
+      fill[0].run();
     });
-    col.addView(every, new LinearLayout.LayoutParams(-2, -2));
-    for (String n : all) {
-      android.widget.CheckBox b = new android.widget.CheckBox(activity);
-      b.setText(n);
-      b.setTag("params-checklist:" + p.token + ":" + n);
-      b.setChecked(ticked.contains(n.toLowerCase(java.util.Locale.ROOT)));
-      b.setOnCheckedChangeListener((x, on) -> write.run());
-      boxes.add(b);
-      col.addView(b);
-    }
-    every.setText(ticked.isEmpty() ? "Check all" : "Uncheck all");
+    fill[0] = () -> {
+      left.removeAllViews();
+      right.removeAllViews();
+      TextView outHead = new TextView(activity);
+      outHead.setText(out.isEmpty() ? "Left out completely: none (\u2192 moves one here)" : "Left out completely");
+      outHead.setTextSize(12);
+      right.addView(outHead);
+      for (final String n : all) {
+        if (containsIgnoreCase(out, n)) continue;
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.CheckBox b = new android.widget.CheckBox(activity);
+        b.setText(n);
+        b.setTag("params-checklist:" + p.token + ":" + n);
+        b.setChecked(ticked.contains(n.toLowerCase(java.util.Locale.ROOT)));
+        b.setOnCheckedChangeListener((x, on) -> {
+          if (on) ticked.add(n.toLowerCase(java.util.Locale.ROOT));
+          else ticked.remove(n.toLowerCase(java.util.Locale.ROOT));
+          write.run();
+        });
+        row.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView move = new TextView(activity);
+        move.setText("\u2192");
+        move.setTextSize(20);
+        move.setPadding(16, 4, 16, 4);
+        move.setTag("params-checklist-exclude:" + p.token + ":" + n);
+        move.setContentDescription("Leave " + n + " out completely");
+        move.setOnClickListener(v -> {
+          out.add(n);
+          write.run();
+          fill[0].run();
+        });
+        row.addView(move);
+        left.addView(row);
+      }
+      for (final String n : new java.util.ArrayList<String>(out)) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(activity);
+        back.setText("\u2190");
+        back.setTextSize(20);
+        back.setPadding(16, 4, 16, 4);
+        back.setTag("params-checklist-include:" + p.token + ":" + n);
+        back.setContentDescription("Put " + n + " back in the random selection");
+        back.setOnClickListener(v -> {
+          for (java.util.Iterator<String> it = out.iterator(); it.hasNext();) if (it.next().equalsIgnoreCase(n)) it.remove();
+          write.run();
+          fill[0].run();
+        });
+        row.addView(back);
+        TextView name = new TextView(activity);
+        name.setText(n);
+        name.setTextSize(15);
+        row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        right.addView(row);
+      }
+    };
+    fill[0].run();
+    boolean any = false;
+    for (String n : all) if (!containsIgnoreCase(out, n) && ticked.contains(n.toLowerCase(java.util.Locale.ROOT))) any = true;
+    every.setText(any ? "Uncheck all" : "Check all");
     return col;
+  }
+
+  static boolean containsIgnoreCase(java.util.Collection<String> c, String s) {
+    for (String x : c) if (x.equalsIgnoreCase(s)) return true;
+    return false;
   }
 
   static void clipSay(Activity activity, String text) {

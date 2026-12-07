@@ -778,7 +778,13 @@ public class MainActivity extends UiKit {
         android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
         // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts): here too.
         android.widget.TextView exclude = this.menuItem(menu, TextReady.AUTO_WORDS_MENU, "utils-auto-exclude", false);
+        // The Plugin Browser (PyJav's Plugins button): here too.
+        android.widget.TextView plugins = this.menuItem(menu, "Plugin Browser", "utils-plugin-browser", false);
         android.widget.PopupWindow pop = this.menuPopup(menu);
+        plugins.setOnClickListener(v -> {
+            pop.dismiss();
+            PluginBrowser.show(this);
+        });
         exclude.setOnClickListener(v -> {
             pop.dismiss();
             PyJavParams.wordListEditor(this);

@@ -1440,6 +1440,8 @@ final class PyJav {
         this.pkFromBatch = false;
         if (!byBatch) this.pkEndStaleBatch(null);
         if (this.pkMustWait(app.pyName, true)) return;
+        // Params' Usage warning (Avatar_Randomizer's Stop at usage) near, reached or over: asked before the run.
+        if (!byBatch && this.pkAskUsageFirst(app.pyName)) return;
         // A playlist: PlayList.java plays it.
         if (app.pyName != null && app.pyName.toLowerCase().endsWith(".pls")) {
             this.pkRunPls(app.pyName, app.pyEditor != null ? app.pyEditor.getText().toString() : "");
@@ -1554,6 +1556,7 @@ final class PyJav {
             argv = pulsekit.JavaRun.argvFor(src, app.bpm(), app.style, app.bars, swing, extra, app.tsNum, app.tsDen);
         }
         // A step of Midi2Wav's test (CompareHits on the test's files): exactly these arguments.
+        final java.util.List<String> forcedWas = this.pkForcedArgs;
         if (this.pkForcedArgs != null) {
             argv = new java.util.ArrayList<String>(this.pkForcedArgs);
             this.pkForcedArgs = null;
@@ -1579,7 +1582,59 @@ final class PyJav {
         argv = pulsekit.DrumFiles.midiArgs(argv, dir);
         // A folder picked for Midi2HydroPattern (--dir): its MIDI files copied into the work folder.
         StringBuilder staged = new StringBuilder();
-        argv = MidiFolder.forProgram(app, name, argv, dir, staged);
+        // SogniChat's picked input folder: its files copied off the screen's thread (a big folder kept the screen busy),
+        // then the run started again with what was copied.
+        // (The run started again takes the copy once, as it is: its arguments made again need not be the same to the letter.)
+        String stageKey = name;
+        boolean stagedNow = this.pkStagedArgv != null && stageKey.equals(this.pkStagedKey);
+        if (stageInBackground && !stagedNow && MidiFolder.copiesFolder(name, argv)) {
+            final java.util.List<String> toCopy = new java.util.ArrayList<String>(argv);
+            final java.io.File work = dir;
+            final String key = stageKey;
+            final boolean wasBatch = byBatch;
+            app.setNow(pulsekit.SogniSections.app(name) + ": copying the input folder's files\u2026");
+            this.pkAddLogLine("Copying the input folder's files\u2026");
+            new Thread(() -> {
+                StringBuilder note = new StringBuilder();
+                java.util.List<String> got;
+                try {
+                    got = MidiFolder.forProgram(app, name, toCopy, work, note);
+                } catch (Throwable ex) {
+                    got = null;
+                    note.append("Could not copy the input folder: ").append(ex.getMessage());
+                }
+                final java.util.List<String> copied = got;
+                app.runOnUiThread(() -> {
+                    if (copied == null) {
+                        app.setNow(pulsekit.SogniSections.app(name) + ": " + note);
+                        this.pkAddLogLine(note.toString());
+                        return;
+                    }
+                    this.pkStagedKey = key;
+                    this.pkStagedArgv = copied;
+                    this.pkStagedNote = note.toString();
+                    // Started again as it was (its arguments, a batch's run, the usage already read).
+                    this.pkForcedArgs = forcedWas;
+                    this.pkFromBatch = wasBatch;
+                    this.pkRunConfirmed = true;
+                    this.pkUsageRunOk = !wasBatch;
+                    if (name.equals(app.pyName)) this.pkRunPyJav();
+                    else {
+                        // Another program picked meanwhile: not run (the copy not kept for a later run).
+                        this.pkStagedKey = null;
+                        this.pkStagedArgv = null;
+                        this.pkAddLogLine(pulsekit.SogniSections.app(name) + ": not run (another program was picked while its folder was copied)");
+                    }
+                });
+            }, "pulsekit-folder-copy").start();
+            return;
+        }
+        if (stagedNow) {
+            argv = this.pkStagedArgv;
+            staged.append(this.pkStagedNote == null ? "" : this.pkStagedNote);
+            this.pkStagedKey = null;
+            this.pkStagedArgv = null;
+        } else argv = MidiFolder.forProgram(app, name, argv, dir, staged);
         if (staged.length() > 0) app.setNow(name.replace(".java", "") + " \u00b7 " + staged);
         // MediaBrowser without a folder: the one the Media browser opened last.
         if ("MediaBrowser.java".equals(name)) {
@@ -2424,7 +2479,12 @@ final class PyJav {
                 final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
                 for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
                 final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
-                app.handler.post(() -> this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2));
+                // Stop at usage: carried on to the render, its autosends and its chain.
+                final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
+                app.handler.post(() -> {
+                    this.pkNextUsageStop = stopAt;
+                    this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
+                });
             }
         }
         // BatchRun's plan starts the batch; each run of it (and JoinVideo at the end) leads to the next step.
@@ -2785,6 +2845,14 @@ final class PyJav {
         this.pkParamsWaitSaid = false;
         if (q == null) return;
         q.touched = System.currentTimeMillis();
+        // SogniChat's own Stop at usage: its Auto render, avatar round and autosends too (its chain steps get it from them).
+        if (q.usageStop == 0 && q.next == 0 && this.pkChatFlow(q)) q.usageStop = pulsekit.SogniUsage.stopLimit(" " + PyJavParams.load(app, "SogniChat.java"));
+        // Stop at usage (Avatar_Randomizer's, SogniChat's): Sogni's usage read before each run; at the limit or over, the batch stops (and what comes after it).
+        if (q.usageStop > 0 && q.hasNext() && q.usageReadFor != q.next) {
+            q.usageReadFor = q.next;
+            this.pkUsageStopCheck(q);
+            return;
+        }
         // A silent batch between its runs: the program on the screen is the current one again (Run, Params use it), set off it for the next run only.
         if (q.silent && q.quietWas != null && q.program.equals(app.pyName)) this.pkQuietBack(q.quietWas);
         // Params' Usage warning: Sogni's fair-use usage read before the first run (off the screen's thread); at it or over, asked.
@@ -2823,7 +2891,8 @@ final class PyJav {
                         q.usage = pulsekit.SogniUsage.line(reply);
                         q.usageShort = pulsekit.SogniUsage.brief(reply);
                         this.pkAddLogLine(q.usage);
-                        String ask = pulsekit.SogniUsage.ask(reply, warnAt);
+                        // (Not asked again for a batch Run started a moment ago, when Run's own question was answered.)
+                        String ask = System.currentTimeMillis() - this.pkUsageAcceptedAt < 120000 ? null : pulsekit.SogniUsage.ask(reply, warnAt);
                         if (ask == null) {
                             this.pkBatchNext(q);
                             return;
@@ -2919,7 +2988,7 @@ final class PyJav {
         // Runs failed (a lost connection, "Unexpected end of stream"): asked once whether to retry them before what comes after.
         if (this.pkAskRetry(q)) return;
         // Its batch log: finished or stopped (paused said so already).
-        if (!q.kept) q.ended(q.stopping ? "stopped (Stop batch)" : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
+        if (!q.kept) q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
         if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
         if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);
@@ -2995,6 +3064,117 @@ final class PyJav {
                 // the log has it
             }
         }
+    }
+
+    /** Input folders copied off the screen's thread (off in the tests); the copy waiting for the run started again. */
+    static boolean stageInBackground = true;
+    String pkStagedKey, pkStagedNote;
+    java.util.List<String> pkStagedArgv;
+
+    /** Run's usage question shown last (the tests); Run going on once it was read or answered; when Run anyway was said. */
+    static android.app.AlertDialog pkUsageRunAsk;
+    boolean pkUsageRunOk;
+    long pkUsageAcceptedAt;
+
+    /**
+     * A run of a program whose Params set a Usage warning (Avatar_Randomizer: its Stop at usage, with Auto render): Sogni's
+     * usage read first, off the screen's thread; near the warning (5 points under), at it or over, asked whether to run anyway.
+     * True when the run waits for that (it is started again after).
+     */
+    boolean pkAskUsageFirst(final String name) {
+        if (this.pkUsageRunOk) {
+            this.pkUsageRunOk = false;
+            return false;
+        }
+        if (name == null) return false;
+        String saved = PyJavParams.load(app, name);
+        int warn = pulsekit.SogniUsage.threshold(saved);
+        if (("Avatar_Randomizer.java".equals(name) && saved != null && saved.contains("--auto_render") || "SogniChat.java".equals(name)) && saved != null) warn = Math.max(warn, pulsekit.SogniUsage.stopLimit(" " + saved));
+        if (warn <= 0) return false;
+        final int at = warn;
+        app.setNow(pulsekit.SogniSections.app(name) + ": reading Sogni usage before the run\u2026");
+        new Thread(() -> {
+            Object got;
+            try {
+                got = usageReplyForTests != null ? usageReplyForTests : pulsekit.SogniUsage.fetch();
+            } catch (Throwable ex) {
+                got = ex;
+            }
+            final Object reply = got;
+            app.runOnUiThread(() -> {
+                if (!name.equals(app.pyName)) return;
+                if (reply instanceof Throwable) {
+                    this.pkAddLogLine("Sogni usage not read (" + ((Throwable) reply).getMessage() + "); run anyway");
+                    this.pkUsageRunOk = true;
+                    this.pkRunPyJav();
+                    return;
+                }
+                String ask = pulsekit.SogniUsage.ask(reply, at, pulsekit.SogniSections.app(name));
+                if (ask == null) {
+                    this.pkUsageRunOk = true;
+                    this.pkRunPyJav();
+                    return;
+                }
+                pkUsageRunAsk = new android.app.AlertDialog.Builder(app).setTitle("Sogni usage").setMessage(ask)
+                    .setPositiveButton("Run anyway", (d, w) -> {
+                        this.pkUsageAcceptedAt = System.currentTimeMillis();
+                        this.pkUsageRunOk = true;
+                        this.pkRunPyJav();
+                    })
+                    .setNegativeButton("Cancel", (d, w) -> {
+                        String said = pulsekit.SogniSections.app(name) + ": not run (" + pulsekit.SogniUsage.brief(reply) + ", your warning " + at + "%)";
+                        app.setNow(said);
+                        this.pkAddLogLine(said);
+                    }).setCancelable(false).show();
+            });
+        }, "pulsekit-usage-run").start();
+        return true;
+    }
+
+    /** A batch SogniChat's run started: its Auto render, its avatar round, its Autosend image and Secondary autosend. */
+    boolean pkChatFlow(pulsekit.BatchQueue q) {
+        return q.chatAuto || q.avatarRound || pulsekit.AutoRender.KIND1.equals(q.kind) || pulsekit.AutoRender.KIND2.equals(q.kind);
+    }
+
+    /** Stop at usage: what was said last (the tests); the usage reply used instead of Sogni's (the tests). */
+    static volatile String usageStopSaid;
+    static volatile Object usageReplyForTests;
+
+    /** Sogni's usage read off the screen's thread; under the limit the batch goes on, at it or over it is stopped. */
+    void pkUsageStopCheck(final pulsekit.BatchQueue q) {
+        new Thread(() -> {
+            Object got;
+            try {
+                got = usageReplyForTests != null ? usageReplyForTests : pulsekit.SogniUsage.fetch();
+            } catch (Throwable ex) {
+                got = ex;
+            }
+            final Object reply = got;
+            app.runOnUiThread(() -> {
+                if (reply instanceof Throwable) {
+                    // Not read (no connection, no key): the run goes on (its own failure says the rest).
+                    this.pkAddLogLine("Stop at usage: Sogni usage not read (" + ((Throwable) reply).getMessage() + "); the batch goes on");
+                    this.pkBatchNext(q);
+                    return;
+                }
+                String why = pulsekit.SogniUsage.over(reply, q.usageStop);
+                if (why == null) {
+                    q.usageShort = pulsekit.SogniUsage.brief(reply);
+                    this.pkBatchNext(q);
+                    return;
+                }
+                q.stopWhy = why;
+                q.stopping = true;
+                usageStopSaid = "Stopped: " + why + ". " + pulsekit.SogniSections.app(q.program) + "'s batch stopped before run " + (q.next + 1) + " of " + q.runs.size()
+                    + " (what was to come after it left out too)";
+                this.pkAddLogLine(usageStopSaid);
+                this.pkNoteTop(usageStopSaid, null);
+                this.pkToast(usageStopSaid);
+                if (q.alsoLog != null) q.alsoLog.addAfter(usageStopSaid);
+                q.notes.add(usageStopSaid);
+                this.pkBatchOver(q);
+            });
+        }, "pulsekit-usage-stop").start();
     }
 
     /** Retry failed asked when a batch's runs failed (off in the tests but the ones about it). */
@@ -3167,6 +3347,7 @@ final class PyJav {
         }
         q.chatAuto = false;
         q.kind = pulsekit.AutoRender.RANDOM_KIND;
+        q.usageStop = this.pkNextUsageStop;
         q.randomSend = send;
         q.randomSend2 = send && send2;
         if (where != null) for (java.util.Map.Entry<String, String> w : where.entrySet()) if (w.getValue() != null) q.labelFiles.put(w.getKey(), w.getValue());
@@ -3274,7 +3455,11 @@ final class PyJav {
     static volatile String chainingSaid = "";
 
     /** A batch over (not stopped): autosend 1 → autosend 2 → the chain picked; a chain's step → its next step. */
+    /** Stop at usage for the batch started next (Avatar_Randomizer's render, then its autosends and chain steps). */
+    int pkNextUsageStop;
+
     void pkAfterChain(pulsekit.BatchQueue q) {
+        this.pkNextUsageStop = q.usageStop;
         final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
         final pulsekit.BatchLog.Entry log = q.alsoLog != null ? q.alsoLog : q.log;
         // Avatar_Randomizer's render → its Autosend image → its Secondary autosend.
@@ -3355,9 +3540,16 @@ final class PyJav {
 
     /** Step `step` of chain `c` on the pictures (its program's Params as they are); a step that cannot run is passed over. */
     void pkStartChainStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log) {
+        int stopAt = this.pkNextUsageStop;
+        this.pkNextUsageStop = 0;
+        this.pkStartChainStep(c, step, pics, log, stopAt);
+    }
+
+    /** As above, with the Stop at usage of the flow it is part of (0: none). */
+    void pkStartChainStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log, int stopAt) {
         if (step >= c.steps.size() || pics.isEmpty()) return;
         if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
-            app.handler.postDelayed(() -> this.pkStartChainStep(c, step, pics, log), 10000);
+            app.handler.postDelayed(() -> this.pkStartChainStep(c, step, pics, log, stopAt), 10000);
             return;
         }
         String target = c.steps.get(step);
@@ -3377,9 +3569,10 @@ final class PyJav {
                 + (program == null ? "its source was not found" : "it takes none of these files (a picture program takes pictures, a video program clips)");
             this.pkAddLogLine(chainingSaid);
             if (log != null) log.addAfter(chainingSaid);
-            if (step + 1 < c.steps.size()) this.pkStartChainStep(c, step + 1, pics, log);
+            if (step + 1 < c.steps.size()) this.pkStartChainStep(c, step + 1, pics, log, stopAt);
             return;
         }
+        q.usageStop = stopAt;
         q.alsoLog = log;
         q.collect = true;
         chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + pics.size()
@@ -3423,6 +3616,7 @@ final class PyJav {
             return;
         }
         q.kind = second ? pulsekit.AutoRender.RANDOM_KIND2 : pulsekit.AutoRender.RANDOM_KIND1;
+        q.usageStop = this.pkNextUsageStop;
         q.randomSend2 = then2;
         q.collect = then2;
         if (second) {
@@ -3777,9 +3971,11 @@ final class PyJav {
             final java.io.File into = new java.io.File(new java.io.File(app.getCacheDir(), "folder-run"), app0);
             this.pkAddLogLine(app0 + ": reading the folder " + pulsekit.MediaDir.label(folder) + "\u2026");
             new Thread(() -> {
-                int n = MidiFolder.copyFor(app, program, android.net.Uri.parse(folder), into, argv.contains("--subfolders"));
+                // Only the files the run takes copied (Skip already processed, Max files): not the whole folder.
+                StringBuilder about = new StringBuilder();
+                int n = MidiFolder.copyFor(app, program, android.net.Uri.parse(folder), into, argv.contains("--subfolders"), argv, folder, about);
                 app.runOnUiThread(() -> {
-                    this.pkAddLogLine(app0 + ": " + n + " file" + (n == 1 ? "" : "s") + " from " + pulsekit.MediaDir.label(folder));
+                    this.pkAddLogLine(app0 + ": " + n + " file" + (n == 1 ? "" : "s") + " copied from " + pulsekit.MediaDir.label(folder) + (about.length() > 0 ? " (" + about + ")" : ""));
                     this.pkFolderRunFrom(program, ps, argv, folder, app0, into);
                 });
             }, "pulsekit-folder-copy").start();

@@ -336,6 +336,24 @@ public final class BatchLog {
     return begin(app + ": " + kind + " (" + q.runs.size() + (q.runs.size() == 1 ? " run)" : " runs)"), labels, about);
   }
 
+  /**
+   * The last batch that is over (File > Batch files when nothing runs or waits): "Batch 12: SogniPadd: ... (3 runs)",
+   * its state ("finished: 3 of 3 succeeded") and when it ended; null when there is none.
+   */
+  public static String lastOver() {
+    java.util.regex.Pattern state = java.util.regex.Pattern.compile("(?m)^State: (.*)$"), runs = java.util.regex.Pattern.compile("(?m)^Runs: (.*)$");
+    for (Logs.Entry e : Logs.entries(TYPE)) {
+      String t = Logs.text(e);
+      java.util.regex.Matcher m = state.matcher(t);
+      if (!m.find()) continue;
+      String st = m.group(1).trim();
+      if (st.equals(RUNNING) || st.startsWith("retrying")) continue;
+      java.util.regex.Matcher r = runs.matcher(t);
+      return e.title + "\n" + st + (r.find() ? "\nRuns: " + r.group(1).trim() : "") + "\nEnded: " + Logs.time(e.file.lastModified());
+    }
+    return null;
+  }
+
   /** Entries left "running" by a process that is gone (Android closed Pulsekit): said to be interrupted. Called once at start. */
   public static int interrupted() {
     int n = 0;

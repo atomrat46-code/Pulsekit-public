@@ -92,7 +92,7 @@ public final class SogniChat {
   }
 
   /** Printed first, so a run's log shows which SogniChat ran. */
-  static final String VERSION = "SogniChat 2026-10-10";
+  static final String VERSION = "SogniChat 2026-12-07";
 
   /** The first line of a saved conversation, and the lines that start each turn in it. */
   static final String HEAD = "SogniChat conversation";
@@ -204,6 +204,7 @@ public final class SogniChat {
         String id = args[++i].trim();
         if (id.length() > 0) rejoin = id;
       }
+      else if (a.equals("--stop_at_usage") && i + 1 < args.length) i++; // (an input folder's: read in runFolder)
       else if (a.equals("-h") || a.equals("--help")) {
         usage();
         return 0;
@@ -504,6 +505,43 @@ public final class SogniChat {
     return 0;
   }
 
+  /**
+   * Stop at usage: why the folder stops (Sogni's fair-use usage, its highest percentage, at `limit` or over, or fast
+   * rendering paused), or null to go on (under it, or not read: the file's own run says what is wrong).
+   */
+  @SuppressWarnings("unchecked")
+  static String usageOver(String keyFile, int limit) {
+    try {
+      String key = SogniApi.findKey(keyFile);
+      if (key == null) return null;
+      Object reply = new SogniApi(null, key).request("GET", "/v1/subscriptions/usage", null);
+      Object data = reply instanceof Map && ((Map<String, Object>) reply).get("data") instanceof Map ? ((Map<String, Object>) reply).get("data") : reply;
+      Object fair = data instanceof Map ? ((Map<String, Object>) data).get("fairUse") : null;
+      if (fair == null) return null;
+      double max = highestPct(fair);
+      boolean paused = fair instanceof Map && Boolean.TRUE.equals(((Map<String, Object>) fair).get("fastRenderingPaused"));
+      if (max < limit && !paused) return null;
+      String pct = max < 0 ? "?" : max == Math.rint(max) ? String.valueOf((long) max) : String.format(java.util.Locale.ROOT, "%.1f", max);
+      return "Sogni usage " + pct + "% is " + (max >= limit ? "at or over" : "under") + " the stop limit (" + limit + "%)" + (paused ? ", and fast rendering is paused" : "");
+    } catch (Exception ex) {
+      System.out.println("Stop at usage: Sogni usage not read (" + ex.getMessage() + "); going on");
+      return null;
+    }
+  }
+
+  /** The highest percentage-like number (keys with pct or percent in them) in Sogni's fair-use part, or -1. */
+  @SuppressWarnings("unchecked")
+  static double highestPct(Object o) {
+    double max = -1;
+    if (o instanceof Map) for (Map.Entry<String, Object> e : ((Map<String, Object>) o).entrySet()) {
+      String k = e.getKey().toLowerCase(java.util.Locale.ROOT);
+      if (e.getValue() instanceof Number && (k.contains("pct") || k.contains("percent"))) max = Math.max(max, ((Number) e.getValue()).doubleValue());
+      else max = Math.max(max, highestPct(e.getValue()));
+    }
+    else if (o instanceof List) for (Object x : (List<Object>) o) max = Math.max(max, highestPct(x));
+    return max;
+  }
+
   /** The files the last run() saved (its "Succeeded:" line), for a folder run's summary. */
   static List<String> lastMade = new ArrayList<String>();
 
@@ -549,6 +587,9 @@ public final class SogniChat {
     List<String[]> items = new ArrayList<String[]>();
     List<String> rest = new ArrayList<String>();
     boolean listed = false;
+    // Stop at usage (0: not read), and the key file to read it with.
+    int stopAt = 0;
+    String keyFile = null;
     for (int i = 0; i < args.length; i++) {
       String a = args[i];
       if (a.equals("--input_dir") && i + 1 < args.length) dir = args[++i].trim();
@@ -572,7 +613,13 @@ public final class SogniChat {
         if (a.equals("--listed")) listed = true;
       } else if (a.equals("--done_key") && i + 1 < args.length) {
         doneKey = args[++i];
-      } else rest.add(a);
+      } else if (a.equals("--stop_at_usage") && i + 1 < args.length) {
+        String v = args[++i].trim();
+        stopAt = v.matches("\\d+") ? Integer.parseInt(v) : 0;
+      } else {
+        rest.add(a);
+        if (a.equals("--key_file") && i + 1 < args.length) keyFile = args[i + 1];
+      }
     }
     // The folder as picked (Pulsekit copies a picked folder before the run: its copy's name says nothing).
     String picked = folderLabel(doneKey);
@@ -611,7 +658,19 @@ public final class SogniChat {
     System.out.println("Folder " + where + ": " + items.size() + " file" + (items.size() == 1 ? "" : "s") + ", the same question about each, one after another");
     List<String> made = new ArrayList<String>();
     List<String> failed = new ArrayList<String>();
+    if (stopAt > 0) System.out.println("Stop at usage: Sogni's fair-use usage read before each file; at " + stopAt + "% or over the folder stops");
+    boolean usageStopped = false;
     for (int k = 0; k < items.size(); k++) {
+      // Stop at usage: Sogni's fair-use usage read before each file; at the limit or over, the rest left (the answers so far kept).
+      if (stopAt > 0) {
+        String over = usageOver(keyFile, stopAt);
+        if (over != null) {
+          System.out.println();
+          System.out.println("Stopped: " + over + "; " + (items.size() - k) + " of " + items.size() + " files not asked about");
+          usageStopped = true;
+          break;
+        }
+      }
       File f = new File(items.get(k)[0].trim());
       String stem = f.getName().replaceAll("\\.[A-Za-z0-9]{1,5}$", "").replaceAll("[\\\\/:*?\"<>|]", "_");
       List<String> one = new ArrayList<String>(rest);
@@ -631,7 +690,7 @@ public final class SogniChat {
       else failed.add(f.getName());
     }
     System.out.println();
-    System.out.println("Folder done: " + made.size() + " of " + items.size() + " answered" + (failed.isEmpty() ? "" : "; not answered: " + join(failed)));
+    System.out.println("Folder " + (usageStopped ? "stopped at the usage limit" : "done") + ": " + made.size() + " of " + items.size() + " answered" + (failed.isEmpty() ? "" : "; not answered: " + join(failed)));
     if (made.isEmpty()) {
       System.out.println("Failed: none of the " + items.size() + " files was answered");
       return 1;
@@ -642,7 +701,7 @@ public final class SogniChat {
 
   static void usage() {
     System.out.println("Usage: java SogniChat [output_name] [--prompt text] [--file notes.txt|song.mid|picture.jpg] [--continue chat.txt] [--system text] [--model id] "
-        + "[--max_tokens N] [--thinking] [--models] [--tools] [--run_tools] [--unlimited] [--filter_on] [--run run_id] [--max_cost N] [--variations N] [--confirm_cost] [--saveprompt] [--key_file credentials.txt] [--input_dir folder] [--max_files N] [--skip_done] [--subfolders] [--output_dir folder] [--send_program name] [--send_group name] [--auto_render] [--silent_auto] [--batch_prompt text] [--answer_tool image|edit|animate|video|music]");
+        + "[--max_tokens N] [--thinking] [--models] [--tools] [--run_tools] [--unlimited] [--filter_on] [--run run_id] [--max_cost N] [--variations N] [--confirm_cost] [--saveprompt] [--key_file credentials.txt] [--input_dir folder] [--max_files N] [--skip_done] [--subfolders] [--output_dir folder] [--send_program name] [--send_group name] [--auto_render] [--silent_auto] [--stop_at_usage 95] [--batch_prompt text] [--answer_tool image|edit|animate|video|music]");
   }
 
   /**

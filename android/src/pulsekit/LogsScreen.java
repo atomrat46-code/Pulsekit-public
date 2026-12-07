@@ -27,7 +27,11 @@ final class LogsScreen {
         scroll.addView(col);
         if (last != null && last.isShowing()) last.dismiss();
         last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null)
-            .setNeutralButton("\uD83D\uDD0D Search", (d, w) -> searchWindow(app)).create();
+            .setNeutralButton("\uD83D\uDD0D Search", (d, w) -> {
+                // The type on the page: its own logs' text (Words and groups, Errors...); the batch logs' files for Batches and All.
+                if (type == null || Logs.ALL.equals(type) || BatchLog.TYPE.equals(type)) searchWindow(app);
+                else textSearch(app, type);
+            }).create();
         fill(app, col);
         // Kept while it shows: Pulsekit closed on it opens it again (its type, and the entry open there).
         remember(app, SCREEN, "logs");
@@ -109,6 +113,67 @@ final class LogsScreen {
             }, "pulsekit-log-search").start();
         }));
         searchDialog.show();
+    }
+
+    /** The text search's window and what it found last (the tests): {title, the line found}. */
+    static AlertDialog textSearchDialog;
+    static java.util.List<String[]> textFound;
+
+    /** Search for a type's logs (not Batches): the entries whose text has the words (case left aside), each with its line; a tap opens it. */
+    static void textSearch(final MainActivity app, final String kind) {
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        final android.widget.EditText term = new android.widget.EditText(app);
+        term.setSingleLine(true);
+        term.setHint("Words to find (all of them, in one line)");
+        term.setTag("textsearch-term");
+        col.addView(term);
+        final LinearLayout results = app.col();
+        results.setTag("textsearch-results");
+        col.addView(results);
+        ScrollView sv = new ScrollView(app);
+        sv.addView(col);
+        textSearchDialog = new AlertDialog.Builder(app).setTitle("Search the " + kind + " logs").setView(sv)
+            .setPositiveButton("Search", null).setNegativeButton("Close", null).create();
+        textSearchDialog.setOnShowListener(d -> textSearchDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            final String[] words = term.getText().toString().trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+            results.removeAllViews();
+            results.addView(app.text("Searching\u2026", 12, false));
+            new Thread(() -> {
+                final java.util.List<Logs.Entry> entries = new java.util.ArrayList<Logs.Entry>();
+                final java.util.List<String[]> got = new java.util.ArrayList<String[]>();
+                for (Logs.Entry e : Logs.entries(kind)) {
+                    String hit = null;
+                    for (String line : Logs.text(e).split("\n")) {
+                        String low = line.toLowerCase(java.util.Locale.ROOT);
+                        boolean all = true;
+                        for (String w : words) if (!w.isEmpty() && !low.contains(w)) all = false;
+                        if (all && line.trim().length() > 0 && !line.startsWith(BatchLog.FILE_MARK)) {
+                            hit = line.trim();
+                            break;
+                        }
+                    }
+                    if (hit == null) continue;
+                    entries.add(e);
+                    got.add(new String[] {e.title, hit.length() > 160 ? hit.substring(0, 160) + "\u2026" : hit});
+                    if (got.size() >= 200) break;
+                }
+                app.runOnUiThread(() -> {
+                    textFound = got;
+                    results.removeAllViews();
+                    results.addView(app.text(got.isEmpty() ? "Nothing found" : got.size() + (got.size() == 1 ? " log" : " logs") + (got.size() >= 200 ? " (the first 200)" : ""), 12, false));
+                    for (int i = 0; i < got.size(); i++) {
+                        final Logs.Entry e = entries.get(i);
+                        TextView t = app.text(got.get(i)[0] + "\n" + got.get(i)[1], 13, false);
+                        t.setPadding(0, app.dp(6), 0, app.dp(6));
+                        t.setTag("textsearch-found:" + i);
+                        t.setOnClickListener(x -> open(app, e, null));
+                        results.addView(t);
+                    }
+                });
+            }, "pulsekit-log-text-search").start();
+        }));
+        textSearchDialog.show();
     }
 
     static void showResults(final MainActivity app, LinearLayout results, java.util.List<String[]> got) {
