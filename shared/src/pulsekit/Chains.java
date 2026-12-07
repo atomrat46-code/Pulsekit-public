@@ -19,7 +19,11 @@ public final class Chains {
   /** Params' rows (the Batch tab): Chaining list ticked, and the chain picked. */
   public static final String LIST = "--pk-chain-list", NAME = "--pk-chain-name";
   public static final String LIST_LABEL = "Chaining list: when the batch is over (SogniChat: after its autosends), its pictures go through the chain picked below, step by step";
-  public static final String NAME_LABEL = "Chain (Utils > Chaining makes them)";
+  public static final String NAME_LABEL = "Chain (New chain, or Utils > Chaining, makes them)";
+  /** The chain list's row when there is no chain. */
+  public static final String NONE_YET = "None made yet, create one";
+  /** The chain row's button: Add new chain, then the chain picked. */
+  public static final String NEW_CHAIN = "New chain";
 
   /** Where chains.txt is (set by the app). */
   public static volatile File dir;
@@ -142,11 +146,13 @@ public final class Chains {
     List<ProgramParams.Param> out = new ArrayList<ProgramParams.Param>();
     out.add(pulsekit.Chain.flag(LIST, LIST_LABEL));
     ProgramParams.Param n = pulsekit.Chain.value(NAME, NAME_LABEL, "");
-    List<String> names = names();
+    // (A to Z.)
+    List<String> names = new ArrayList<String>(names());
+    java.util.Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
     n.dropdown = true;
     n.choices = new String[names.size() + 1];
     n.choiceValues = new String[names.size() + 1];
-    n.choices[0] = names.isEmpty() ? "None (Utils > Chaining: Add new chain)" : "(none)";
+    n.choices[0] = names.isEmpty() ? NONE_YET : "(none)";
     n.choiceValues[0] = "";
     for (int i = 0; i < names.size(); i++) {
       n.choices[i + 1] = names.get(i);
@@ -198,24 +204,37 @@ public final class Chains {
    * kept), the results named "<picture>_<program>"; null when the program takes no picture.
    */
   public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> all, String usage) {
+    return startStep(chain, step, ps, saved, all, usage, "", null, false, null, null, false);
+  }
+
+  /**
+   * As above, with the step's own settings (its Configure, as Autosend's): `prompt` ("": the program's own), an extra
+   * reference (`refEach`: Randomize's), and Variate's alternative prompt (`multiple`: both, one after the other).
+   */
+  public static BatchQueue startStep(Chain chain, int step, List<ProgramParams.Param> ps, String saved, List<Object[]> all, String usage, String prompt, String extraRef,
+      boolean swap, java.util.function.Supplier<String> refEach, String altPrompt, boolean multiple) {
     String program = chain.steps.get(step);
     // A video program gets the clips, a picture program the pictures.
     boolean clips = takesVideo(usage);
     List<Object[]> pictures = new ArrayList<Object[]>();
     for (Object[] p : all) if (clips ? video(String.valueOf(p[1])) : picture(String.valueOf(p[1]))) pictures.add(p);
     if (pictures.isEmpty()) return null;
-    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, "", usage, clips);
+    BatchQueue q = AutoRender.startSendAll(program, ps, saved, pictures, prompt == null ? "" : prompt, usage, extraRef, swap, clips, refEach, altPrompt, null, multiple);
     if (q == null) return null;
+    List<Integer> alts = new ArrayList<Integer>(AutoRender.ALT_RUNS);
     q.outNames.clear();
     String suffix = "_" + SogniSections.app(program).replaceAll("[^A-Za-z0-9]+", "");
-    for (Object[] p : pictures) q.outNames.add(String.valueOf(p[0]).replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + suffix);
+    // (Each run's: with Multiple, a picture's second run "_alt".)
+    for (int i = 0; i < q.labels.size(); i++) q.outNames.add(q.labels.get(i).replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + suffix + (multiple && alts.contains(i + 1) ? "_alt" : ""));
     q.kind = "chain: " + chain.name;
     q.chainName = chain.name;
     q.chainStep = step;
     q.noShow = true;
     q.notes.clear();
     q.notes.add(TITLE + " \"" + chain.name + "\": step " + (step + 1) + " of " + chain.steps.size() + " (" + SogniSections.app(program) + ") on " + pictures.size()
-        + (clips ? (pictures.size() == 1 ? " clip" : " clips") : pictures.size() == 1 ? " picture" : " pictures") + "; its Params as they are, put back after");
+        + (clips ? (pictures.size() == 1 ? " clip" : " clips") : pictures.size() == 1 ? " picture" : " pictures")
+        + (prompt != null && prompt.trim().length() > 0 ? "; the step's prompt" : "; its Params as they are") + (extraRef != null ? ", an extra reference" : "") + ", put back after");
+    if (!alts.isEmpty()) q.notes.add("Variate: run" + (alts.size() == 1 ? " " : "s ") + alts + " with the alternative prompt (no extra reference)");
     return q;
   }
 }

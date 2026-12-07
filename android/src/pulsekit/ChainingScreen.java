@@ -16,6 +16,9 @@ final class ChainingScreen {
     private ChainingScreen() {
     }
 
+    /** Params' New chain: told the chain shown when the Chaining window closes (then cleared). */
+    static java.util.function.Consumer<String> onClose;
+
     /** The windows shown last and what was said (the tests). */
     static AlertDialog last, addAsk, programsWin;
     static volatile String said = "";
@@ -84,7 +87,12 @@ final class ChainingScreen {
         }
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
-        last = new AlertDialog.Builder(app).setTitle(Chains.TITLE).setView(sv).setNegativeButton("Close", null).show();
+        last = new AlertDialog.Builder(app).setTitle(Chains.TITLE).setView(sv).setNegativeButton("Close", (d, w) -> {
+            // (Opened by a Params' New chain: the chain shown picked there.)
+            java.util.function.Consumer<String> back = onClose;
+            onClose = null;
+            if (back != null) back.accept(current[0]);
+        }).show();
     }
 
     /** The chain's description and programs (✕ out, ↑ up). */
@@ -102,12 +110,23 @@ final class ChainingScreen {
         for (int i = 0; i < c.steps.size(); i++) {
             final int at = i;
             LinearLayout r = app.row();
-            r.addView(app.text((i + 1) + ". " + SogniSections.app(c.steps.get(i)), 14, false), new LinearLayout.LayoutParams(0, -2, 1f));
+            r.addView(app.text((i + 1) + ". " + SogniSections.app(c.steps.get(i)) + (configured(app, name, i) ? " ⚙" : ""), 14, false), new LinearLayout.LayoutParams(0, -2, 1f));
+            // Configure: this step's own program, prompt, extra reference (Randomize), Variate and Output folder, as Autosend has them.
+            TextView conf = app.outline("Configure", false, v -> configureStep(app, box, name, at));
+            conf.setTag("chaining-configure:" + i);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+            cl.rightMargin = app.dp(6);
+            r.addView(conf, cl);
             if (i > 0) {
                 TextView up = app.outline("↑", false, v -> {
                     java.util.List<String> s = new java.util.ArrayList<String>(Chains.get(name).steps);
                     java.util.Collections.swap(s, at, at - 1);
                     Chains.setSteps(name, s);
+                    // (Each step's settings go with it.)
+                    String tmp = stepKey(name, -1);
+                    moveSettings(app, stepKey(name, at), tmp);
+                    moveSettings(app, stepKey(name, at - 1), stepKey(name, at));
+                    moveSettings(app, tmp, stepKey(name, at - 1));
                     detail(app, box, name);
                 });
                 up.setTag("chaining-up:" + i);
@@ -117,6 +136,9 @@ final class ChainingScreen {
                 java.util.List<String> s = new java.util.ArrayList<String>(Chains.get(name).steps);
                 s.remove(at);
                 Chains.setSteps(name, s);
+                // (The steps after it keep their settings, one place up.)
+                clearSettings(app, stepKey(name, at));
+                for (int k = at; k < s.size(); k++) moveSettings(app, stepKey(name, k + 1), stepKey(name, k));
                 detail(app, box, name);
             });
             x.setTag("chaining-remove:" + i);
@@ -127,6 +149,62 @@ final class ChainingScreen {
             rl.topMargin = app.dp(4);
             box.addView(r, rl);
         }
+    }
+
+    /** A chain's step's settings (Configure): kept under this key, as an Autosend's are. */
+    static String stepKey(String chain, int step) {
+        return "pk-chainstep-" + chain.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_") + "-" + step;
+    }
+
+    /** Whether the step has its own settings (Configure's OK). */
+    static boolean configured(MainActivity app, String chain, int step) {
+        return app.getSharedPreferences(MainActivity.UI_PREFS, 0).contains(stepKey(chain, step) + "-prompt");
+    }
+
+    /** A step's settings moved to another key (whatever was there before gone). */
+    static void moveSettings(MainActivity app, String from, String to) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        java.util.Map<String, ?> all = new java.util.HashMap<String, Object>(prefs.getAll());
+        android.content.SharedPreferences.Editor e = prefs.edit();
+        for (String k : all.keySet()) if (k.equals(to) || k.startsWith(to + "-")) e.remove(k);
+        for (java.util.Map.Entry<String, ?> en : all.entrySet()) {
+            String k = en.getKey();
+            if (!k.equals(from) && !k.startsWith(from + "-")) continue;
+            String nk = to + k.substring(from.length());
+            Object val = en.getValue();
+            e.remove(k);
+            if (val instanceof Boolean) e.putBoolean(nk, (Boolean) val);
+            else if (val instanceof String) e.putString(nk, (String) val);
+            else if (val instanceof Integer) e.putInt(nk, (Integer) val);
+            else if (val instanceof Long) e.putLong(nk, (Long) val);
+        }
+        e.commit();
+    }
+
+    static void clearSettings(MainActivity app, String key) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        android.content.SharedPreferences.Editor e = prefs.edit();
+        for (String k : new java.util.ArrayList<String>(prefs.getAll().keySet())) if (k.equals(key) || k.startsWith(key + "-")) e.remove(k);
+        e.commit();
+    }
+
+    /** Configure a step: Autosend's window (program, prompt, extra reference, Randomize, Variate, Output folder); a program picked there is the step's. */
+    static void configureStep(final MainActivity app, final LinearLayout box, final String chain, final int step) {
+        Chains.Chain c = Chains.get(chain);
+        if (c == null || step >= c.steps.size()) return;
+        final String key = stepKey(chain, step);
+        app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString(key, c.steps.get(step)).commit();
+        PictureOffer.autosendDialog(app, Chains.TITLE + " · " + chain + " · step " + (step + 1) + " · Configure", key, key + "-prompt", (program, prompt) -> {
+            Chains.Chain now = Chains.get(chain);
+            if (now != null && step < now.steps.size() && !now.steps.get(step).equals(program)) {
+                java.util.List<String> s = new java.util.ArrayList<String>(now.steps);
+                s.set(step, program);
+                Chains.setSteps(chain, s);
+            }
+            said = "Chain " + chain + ", step " + (step + 1) + ": " + SogniSections.app(program) + (prompt.isEmpty() ? " (its own prompt)" : ", with the prompt set");
+            app.setNow(said);
+            detail(app, box, chain);
+        });
     }
 
     /** Add new chain: its name and description; OK makes it (picked in the list). */
@@ -151,7 +229,7 @@ final class ChainingScreen {
             }
             said = "Added the chain " + n;
             show(app, n);
-        }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", (d, w) -> onClose = null).show();
     }
 
     /** The programs a chain can have: PyJav's quick menu (Select program) first, then the rest of the Java menu. */

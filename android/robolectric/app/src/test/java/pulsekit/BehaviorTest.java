@@ -17517,6 +17517,98 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** SogniJoin's models (Sogni's extend_video list); chains A to Z, New chain (picked on Close), Avatar_Randomizer's Use chain, a step's own settings; SogniChat's Document ready settings. */
+  @Test
+  public void s357_chains_join_doc_ready() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // SogniJoin: Sogni's videoModel list, auto first.
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniJoin.java"))) if (p.token.equals("--model")) out.append("join: ").append(p.choiceValues[0]).append(' ').append(java.util.Arrays.asList(p.choiceValues).contains("seedance2-5-flash")).append('\n');
+    // Chains: none yet, then A to Z.
+    Chains.save(new java.util.ArrayList<Chains.Chain>());
+    out.append("none: ").append(Chains.rows().get(1).choices[0]).append('\n');
+    Chains.add("b chain", "");
+    Chains.add("A chain", "");
+    out.append("a to z: ").append(java.util.Arrays.asList(Chains.rows().get(1).choices)).append('\n');
+    // Avatar_Randomizer: Use chain and its list on the Run tab, right after Secondary autosend.
+    java.util.List<ProgramParams.Param> rp = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    int send2 = -1, list = -1;
+    for (int i = 0; i < rp.size(); i++) {
+      if (rp.get(i).token.equals(AutoRender.AUTOSEND2)) send2 = i;
+      if (rp.get(i).token.equals(Chains.LIST)) list = i;
+    }
+    out.append("randomizer: ").append(list == send2 + 1).append(' ').append(rp.get(list).tab).append(' ').append(rp.get(list + 1).tab).append('\n');
+    // New chain: Add new chain, then on the Chaining window's Close the new chain is listed and picked.
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    idle();
+    View root = PyJavParams.shown.getWindow().getDecorView();
+    root.findViewWithTag("params-new-chain").performClick();
+    idle();
+    ((android.widget.EditText) ChainingScreen.addAsk.getWindow().getDecorView().findViewWithTag("chaining-new-name")).setText("C new");
+    ChainingScreen.addAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    ChainingScreen.last.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+    idle();
+    android.widget.Spinner chainList = (android.widget.Spinner) root.findViewWithTag("params-dropdown:" + Chains.NAME);
+    out.append("new chain: ").append(chainList.getSelectedItem()).append(' ').append(chainList.getCount()).append(' ').append(ChainingScreen.onClose == null).append('\n');
+    PyJavParams.shown.dismiss();
+    // A step's own settings (Configure: Autosend's window); the step's ↑ takes them with it.
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    Chains.setSteps("C new", java.util.Arrays.asList("SogniPedit.java", "SogniPedit.java"));
+    ChainingScreen.show(app, "C new");
+    idle();
+    ChainingScreen.last.getWindow().getDecorView().findViewWithTag("chaining-configure:0").performClick();
+    idle();
+    ((android.widget.EditText) PictureOffer.autosendAsk.getWindow().getDecorView().findViewWithTag("picture-autosend-prompt")).setText("Step prompt");
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("configured: ").append(ChainingScreen.configured(app, "C new", 0)).append(' ').append(ChainingScreen.configured(app, "C new", 1));
+    ChainingScreen.last.getWindow().getDecorView().findViewWithTag("chaining-up:1").performClick();
+    idle();
+    out.append(" | after up: ").append(ChainingScreen.configured(app, "C new", 0)).append(' ').append(ChainingScreen.configured(app, "C new", 1)).append('\n');
+    ChainingScreen.last.dismiss();
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    java.util.List<Object[]> pics = new java.util.ArrayList<Object[]>();
+    pics.add(new Object[] {"p.png", "/x/p.png", null});
+    BatchQueue sq = Chains.startStep(Chains.get("C new"), 1, ps, "", pics, "", "Step prompt", null, false, null, null, false);
+    out.append("step: ").append(sq.params.get(0).contains("Step prompt")).append(' ').append(sq.outNames).append('\n');
+    BatchQueue.stop();
+    // Avatar_Randomizer's saved Use chain: its render's pictures kept for the chain.
+    PyJavParams.store(app, "Avatar_Randomizer.java", Chains.LIST + " " + Chains.NAME + " \"C new\"");
+    BatchQueue rq = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt x"), java.util.Arrays.asList("a.txt"), java.util.Arrays.asList("a.txt"), null);
+    rq.kind = AutoRender.RANDOM_KIND;
+    out.append("chain kept: ").append(app.pyJav.pkRandomChain() != null).append(' ').append(app.pyJav.pkCollects(rq)).append('\n');
+    BatchQueue.stop();
+    PyJavParams.store(app, "Avatar_Randomizer.java", "");
+    // SogniChat's Settings tab: Document ready settings (a button, never an argument); Open test answer.
+    java.util.List<ProgramParams.Param> cp = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    String[] vals = new String[cp.size()];
+    ProgramParams.Param doc = null;
+    for (int i = 0; i < cp.size(); i++) {
+      vals[i] = "";
+      if (cp.get(i).token.equals(TextReady.DOC_READY_ROW)) {
+        doc = cp.get(i);
+        vals[i] = "1";
+      }
+    }
+    out.append("doc row: ").append(doc.tab).append(' ').append(ProgramParams.build(cp, vals).contains(TextReady.DOC_READY_ROW)).append('\n');
+    PyJavParams.open(app, "SogniChat.java", "", PyJavParams.programTextOf(app, "SogniChat.java"));
+    idle();
+    PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-action:" + TextReady.DOC_READY_ROW).performClick();
+    idle();
+    out.append("document ready: ").append(TextOffer.last.isShowing()).append(' ').append(TextOffer.last.getButton(AlertDialog.BUTTON_NEUTRAL).getText()).append('\n');
+    TextOffer.last.dismiss();
+    TextOffer.openTest(app, "SogniChat.java", "test.txt", "**Subject:** A woman.\n\nThe end.");
+    idle();
+    out.append("test answer: ").append(((TextView) TextOffer.last.getWindow().getDecorView().findViewWithTag("text-ready:text")).getText().toString().contains("A woman")).append(' ').append(TextOffer.last.getButton(AlertDialog.BUTTON_NEUTRAL).getVisibility() == View.VISIBLE).append('\n');
+    TextOffer.last.dismiss();
+    PyJavParams.shown.dismiss();
+    Chains.save(new java.util.ArrayList<Chains.Chain>());
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("join: auto true\nnone: " + Chains.NONE_YET + "\na to z: [(none), A chain, b chain]\nrandomizer: true Run Run\nnew chain: C new 4 true\nconfigured: true false | after up: false true\n"
+        + "step: true [p_SogniPedit]\nchain kept: true true\ndoc row: Settings false\ndocument ready: true Open test answer\ntest answer: true true\n")) throw new AssertionError(r);
+  }
+
   /** Secondary autosend's Process both output images from Autosend 1: shown with Multiple; in force when Autosend 1 has Variate's Multiple too; each picture with its own prompt. */
   @Test
   public void s356_secondary_pairs() throws Exception {

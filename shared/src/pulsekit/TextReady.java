@@ -16,6 +16,8 @@ public final class TextReady {
   private TextReady() {}
 
   public static final String TITLE = "Document ready";
+  /** SogniChat's Settings tab: its button (a row that is never an argument), and Document ready's button for a test answer. */
+  public static final String DOC_READY_ROW = "--pk-doc-ready-settings", DOC_READY_SETTINGS = "Document ready settings", OPEN_TEST = "Open test answer";
   public static final String NO_CUT = "No cut", CUT_AFTER = "Cut after", CUT_BEFORE = "Cut before";
   public static final String[] MODES = {CUT_AFTER, CUT_BEFORE, NO_CUT};
   public static final String DELIMITER = "Delimiter";

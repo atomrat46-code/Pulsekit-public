@@ -597,6 +597,9 @@ final class PictureOffer {
     /** The program list (PyJav's Select program list) and the prompt; both remembered under the keys given; OK hands them on. */
     static void autosendDialog(MainActivity app, String title, String programKey, String promptKey, java.util.function.BiConsumer<String, String> ok) {
         final java.util.List<String> programs = new ArrayList<String>(PyJavRecent.programs(PyJavRecent.load(app.getFilesDir())));
+        // (The program set before, though not a recent one now (a chain's step): listed first.)
+        String setBefore = app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(programKey, "");
+        if (!setBefore.isEmpty() && !programs.contains(setBefore)) programs.add(0, setBefore);
         if (programs.isEmpty()) {
             autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND)
                 .setMessage("PyJav's Select program list is empty. Run a program once (PyJav), and it is listed here.")
