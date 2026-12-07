@@ -271,7 +271,28 @@ public final class AutoRender {
   /** As above; `refEach`: each picture's own extra reference (Randomize: a random one from where the file was picked), else `extraRef`. */
   public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
       java.util.function.Supplier<String> refEach) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, clips, refEach, null, null);
+  }
+
+  /** Which runs Variate gave the alternative prompt (their numbers from 1), for the batch log; set by startSendAll. */
+  public static final List<Integer> ALT_RUNS = new ArrayList<Integer>();
+
+  /**
+   * As above; `altPrompt` (Variate, null: off): each picture's prompt picked at random between `prompt` and it; a run with the
+   * alternative prompt gets no extra reference (its picture in the first picture row).
+   */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
+      java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, clips, refEach, altPrompt, random, false);
+  }
+
+  /** As above; `multiple`: each picture sent twice, with the prompt and then the alternative one (results <picture>_autosend_alt). */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
+      java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random, boolean multiple) {
+    ALT_RUNS.clear();
     if (pictures == null || pictures.isEmpty()) return null;
+    java.util.Random pick = random != null ? random : new java.util.Random();
+    boolean variate = altPrompt != null && altPrompt.trim().length() > 0;
     List<String> slots = clips ? new ArrayList<String>() : pictureSlots(ps);
     String slot = slots.isEmpty() ? null : slots.get(0);
     String refSlot = null;
@@ -284,38 +305,74 @@ public final class AutoRender {
     if (slot == null && !asInput) return null;
     List<String> params = new ArrayList<String>(), labels = new ArrayList<String>(), inputs = new ArrayList<String>(), outs = new ArrayList<String>();
     BatchLog.Entry from = null;
+    List<String> sent = new ArrayList<String>();
     for (Object[] pic : pictures) {
       String name = (String) pic[0], path = (String) pic[1];
       if (from == null && pic[2] instanceof BatchLog.Entry) from = (BatchLog.Entry) pic[2];
+      // Variate: Randomize, the prompt or the alternative one at random; Multiple, the prompt and then the alternative one.
+      boolean[] kinds = variate && multiple ? new boolean[] {false, true} : new boolean[] {variate && pick.nextBoolean()};
+      for (boolean alt : kinds) {
+      // (The alternative: no extra reference, the picture in the first picture row.)
+      if (alt) ALT_RUNS.add(params.size() + 1);
+      String runPrompt = alt ? altPrompt : prompt;
+      String runSlot = alt && !slots.isEmpty() ? slots.get(0) : slot, runRefSlot = alt ? null : refSlot;
       String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
       for (int i = 0; i < ps.size() && i < values.length; i++) {
         ProgramParams.Param p = ps.get(i);
         if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
-        else if (p.token.equals(slot)) values[i] = path;
-        else if (refSlot != null && p.token.equals(refSlot)) {
+        else if (p.token.equals(runSlot)) values[i] = path;
+        else if (runRefSlot != null && p.token.equals(runRefSlot)) {
           String own = refEach == null ? null : refEach.get();
           values[i] = own != null && !own.isEmpty() ? own : extraRef;
         }
-        else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
+        else if (alt && (refSlot != null && p.token.equals(refSlot) || slot != null && p.token.equals(slot))) values[i] = "";
+        else if (p.flag && p.token.equals("--prompt") && runPrompt != null && runPrompt.trim().length() > 0) values[i] = runPrompt.trim();
         else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
       }
       params.add(ProgramParams.build(ps, values));
       labels.add(name);
       inputs.add(asInput ? path : null);
-      outs.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_autosend");
+      outs.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + (alt && multiple ? "_autosend_alt" : "_autosend"));
+      sent.add(path);
+      }
     }
     BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
     if (q == null) return null;
     q.outNames.addAll(outs);
     q.inputPaths.addAll(inputs);
-    for (Object[] pic : pictures) q.sentPictures.add((String) pic[1]);
+    q.sentPictures.addAll(sent);
     q.silent = true;
     q.noShow = true;
     q.kind = KIND1;
     q.alsoLog = from;
     q.notes.add(AUTOSEND + " image: " + pictures.size() + (pictures.size() == 1 ? " picture" : " pictures") + " from SogniChat's batch to " + program
         + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
+    if (!ALT_RUNS.isEmpty()) q.notes.add("Variate" + (multiple ? " (Multiple: each picture with the prompt, then the alternative one)" : "") + ": run" + (ALT_RUNS.size() == 1 ? " " : "s ") + ALT_RUNS + " with the alternative prompt (no extra reference)");
     return q;
+  }
+
+  /** Variate's Multiple for a single Autosend: the picture sent again with the alternative prompt (no extra reference), a run after the first. */
+  public static boolean addAltRun(BatchQueue q, String program, List<ProgramParams.Param> ps, String saved, String picture, String name, String altPrompt) {
+    if (q == null || altPrompt == null || altPrompt.trim().isEmpty()) return false;
+    List<String> slots = pictureSlots(ps);
+    String slot = slots.isEmpty() ? null : slots.get(0);
+    String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    for (int i = 0; i < ps.size() && i < values.length; i++) {
+      ProgramParams.Param p = ps.get(i);
+      if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
+      else if (slot != null && p.token.equals(slot)) values[i] = picture;
+      else if (slots.contains(p.token)) values[i] = "";
+      else if (p.flag && p.token.equals("--prompt")) values[i] = altPrompt.trim();
+      else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
+    }
+    q.params.add(ProgramParams.build(ps, values));
+    q.labels.add(name);
+    q.fileNames.add(name);
+    q.runs.add(new ArrayList<String>());
+    q.outNames.add(name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_" + program.replaceAll("\\.(java|py|jar)$", "") + "_alt");
+    q.sentPictures.add(picture);
+    q.notes.add("Variate (Multiple): then again with the alternative prompt (no extra reference)");
+    return true;
   }
 
   /** A silent run's Delete from Sogni switched on (when the program has it). */

@@ -330,6 +330,56 @@ final class PictureOffer {
         return frame != null ? frame.getAbsolutePath() : path;
     }
 
+    /** Variate's button, and its window shown last (the tests). */
+    static final String VARIATE = "Variate";
+    static AlertDialog variateAsk;
+
+    /** Variate: the alternative prompt in a text area; OK keeps it. */
+    static void alternativePrompt(final MainActivity app, final String programKey) {
+        final android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        final android.widget.EditText area = new android.widget.EditText(app);
+        area.setTag("autosend-variate-prompt");
+        area.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        area.setSingleLine(false);
+        area.setMinLines(6);
+        area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        area.setHint("Alternative prompt: each picture sent with this one or the prompt above, at random (without the extra Reference file)");
+        area.setText(prefs.getString(programKey + "-alt-prompt", ""));
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        box.addView(area, new LinearLayout.LayoutParams(-1, -2));
+        // Randomize: one of the two prompts at random for each picture; Multiple: the prompt, then the alternative one.
+        final android.widget.Spinner mode = new android.widget.Spinner(app);
+        mode.setTag("autosend-variate-mode");
+        android.widget.ArrayAdapter<String> modes = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, VARIATE_MODES);
+        modes.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        mode.setAdapter(modes);
+        mode.setSelection(MULTIPLE.equals(prefs.getString(programKey + "-alt-mode", "")) ? 1 : 0);
+        box.addView(mode, new LinearLayout.LayoutParams(-1, -2));
+        variateAsk = new AlertDialog.Builder(app).setTitle("Alternative prompt").setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                prefs.edit().putString(programKey + "-alt-prompt", area.getText().toString().trim()).putString(programKey + "-alt-mode", mode.getSelectedItemPosition() == 1 ? MULTIPLE : RANDOMIZE).apply();
+                app.setNow("Variate: the alternative prompt kept");
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Variate's modes: one of the two prompts at random, or both one after the other. */
+    static final String RANDOMIZE = "Randomize", MULTIPLE = "Multiple";
+    static final String[] VARIATE_MODES = {RANDOMIZE + ": the prompt or the alternative one, at random", MULTIPLE + ": the prompt, then the alternative one"};
+
+    /** Variate's Multiple: each picture sent with both prompts, one after the other. */
+    static boolean altMultiple(MainActivity app, String programKey) {
+        return MULTIPLE.equals(app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(programKey + "-alt-mode", ""));
+    }
+
+    /** Variate's alternative prompt when it is ticked and written, else null. */
+    static String altPromptOf(MainActivity app, String programKey) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String alt = prefs.getString(programKey + "-alt-prompt", "").trim();
+        return prefs.getBoolean(programKey + "-alt-on", false) && !alt.isEmpty() ? alt : null;
+    }
+
     /** Randomize's sources. */
     static final String SRC_REFS = "db-ref", SRC_RESULTS = "db-result";
     static final java.util.regex.Pattern PICTURE = java.util.regex.Pattern.compile("(?i).+\\.(png|jpe?g|webp)$");
@@ -349,6 +399,32 @@ final class PictureOffer {
         return "the folder " + MediaDir.label(p.length == 3 ? FolderPaths.fromDocId(p[2]) != null ? FolderPaths.fromDocId(p[2]) : p[2] : p.length > 1 ? p[1] : src);
     }
 
+    /** What Randomize said last (the tests), and the run's log line. */
+    static volatile String randomNote;
+
+    static void note(MainActivity app, String line) {
+        randomNote = line;
+        try {
+            if (app.pyJav != null) app.pyJav.pkAddLogLine(line);
+        } catch (Exception ignored) {
+            // the batch goes on
+        }
+    }
+
+    /** A file kept from the DB (its name, spaces as "_"): the Reference files or the Result files that have one of its name; else "". */
+    static String sourceByName(MainActivity app, String path) {
+        if (path == null || path.isEmpty()) return "";
+        String name = new java.io.File(path).getName();
+        for (boolean results : new boolean[] {false, true}) {
+            for (PromptVault.StoredFile f : RefBrowser.files(app, results)) {
+                if (f.name == null) continue;
+                String n = f.name.replace('/', '_').replace(' ', '_');
+                if (n.equals(name) || f.name.equals(name) || n.replaceAll("[\\\\/:*?\"<>|]", "_").equals(name)) return results ? SRC_RESULTS : SRC_REFS;
+            }
+        }
+        return "";
+    }
+
     /** What Randomize picked last (the tests). */
     static volatile String randomRefSaid;
 
@@ -359,14 +435,23 @@ final class PictureOffer {
     static java.util.function.Supplier<String> refEach(final MainActivity app, String programKey) {
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
         if (!prefs.getBoolean(programKey + "-ref-on", false) || !prefs.getBoolean(programKey + "-ref-random", false)) return null;
-        final String src = prefs.getString(programKey + "-ref-src", "");
-        if (src.isEmpty()) return null;
+        String known = prefs.getString(programKey + "-ref-src", "");
+        // (Picked before its source was kept, or with Recent: the DB's Reference or Result files when one there has its name.)
+        String byName = sourceByName(app, prefs.getString(programKey + "-ref", ""));
+        // (A DB source that does not have the file, while the other DB list does: that one.)
+        if (known.isEmpty() || (SRC_REFS.equals(known) || SRC_RESULTS.equals(known)) && !byName.isEmpty() && !byName.equals(known)) known = byName;
+        final String src = known;
+        if (src.isEmpty()) {
+            note(app, "Randomize: where the reference file came from is not known (pick it again with Choose file or Browse DB); the file itself is used");
+            return null;
+        }
         final java.io.File dir = new java.io.File(app.getFilesDir(), "autosend-ref-random");
         dir.mkdirs();
         final java.util.Random random = new java.util.Random();
         if (SRC_REFS.equals(src) || SRC_RESULTS.equals(src)) {
             final java.util.List<PromptVault.StoredFile> pool = new java.util.ArrayList<PromptVault.StoredFile>();
             for (PromptVault.StoredFile f : RefBrowser.files(app, SRC_RESULTS.equals(src))) if (f.name != null && PICTURE.matcher(f.name).matches()) pool.add(f);
+            note(app, pool.isEmpty() ? "Randomize: no pictures in " + sourceLabel(src) + "; the file itself is used" : "Randomize: each reference a random one of " + pool.size() + " pictures in " + sourceLabel(src));
             if (pool.isEmpty()) return null;
             return () -> {
                 try {
@@ -387,6 +472,7 @@ final class PictureOffer {
             java.io.File[] all = new java.io.File(p[1]).listFiles();
             final java.util.List<java.io.File> pool = new java.util.ArrayList<java.io.File>();
             if (all != null) for (java.io.File f : all) if (f.isFile() && PICTURE.matcher(f.getName()).matches()) pool.add(f);
+            note(app, pool.isEmpty() ? "Randomize: no pictures in " + sourceLabel(src) + "; the file itself is used" : "Randomize: each reference a random one of " + pool.size() + " pictures in " + sourceLabel(src));
             if (pool.isEmpty()) return null;
             return () -> {
                 java.io.File f = pool.get(random.nextInt(pool.size()));
@@ -404,8 +490,10 @@ final class PictureOffer {
                     if (name != null && PICTURE.matcher(name).matches()) pool.add(new String[] {c.getString(0), name});
                 }
             } catch (Exception ex) {
+                note(app, "Randomize: " + sourceLabel(src) + " could not be read (" + ex.getMessage() + "); the file itself is used");
                 return null;
             }
+            note(app, pool.isEmpty() ? "Randomize: no pictures in " + sourceLabel(src) + "; the file itself is used" : "Randomize: each reference a random one of " + pool.size() + " pictures in " + sourceLabel(src));
             if (pool.isEmpty()) return null;
             return () -> {
                 String[] d = pool.get(random.nextInt(pool.size()));
@@ -519,8 +607,10 @@ final class PictureOffer {
         TextView saveAs = app.outline("\uD83D\uDCBE", false, v -> SaveText.save(app, "autosend-prompt.txt", prompt.getText().toString()));
         saveAs.setTag("autosend-save-as");
         for (TextView b : new TextView[] {copy, paste, saveAs}) {
+            // (Close together: the row's Variate fits on a phone.)
+            b.setPadding(app.dp(10), b.getPaddingTop(), app.dp(10), b.getPaddingBottom());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = app.dp(6);
+            lp.rightMargin = app.dp(3);
             tools.addView(b, lp);
         }
         // A virtual program (Autosend, Autosend2): ★ (a favourite section), G (a section in a group), SC (Section Collection),
@@ -534,6 +624,23 @@ final class PictureOffer {
         android.widget.Button sc = PyJavParams.clipButton(app, SectionCollection.BUTTON, "autosend-collection");
         sc.setOnClickListener(v -> SectionCollectionScreen.show(app, vp, null));
         tools.addView(sc);
+        // Variate: a checkbox and its button (on only when ticked): an alternative prompt, each picture sent with one of the two at random.
+        final android.widget.CheckBox variate = new android.widget.CheckBox(app);
+        variate.setTag("autosend-variate-on");
+        variate.setChecked(prefs.getBoolean(programKey + "-alt-on", false));
+        variate.setContentDescription("Variate: each picture with this prompt or the alternative one, at random");
+        variate.setPadding(0, 0, 0, 0);
+        tools.addView(variate);
+        final TextView variateB = app.outline(VARIATE, false, v -> alternativePrompt(app, programKey));
+        variateB.setTag("autosend-variate");
+        variateB.setPadding(app.dp(10), variateB.getPaddingTop(), app.dp(10), variateB.getPaddingBottom());
+        variateB.setEnabled(variate.isChecked());
+        variateB.setAlpha(variate.isChecked() ? 1f : 0.4f);
+        variate.setOnCheckedChangeListener((b, on) -> {
+            variateB.setEnabled(on);
+            variateB.setAlpha(on ? 1f : 0.4f);
+        });
+        tools.addView(variateB);
         tools.setPadding(0, app.dp(6), 0, 0);
         android.widget.HorizontalScrollView toolStrip = new android.widget.HorizontalScrollView(app);
         toolStrip.addView(tools);
@@ -664,7 +771,7 @@ final class PictureOffer {
         swap.setTag("autosend-swap");
         swap.setChecked(prefs.getBoolean(programKey + "-swap", false));
         box.addView(swap);
-        randomLine[0] = () -> randomFrom.setText("Random from: " + sourceLabel(refSrc[0]));
+        randomLine[0] = () -> randomFrom.setText("Random from: " + sourceLabel(refSrc[0].isEmpty() ? sourceByName(app, ref[0]) : refSrc[0]));
         randomLine[0].run();
         // Output folder (optional): where this autosend's results go (else the program's own folder).
         final String[] outdir = {prefs.getString(programKey + "-outdir", "")};
@@ -743,7 +850,8 @@ final class PictureOffer {
         final Runnable keep = () -> prefs.edit().putString(programKey, programs.get(Math.max(0, pick.getSelectedItemPosition()))).putString(promptKey, prompt.getText().toString().trim())
             .putBoolean(programKey + "-ref-on", useRef.isChecked()).putString(programKey + "-ref", ref[0]).putBoolean(programKey + "-swap", swap.isChecked())
             .putBoolean(programKey + "-outdir-on", useOut.isChecked() && !outdir[0].isEmpty()).putString(programKey + "-outdir", outdir[0])
-            .putBoolean(programKey + "-ref-random", randomRef.isChecked()).putString(programKey + "-ref-src", refSrc[0]).apply();
+            .putBoolean(programKey + "-ref-random", randomRef.isChecked()).putString(programKey + "-ref-src", refSrc[0])
+            .putBoolean(programKey + "-alt-on", variate.isChecked()).apply();
         autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
                 keep.run();

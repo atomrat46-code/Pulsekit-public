@@ -17517,6 +17517,68 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Autosend's Variate: a checkbox and its button after SC; the alternative prompt kept; each picture sent with one of the two prompts at random, the alternative without the extra reference. */
+  @Test
+  public void s355_autosend_variate() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    String key = PictureOffer.RANDOM_SEND_KEY;
+    prefs.edit().remove(key + "-alt-on").remove(key + "-alt-prompt").apply();
+    PictureOffer.configureRandomSend(app);
+    idle();
+    View w = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.CheckBox on = (android.widget.CheckBox) w.findViewWithTag("autosend-variate-on");
+    View button = w.findViewWithTag("autosend-variate");
+    out.append("off: ").append(on.isChecked()).append(' ').append(button.isEnabled()).append('\n');
+    on.performClick();
+    out.append("on: ").append(button.isEnabled()).append('\n');
+    button.performClick();
+    idle();
+    ((android.widget.EditText) PictureOffer.variateAsk.getWindow().getDecorView().findViewWithTag("autosend-variate-prompt")).setText("Another pose");
+    android.widget.Spinner mode = (android.widget.Spinner) PictureOffer.variateAsk.getWindow().getDecorView().findViewWithTag("autosend-variate-mode");
+    out.append("modes: ").append(mode.getCount()).append(' ').append(mode.getSelectedItem().toString().startsWith("Randomize")).append('\n');
+    mode.setSelection(1);
+    PictureOffer.variateAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("kept: ").append(PictureOffer.altPromptOf(app, key)).append('\n');
+    // Each picture: the prompt and the reference, or the alternative prompt and no reference.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    java.util.List<Object[]> list = new java.util.ArrayList<Object[]>();
+    for (int i = 0; i < 20; i++) list.add(new Object[] {"p" + i + ".png", "/x/p" + i + ".png", null});
+    BatchQueue q = AutoRender.startSendAll("SogniPedit.java", ps, "", list, "Main prompt", "", "/r/ref.png", false, false, null, "Another pose", new java.util.Random(7));
+    int main = 0, alt = 0, wrong = 0;
+    for (int i = 0; i < q.params.size(); i++) {
+      String run = q.params.get(i);
+      boolean a = run.contains("Another pose"), r = run.contains("/r/ref.png"), pic = run.contains("/x/p" + i + ".png");
+      if (a && !r && pic) alt++;
+      else if (!a && r && run.contains("Main prompt") && pic) main++;
+      else wrong++;
+    }
+    out.append("runs: ").append(main > 0).append(' ').append(alt > 0).append(' ').append(wrong).append(' ').append(AutoRender.ALT_RUNS.size() == alt).append(' ').append(q.notes.toString().contains("Variate: run")).append('\n');
+    BatchQueue.stop();
+    // Multiple: each picture with the prompt (and the reference), then the alternative one (none).
+    out.append("multiple: ").append(PictureOffer.altMultiple(app, key));
+    java.util.List<Object[]> three = new java.util.ArrayList<Object[]>(list.subList(0, 3));
+    BatchQueue mq = AutoRender.startSendAll("SogniPedit.java", ps, "", three, "Main prompt", "", "/r/ref.png", false, false, null, "Another pose", null, true);
+    StringBuilder order = new StringBuilder();
+    for (String run : mq.params) order.append(run.contains("Another pose") ? (run.contains("/r/ref.png") ? "X" : "A") : run.contains("/r/ref.png") ? "M" : "X");
+    out.append(' ').append(order).append(' ').append(mq.outNames.get(1)).append(' ').append(mq.sentPictures.size()).append('\n');
+    BatchQueue.stop();
+    BatchQueue one = AutoRender.startSend("SogniPedit.java", ps, "", "/x/one.png", "one.png", "Main prompt", "", "/r/ref.png", false);
+    boolean added = AutoRender.addAltRun(one, "SogniPedit.java", ps, "", "/x/one.png", "one.png", "Another pose");
+    out.append("single: ").append(added).append(' ').append(one.params.size()).append(' ').append(one.params.get(1).contains("Another pose") && !one.params.get(1).contains("/r/ref.png") && one.params.get(1).contains("/x/one.png")).append(' ').append(one.outNames.get(1)).append('\n');
+    BatchQueue.stop();
+    // Unticked: off.
+    prefs.edit().putBoolean(key + "-alt-on", false).apply();
+    out.append("unticked: ").append(PictureOffer.altPromptOf(app, key)).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("off: false false\non: true\nmodes: 2 true\nkept: Another pose\nruns: true true 0 true true\nmultiple: true MAMAMA p0_autosend_alt 6\nsingle: true 2 true one_SogniPedit_alt\nunticked: null\n")) throw new AssertionError(r);
+  }
+
   /** Additional text's Use switch; Autosend's Randomize: the source the file was picked from, a random picture from it for each picture sent. */
   @Test
   public void s354_additional_text_use_random_reference() throws Exception {
@@ -17552,6 +17614,29 @@ public class BehaviorTest {
     BatchQueue q = AutoRender.startSendAll("SogniPedit.java", ps, "", list, "p", "", "/fixed.png", false, false, () -> "/r/ref" + (++n[0]) + ".png");
     out.append("runs: ").append(q.params.get(0).contains("/r/ref1.png")).append(' ').append(q.params.get(1).contains("/r/ref2.png")).append(' ').append(q.params.get(0).contains("/fixed.png")).append('\n');
     BatchQueue.stop();
+    // A file picked before its source was kept: found by its name among the DB's Reference files, a random one of them each time.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    DbImport.store(app, "rand one.png", png.toByteArray(), false);
+    DbImport.store(app, "rand-two.png", png.toByteArray(), false);
+    prefs.edit().putBoolean(key + "-ref-random", true).putString(key + "-ref-src", "").putString(key + "-ref", new java.io.File(app.getFilesDir(), "autosend-ref/rand_one.png").getAbsolutePath()).apply();
+    java.util.function.Supplier<String> byName = PictureOffer.refEach(app, key);
+    java.util.Set<String> fromDb = new java.util.TreeSet<String>();
+    for (int i = 0; i < 40 && byName != null; i++) fromDb.add(new java.io.File(byName.get()).getName());
+    out.append("by name: ").append(byName != null).append(' ').append(fromDb.contains("rand-two.png")).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: each reference a random one of")).append('\n');
+    // Only among the Result files: a random one of them.
+    DbImport.store(app, "res only.png", png.toByteArray(), true);
+    DbImport.store(app, "res-two.png", png.toByteArray(), true);
+    // (Kept as from the Reference files, though only the Result files have it: from the Result files.)
+    prefs.edit().putString(key + "-ref-src", PictureOffer.SRC_REFS).putString(key + "-ref", new java.io.File(app.getFilesDir(), "autosend-ref/res only.png").getAbsolutePath()).apply();
+    java.util.function.Supplier<String> fromResults = PictureOffer.refEach(app, key);
+    java.util.Set<String> res = new java.util.TreeSet<String>();
+    for (int i = 0; i < 40 && fromResults != null; i++) res.add(new java.io.File(fromResults.get()).getName());
+    out.append("results: ").append(res.contains("res-two.png")).append(' ').append(res.contains("rand-two.png")).append(' ').append(PictureOffer.randomNote.contains("Result files")).append('\n');
+    prefs.edit().putString(key + "-ref-src", "").putString(key + "-ref", "/x/unknown.png").apply();
+    out.append("unknown: ").append(PictureOffer.refEach(app, key) == null).append(' ').append(PictureOffer.randomNote.startsWith("Randomize: where the reference file came from is not known")).append('\n');
     // The Configure window: Randomize after Use extra Reference file, and what it draws from.
     prefs.edit().putBoolean(key + "-ref-random", true).putString(key + "-ref-src", PictureOffer.SRC_REFS).apply();
     PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
@@ -17562,7 +17647,7 @@ public class BehaviorTest {
     PictureOffer.autosendAsk.dismiss();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\n"
+    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
         + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
   }
 
