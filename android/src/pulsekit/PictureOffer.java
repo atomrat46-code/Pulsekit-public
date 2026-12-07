@@ -356,9 +356,25 @@ final class PictureOffer {
         mode.setAdapter(modes);
         mode.setSelection(MULTIPLE.equals(prefs.getString(programKey + "-alt-mode", "")) ? 1 : 0);
         box.addView(mode, new LinearLayout.LayoutParams(-1, -2));
+        // Secondary autosend with Multiple: Autosend 1's two pictures, each with its own prompt (Autosend 1 with Variate's Multiple too).
+        final android.widget.CheckBox pairs = new android.widget.CheckBox(app);
+        pairs.setText(PAIRS);
+        pairs.setTag("autosend-variate-pairs");
+        pairs.setChecked(prefs.getBoolean(programKey + "-alt-pairs", false));
+        final boolean second = programKey.contains("autosend2");
+        pairs.setVisibility(second && mode.getSelectedItemPosition() == 1 ? android.view.View.VISIBLE : android.view.View.GONE);
+        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                pairs.setVisibility(second && position == 1 ? android.view.View.VISIBLE : android.view.View.GONE);
+            }
+
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        box.addView(pairs);
         variateAsk = new AlertDialog.Builder(app).setTitle("Alternative prompt").setView(box)
             .setPositiveButton("OK", (d, w) -> {
-                prefs.edit().putString(programKey + "-alt-prompt", area.getText().toString().trim()).putString(programKey + "-alt-mode", mode.getSelectedItemPosition() == 1 ? MULTIPLE : RANDOMIZE).apply();
+                prefs.edit().putString(programKey + "-alt-prompt", area.getText().toString().trim()).putString(programKey + "-alt-mode", mode.getSelectedItemPosition() == 1 ? MULTIPLE : RANDOMIZE)
+                    .putBoolean(programKey + "-alt-pairs", pairs.isChecked()).apply();
                 app.setNow("Variate: the alternative prompt kept");
             })
             .setNegativeButton("Cancel", null).show();
@@ -367,6 +383,18 @@ final class PictureOffer {
     /** Variate's modes: one of the two prompts at random, or both one after the other. */
     static final String RANDOMIZE = "Randomize", MULTIPLE = "Multiple";
     static final String[] VARIATE_MODES = {RANDOMIZE + ": the prompt or the alternative one, at random", MULTIPLE + ": the prompt, then the alternative one"};
+
+    /** Secondary autosend's Multiple: Autosend 1's two output images, each with its own prompt. */
+    static final String PAIRS = "Process both output images from Autosend 1";
+
+    /**
+     * Process both output images from Autosend 1, ticked and in force: the Secondary autosend's Variate on with Multiple and
+     * an alternative prompt, and Autosend 1's (`firstKey`) too; else false (the dropdown's choice as it is).
+     */
+    static boolean pairsActive(MainActivity app, String secondKey, String firstKey) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        return prefs.getBoolean(secondKey + "-alt-pairs", false) && altPromptOf(app, secondKey) != null && altMultiple(app, secondKey) && altPromptOf(app, firstKey) != null && altMultiple(app, firstKey);
+    }
 
     /** Variate's Multiple: each picture sent with both prompts, one after the other. */
     static boolean altMultiple(MainActivity app, String programKey) {
@@ -569,6 +597,9 @@ final class PictureOffer {
     /** The program list (PyJav's Select program list) and the prompt; both remembered under the keys given; OK hands them on. */
     static void autosendDialog(MainActivity app, String title, String programKey, String promptKey, java.util.function.BiConsumer<String, String> ok) {
         final java.util.List<String> programs = new ArrayList<String>(PyJavRecent.programs(PyJavRecent.load(app.getFilesDir())));
+        // (The program set before, though not a recent one now (a chain's step): listed first.)
+        String setBefore = app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(programKey, "");
+        if (!setBefore.isEmpty() && !programs.contains(setBefore)) programs.add(0, setBefore);
         if (programs.isEmpty()) {
             autosendAsk = new AlertDialog.Builder(app).setTitle(AutoRender.AUTOSEND)
                 .setMessage("PyJav's Select program list is empty. Run a program once (PyJav), and it is listed here.")

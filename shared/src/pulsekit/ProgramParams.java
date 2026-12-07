@@ -114,6 +114,8 @@ public final class ProgramParams {
     public boolean pickGroups;
     /** A long text written in its own window (Avatar_Randomizer's Additional text): the row a button and the text's start. */
     public boolean textWindow;
+    /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
+    public String action;
 
     public boolean isFile() {
       return ext != null && !output;
@@ -588,6 +590,27 @@ public final class ProgramParams {
     if (chainName != null) for (Param r : Chain.rows(chainName)) if (!has(out, r.token)) out.add(r);
     // Chaining list (Utils > Chaining's chains): the batch's pictures through a chain of programs when it is over.
     if (chainName != null) for (Param r : Chains.rows()) if (!has(out, r.token)) out.add(r);
+    // SogniChat's Settings tab: Document ready settings (its window with no answer: the settings, Open test answer).
+    if (chat && !has(out, TextReady.DOC_READY_ROW)) {
+      Param doc = new Param();
+      doc.token = TextReady.DOC_READY_ROW;
+      doc.flag = true;
+      doc.takesValue = false;
+      doc.optional = true;
+      doc.action = TextReady.DOC_READY_SETTINGS;
+      doc.label = "Document ready's settings, and a test answer to try them on";
+      out.add(doc);
+    }
+    // Avatar_Randomizer's Use chain (Run tab, after Secondary autosend): the last pictures through a chain when its autosends are over.
+    if (randomizer && !has(out, Chains.LIST)) {
+      int at = out.size();
+      for (int i = 0; i < out.size(); i++) if (out.get(i).token.equals(AutoRender.AUTOSEND2)) at = i + 1;
+      List<Param> rows = Chains.rows();
+      rows.get(0).label = "Use chain: when the render and its autosends are over, the last pictures go through the chain picked below";
+      rows.get(1).label = "Chain";
+      for (Param r : rows) r.tab = RANDOM_RUN;
+      out.addAll(at, rows);
+    }
     // Any program without a --saveprompt of its own: Save this run into DB (PyJav takes the switch off and stores the run).
     if (!out.isEmpty() && !has(out, "--saveprompt") && !has(out, PromptKeep.SAVE_RUN)) {
       Param save = new Param();
@@ -2181,8 +2204,8 @@ public final class ProgramParams {
     } else if (p.token.equals("--model")) {
       p.label = "Model";
       p.dropdown = true;
-      p.choices = new String[] {"FastH3 Turbo (default)", "FastH3 Two-Stage (720, 1080, 1440)", "Standard", "Balanced"};
-      p.choiceValues = new String[] {"turbo", "2stage", "standard", "balanced"};
+      p.choices = new String[] {"Auto (Sogni picks; default)", "LTX 2.5", "LTX 2.3", "Seedance 2", "Seedance 2 Mini", "Seedance 2 Mini uncensored", "Seedance 2.5", "Seedance 2.5 Flash", "Seedance 2.5 Flash uncensored", "Seedance 2.5 uncensored"};
+      p.choiceValues = new String[] {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
     } else if (p.token.equals("--resolution")) {
       p.label = "Resolution";
       p.dropdown = true;
@@ -2415,7 +2438,8 @@ public final class ProgramParams {
     for (int i = 0; i < ps.size() && i < values.length; i++) {
       Param p = ps.get(i);
       String v = values[i] == null ? "" : values[i].trim();
-      if (!p.flag || v.length() == 0) continue;
+      // (A button row is never an argument.)
+      if (!p.flag || v.length() == 0 || p.action != null) continue;
       if (!p.takesValue) {
         if (DrumMidiArgs.on(v)) append(sb, p.token);
         continue;

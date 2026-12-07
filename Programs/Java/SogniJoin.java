@@ -25,8 +25,10 @@ import java.util.Map;
  *
  * --prompt: an H3 prompt that carries the closing shot on with the same people, place and voices, and says
  * what happens next (the three-field H3 prompt works too). --duration is the length rendered, 5 to 15 s (the
- * new part is about a second shorter: the render opens on the source's last 22 frames). --model turbo (FastH3
- * Turbo, the default), 2stage (FastH3 Two-Stage: --resolution 720, 1080 or 1440), standard or balanced.
+ * new part is about a second shorter: the render opens on the source's last 22 frames). --model is extend_video's
+ * videoModel: auto (the default: Sogni picks), ltx25, ltx23, seedance2, seedance2-mini, seedance2-mini-uncensored,
+ * seedance2-5, seedance2-5-flash, seedance2-5-flash-uncensored or seedance2-5-uncensored (turbo, 2stage, standard and
+ * balanced, MiniMax H3's, saved before: auto).
  * The source: an MP4, MOV or WebM of at least a second, up to 100 MB; Sogni scales, crops and retimes it.
  * Sogni adds an extension fee (about 12 Spark for FastH3) to the clip's price.
  *
@@ -42,9 +44,11 @@ public final class SogniJoin {
     if (code != 0 && System.getProperty("pulsekit.work") == null) System.exit(code);
   }
 
-  static final String VERSION = "SogniJoin 2026-12-05";
+  static final String VERSION = "SogniJoin 2026-12-07";
   static final int UPLOAD_MAX = 100 * 1024 * 1024;
-  static final String[] MODELS = {"turbo", "2stage", "standard", "balanced"};
+  /** Sogni's extend_video models (its validation's list, 2026-12-07); the MiniMax H3 names saved before taken as auto. */
+  static final String[] MODELS = {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
+  static final String[] OLD_MODELS = {"turbo", "2stage", "standard", "balanced"};
 
   static String work;
 
@@ -57,19 +61,16 @@ public final class SogniJoin {
     System.out.println(line);
   }
 
-  /** The model Sogni is asked for: the workflow API's MiniMax H3 selectors. */
+  /** The model Sogni is asked for: extend_video's videoModel as it is (auto: Sogni picks). */
   static String modelId(String model, int resolution) {
-    if (model.equals("standard")) return "minimax-h3-fl2va-fp8-t2v";
-    if (model.equals("balanced")) return "minimax-h3-fl2va-fp8-t2v-balanced";
-    if (model.equals("2stage") || resolution == 720 || resolution == 1080 || resolution == 1440) return "minimax-h3-fasth3-t2v-turbo-2stage";
-    return "minimax-h3-fasth3-t2v-turbo";
+    return model;
   }
 
   static int steps(String[] typed) throws Exception {
     say(VERSION);
     String[] args = tidy(typed);
     String input = null, out = null, keyFile = null, apiBase = null, workflowId = null, prompt = null, tool = "extend_video";
-    String model = "turbo", extendOutput = "extended";
+    String model = "auto", extendOutput = "extended";
     int resolution = 0;
     double duration = 0, maxCost = 0;
     boolean confirm = false, unlimited = false, deleteFromSogni = false, audio = true, exact = false;
@@ -130,8 +131,12 @@ public final class SogniJoin {
       }
     }
     if (workflowId != null && workflowId.isEmpty()) workflowId = null;
+    if (Arrays.asList(OLD_MODELS).contains(model)) {
+      say("--model " + model + " is no longer Sogni's (extend_video takes " + String.join(", ", MODELS) + "): auto used");
+      model = "auto";
+    }
     if (!Arrays.asList(MODELS).contains(model)) {
-      say("Failed: --model is turbo (FastH3 Turbo), 2stage (FastH3 Two-Stage), standard or balanced (not " + model + ")");
+      say("Failed: --model is one of " + String.join(", ", MODELS) + " (not " + model + ")");
       return 2;
     }
     if (!extendOutput.equals("extended") && !extendOutput.equals("continuation")) {
@@ -330,7 +335,7 @@ public final class SogniJoin {
   }
 
   static void usage() {
-    say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model turbo|2stage|standard|balanced] "
+    say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model auto|ltx25|ltx23|seedance2|seedance2-mini|seedance2-mini-uncensored|seedance2-5|seedance2-5-flash|seedance2-5-flash-uncensored|seedance2-5-uncensored] "
         + "[--resolution 768|720|1080|1440] [--no_audio] [--exact] [--tool extend_video] [--arg name=value] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--unlimited] [--workflow id] [--delete_from_sogni]");
   }
 

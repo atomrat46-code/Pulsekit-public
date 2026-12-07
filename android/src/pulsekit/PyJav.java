@@ -3188,6 +3188,11 @@ final class PyJav {
         return pulsekit.Chains.picked(PyJavParams.load(app, "SogniChat.java"));
     }
 
+    /** Avatar_Randomizer's saved Params: its Use chain's chain (null: none). */
+    pulsekit.Chains.Chain pkRandomChain() {
+        return pulsekit.Chains.picked(PyJavParams.load(app, "Avatar_Randomizer.java"));
+    }
+
     boolean pkSecondSend() {
         String saved = PyJavParams.load(app, "SogniChat.java");
         if (saved == null) return false;
@@ -3199,9 +3204,9 @@ final class PyJav {
     boolean pkCollects(pulsekit.BatchQueue q) {
         if (q.chainName != null) return true;
         // Avatar_Randomizer's: kept for its Autosend image, and that batch's for its Secondary autosend.
-        if (pulsekit.AutoRender.RANDOM_KIND.equals(q.kind)) return q.randomSend;
-        if (pulsekit.AutoRender.RANDOM_KIND1.equals(q.kind)) return q.randomSend2;
-        if (pulsekit.AutoRender.RANDOM_KIND2.equals(q.kind)) return false;
+        if (pulsekit.AutoRender.RANDOM_KIND.equals(q.kind)) return q.randomSend || this.pkRandomChain() != null;
+        if (pulsekit.AutoRender.RANDOM_KIND1.equals(q.kind)) return q.randomSend2 || this.pkRandomChain() != null;
+        if (pulsekit.AutoRender.RANDOM_KIND2.equals(q.kind)) return this.pkRandomChain() != null;
         if (pulsekit.AutoRender.KIND1.equals(q.kind)) return this.pkSecondSend() || this.pkChatChain() != null;
         if (pulsekit.AutoRender.KIND2.equals(q.kind)) return this.pkChatChain() != null;
         if (q.chatAuto || q.avatarRound) return !pulsekit.AutoRender.autosendImage && this.pkChatChain() != null;
@@ -3218,16 +3223,23 @@ final class PyJav {
         final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
         final pulsekit.BatchLog.Entry log = q.alsoLog != null ? q.alsoLog : q.log;
         // Avatar_Randomizer's render → its Autosend image → its Secondary autosend.
+        // (Then its Use chain: the last pictures through the chain picked.)
+        final pulsekit.Chains.Chain randomChain = q.kind != null && q.kind.startsWith(pulsekit.AutoRender.RANDOM_KIND) ? this.pkRandomChain() : null;
         if (pulsekit.AutoRender.RANDOM_KIND.equals(q.kind)) {
             final boolean then2 = q.randomSend2;
             if (q.randomSend && !pics.isEmpty()) app.handler.post(() -> this.pkStartRandomSend(pics, log, false, then2));
+            else if (randomChain != null && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(randomChain, 0, pics, log));
             return;
         }
         if (pulsekit.AutoRender.RANDOM_KIND1.equals(q.kind)) {
             if (q.randomSend2 && !pics.isEmpty()) app.handler.post(() -> this.pkStartRandomSend(pics, log, true, false));
+            else if (randomChain != null && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(randomChain, 0, pics, log));
             return;
         }
-        if (pulsekit.AutoRender.RANDOM_KIND2.equals(q.kind)) return;
+        if (pulsekit.AutoRender.RANDOM_KIND2.equals(q.kind)) {
+            if (randomChain != null && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(randomChain, 0, pics, log));
+            return;
+        }
         if (pulsekit.AutoRender.KIND1.equals(q.kind)) {
             final pulsekit.Chains.Chain chat = this.pkChatChain();
             if (this.pkSecondSend() && !pics.isEmpty()) app.handler.post(() -> this.pkStartChatSend2(pics, log));
@@ -3295,8 +3307,16 @@ final class PyJav {
         }
         String target = c.steps.get(step);
         String program = this.pkSourceOf(target);
+        // The step's own settings (its Configure on the Chaining page): prompt, extra reference (Randomize), Variate, Output folder.
+        String key = ChainingScreen.stepKey(c.name, step);
+        boolean own = ChainingScreen.configured(app, c.name, step);
+        String stepPrompt = own ? app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(key + "-prompt", "") : "";
+        String[] ref = own ? PictureOffer.extraRef(app, key) : null;
         pulsekit.BatchQueue q = program == null ? null
-            : pulsekit.Chains.startStep(c, step, pulsekit.ProgramParams.parse(program), PyJavParams.load(app, target), pkPictures(pics, log), pulsekit.PyJavHints.status(target, program, null));
+            : pulsekit.Chains.startStep(c, step, pulsekit.ProgramParams.parse(program), PyJavParams.load(app, target), pkPictures(pics, log), pulsekit.PyJavHints.status(target, program, null),
+                stepPrompt, ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), ref == null ? null : PictureOffer.refEach(app, key), own ? PictureOffer.altPromptOf(app, key) : null,
+                own && PictureOffer.altMultiple(app, key));
+        if (q != null && own) PictureOffer.outdirInto(app, key, q);
         if (q == null) {
             chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: "
                 + (program == null ? "its source was not found" : "it takes none of these files (a picture program takes pictures, a video program clips)");
@@ -3340,7 +3360,8 @@ final class PyJav {
         java.util.List<Object[]> list = pkPictures(pics, log);
         String[] ref = PictureOffer.extraRef(app, key);
         pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
-            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, key), PictureOffer.altPromptOf(app, key), null, PictureOffer.altMultiple(app, key));
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, key), PictureOffer.altPromptOf(app, key), null, PictureOffer.altMultiple(app, key),
+            second && PictureOffer.pairsActive(app, key, PictureOffer.RANDOM_SEND_KEY));
         if (q == null) {
             randomSendSaid = "not started";
             this.pkSilentFailed(target, kind, what, program == null ? target + "'s source was not found" : target + " takes no picture");
@@ -3384,7 +3405,8 @@ final class PyJav {
         java.util.List<Object[]> list = pkPictures(pics, log);
         String[] ref = PictureOffer.extraRef(app, PictureOffer.CHAT_SEND2_KEY);
         pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
-            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND2_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND2_KEY), null, PictureOffer.altMultiple(app, PictureOffer.CHAT_SEND2_KEY));
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND2_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND2_KEY), null, PictureOffer.altMultiple(app, PictureOffer.CHAT_SEND2_KEY),
+            PictureOffer.pairsActive(app, PictureOffer.CHAT_SEND2_KEY, PictureOffer.CHAT_SEND_KEY));
         if (q == null) {
             this.pkSilentFailed(target, "secondary autosend", what, program == null ? target + "'s source was not found" : target + " takes no picture");
             if (chat != null) this.pkStartChainStep(chat, 0, pics, log);

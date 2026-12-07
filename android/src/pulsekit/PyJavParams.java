@@ -123,6 +123,23 @@ public final class PyJavParams {
         runPlaced = true;
       }
       rowStarts[i] = box.getChildCount();
+      if (p.action != null && activity instanceof MainActivity) {
+        // A button, not a value (SogniChat's Document ready settings).
+        TextView about = new TextView(activity);
+        about.setText(p.label);
+        about.setPadding(0, dp(activity, 8), 0, dp(activity, 2));
+        box.addView(about);
+        android.widget.Button act = new android.widget.Button(activity);
+        act.setText(p.action);
+        act.setAllCaps(false);
+        act.setTag("params-action:" + p.token);
+        if (p.token.equals(TextReady.DOC_READY_ROW)) act.setOnClickListener(v -> TextOffer.settings((MainActivity) activity, name));
+        LinearLayout actRow = new LinearLayout(activity);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
+        actRow.addView(act);
+        box.addView(actRow);
+        continue;
+      }
       if (p.flag && !p.takesValue) {
         android.widget.CheckBox check = new android.widget.CheckBox(activity);
         check.setText(p.label + "  " + p.token);
@@ -529,6 +546,11 @@ public final class PyJavParams {
       }
       if (p.loraOff) {
         box.addView(loraOffRow(activity, p, ps, values, fields, i));
+        continue;
+      }
+      if (p.token.equals(Chains.NAME) && activity instanceof MainActivity) {
+        // The chains (A to Z) and New chain: Add new chain, its programs, and on Close it is picked here.
+        box.addView(chainRow((MainActivity) activity, p, values[i], fields, i));
         continue;
       }
       if (p.dropdown && p.choices != null && p.choices.length > 0) {
@@ -1360,6 +1382,36 @@ public final class PyJavParams {
   static volatile String resetSaid;
   /** The tests: Input group's list of groups shown last. */
   static AlertDialog lastGroups;
+
+  /** The chain row: its list and New chain (the new chain listed and picked once the Chaining window closes). */
+  static View chainRow(final MainActivity app, final ProgramParams.Param p, String value, final EditText[] fields, final int i) {
+    final LinearLayout col = new LinearLayout(app);
+    col.setOrientation(LinearLayout.VERTICAL);
+    col.addView(dropdown(app, p, value, fields, i));
+    android.widget.Button add = new android.widget.Button(app);
+    add.setText(Chains.NEW_CHAIN);
+    add.setAllCaps(false);
+    add.setTag("params-new-chain");
+    add.setOnClickListener(v -> {
+      ChainingScreen.onClose = name -> {
+        if (name == null || Chains.get(name) == null) return;
+        // The list again, with the new chain, and it picked.
+        for (ProgramParams.Param r : Chains.rows()) if (r.token.equals(Chains.NAME)) {
+          p.choices = r.choices;
+          p.choiceValues = r.choiceValues;
+        }
+        col.removeViewAt(0);
+        col.addView(dropdown(app, p, name, fields, i), 0);
+        fields[i].setText(name);
+      };
+      ChainingScreen.askNew(app);
+    });
+    LinearLayout row = new LinearLayout(app);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.addView(add);
+    col.addView(row);
+    return col;
+  }
 
   /** The Additional text button, and its window shown last (the tests). */
   static final String ADDITIONAL_TEXT = "Additional text";

@@ -445,6 +445,40 @@ final class TextOffer {
         }, "pulsekit-answer-name").start();
     }
 
+    /** Document ready opened from the Settings tab (or with a test answer): it has Open test answer. */
+    static volatile boolean testMode;
+    /** What Open test answer said last (the tests). */
+    static volatile String testSaid;
+
+    /** SogniChat's Settings tab: Document ready with no answer (its settings, an empty text), and Open test answer. */
+    static void settings(final MainActivity app, String program) {
+        openTest(app, program == null || program.isEmpty() ? "SogniChat.java" : program, "(no answer: " + TextReady.OPEN_TEST + " loads one)", "");
+    }
+
+    static void openTest(final MainActivity app, final String program, String name, String text) {
+        testMode = true;
+        try {
+            show(app, program, name, text);
+        } finally {
+            testMode = false;
+        }
+    }
+
+    /** Open test answer: a text file picked (Media browser), Document ready again with it, to see what the settings make of it. */
+    static void pickTest(final MainActivity app, final String program) {
+        MediaBrowser.choose(app, (n, f) -> {
+            try {
+                String t = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                testSaid = "Test answer " + n + " (" + t.length() + " characters)";
+                if (last != null && last.isShowing()) last.dismiss();
+                openTest(app, program, n, t);
+            } catch (Exception ex) {
+                testSaid = "Could not read " + n + ": " + ex.getMessage();
+            }
+            app.setNow(testSaid);
+        }, null);
+    }
+
     static void show(final MainActivity app, final String program, String name, final String whole) {
         show(app, program, name, whole, null);
     }
@@ -838,11 +872,13 @@ final class TextOffer {
             }
         };
         scroll.addView(col);
-        final AlertDialog dialog = new AlertDialog.Builder(app)
+        AlertDialog.Builder built = new AlertDialog.Builder(app)
             .setTitle(TextReady.TITLE)
             .setView(scroll)
-            .setPositiveButton(TextReady.CLOSE, null)
-            .create();
+            .setPositiveButton(TextReady.CLOSE, null);
+        // Opened from the Settings tab: Open test answer (a text file, to see what the settings make of it).
+        if (testMode) built.setNeutralButton(TextReady.OPEN_TEST, (d, w) -> pickTest(app, program));
+        final AlertDialog dialog = built.create();
         copy.setOnClickListener(v -> {
             String t = body.getText().toString();
             android.content.ClipboardManager clip = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
