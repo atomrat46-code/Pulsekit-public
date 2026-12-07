@@ -1259,6 +1259,8 @@ final class PyJav {
     String pkLiveShown;
     /** The top line and the hint as the "Running…" tick set them last (left alone once something else is shown). */
     String pkTopShown, pkHintShown;
+    /** What the hint says below the running line (the run's input and output), or null. */
+    String pkHintTail;
     /** DrumMidi's "no hits yet, abort?" question shown last, for the tests. */
     android.app.AlertDialog pkAskAbort;
 
@@ -1345,8 +1347,8 @@ final class PyJav {
                     pkTopShown = top;
                 }
                 if (pkPyHint != null && pkHintShown != null && pkHintShown.equals(pkPyHint.getText().toString())) {
-                    pkPyHint.setText(top);
-                    pkHintShown = top;
+                    pkPyHint.setText(pkHintTail != null ? top + "\n" + pkHintTail : top);
+                    pkHintShown = pkPyHint.getText().toString();
                 }
                 app.handler.postDelayed(this, 1000);
             }
@@ -1471,6 +1473,7 @@ final class PyJav {
         String top = (app.pyName == null ? "script.py" : app.pyName) + ": Running\u2026";
         if (this.pkPyHint != null) this.pkPyHint.setText(report ? this.pkPromptReport : top);
         this.pkHintShown = report ? null : top;
+        this.pkHintTail = null;
         app.setNow(top);
         this.pkTopShown = top;
         String name = app.pyName == null ? "script.py" : app.pyName;
@@ -1538,7 +1541,14 @@ final class PyJav {
         java.util.List argv;
         if ((this.pkPyInputPath != null && this.pkPyInputPath.length() > 0) || out.length() > 0) {
             argv = pulsekit.PyJavHints.programArgs(filled, this.pkPyInputToken, this.pkPyInputPath, hint, dir.getAbsolutePath());
-            if (this.pkPyHint != null) this.pkPyHint.setText(pulsekit.PyJavHints.outputNotice(filled, hint, this.pkPyInputPath, dir.getAbsolutePath()));
+            if (this.pkPyHint != null) {
+                // The input (and output) said below the running line, which the run's tick keeps up (a chain step's SogniJoin showed only "Selected input").
+                String notice = pulsekit.PyJavHints.outputNotice(filled, hint, this.pkPyInputPath, dir.getAbsolutePath());
+                boolean running = this.pkHintShown != null;
+                this.pkHintTail = running && notice != null && notice.trim().length() > 0 ? notice.trim() : null;
+                this.pkPyHint.setText(running && this.pkHintTail != null ? this.pkHintShown + "\n" + this.pkHintTail : notice);
+                if (running) this.pkHintShown = this.pkPyHint.getText().toString();
+            }
         } else {
             int swing = app.swingBar != null ? app.swingBar.getVal() : 0;
             argv = pulsekit.JavaRun.argvFor(src, app.bpm(), app.style, app.bars, swing, extra, app.tsNum, app.tsDen);
@@ -2840,7 +2850,8 @@ final class PyJav {
         if (q.hasNext()) {
             program = q.program;
             // Kept on disk from this run on: Android stopping Pulsekit (or no connection) loses nothing.
-            pulsekit.BatchSave.save(app.getFilesDir(), q, q.next);
+            // (Not while failed runs are retried: the runs after one of them succeeded already.)
+            if (!q.retrying) pulsekit.BatchSave.save(app.getFilesDir(), q, q.next);
             args = q.nextArgs();
             this.pkAddLogLine(q.progress());
         } else if (q.joinNext()) {
@@ -2905,6 +2916,8 @@ final class PyJav {
 
     void pkBatchOver(pulsekit.BatchQueue q) {
         pulsekit.BatchQueue.stop();
+        // Runs failed (a lost connection, "Unexpected end of stream"): asked once whether to retry them before what comes after.
+        if (this.pkAskRetry(q)) return;
         // Its batch log: finished or stopped (paused said so already).
         if (!q.kept) q.ended(q.stopping ? "stopped (Stop batch)" : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
@@ -2930,7 +2943,7 @@ final class PyJav {
             java.util.List<Object[]> waiting = pulsekit.AutoRender.takeWaiting();
             int pics = waiting.size();
             // Kept as a cancelled job (Batch files, Params' Resume): its runs left and the pictures waiting to be sent on.
-            if (!q.discard && !q.silent && !q.joining) {
+            if (!q.discard && !q.silent && !q.joining && !q.retrying) {
                 // A run Stop cut short goes again on Resume.
                 int from = pkLastStopped ? Math.max(0, q.next - 1) : q.next;
                 java.io.File job = pulsekit.BatchSave.stash(app.getFilesDir(), q, from, pulsekit.BatchSave.CANCELLED, waiting);
@@ -2982,6 +2995,48 @@ final class PyJav {
                 // the log has it
             }
         }
+    }
+
+    /** Retry failed asked when a batch's runs failed (off in the tests but the ones about it). */
+    static boolean askRetry = true;
+    /** Retry failed's question shown last (the tests). */
+    static android.app.AlertDialog lastRetryAsk;
+
+    /**
+     * A batch over with failed runs (not stopped, not kept): "Retry failed" runs them again, each in its own place,
+     * then the batch is over as before (its autosends, chain step); "Go on" goes on without them. True when asked.
+     */
+    boolean pkAskRetry(pulsekit.BatchQueue q) {
+        if (!askRetry || q.stopping || q.kept || q.retryAsked || q.joining || q.failedRuns().isEmpty()) return false;
+        q.retryAsked = true;
+        final String question = q.retryQuestion();
+        this.pkAddLogLine(question.substring(0, question.indexOf('\n') < 0 ? question.length() : question.indexOf('\n')) + " (Retry failed?)");
+        try {
+            lastRetryAsk = new android.app.AlertDialog.Builder(app).setTitle("Retry failed runs?").setMessage(question)
+                .setPositiveButton("Retry failed", (d, w) -> this.pkRetryFailed(q))
+                .setNegativeButton("Go on", (d, w) -> this.pkBatchOver(q))
+                .setCancelable(false).show();
+        } catch (Exception ex) {
+            // No window to ask in: goes on without them.
+            return false;
+        }
+        this.pkToast(pulsekit.SogniSections.app(q.program) + ": " + q.failedRuns().size() + " failed: Retry failed?");
+        return true;
+    }
+
+    /** Retry failed: the batch going again with its failed runs (another batch started meanwhile: it goes on without them). */
+    void pkRetryFailed(pulsekit.BatchQueue q) {
+        if (pulsekit.BatchQueue.current() != null) {
+            this.pkAddLogLine("Retry failed: another batch is running; going on without the failed runs");
+            this.pkBatchOver(q);
+            return;
+        }
+        int n = q.retryFailed();
+        this.pkAddLogLine("Retry failed: " + n + (n == 1 ? " run" : " runs") + " of " + pulsekit.SogniSections.app(q.program) + " again");
+        if (q.log != null) q.log.state("retrying " + n + " failed", false);
+        pulsekit.BatchQueue.again(q);
+        if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(0);
+        this.pkBatchNext(q);
     }
 
     /** Run sections' summary shown last (the tests). */

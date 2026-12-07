@@ -46,6 +46,8 @@ public class BehaviorTest {
   public void boot() {
     // The Params dialog an earlier scenario left open belongs to its torn-down window: not closed from here.
     PyJavParams.shown = null;
+    // Retry failed is not asked when a scenario's batch ends with failed runs (but in the one about it).
+    PyJav.askRetry = false;
     // Browse sections' groups all open (a tap on a group closes it while the app runs).
     PyJavParams.closedGroups.clear();
     // Section Collection's Cut / Copy holds nothing yet.
@@ -17517,12 +17519,72 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A batch over with failed runs: Retry failed asked; the failed runs go again in their own places, then what comes after. */
+  @Test
+  public void s358_retry_failed_runs() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJav.askRetry = true;
+    try {
+      BatchQueue q = BatchQueue.files("SogniJoin.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt a", "--prompt b", "--prompt c"),
+          java.util.Arrays.asList("clip_1.mp4", "clip_2.mp4", "clip_3.mp4"), java.util.Arrays.asList("clip_1.mp4", "clip_2.mp4", "clip_3.mp4"), null);
+      q.nextArgs();
+      q.done("Succeeded: clip_1_SogniJoin.mp4", null);
+      q.nextArgs();
+      q.done("Failed: Unexpected end of stream", null);
+      q.nextArgs();
+      q.done("Succeeded: clip_3_SogniJoin.mp4", null);
+      out.append("failed: ").append(q.failedRuns()).append(' ').append(q.hasNext()).append('\n');
+      // Over: asked (not over yet), once.
+      app.pyJav.pkBatchOver(q);
+      idle();
+      android.app.AlertDialog ask = PyJav.lastRetryAsk;
+      String said = ask == null ? "" : String.valueOf(((android.widget.TextView) ask.findViewById(android.R.id.message)).getText());
+      out.append("asked: ").append(ask != null && ask.isShowing()).append(' ').append(said.startsWith("1 of 3 runs of SogniJoin failed:")).append(' ').append(said.contains("clip_2.mp4: Failed: Unexpected end of stream")).append('\n');
+      // Retry failed: the second run again, in its own place; then nothing left.
+      // (What the button does, without starting SogniJoin itself: queued again, the batch going on again, its next run taken.)
+      out.append("buttons: ").append(ask.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()).append(" / ").append(ask.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).getText()).append('\n');
+      ask.dismiss();
+      q.retryFailed();
+      BatchQueue.again(q);
+      q.nextArgs();
+      out.append("retry: ").append(q.retrying).append(' ').append(q.next).append(' ').append(q.progress()).append(' ').append(q.hasNext()).append(' ').append(BatchQueue.current() == q).append('\n');
+      q.done("Succeeded: clip_2_SogniJoin.mp4", null);
+      out.append("after: ").append(q.ok).append(' ').append(q.failed).append(' ').append(q.failedRuns()).append(' ').append(q.outcomes).append('\n');
+      // A second failure is not asked again: the batch is over.
+      BatchQueue.stop();
+      PyJav.lastRetryAsk = null;
+      q.failed = 1;
+      q.ok = 2;
+      q.outcomes.set(1, Boolean.FALSE);
+      app.pyJav.pkBatchOver(q);
+      idle();
+      out.append("again: ").append(PyJav.lastRetryAsk == null).append(' ').append(q.summary().split("\n")[0]).append('\n');
+      // Go on: over without them.
+      BatchQueue g = BatchQueue.files("SogniJoin.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt a"), java.util.Arrays.asList("x.mp4"), java.util.Arrays.asList("x.mp4"), null);
+      g.nextArgs();
+      g.done("Failed: Unexpected end of stream", null);
+      app.pyJav.pkBatchOver(g);
+      idle();
+      PyJav.lastRetryAsk.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+      idle();
+      out.append("go on: ").append(g.retrying).append(' ').append(BatchQueue.current() == null).append(' ').append(g.summary().split("\n")[0]).append('\n');
+    } finally {
+      PyJav.askRetry = false;
+      BatchQueue.stop();
+    }
+    String r = out.toString();
+    if (!r.equals("failed: [1] false\nasked: true true true\nbuttons: Retry failed / Go on\nretry: true 2 Retry: run 2 of 3 (SogniJoin) · clip_2.mp4 false true\nafter: 3 0 [] [true, true, true]\n"
+        + "again: true Files done: 2 of 3 runs succeeded, 1 failed (failed runs retried)\ngo on: false true Files done: 0 of 1 runs succeeded, 1 failed\n")) throw new AssertionError(r);
+  }
+
   /** SogniJoin's models (Sogni's extend_video list); chains A to Z, New chain (picked on Close), Avatar_Randomizer's Use chain, a step's own settings; SogniChat's Document ready settings. */
   @Test
   public void s357_chains_join_doc_ready() throws Exception {
     StringBuilder out = new StringBuilder();
     // SogniJoin: Sogni's videoModel list, auto first.
     for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniJoin.java"))) if (p.token.equals("--model")) out.append("join: ").append(p.choiceValues[0]).append(' ').append(java.util.Arrays.asList(p.choiceValues).contains("seedance2-5-flash")).append('\n');
+    // SogniJoin: Content filter off, ticked from the start (with the filter on Sogni can pause the run for a safety review).
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniJoin.java"))) if (p.token.equals("--no_filter")) out.append("filter: ").append(p.label).append(' ').append(p.defaultOn).append('\n');
     // Chains: none yet, then A to Z.
     Chains.save(new java.util.ArrayList<Chains.Chain>());
     out.append("none: ").append(Chains.rows().get(1).choices[0]).append('\n');
@@ -17605,7 +17667,7 @@ public class BehaviorTest {
     Chains.save(new java.util.ArrayList<Chains.Chain>());
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("join: auto true\nnone: " + Chains.NONE_YET + "\na to z: [(none), A chain, b chain]\nrandomizer: true Run Run\nnew chain: C new 4 true\nconfigured: true false | after up: false true\n"
+    if (!r.equals("join: auto true\nfilter: Content filter off (Sogni's Safe Content Filter) true\nnone: " + Chains.NONE_YET + "\na to z: [(none), A chain, b chain]\nrandomizer: true Run Run\nnew chain: C new 4 true\nconfigured: true false | after up: false true\n"
         + "step: true [p_SogniPedit]\nchain kept: true true\ndoc row: Settings false\ndocument ready: true Open test answer\ntest answer: true true\n")) throw new AssertionError(r);
   }
 
@@ -20017,8 +20079,11 @@ public class BehaviorTest {
     idle();
     out.append("replace at top: ").append(PictureOffer.replaceAsk.getWindow().getAttributes().gravity == android.view.Gravity.TOP).append('\n');
     PictureOffer.replaceAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-    // (The write is off the screen's thread: up to 5 s on a busy machine.)
-    for (int k = 0; k < 250 && old.length() != 4; k++) Thread.sleep(20);
+    // (The write is off the screen's thread, maybe started from the looper: the looper run while waiting, up to 10 s on a busy machine.)
+    for (int k = 0; k < 500 && old.length() != 4; k++) {
+      idle();
+      Thread.sleep(20);
+    }
     idle();
     out.append("replaced: ").append(java.util.Arrays.toString(java.nio.file.Files.readAllBytes(old.toPath()))).append('\n');
     String r = out.toString();

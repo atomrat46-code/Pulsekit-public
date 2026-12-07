@@ -44,7 +44,7 @@ public final class SogniJoin {
     if (code != 0 && System.getProperty("pulsekit.work") == null) System.exit(code);
   }
 
-  static final String VERSION = "SogniJoin 2026-12-07";
+  static final String VERSION = "SogniJoin 2026-12-07b";
   static final int UPLOAD_MAX = 100 * 1024 * 1024;
   /** Sogni's extend_video models (its validation's list, 2026-12-07); the MiniMax H3 names saved before taken as auto. */
   static final String[] MODELS = {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
@@ -69,6 +69,7 @@ public final class SogniJoin {
   static int steps(String[] typed) throws Exception {
     say(VERSION);
     String[] args = tidy(typed);
+    SogniApi.noFilter = false;
     String input = null, out = null, keyFile = null, apiBase = null, workflowId = null, prompt = null, tool = "extend_video";
     String model = "auto", extendOutput = "extended";
     int resolution = 0;
@@ -94,6 +95,7 @@ public final class SogniJoin {
         if (v.isEmpty()) continue;
         resolution = v.equals("2k") ? 1440 : v.matches("\\d+") ? Integer.parseInt(v) : -1;
       } else if (a.equals("--no_audio")) audio = false;
+      else if (a.equals("--no_filter")) SogniApi.noFilter = true;
       else if (a.equals("--exact")) exact = true;
       else if (a.equals("--tool") && i + 1 < args.length) {
         String v = args[++i].trim();
@@ -203,6 +205,7 @@ public final class SogniJoin {
       say("Request: " + request);
     }
     if (unlimited) say("Unlimited Plan: the subscription pays; Sogni's daily and monthly fair use limits apply");
+    if (SogniApi.noFilter) say("Content filter: off (Sogni's Safe Content Filter does not check this run)");
     try {
       String id = workflowId;
       if (id == null) {
@@ -220,6 +223,13 @@ public final class SogniJoin {
         }
       });
       String status = SogniApi.str(wf.get("status"));
+      // Waiting for the user: nothing made yet (a video in the record is the one sent): said, not downloaded.
+      if ("waiting_for_user".equals(status)) {
+        say("Failed: no video made: " + SogniApi.problem(wf));
+        say("(Once Sogni goes on with it and makes the video, run again with --workflow " + id + " to download it.)");
+        say("Sogni's record: " + SogniApi.toJson(wf));
+        return 1;
+      }
       List<Map<String, Object>> clips = SogniApi.videoArtifacts(wf);
       if (clips.isEmpty()) {
         say("Failed: " + SogniApi.problem(wf));
@@ -336,7 +346,7 @@ public final class SogniJoin {
 
   static void usage() {
     say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model auto|ltx25|ltx23|seedance2|seedance2-mini|seedance2-mini-uncensored|seedance2-5|seedance2-5-flash|seedance2-5-flash-uncensored|seedance2-5-uncensored] "
-        + "[--resolution 768|720|1080|1440] [--no_audio] [--exact] [--tool extend_video] [--arg name=value] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--unlimited] [--workflow id] [--delete_from_sogni]");
+        + "[--resolution 768|720|1080|1440] [--no_audio] [--exact] [--tool extend_video] [--arg name=value] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--unlimited] [--no_filter] [--workflow id] [--delete_from_sogni]");
   }
 
   /** "800 KB" or "1.2 MB". */

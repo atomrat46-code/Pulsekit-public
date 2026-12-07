@@ -2221,6 +2221,10 @@ public final class ProgramParams {
       p.hint = "e.g. keepOriginalAudio=false, duration=-";
     } else if (p.token.equals("--unlimited")) p.label = "Unlimited Plan (the subscription pays; fair use limits apply)";
     else if (p.token.equals("--confirm_cost")) p.label = "Confirm the charge";
+    else if (p.token.equals("--no_filter")) {
+      p.label = "Content filter off (Sogni's Safe Content Filter)";
+      p.defaultOn = true; // with the filter on, Sogni can pause the run for a safety review
+    }
     else if (p.token.equals("--max_cost")) {
       p.label = "Max cost (capacity units)";
       p.hint = "e.g. 100; empty for no limit";

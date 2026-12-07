@@ -84,6 +84,8 @@ public final class BatchQueue {
   /** The cancelled runs next in line passed over (said in the batch log); how many. */
   public synchronized int passSkipped() {
     int n = 0;
+    // (Retry failed: only the failed runs go again; those cancelled were passed over already.)
+    if (this.retrying) return 0;
     while (this.next < this.runs.size() && this.skipped.contains(Integer.valueOf(this.next))) {
       while (this.outcomes.size() < this.next) this.outcomes.add(Boolean.TRUE);
       this.outcomes.add(Boolean.FALSE);
@@ -298,7 +300,56 @@ public final class BatchQueue {
   }
 
   public boolean hasNext() {
+    if (this.retrying) return !this.stopping && !this.retries.isEmpty();
     return !this.stopping && this.next < this.runs.size();
+  }
+
+  /** Retry failed: the failed runs going again (their indices, in order), each in its own place (its log row, input, output name). */
+  public final java.util.LinkedList<Integer> retries = new java.util.LinkedList<Integer>();
+  /** Failed runs gone through again; Retry failed asked already (once a batch). */
+  public boolean retrying, retryAsked;
+  /** Why each failed run failed (by its index), for Retry failed's question. */
+  public final java.util.Map<Integer, String> whyFailed = new java.util.TreeMap<Integer, String>();
+
+  /** The runs that failed (indices), in order. */
+  public synchronized List<Integer> failedRuns() {
+    List<Integer> out = new ArrayList<Integer>();
+    for (int i = 0; i < this.outcomes.size() && i < this.runs.size(); i++) if (Boolean.FALSE.equals(this.outcomes.get(i)) && !this.skipped.contains(Integer.valueOf(i))) out.add(Integer.valueOf(i));
+    return out;
+  }
+
+  /** Retry failed's question: how many failed, and why (each run's label and verdict). */
+  public synchronized String retryQuestion() {
+    List<Integer> f = this.failedRuns();
+    StringBuilder sb = new StringBuilder();
+    sb.append(f.size()).append(" of ").append(this.runs.size()).append(" runs of ").append(this.program.replaceAll("\\.(java|py|jar)$", "")).append(" failed:");
+    for (Integer i : f) {
+      String label = i.intValue() < this.labels.size() ? this.labels.get(i.intValue()) : "run " + (i.intValue() + 1);
+      String why = this.whyFailed.get(i);
+      if (why == null || why.isEmpty()) why = "no verdict";
+      if (why.length() > 120) why = why.substring(0, 120) + "\u2026";
+      sb.append("\n\u2022 ").append(label).append(": ").append(why);
+    }
+    sb.append("\n\nRetry them before going on?");
+    return sb.toString();
+  }
+
+  /** Retry failed: the failed runs queued to go again (not counted as failed meanwhile); how many. */
+  public synchronized int retryFailed() {
+    List<Integer> f = this.failedRuns();
+    if (f.isEmpty()) return 0;
+    this.retries.clear();
+    this.retries.addAll(f);
+    this.failed = Math.max(0, this.failed - f.size());
+    this.retrying = true;
+    this.stopping = false;
+    this.touched = System.currentTimeMillis();
+    return f.size();
+  }
+
+  /** The batch made the one going on again (Retry failed after it was over). */
+  public static synchronized void again(BatchQueue q) {
+    now = q;
   }
 
   /** Where the phone saved each file a run made, by its name ("Download/Batches/Testi_5.png"): the batch log's previews. */
@@ -313,6 +364,8 @@ public final class BatchQueue {
 
   /** The next run's arguments (the run marked running in the batch log). */
   public List<String> nextArgs() {
+    // Retry failed: the failed run again, in its own place.
+    if (this.retrying) this.next = this.retries.removeFirst().intValue();
     List<String> out = new ArrayList<String>(this.runs.get(this.next++));
     try {
       if (this.log == null) this.log = BatchLog.begin(this);
@@ -333,6 +386,7 @@ public final class BatchQueue {
 
   /** "Batch: run 2 of 5 (SogniVideo)" for the log and the status line. */
   public String progress() {
+    if (this.retrying) return "Retry: run " + this.next + " of " + this.runs.size() + " (" + this.program.replaceAll("\\.(java|py|jar)$", "") + ")" + (this.next - 1 < this.labels.size() && (this.byFiles() || this.bySections()) ? " \u00b7 " + this.labels.get(this.next - 1) : "");
     if (this.byFiles()) return "Files: run " + this.next + " of " + this.runs.size() + " (" + this.program.replaceAll("\\.(java|py|jar)$", "") + (this.folder != null ? ", folder " + this.folder : "") + ") \u00b7 " + this.labels.get(Math.max(0, this.next - 1));
     if (this.bySections()) return "Sections: run " + this.next + " of " + this.runs.size() + " (" + this.program.replaceAll("\\.(java|py|jar)$", "") + ") \u00b7 " + this.labels.get(Math.max(0, this.next - 1));
     return "Batch: run " + this.next + " of " + this.runs.size() + " (" + this.program.replace(".java", "") + ")";
@@ -358,6 +412,10 @@ public final class BatchQueue {
     if (this.next >= 1 && !this.joining && this.outcomes.size() < this.next) {
       while (this.outcomes.size() < this.next - 1) this.outcomes.add(Boolean.TRUE);
       this.outcomes.add(Boolean.valueOf(status != null && status.startsWith("Succeeded")));
+    } else if (this.retrying && this.next >= 1 && !this.joining && this.next <= this.outcomes.size()) this.outcomes.set(this.next - 1, Boolean.valueOf(status != null && status.startsWith("Succeeded")));
+    if (this.next >= 1 && !this.joining) {
+      if (status != null && status.startsWith("Succeeded")) this.whyFailed.remove(Integer.valueOf(this.next - 1));
+      else this.whyFailed.put(Integer.valueOf(this.next - 1), status == null ? "no verdict" : status);
     }
     // JoinVideo at the end is not one of the runs.
     if (this.joining) return;
@@ -436,7 +494,7 @@ public final class BatchQueue {
     // SogniChat's Autosend image: the pictures its auto render made, kept for the Autosend batch after it.
     if (AutoRender.autosendImage && (this.chatAuto || this.avatarRound) && !this.silent && status != null && status.startsWith("Succeeded") && files != null)
       for (String f : files) AutoRender.keepForSend(f, this.log);
-    if (this.bySections() && this.said.size() < this.next) {
+    if (this.bySections() && this.next >= 1 && (this.said.size() < this.next || this.retrying)) {
       StringBuilder sb = new StringBuilder(this.labels.get(this.next - 1)).append(": ");
       String v = status == null || status.isEmpty() ? "no verdict" : status.startsWith("Succeeded") && files != null && !files.isEmpty() ? "Succeeded" : status;
       sb.append(v.length() > 80 ? v.substring(0, 80) + "\u2026" : v);
@@ -444,7 +502,8 @@ public final class BatchQueue {
         sb.append(" \u2192 ");
         for (int i = 0; i < files.size(); i++) sb.append(i == 0 ? "" : ", ").append(new File(files.get(i)).getName());
       }
-      this.said.add(sb.toString());
+      if (this.said.size() < this.next) this.said.add(sb.toString());
+      else this.said.set(this.next - 1, sb.toString());
     }
   }
 
@@ -457,7 +516,7 @@ public final class BatchQueue {
 
   /** True when JoinVideo is next: --join, every run over (not stopped), two clips at least. */
   public boolean joinNext() {
-    return this.join && !this.joining && !this.stopping && this.next >= this.runs.size() && this.clips().size() >= 2;
+    return this.join && !this.joining && !this.stopping && (this.retrying ? this.retries.isEmpty() : this.next >= this.runs.size()) && this.clips().size() >= 2;
   }
 
   /** JoinVideo's arguments: a list of the clips written into `dir`. */
@@ -480,7 +539,9 @@ public final class BatchQueue {
         : this.bySections() ? (this.stopping ? "Sections stopped: " : "Sections done: ") : this.stopping ? "Batch stopped: " : "Batch done: ");
     sb.append(this.ok).append(" of ").append(this.runs.size()).append(" runs succeeded");
     if (this.failed > 0) sb.append(", ").append(this.failed).append(" failed");
-    if (this.stopping && this.next < this.runs.size()) sb.append(", ").append(this.runs.size() - this.next).append(" not run");
+    int notRun = this.retrying ? this.retries.size() : this.runs.size() - this.next;
+    if (this.stopping && notRun > 0) sb.append(", ").append(notRun).append(" not run");
+    if (this.retrying) sb.append(" (failed runs retried)");
     for (String n : this.notes) sb.append("\n  ").append(n);
     for (String line : this.said) sb.append("\n  ").append(line);
     if (this.usage != null) sb.append("\n  ").append(this.usage);
