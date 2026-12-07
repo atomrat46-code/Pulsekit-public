@@ -17522,6 +17522,49 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Utils menu's Plugin Browser; SogniChat's Stop at usage: its Params row, and its Auto render batch stopped at the limit. */
+  @Test
+  public void s361_utils_plugins_chat_usage_stop() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // Utils menu: Plugin Browser.
+    app.showUtilsMenu(app.getWindow().getDecorView());
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    View item = pop == null ? null : pop.getContentView().findViewWithTag("utils-plugin-browser");
+    out.append("menu: ").append(item != null).append('\n');
+    PluginBrowser.last = null;
+    item.performClick();
+    idle();
+    out.append("browser: ").append(PluginBrowser.last != null && PluginBrowser.last.isShowing()).append(' ').append(pop.isShowing()).append('\n');
+    PluginBrowser.last.dismiss();
+    // SogniChat's Params: Stop at usage on its Batch tab.
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java")))
+      if (p.token.equals(SogniUsage.STOP_PARAM)) out.append("param: ").append(p.tab).append(' ').append(p.label.startsWith("Stop at usage (%): Sogni's fair-use usage read before each input folder file")).append('\n');
+    // Its Auto render batch: SogniChat's limit read before the first run; at it, stopped.
+    PyJavParams.store(app, "SogniChat.java", "--auto_render --stop_at_usage 90");
+    PyJav.usageReplyForTests = SogniApi.parseJson("{\"data\":{\"fairUse\":{\"daily\":{\"usedPct\":91.5}}}}");
+    PyJav.usageStopSaid = null;
+    try {
+      BatchQueue q = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt a"), java.util.Arrays.asList("a.txt"), java.util.Arrays.asList("a.txt"), null);
+      q.chatAuto = true;
+      q.usageChecked = true;
+      app.pyJav.pkBatchNext(q);
+      for (int i = 0; i < 250 && PyJav.usageStopSaid == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      idle();
+      out.append("chat stop: ").append(q.usageStop).append(' ').append(q.stopping).append(' ').append(PyJav.usageStopSaid).append('\n');
+    } finally {
+      PyJav.usageReplyForTests = null;
+      PyJavParams.store(app, "SogniChat.java", "");
+      BatchQueue.stop();
+    }
+    String r = out.toString();
+    if (!r.equals("menu: true\nbrowser: true false\nparam: Batch true\n"
+        + "chat stop: 90 true Stopped: Sogni usage 91.5% is at or over the stop limit (90%). SogniPadd's batch stopped before run 1 of 1 (what was to come after it left out too)\n")) throw new AssertionError(r);
+  }
+
   /** Plugins looked for off the screen's thread; Batch files names the last batch over; Stop at usage stops a batch; Run asks when usage is near the warning. */
   @Test
   public void s360_plugins_usage_last_batch() throws Exception {

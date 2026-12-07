@@ -2792,7 +2792,9 @@ final class PyJav {
         this.pkParamsWaitSaid = false;
         if (q == null) return;
         q.touched = System.currentTimeMillis();
-        // Stop at usage (Avatar_Randomizer's): Sogni's usage read before each run; at the limit or over, the batch stops (and what comes after it).
+        // SogniChat's own Stop at usage: its Auto render, avatar round and autosends too (its chain steps get it from them).
+        if (q.usageStop == 0 && q.next == 0 && this.pkChatFlow(q)) q.usageStop = pulsekit.SogniUsage.stopLimit(" " + PyJavParams.load(app, "SogniChat.java"));
+        // Stop at usage (Avatar_Randomizer's, SogniChat's): Sogni's usage read before each run; at the limit or over, the batch stops (and what comes after it).
         if (q.usageStop > 0 && q.hasNext() && q.usageReadFor != q.next) {
             q.usageReadFor = q.next;
             this.pkUsageStopCheck(q);
@@ -3029,7 +3031,7 @@ final class PyJav {
         if (name == null) return false;
         String saved = PyJavParams.load(app, name);
         int warn = pulsekit.SogniUsage.threshold(saved);
-        if ("Avatar_Randomizer.java".equals(name) && saved != null && saved.contains("--auto_render")) warn = Math.max(warn, pulsekit.SogniUsage.stopLimit(" " + saved));
+        if (("Avatar_Randomizer.java".equals(name) && saved != null && saved.contains("--auto_render") || "SogniChat.java".equals(name)) && saved != null) warn = Math.max(warn, pulsekit.SogniUsage.stopLimit(" " + saved));
         if (warn <= 0) return false;
         final int at = warn;
         app.setNow(pulsekit.SogniSections.app(name) + ": reading Sogni usage before the run\u2026");
@@ -3069,6 +3071,11 @@ final class PyJav {
             });
         }, "pulsekit-usage-run").start();
         return true;
+    }
+
+    /** A batch SogniChat's run started: its Auto render, its avatar round, its Autosend image and Secondary autosend. */
+    boolean pkChatFlow(pulsekit.BatchQueue q) {
+        return q.chatAuto || q.avatarRound || pulsekit.AutoRender.KIND1.equals(q.kind) || pulsekit.AutoRender.KIND2.equals(q.kind);
     }
 
     /** Stop at usage: what was said last (the tests); the usage reply used instead of Sogni's (the tests). */

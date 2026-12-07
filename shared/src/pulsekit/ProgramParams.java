@@ -902,6 +902,10 @@ public final class ProgramParams {
       p.hint = "each its own chat: <output name>-<file>.txt (%f: the file's name), else <file>.txt";
     }
     if (p.flag && !p.takesValue && chat && p.token.equals("--skip_done")) p.label = "Skip already processed: the input folder's files answered in earlier runs left out (only the new ones asked about)";
+    if (p.flag && p.takesValue && chat && p.token.equals(SogniUsage.STOP_PARAM)) {
+      p.label = "Stop at usage (%): Sogni's fair-use usage read before each input folder file, and before each Auto render, autosend and chain run; at this or over, they stop (Run asks first when it is near)";
+      p.hint = "e.g. 95; empty: not read";
+    }
     if (p.flag && p.takesValue && chat && p.token.equals("--max_files")) {
       p.label = "Max files (the first by name; in case of a big folder)";
       p.hint = "20";
@@ -1288,7 +1292,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, AutoRender.NR_RANDOM, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, AutoRender.NR_RANDOM, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE, SogniUsage.STOP_PARAM).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR)) return AnswerParts.BG_TAB;
