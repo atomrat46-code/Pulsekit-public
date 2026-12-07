@@ -359,6 +359,12 @@ public final class BatchQueue {
   /** The same files' addresses (a content:// address or a path), read by the batch log's previews after a restart too. */
   public final java.util.Map<String, String> savedAt = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
+  /** Stop at usage (Avatar_Randomizer's): Sogni's usage read before each run, the batch stopped at this % or over (0: not read). */
+  public int usageStop;
+  /** The run whose usage was read last (not read again for it); why the batch was stopped (said in its log). */
+  public int usageReadFor = -1;
+  public String stopWhy;
+
   /** Its entry in File > Logs' Batches (begun with its first run). */
   public BatchLog.Entry log;
 

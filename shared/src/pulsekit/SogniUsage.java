@@ -17,7 +17,7 @@ public final class SogniUsage {
 
   /** Params' Usage warning (the Sogni programs): PyJav takes it off; a batch asks first when a percentage is at it or over. */
   public static final String WARN_PARAM = "--pk-usage-warn";
-  public static final String WARN_LABEL = "Usage warning at (%): before a batch (Run sections, an input folder, Auto render) Sogni's fair-use usage is read; at this or over, the batch asks first";
+  public static final String WARN_LABEL = "Usage warning at (%): before a batch (Run sections, an input folder, Auto render) Sogni's fair-use usage is read; at this or over (or within 5 points of it), the batch asks first; so does Run";
   public static final String WARN_HINT = "e.g. 80; empty: not read";
 
   /** The usage reply (the API key as the programs find it). */
@@ -101,11 +101,40 @@ public final class SogniUsage {
     return m.find() ? Integer.parseInt(m.group(1)) : 0;
   }
 
-  /** The batch's question when usage is at the warning or over (null when it is under, or not read). */
+  /** Points under the warning that count as near it: asked from there on. */
+  public static final int NEAR = 5;
+
+  /** The batch's question when usage is near the warning, at it or over (null when it is well under, or not read). */
   public static String ask(Object payload, int threshold) {
+    return ask(payload, threshold, "the batch");
+  }
+
+  /** As above, for `what` ("the batch", "Avatar_Randomizer"). */
+  public static String ask(Object payload, int threshold, String what) {
     if (threshold <= 0) return null;
     double max = highest(percents(payload));
-    if (max < threshold && !paused(payload)) return null;
-    return line(payload) + "\n\nThat is at or over your warning (" + threshold + "%)" + (paused(payload) ? ", and fast rendering is paused" : "") + ". Run the batch anyway?";
+    boolean paused = paused(payload);
+    if (max < threshold - NEAR && !paused) return null;
+    String where = max >= threshold ? "at or over your warning (" + threshold + "%)" : "near your warning (" + threshold + "%)";
+    return line(payload) + "\n\nThat is " + where + (paused ? ", and fast rendering is paused" : "") + ". Run " + what + " anyway?";
+  }
+
+  /** A stop limit reached (Avatar_Randomizer's Stop at usage): why, or null when usage is under it (or not read). */
+  public static String over(Object payload, int limit) {
+    if (limit <= 0 || payload == null) return null;
+    Map<String, Double> pcts = percents(payload);
+    if (pcts.isEmpty() && !paused(payload)) return null;
+    double max = highest(pcts);
+    if (max < limit && !paused(payload)) return null;
+    return "Sogni usage " + (max < 0 ? "?" : number(max)) + "% is " + (max >= limit ? "at or over" : "under") + " the stop limit (" + limit + "%)" + (paused(payload) ? ", and fast rendering is paused" : "");
+  }
+
+  /** Avatar_Randomizer's Stop at usage in saved Params or arguments ("--stop_at_usage 95"), or 0 when not set. */
+  public static final String STOP_PARAM = "--stop_at_usage";
+
+  public static int stopLimit(String saved) {
+    if (saved == null) return 0;
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:^|\\s)" + java.util.regex.Pattern.quote(STOP_PARAM) + "\\s+\"?(\\d+)").matcher(saved);
+    return m.find() ? Integer.parseInt(m.group(1)) : 0;
   }
 }

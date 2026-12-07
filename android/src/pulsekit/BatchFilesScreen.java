@@ -17,6 +17,8 @@ final class BatchFilesScreen {
     }
 
     static final String TITLE = "Batch files";
+    /** The last batch that is over, said when nothing runs or waits. */
+    static final String LAST = "Last completed batch";
     /** Rows shown for each job at most (the rest counted). */
     static final int ROWS = 150;
     /** Thumbnails made for each job at most. */
@@ -53,7 +55,24 @@ final class BatchFilesScreen {
             if (q != null && k.file != null && k.file.getName().equals(BatchSave.FILE)) continue;
             kept(app, col, k, ticks);
         }
-        if (ticks.isEmpty()) col.addView(app.text("No batches running, pending or cancelled.", 14, false));
+        if (ticks.isEmpty()) {
+            col.addView(app.text("No batches running, pending or cancelled.", 14, false));
+            // The last one that is over, when there is one (File > Logs has its runs).
+            String over = null;
+            try {
+                over = BatchLog.lastOver();
+            } catch (Exception ignored) {
+                // nothing more said
+            }
+            if (over != null) {
+                TextView head = app.text(LAST, 14, true);
+                head.setPadding(0, app.dp(12), 0, app.dp(2));
+                col.addView(head);
+                TextView about = app.text(over, 13, false);
+                about.setTag("batchfiles-last");
+                col.addView(about);
+            }
+        }
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
         last = new AlertDialog.Builder(app).setTitle(TITLE).setView(sv)

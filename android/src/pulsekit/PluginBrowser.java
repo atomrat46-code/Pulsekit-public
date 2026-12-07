@@ -43,9 +43,53 @@ final class PluginBrowser {
         scroll.addView(col);
         if (last != null && last.isShowing()) last.dismiss();
         last = new AlertDialog.Builder(app).setTitle("Plugin Browser").setView(scroll).setPositiveButton("Close", null).create();
-        rescan(app);
+        // The folders looked through off the screen's thread (deep Download folders took over 5 s: Android closed Pulsekit);
+        // the list found last shown meanwhile, filled again when the look is over.
+        final AlertDialog shown = last;
+        rescanThen(app, () -> {
+            if (shown.isShowing()) fill(app, col);
+        });
         fill(app, col);
         last.show();
+    }
+
+    /** The folders looked through on a thread of their own (off in the tests: there at once). */
+    static boolean background = true;
+    /** A look through the folders going on: the list shows "Looking for plugins…". */
+    static volatile boolean scanning;
+    static final String LOOKING = "Looking for plugins\u2026";
+
+    /** The lists found again (rescan(app)), then `done` on the screen's thread. */
+    static void rescanThen(final MainActivity app, final Runnable done) {
+        if (!background) {
+            rescan(app);
+            done.run();
+            return;
+        }
+        scanning = true;
+        final String home = home();
+        new Thread(() -> {
+            String synced = "";
+            List<File> found;
+            try {
+                synced = ClapHost.sync(app, PluginLibrary.folders(PluginLibrary.CLAP, true, home));
+                found = PluginLibrary.scan(true, home, null);
+            } catch (Throwable ex) {
+                found = null;
+            }
+            final String said = synced;
+            final List<File> list = found;
+            app.runOnUiThread(() -> {
+                scanning = false;
+                if (list != null) {
+                    all.clear();
+                    all.addAll(list);
+                }
+                clapSynced = said == null ? "" : said;
+                if (clapSynced.length() > 0) say(app, clapSynced);
+                done.run();
+            });
+        }, "pulsekit-plugin-scan").start();
     }
 
     /** What the CLAP folders' copying said last ("" when nothing new). */
@@ -103,7 +147,7 @@ final class PluginBrowser {
         col.addView(find);
         LinearLayout tools = app.row();
         TextView folders = app.outline("Folders", false, v -> folders(app, () -> {
-            rescan(app);
+            rescanThen(app, again);
             again.run();
         }));
         folders.setTag("browser-folders");
@@ -123,14 +167,14 @@ final class PluginBrowser {
         typesInfo.setTag("browser-types");
         tools.addView(typesInfo);
         TextView rescan = app.outline("Rescan", false, v -> {
-            rescan(app);
+            rescanThen(app, again);
             again.run();
         });
         rescan.setTag("browser-rescan");
         tools.addView(rescan);
         col.addView(app.chipStrip(tools));
         final List<File> shown = PluginLibrary.shown(all, type, favourites, category, group, tag, search, sort);
-        TextView count = app.text(shown.size() + " of " + all.size() + (all.isEmpty() ? " \u2014 no kits in the folders (Folders sets them; Pulsekit needs the files permission to look in Download)" : ""), 12, false);
+        TextView count = app.text(scanning ? LOOKING + (all.isEmpty() ? "" : " (" + all.size() + " found last time)") : shown.size() + " of " + all.size() + (all.isEmpty() ? " \u2014 no kits in the folders (Folders sets them; Pulsekit needs the files permission to look in Download)" : ""), 12, false);
         count.setTag("browser-count");
         count.setPadding(0, app.dp(6), 0, app.dp(4));
         col.addView(count);
@@ -408,7 +452,7 @@ final class PluginBrowser {
         if (code == ClapHost.IMPORT_CLAP) {
             try {
                 File f = ClapHost.importClap(app, uri, name);
-                rescan();
+                if (!background) rescan(); // (else Show, below or next time, looks again off the screen's thread)
                 say(app, "Imported " + f.getName() + ": it is in the Plugin Browser (CLAP)");
                 if (last != null && last.isShowing()) show(app);
             } catch (Exception ex) {
@@ -420,7 +464,7 @@ final class PluginBrowser {
         if (code == Lv2Host.IMPORT_LV2) {
             try {
                 String said = Lv2Host.importBundles(app, uri, name);
-                rescan();
+                if (!background) rescan(); // (else Show, below or next time, looks again off the screen's thread)
                 say(app, said);
                 android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
                 if (last != null && last.isShowing()) show(app);

@@ -48,6 +48,9 @@ public class BehaviorTest {
     PyJavParams.shown = null;
     // Retry failed is not asked when a scenario's batch ends with failed runs (but in the one about it).
     PyJav.askRetry = false;
+    // Plugins looked for at once (off the screen's thread but in the one about it); Sogni's usage as Sogni says.
+    PluginBrowser.background = false;
+    PyJav.usageReplyForTests = null;
     // Browse sections' groups all open (a tap on a group closes it while the app runs).
     PyJavParams.closedGroups.clear();
     // Section Collection's Cut / Copy holds nothing yet.
@@ -17519,6 +17522,85 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Plugins looked for off the screen's thread; Batch files names the last batch over; Stop at usage stops a batch; Run asks when usage is near the warning. */
+  @Test
+  public void s360_plugins_usage_last_batch() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // Plugin Browser: shown at once, "Looking for plugins…" until the folders are looked through.
+    PluginBrowser.background = true;
+    try {
+      PluginBrowser.show(app);
+      boolean looking = PluginBrowser.scanning;
+      for (int i = 0; i < 250 && PluginBrowser.scanning; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      idle();
+      out.append("plugins: ").append(looking).append(' ').append(PluginBrowser.last.isShowing()).append(' ').append(PluginBrowser.scanning).append('\n');
+      PluginBrowser.last.dismiss();
+    } finally {
+      PluginBrowser.background = false;
+    }
+    // Batch files with nothing running or kept: the last batch that is over.
+    BatchQueue.stop();
+    BatchSave.clear(app.getFilesDir());
+    BatchLog.Entry done = BatchLog.begin("SogniPadd: test batch (1 run)", java.util.Arrays.asList("a.txt"), null);
+    done.run(0, BatchLog.DONE, "a_img.png");
+    done.state("finished: 1 of 1 succeeded", true);
+    BatchFilesScreen.show(app);
+    idle();
+    TextView last = (TextView) BatchFilesScreen.last.getWindow().getDecorView().findViewWithTag("batchfiles-last");
+    String lastText = last == null ? "" : last.getText().toString();
+    out.append("last batch: ").append(lastText.contains("SogniPadd: test batch (1 run)")).append(' ').append(lastText.contains("\nfinished: 1 of 1 succeeded\n")).append(' ').append(lastText.contains("Ended: ")).append('\n');
+    BatchFilesScreen.last.dismiss();
+    // Stop at usage: read before the run; at the limit, the batch stops before it, why said.
+    Object high = SogniApi.parseJson("{\"data\":{\"fairUse\":{\"daily\":{\"usedPct\":96},\"monthlyPercent\":20}}}");
+    Object low = SogniApi.parseJson("{\"data\":{\"fairUse\":{\"daily\":{\"usedPct\":40},\"monthlyPercent\":20}}}");
+    out.append("over: ").append(SogniUsage.over(high, 95)).append(" | ").append(SogniUsage.over(low, 95)).append(" | ").append(SogniUsage.stopLimit(" --auto_render --stop_at_usage 95")).append('\n');
+    PyJav.usageReplyForTests = high;
+    PyJav.usageStopSaid = null;
+    try {
+      BatchQueue q = BatchQueue.files("SogniPadd.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("--prompt a", "--prompt b"), java.util.Arrays.asList("a.txt", "b.txt"), java.util.Arrays.asList("a.txt", "b.txt"), null);
+      q.usageStop = 95;
+      q.usageChecked = true;
+      app.pyJav.pkBatchNext(q);
+      for (int i = 0; i < 250 && PyJav.usageStopSaid == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      idle();
+      out.append("stopped: ").append(q.stopping).append(' ').append(q.next).append(' ').append(BatchQueue.current() == null).append(' ').append(PyJav.usageStopSaid).append('\n');
+      // Run near the warning: asked first (Cancel: not run).
+      PyJavParams.store(app, "SogniPadd.java", "--prompt \"x\" --pk-usage-warn 99");
+      ((ProgramMenus) get("programMenus")).selectProgram("Java", "SogniPadd.java");
+      idle();
+      PyJav.pkUsageRunAsk = null;
+      app.pyJav.pkRunPyJav();
+      for (int i = 0; i < 250 && (PyJav.pkUsageRunAsk == null || !PyJav.pkUsageRunAsk.isShowing()); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      android.app.AlertDialog ask = PyJav.pkUsageRunAsk;
+      String said = ask == null ? "" : String.valueOf(((TextView) ask.findViewById(android.R.id.message)).getText());
+      out.append("run asked: ").append(ask != null && ask.isShowing()).append(' ').append(said.contains("near your warning (99%)")).append(' ').append(said.endsWith("Run SogniPadd anyway?")).append('\n');
+      ask.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+      idle();
+      out.append("cancelled: ").append(app.now.getText().toString().startsWith("SogniPadd: not run (Sogni usage 96%, your warning 99%)")).append(' ').append(app.pyJav.pkRunGoing()).append('\n');
+    } finally {
+      PyJav.usageReplyForTests = null;
+      PyJavParams.store(app, "SogniPadd.java", "");
+      BatchQueue.stop();
+    }
+    // Avatar_Randomizer's Stop at usage: on its Run tab, with Auto render.
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java")))
+      if (p.token.equals(SogniUsage.STOP_PARAM)) out.append("param: ").append(p.tab).append(' ').append(p.showWhen).append(' ').append(p.label.startsWith("Stop at usage (%)")).append('\n');
+    String r = out.toString();
+    if (!r.equals("plugins: true true false\nlast batch: true true true\n"
+        + "over: Sogni usage 96% is at or over the stop limit (95%) | null | 95\n"
+        + "stopped: true 0 true Stopped: Sogni usage 96% is at or over the stop limit (95%). SogniPadd's batch stopped before run 1 of 2 (what was to come after it left out too)\n"
+        + "run asked: true true true\ncancelled: true false\nparam: Run --auto_render true\n")) throw new AssertionError(r);
+  }
+
   /** A chain step's Variate: Process both output videos (Multiple), each file once, those made with the alternative prompt before with the step's alternative prompt. */
   @Test
   public void s359_chain_step_both_videos() throws Exception {
@@ -21223,7 +21305,7 @@ public class BehaviorTest {
     PyJavParams.store(app, "SogniPadd.java", "");
     SogniApi.answer = null;
     SogniApi.keyFileSetting = keyWas;
-    out.append("usage: ").append(SogniUsage.line(usage)).append(" | ask at 80 ").append(SogniUsage.ask(usage, 80) != null).append(", at 90 ").append(SogniUsage.ask(usage, 90) != null)
+    out.append("usage: ").append(SogniUsage.line(usage)).append(" | ask at 80 ").append(SogniUsage.ask(usage, 80) != null).append(", near 90 ").append(SogniUsage.ask(usage, 90) != null).append(", at 95 ").append(SogniUsage.ask(usage, 95) != null)
         .append(" | threshold ").append(SogniUsage.threshold("--prompt \"x\" --pk-usage-warn 80")).append('\n');
     String t = out.toString();
     write("s277_stop_run_batch_folder", t);
@@ -21241,7 +21323,7 @@ public class BehaviorTest {
         && t.contains("video folder: ") && t.contains("--end_image ~/a.png") && t.contains("| pedit: ") && t.contains("--image2 ~/a.png") && t.contains("text video: --prompt \"A lighthouse at night.\"")
         && t.contains("| as: [Start picture (--image), End picture (--end_image)] | rows true")
         && t.contains("batch group: Batch 1 | [Img-Batch 1, --prompt, x] | put 1 in true | next Batch 2")
-        && t.contains("usage: Sogni usage: daily.usedPct 85.5%, monthlyPercent 20% | ask at 80 true, at 90 false | threshold 80")
+        && t.contains("usage: Sogni usage: daily.usedPct 85.5%, monthlyPercent 20% | ask at 80 true, near 90 true, at 95 false | threshold 80")
         && t.contains("usage kept: asked true | line Batch 1/3 \u00b7 Sogni usage 85.5% | summary Files stopped: 0 of 3 runs succeeded, 3 not run|") && t.contains("|  Sogni usage: daily.usedPct 85.5%, monthlyPercent 20%\n")
         && t.contains("running: Processing file 3/20 | done: null") && t.contains("batch line: Running\u2026 0:00 \u00b7 Batch 2/3 | after: Running\u2026 0:00 | rows: true true") && t.contains("held saves: writes before release 0, after 1")
         && t.contains("output after select: Image%n") && t.contains("output after Select program list: Image%n") && t.contains("none kept: ''")

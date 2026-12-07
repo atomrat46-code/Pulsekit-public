@@ -1805,6 +1805,11 @@ public final class ProgramParams {
       p.tab = RANDOM_RUN;
       p.label = "Secondary autosend: once Autosend image is over, its pictures sent on again, to the program and prompt set in this Configure (results <picture>_autosend2)";
       p.showWhen = "--auto_render&" + AutoRender.AUTOSEND_IMAGE;
+    } else if (t.equals(SogniUsage.STOP_PARAM)) {
+      p.tab = RANDOM_RUN;
+      p.label = "Stop at usage (%): Sogni's fair-use usage read before each render, autosend and chain run; at this or over, they stop (Run asks first when it is near)";
+      p.hint = "e.g. 95; empty: not read";
+      p.showWhen = "--auto_render";
     } else if (t.equals("--seed")) {
       p.tab = RANDOM_RUN;
       p.label = "Seed: the same avatars again from the same texts";
