@@ -3340,7 +3340,7 @@ final class PyJav {
         java.util.List<Object[]> list = pkPictures(pics, log);
         String[] ref = PictureOffer.extraRef(app, key);
         pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
-            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, key), PictureOffer.altPromptOf(app, key), null);
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, key), PictureOffer.altPromptOf(app, key), null, PictureOffer.altMultiple(app, key));
         if (q == null) {
             randomSendSaid = "not started";
             this.pkSilentFailed(target, kind, what, program == null ? target + "'s source was not found" : target + " takes no picture");
@@ -3384,7 +3384,7 @@ final class PyJav {
         java.util.List<Object[]> list = pkPictures(pics, log);
         String[] ref = PictureOffer.extraRef(app, PictureOffer.CHAT_SEND2_KEY);
         pulsekit.BatchQueue q = program == null ? null : pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), list, prompt,
-            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND2_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND2_KEY), null);
+            pulsekit.PyJavHints.status(target, program, null), ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND2_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND2_KEY), null, PictureOffer.altMultiple(app, PictureOffer.CHAT_SEND2_KEY));
         if (q == null) {
             this.pkSilentFailed(target, "secondary autosend", what, program == null ? target + "'s source was not found" : target + " takes no picture");
             if (chat != null) this.pkStartChainStep(chat, 0, pics, log);
@@ -3491,7 +3491,8 @@ final class PyJav {
         if (ref != null && own != null) ref[0] = own;
         // Variate: the alternative prompt at random, then without the extra reference.
         String alt = PictureOffer.altPromptOf(app, PictureOffer.AUTOSEND_KEY);
-        if (alt != null && new java.util.Random().nextBoolean()) {
+        final boolean both = alt != null && PictureOffer.altMultiple(app, PictureOffer.AUTOSEND_KEY);
+        if (alt != null && !both && new java.util.Random().nextBoolean()) {
             prompt = alt;
             ref = null;
             this.pkAddLogLine("Variate: the alternative prompt (no extra reference)");
@@ -3502,6 +3503,8 @@ final class PyJav {
             this.pkSilentFailed(target, "autosend", name, target + " takes no picture (no picture row, and its first argument is not a picture)");
             return;
         }
+        // Variate's Multiple: then again with the alternative prompt.
+        if (both && pulsekit.AutoRender.addAltRun(q, target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), path, name, alt)) this.pkAddLogLine("Variate (Multiple): " + name + " then with the alternative prompt");
         testRenderSaid = "Sending " + name + " to " + target + "\u2026 (it shows what it made when it is ready)";
         app.setNow(testRenderSaid);
         this.pkToast(testRenderSaid);
@@ -3548,7 +3551,7 @@ final class PyJav {
         }
         String[] ref = PictureOffer.extraRef(app, PictureOffer.CHAT_SEND_KEY);
         pulsekit.BatchQueue q = pulsekit.AutoRender.startSendAll(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), pics, prompt, pulsekit.PyJavHints.status(target, program, null),
-            ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND_KEY), null);
+            ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), false, ref == null ? null : PictureOffer.refEach(app, PictureOffer.CHAT_SEND_KEY), PictureOffer.altPromptOf(app, PictureOffer.CHAT_SEND_KEY), null, PictureOffer.altMultiple(app, PictureOffer.CHAT_SEND_KEY));
         if (q == null) {
             this.pkSilentFailed(target, "autosend image", what, target + " takes no picture");
             return;

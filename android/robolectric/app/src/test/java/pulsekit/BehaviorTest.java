@@ -17536,6 +17536,9 @@ public class BehaviorTest {
     button.performClick();
     idle();
     ((android.widget.EditText) PictureOffer.variateAsk.getWindow().getDecorView().findViewWithTag("autosend-variate-prompt")).setText("Another pose");
+    android.widget.Spinner mode = (android.widget.Spinner) PictureOffer.variateAsk.getWindow().getDecorView().findViewWithTag("autosend-variate-mode");
+    out.append("modes: ").append(mode.getCount()).append(' ').append(mode.getSelectedItem().toString().startsWith("Randomize")).append('\n');
+    mode.setSelection(1);
     PictureOffer.variateAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -17556,12 +17559,24 @@ public class BehaviorTest {
     }
     out.append("runs: ").append(main > 0).append(' ').append(alt > 0).append(' ').append(wrong).append(' ').append(AutoRender.ALT_RUNS.size() == alt).append(' ').append(q.notes.toString().contains("Variate: run")).append('\n');
     BatchQueue.stop();
+    // Multiple: each picture with the prompt (and the reference), then the alternative one (none).
+    out.append("multiple: ").append(PictureOffer.altMultiple(app, key));
+    java.util.List<Object[]> three = new java.util.ArrayList<Object[]>(list.subList(0, 3));
+    BatchQueue mq = AutoRender.startSendAll("SogniPedit.java", ps, "", three, "Main prompt", "", "/r/ref.png", false, false, null, "Another pose", null, true);
+    StringBuilder order = new StringBuilder();
+    for (String run : mq.params) order.append(run.contains("Another pose") ? (run.contains("/r/ref.png") ? "X" : "A") : run.contains("/r/ref.png") ? "M" : "X");
+    out.append(' ').append(order).append(' ').append(mq.outNames.get(1)).append(' ').append(mq.sentPictures.size()).append('\n');
+    BatchQueue.stop();
+    BatchQueue one = AutoRender.startSend("SogniPedit.java", ps, "", "/x/one.png", "one.png", "Main prompt", "", "/r/ref.png", false);
+    boolean added = AutoRender.addAltRun(one, "SogniPedit.java", ps, "", "/x/one.png", "one.png", "Another pose");
+    out.append("single: ").append(added).append(' ').append(one.params.size()).append(' ').append(one.params.get(1).contains("Another pose") && !one.params.get(1).contains("/r/ref.png") && one.params.get(1).contains("/x/one.png")).append(' ').append(one.outNames.get(1)).append('\n');
+    BatchQueue.stop();
     // Unticked: off.
     prefs.edit().putBoolean(key + "-alt-on", false).apply();
     out.append("unticked: ").append(PictureOffer.altPromptOf(app, key)).append('\n');
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("off: false false\non: true\nkept: Another pose\nruns: true true 0 true true\nunticked: null\n")) throw new AssertionError(r);
+    if (!r.equals("off: false false\non: true\nmodes: 2 true\nkept: Another pose\nruns: true true 0 true true\nmultiple: true MAMAMA p0_autosend_alt 6\nsingle: true 2 true one_SogniPedit_alt\nunticked: null\n")) throw new AssertionError(r);
   }
 
   /** Additional text's Use switch; Autosend's Randomize: the source the file was picked from, a random picture from it for each picture sent. */

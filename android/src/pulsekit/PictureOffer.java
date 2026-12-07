@@ -348,12 +348,29 @@ final class PictureOffer {
         LinearLayout box = app.col();
         box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
         box.addView(area, new LinearLayout.LayoutParams(-1, -2));
+        // Randomize: one of the two prompts at random for each picture; Multiple: the prompt, then the alternative one.
+        final android.widget.Spinner mode = new android.widget.Spinner(app);
+        mode.setTag("autosend-variate-mode");
+        android.widget.ArrayAdapter<String> modes = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, VARIATE_MODES);
+        modes.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        mode.setAdapter(modes);
+        mode.setSelection(MULTIPLE.equals(prefs.getString(programKey + "-alt-mode", "")) ? 1 : 0);
+        box.addView(mode, new LinearLayout.LayoutParams(-1, -2));
         variateAsk = new AlertDialog.Builder(app).setTitle("Alternative prompt").setView(box)
             .setPositiveButton("OK", (d, w) -> {
-                prefs.edit().putString(programKey + "-alt-prompt", area.getText().toString().trim()).apply();
+                prefs.edit().putString(programKey + "-alt-prompt", area.getText().toString().trim()).putString(programKey + "-alt-mode", mode.getSelectedItemPosition() == 1 ? MULTIPLE : RANDOMIZE).apply();
                 app.setNow("Variate: the alternative prompt kept");
             })
             .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Variate's modes: one of the two prompts at random, or both one after the other. */
+    static final String RANDOMIZE = "Randomize", MULTIPLE = "Multiple";
+    static final String[] VARIATE_MODES = {RANDOMIZE + ": the prompt or the alternative one, at random", MULTIPLE + ": the prompt, then the alternative one"};
+
+    /** Variate's Multiple: each picture sent with both prompts, one after the other. */
+    static boolean altMultiple(MainActivity app, String programKey) {
+        return MULTIPLE.equals(app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(programKey + "-alt-mode", ""));
     }
 
     /** Variate's alternative prompt when it is ticked and written, else null. */
@@ -590,8 +607,10 @@ final class PictureOffer {
         TextView saveAs = app.outline("\uD83D\uDCBE", false, v -> SaveText.save(app, "autosend-prompt.txt", prompt.getText().toString()));
         saveAs.setTag("autosend-save-as");
         for (TextView b : new TextView[] {copy, paste, saveAs}) {
+            // (Close together: the row's Variate fits on a phone.)
+            b.setPadding(app.dp(10), b.getPaddingTop(), app.dp(10), b.getPaddingBottom());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = app.dp(6);
+            lp.rightMargin = app.dp(3);
             tools.addView(b, lp);
         }
         // A virtual program (Autosend, Autosend2): ★ (a favourite section), G (a section in a group), SC (Section Collection),
@@ -610,9 +629,11 @@ final class PictureOffer {
         variate.setTag("autosend-variate-on");
         variate.setChecked(prefs.getBoolean(programKey + "-alt-on", false));
         variate.setContentDescription("Variate: each picture with this prompt or the alternative one, at random");
+        variate.setPadding(0, 0, 0, 0);
         tools.addView(variate);
         final TextView variateB = app.outline(VARIATE, false, v -> alternativePrompt(app, programKey));
         variateB.setTag("autosend-variate");
+        variateB.setPadding(app.dp(10), variateB.getPaddingTop(), app.dp(10), variateB.getPaddingBottom());
         variateB.setEnabled(variate.isChecked());
         variateB.setAlpha(variate.isChecked() ? 1f : 0.4f);
         variate.setOnCheckedChangeListener((b, on) -> {
