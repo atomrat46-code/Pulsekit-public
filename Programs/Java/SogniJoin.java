@@ -220,6 +220,13 @@ public final class SogniJoin {
         }
       });
       String status = SogniApi.str(wf.get("status"));
+      // Waiting for the user: nothing made yet (a video in the record is the one sent): said, not downloaded.
+      if ("waiting_for_user".equals(status)) {
+        say("Failed: no video made: " + SogniApi.problem(wf));
+        say("(Once Sogni goes on with it and makes the video, run again with --workflow " + id + " to download it.)");
+        say("Sogni's record: " + SogniApi.toJson(wf));
+        return 1;
+      }
       List<Map<String, Object>> clips = SogniApi.videoArtifacts(wf);
       if (clips.isEmpty()) {
         say("Failed: " + SogniApi.problem(wf));
