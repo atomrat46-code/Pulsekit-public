@@ -17547,6 +17547,13 @@ public class BehaviorTest {
         + "=== File 1 of 3: a.png ===\nModel m1\nPrompt: Describe it. [+ picture a.png, 2.69 MB]\n\nA quiet beach at dawn.\n\n**Sky:** Pink.\n\nTokens: 10 in, 20 out\nWrote answer_%g%-a.txt\nSucceeded: answer_%g%-a.txt\n\n"
         + "[... 5000 characters left out ...]\n\n"
         + "=== File 3 of 3: c.png ===\nModel m1\nPrompt: Describe it. [+ picture c.png, 1 MB]\nTimed out (4500s).\n";
+    // Its Program runs entry: Recover answers on the second row (by Refresh), shown.
+    Logs.put(Logs.RUNS, "SogniChat.java failed (exit code 124)", log);
+    LogsScreen.open(app, Logs.entries(Logs.RUNS).get(0), () -> {});
+    idle();
+    View rb = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers");
+    out.append("button: ").append(rb != null && rb.isShown()).append(' ').append(rb != null && ((View) rb.getParent()).findViewWithTag("logs-refresh") != null).append('\n');
+    LogsScreen.entry.dismiss();
     ChatRecover.Found f = ChatRecover.read(log);
     String chat = new String(f.answers.get(0).bytes, "UTF-8");
     out.append("found: ").append(ChatRecover.has(log)).append(' ').append(f.answers.size()).append(' ').append(f.answers.get(0).name).append(' ').append(f.sources).append(' ').append(ChatFolder.key(f.argv)).append('\n');
@@ -17567,7 +17574,7 @@ public class BehaviorTest {
     }
     PendingAnswers.clear(app.getFilesDir());
     String r = out.toString();
-    if (!r.equals("limit: truefalsetrue 1000100 500\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
+    if (!r.equals("limit: truefalsetrue 1000100 500\nbutton: true true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
         + "chat: SogniChat conversation|Model: m1||=== You ===|Describe it.||Picture a.png is attached.||=== Sogni ===|A quiet beach at dawn.||**Sky:** Pink.|\n"
         + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n")) throw new AssertionError(r);
   }

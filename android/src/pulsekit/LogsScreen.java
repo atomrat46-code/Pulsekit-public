@@ -2044,12 +2044,7 @@ final class LogsScreen {
         });
         delete.setTag("logs-delete");
         top.addView(delete);
-        // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
-        if (ChatRecover.has(text)) {
-            TextView recover = app.outline(RECOVER, false, v -> recoverAnswers(app, text));
-            recover.setTag("logs-recover-answers");
-            top.addView(recover);
-        }
+
         // Previous and Next: the entry before and after this one in its type's list (Batches: the batch logs).
         final java.util.List<Logs.Entry> same = Logs.entries(e.type);
         int at = -1;
@@ -2085,6 +2080,13 @@ final class LogsScreen {
         row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
         java.util.List<TextView> second = new java.util.ArrayList<TextView>();
         second.add(refresh);
+        // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
+        // (On the second row: the first one is full with Delete, Previous and Next.)
+        if (ChatRecover.has(text)) {
+            TextView recover = app.outline(RECOVER, false, v -> recoverAnswers(app, text));
+            recover.setTag("logs-recover-answers");
+            second.add(recover);
+        }
         if (batch) {
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");
