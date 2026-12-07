@@ -242,6 +242,13 @@ final class MidiFolder {
      */
     static final String[] AUDIO_ZIPS = {".wav", ".wave", ".mp3", ".zip"};
 
+    /** Whether forProgram copies a picked (content://) folder's files: SogniChat's input folder (done off the screen's thread). */
+    static boolean copiesFolder(String program, List<String> argv) {
+        if (argv == null || !PictureCopies.wants(program)) return false;
+        int at = argv.indexOf("--input_dir");
+        return at >= 0 && at + 1 < argv.size() && argv.get(at + 1).startsWith("content://");
+    }
+
     static List<String> forProgram(Context ctx, String program, List<String> argv, File work, StringBuilder note) {
         argv = withPls(ctx, program, argv, work, note);
         if (ProgramFolder.isDrumMidi(program)) return forDrumMidi(ctx, argv, work, note);

@@ -1556,6 +1556,7 @@ final class PyJav {
             argv = pulsekit.JavaRun.argvFor(src, app.bpm(), app.style, app.bars, swing, extra, app.tsNum, app.tsDen);
         }
         // A step of Midi2Wav's test (CompareHits on the test's files): exactly these arguments.
+        final java.util.List<String> forcedWas = this.pkForcedArgs;
         if (this.pkForcedArgs != null) {
             argv = new java.util.ArrayList<String>(this.pkForcedArgs);
             this.pkForcedArgs = null;
@@ -1581,7 +1582,59 @@ final class PyJav {
         argv = pulsekit.DrumFiles.midiArgs(argv, dir);
         // A folder picked for Midi2HydroPattern (--dir): its MIDI files copied into the work folder.
         StringBuilder staged = new StringBuilder();
-        argv = MidiFolder.forProgram(app, name, argv, dir, staged);
+        // SogniChat's picked input folder: its files copied off the screen's thread (a big folder kept the screen busy),
+        // then the run started again with what was copied.
+        // (The run started again takes the copy once, as it is: its arguments made again need not be the same to the letter.)
+        String stageKey = name;
+        boolean stagedNow = this.pkStagedArgv != null && stageKey.equals(this.pkStagedKey);
+        if (stageInBackground && !stagedNow && MidiFolder.copiesFolder(name, argv)) {
+            final java.util.List<String> toCopy = new java.util.ArrayList<String>(argv);
+            final java.io.File work = dir;
+            final String key = stageKey;
+            final boolean wasBatch = byBatch;
+            app.setNow(pulsekit.SogniSections.app(name) + ": copying the input folder's files\u2026");
+            this.pkAddLogLine("Copying the input folder's files\u2026");
+            new Thread(() -> {
+                StringBuilder note = new StringBuilder();
+                java.util.List<String> got;
+                try {
+                    got = MidiFolder.forProgram(app, name, toCopy, work, note);
+                } catch (Throwable ex) {
+                    got = null;
+                    note.append("Could not copy the input folder: ").append(ex.getMessage());
+                }
+                final java.util.List<String> copied = got;
+                app.runOnUiThread(() -> {
+                    if (copied == null) {
+                        app.setNow(pulsekit.SogniSections.app(name) + ": " + note);
+                        this.pkAddLogLine(note.toString());
+                        return;
+                    }
+                    this.pkStagedKey = key;
+                    this.pkStagedArgv = copied;
+                    this.pkStagedNote = note.toString();
+                    // Started again as it was (its arguments, a batch's run, the usage already read).
+                    this.pkForcedArgs = forcedWas;
+                    this.pkFromBatch = wasBatch;
+                    this.pkRunConfirmed = true;
+                    this.pkUsageRunOk = !wasBatch;
+                    if (name.equals(app.pyName)) this.pkRunPyJav();
+                    else {
+                        // Another program picked meanwhile: not run (the copy not kept for a later run).
+                        this.pkStagedKey = null;
+                        this.pkStagedArgv = null;
+                        this.pkAddLogLine(pulsekit.SogniSections.app(name) + ": not run (another program was picked while its folder was copied)");
+                    }
+                });
+            }, "pulsekit-folder-copy").start();
+            return;
+        }
+        if (stagedNow) {
+            argv = this.pkStagedArgv;
+            staged.append(this.pkStagedNote == null ? "" : this.pkStagedNote);
+            this.pkStagedKey = null;
+            this.pkStagedArgv = null;
+        } else argv = MidiFolder.forProgram(app, name, argv, dir, staged);
         if (staged.length() > 0) app.setNow(name.replace(".java", "") + " \u00b7 " + staged);
         // MediaBrowser without a folder: the one the Media browser opened last.
         if ("MediaBrowser.java".equals(name)) {
@@ -3012,6 +3065,11 @@ final class PyJav {
             }
         }
     }
+
+    /** Input folders copied off the screen's thread (off in the tests); the copy waiting for the run started again. */
+    static boolean stageInBackground = true;
+    String pkStagedKey, pkStagedNote;
+    java.util.List<String> pkStagedArgv;
 
     /** Run's usage question shown last (the tests); Run going on once it was read or answered; when Run anyway was said. */
     static android.app.AlertDialog pkUsageRunAsk;

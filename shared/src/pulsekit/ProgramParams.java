@@ -1765,7 +1765,7 @@ public final class ProgramParams {
     } else if (t.equals("--sections")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Avatar sections used: each from a text that has it, picked at random";
-      p.hint = "none ticked: every section the texts have, each as often as they have it (only the length limit on the Run tab)";
+      p.hint = "none ticked: every section the texts have, each as often as they have it (only the length limit on the Run tab); \u2192 leaves a section out completely, \u2190 puts it back";
       p.checkList = AvatarGroups.seen().toArray(new String[0]);
     } else if (t.equals("--count")) {
       p.tab = RANDOM_RUN;

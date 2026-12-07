@@ -66,6 +66,8 @@ final class TextOffer {
 
     /** The Send to program's group the Random avatars go into (and the word list's groups of their words). */
     static final String RANDOM_GROUP = "Random";
+    /** Group by word list: the group of the avatar texts with no word of the list (sorted by hand later). */
+    static final String UNSORTED = "Unsorted";
 
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
@@ -219,6 +221,23 @@ final class TextOffer {
                         for (String[] fw : found) words.add(fw[0]);
                         // No word of the list in it: named under Unmatched files (it needs a word or a rule).
                         if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1]});
+                        // ... and into the program's Unsorted group, to sort by hand later (the same text there: not again).
+                        if (words.isEmpty() && (piece.trim().length() > 0 || text.trim().length() > 0)) {
+                            try {
+                                PromptVault wv = wordVault;
+                                if (wv == null) throw new Exception("the database could not be opened");
+                                String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
+                                if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
+                                String said = groupIndex[0].send(wv, made[0], piece.trim().length() > 0 ? piece : text, UNSORTED);
+                                int[] c = wordCounts.get(UNSORTED);
+                                if (c == null) wordCounts.put(UNSORTED, c = new int[2]);
+                                if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) c[0]++;
+                                else c[1]++;
+                                wordTo = to;
+                            } catch (Exception ex) {
+                                if (log != null) log.accept("Group by word list: could not send " + made[0] + " to " + UNSORTED + " (" + ex.getMessage() + ")");
+                            }
+                        }
                         if (!words.isEmpty()) {
                             try {
                                 PromptVault wv = wordVault;

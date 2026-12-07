@@ -51,6 +51,8 @@ public class BehaviorTest {
     // Plugins looked for at once (off the screen's thread but in the one about it); Sogni's usage as Sogni says.
     PluginBrowser.background = false;
     PyJav.usageReplyForTests = null;
+    // An input folder's files copied at Run (off the screen's thread but in the one about it).
+    PyJav.stageInBackground = false;
     // Browse sections' groups all open (a tap on a group closes it while the app runs).
     PyJavParams.closedGroups.clear();
     // Section Collection's Cut / Copy holds nothing yet.
@@ -5243,7 +5245,11 @@ public class BehaviorTest {
     out.append("planned: ").append(planned == null ? "none" : planned.program + " " + planned.runs).append('\n');
     if (planned == null || !"SogniVideo.java".equals(planned.program) || !planned.join || planned.runs.size() != 2
         || !String.valueOf(planned.runs.get(0)).equals("[--duration, 6, --image, /sdcard/a.png, --prompt, The camera \"drifts\" slowly]")) throw new AssertionError(out.toString());
-    for (int i = 0; i < 50 && !"SogniVideo.java".equals(get("pyName")); i++) idle();
+    // (The batch's first run is set off the screen's thread's queue: up to 5 s on a busy machine.)
+    for (int i = 0; i < 250 && !"SogniVideo.java".equals(get("pyName")); i++) {
+      idle();
+      if (!"SogniVideo.java".equals(get("pyName"))) Thread.sleep(20);
+    }
     out.append("then ").append(get("pyName")).append('\n');
     if (!"SogniVideo.java".equals(get("pyName"))) throw new AssertionError(out.toString());
     // SogniVideo cannot run here: each run fails, and the batch still goes on to the next, then ends.
@@ -17520,6 +17526,81 @@ public class BehaviorTest {
         && r.contains("terms: truetruetruefalse\n") && r.contains("kind: SogniPedit: input folder | 131\n") && r.contains("search: 1 Testi_330.png\n") && r.contains("range: 1\n")
         && r.contains("utils: truetrue\n") && r.contains("media: true\n") && r.contains("stars: true true\n");
     if (!ok) throw new AssertionError(r);
+  }
+
+  /** No Plugins button in PyJav; a log type's own Search; the word list's Add says added or there; sections left out completely (→ / ←); no word of the list: Unsorted. */
+  @Test
+  public void s362_unsorted_exclude_search() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("plugins button: ").append(app.findViewById(android.R.id.content).findViewWithTag("program-plugins") != null).append('\n');
+    // Words and groups: Search looks in its own logs (its title says so).
+    Logs.put(Logs.WORDS, "Word list Hair colors", "Glasses: added to SogniPadd's group Glasses 2 times\nBlonde: added 1 time");
+    LogsScreen.type = Logs.WORDS;
+    LogsScreen.show(app);
+    idle();
+    LogsScreen.last.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    android.app.AlertDialog sd = LogsScreen.textSearchDialog;
+    String title = String.valueOf(org.robolectric.Shadows.shadowOf(sd).getTitle());
+    ((android.widget.EditText) sd.getWindow().getDecorView().findViewWithTag("textsearch-term")).setText("glasses GROUP");
+    LogsScreen.textFound = null;
+    sd.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 250 && LogsScreen.textFound == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("search: ").append(title).append(" | ").append(LogsScreen.textFound.size()).append(' ').append(LogsScreen.textFound.isEmpty() ? "" : LogsScreen.textFound.get(0)[1]).append('\n');
+    sd.dismiss();
+    LogsScreen.last.dismiss();
+    LogsScreen.type = Logs.ALL;
+    // The word list's Add: added, or there already.
+    PyJavParams.wordListEditor(app);
+    idle();
+    View we = PyJavParams.wordEditor.getWindow().getDecorView();
+    ((android.widget.EditText) we.findViewWithTag("words-new")).setText("zzqword");
+    we.findViewWithTag("words-add").performClick();
+    String first = PyJavParams.wordAddSaid;
+    ((android.widget.EditText) we.findViewWithTag("words-new")).setText("ZZQWORD");
+    we.findViewWithTag("words-add").performClick();
+    out.append("add: ").append(first).append(" | ").append(PyJavParams.wordAddSaid).append(" | ").append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    // Sections: → leaves one out completely ("!Glasses"), ← puts it back.
+    ProgramParams.Param p = new ProgramParams.Param();
+    p.token = "--sections";
+    p.checkList = new String[] {"Hair", "Eyes", "Glasses"};
+    p.hint = "";
+    android.widget.EditText field = new android.widget.EditText(app);
+    field.setText("Hair");
+    View lists = PyJavParams.checkListRow(app, p, field);
+    lists.findViewWithTag("params-checklist-exclude:--sections:Glasses").performClick();
+    String left = field.getText().toString();
+    boolean gone = lists.findViewWithTag("params-checklist:--sections:Glasses") == null, right = lists.findViewWithTag("params-checklist-include:--sections:Glasses") != null;
+    lists.findViewWithTag("params-checklist-include:--sections:Glasses").performClick();
+    out.append("sections: ").append(left).append(' ').append(gone).append(right).append(" | ").append(field.getText()).append(' ').append(lists.findViewWithTag("params-checklist:--sections:Glasses") != null).append('\n');
+    android.widget.EditText field2 = new android.widget.EditText(app);
+    field2.setText("Eyes; !Hair");
+    View again = PyJavParams.checkListRow(app, p, field2);
+    out.append("saved: ").append(again.findViewWithTag("params-checklist-include:--sections:Hair") != null).append(((android.widget.CheckBox) again.findViewWithTag("params-checklist:--sections:Eyes")).isChecked()).append('\n');
+    // Group by word list: an avatar text with no word of the list into the Unsorted group.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s362");
+    WordLists.save("Hair colors", "Blonde = blonde\nRed hair = redhead\n");
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, WordLists.TOKEN, "Hair colors", AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    java.util.List<JavaRun.FileOut> one = new java.util.ArrayList<JavaRun.FileOut>();
+    one.add(new JavaRun.FileOut("Testi_1.txt", "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Short brown hair. **Background:** A grey wall.".getBytes("UTF-8")));
+    one.add(new JavaRun.FileOut("Testi_2.txt", "=== You ===\nHi\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Long blonde hair. **Background:** A grey wall.".getBytes("UTF-8")));
+    TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    java.util.TreeMap<String, Integer> groups = new java.util.TreeMap<String, Integer>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, 1, Integer::sum);
+    out.append("groups: ").append(groups).append('\n');
+    String r = out.toString();
+    if (!r.equals("plugins button: false\nsearch: Search the Words and groups logs | 1 Glasses: added to SogniPadd's group Glasses 2 times\n"
+        + "add: Added \"zzqword\" to the list (Save keeps it) | \"ZZQWORD\" is in the list already | \"ZZQWORD\" is in the list already\n"
+        + "sections: Hair; !Glasses truetrue | Hair true\nsaved: truetrue\ngroups: {Blonde=1, Unsorted=1}\n")) throw new AssertionError(r);
   }
 
   /** Utils menu's Plugin Browser; SogniChat's Stop at usage: its Params row, and its Auto render batch stopped at the limit. */

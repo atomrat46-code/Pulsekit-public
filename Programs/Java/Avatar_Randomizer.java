@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
  *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
- *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it).
+ *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it);
+ *                         "!name": that one left out completely.
  *   --count N             how many avatars are made (default 10).
  *   --max_chars N         each avatar at most N characters long (default 2500; 0: no limit): the render's prompt (Dark Beast
  *                         Krea 2 takes 6,000 at most); a section with no text that fits is left out of that avatar.
@@ -351,12 +352,20 @@ public final class Avatar_Randomizer {
     });
     List<String> wanted = list(arg(a, "--sections", ""));
     Set<String> wantedKeys = new HashSet<String>();
-    for (String w : wanted) wantedKeys.add(key(w));
+    // "!Glasses": a section left out completely (Config's right-hand list), never in an avatar.
+    Set<String> excludedKeys = new HashSet<String>();
+    for (String w : wanted) {
+      if (w.startsWith("!")) {
+        if (w.substring(1).trim().length() > 0) excludedKeys.add(key(w.substring(1).trim()));
+      } else wantedKeys.add(key(w));
+    }
     List<String> chosen = new ArrayList<String>();
     for (String k : order) {
+      if (excludedKeys.contains(k)) continue;
       // None picked: every section the texts have (each in as often as they have it); else those picked.
       if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
     }
+    if (!excludedKeys.isEmpty()) System.out.println("Left out completely: " + excludedKeys.size() + " section" + (excludedKeys.size() == 1 ? "" : "s"));
     // Every ticked section in each avatar: only with sections ticked (none ticked: every section, each as often as the texts have it).
     if (always && wantedKeys.isEmpty()) {
       always = false;
