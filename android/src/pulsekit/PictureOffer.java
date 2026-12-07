@@ -330,6 +330,39 @@ final class PictureOffer {
         return frame != null ? frame.getAbsolutePath() : path;
     }
 
+    /** Variate's button, and its window shown last (the tests). */
+    static final String VARIATE = "Variate";
+    static AlertDialog variateAsk;
+
+    /** Variate: the alternative prompt in a text area; OK keeps it. */
+    static void alternativePrompt(final MainActivity app, final String programKey) {
+        final android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        final android.widget.EditText area = new android.widget.EditText(app);
+        area.setTag("autosend-variate-prompt");
+        area.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        area.setSingleLine(false);
+        area.setMinLines(6);
+        area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        area.setHint("Alternative prompt: each picture sent with this one or the prompt above, at random (without the extra Reference file)");
+        area.setText(prefs.getString(programKey + "-alt-prompt", ""));
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        box.addView(area, new LinearLayout.LayoutParams(-1, -2));
+        variateAsk = new AlertDialog.Builder(app).setTitle("Alternative prompt").setView(box)
+            .setPositiveButton("OK", (d, w) -> {
+                prefs.edit().putString(programKey + "-alt-prompt", area.getText().toString().trim()).apply();
+                app.setNow("Variate: the alternative prompt kept");
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Variate's alternative prompt when it is ticked and written, else null. */
+    static String altPromptOf(MainActivity app, String programKey) {
+        android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+        String alt = prefs.getString(programKey + "-alt-prompt", "").trim();
+        return prefs.getBoolean(programKey + "-alt-on", false) && !alt.isEmpty() ? alt : null;
+    }
+
     /** Randomize's sources. */
     static final String SRC_REFS = "db-ref", SRC_RESULTS = "db-result";
     static final java.util.regex.Pattern PICTURE = java.util.regex.Pattern.compile("(?i).+\\.(png|jpe?g|webp)$");
@@ -572,6 +605,21 @@ final class PictureOffer {
         android.widget.Button sc = PyJavParams.clipButton(app, SectionCollection.BUTTON, "autosend-collection");
         sc.setOnClickListener(v -> SectionCollectionScreen.show(app, vp, null));
         tools.addView(sc);
+        // Variate: a checkbox and its button (on only when ticked): an alternative prompt, each picture sent with one of the two at random.
+        final android.widget.CheckBox variate = new android.widget.CheckBox(app);
+        variate.setTag("autosend-variate-on");
+        variate.setChecked(prefs.getBoolean(programKey + "-alt-on", false));
+        variate.setContentDescription("Variate: each picture with this prompt or the alternative one, at random");
+        tools.addView(variate);
+        final TextView variateB = app.outline(VARIATE, false, v -> alternativePrompt(app, programKey));
+        variateB.setTag("autosend-variate");
+        variateB.setEnabled(variate.isChecked());
+        variateB.setAlpha(variate.isChecked() ? 1f : 0.4f);
+        variate.setOnCheckedChangeListener((b, on) -> {
+            variateB.setEnabled(on);
+            variateB.setAlpha(on ? 1f : 0.4f);
+        });
+        tools.addView(variateB);
         tools.setPadding(0, app.dp(6), 0, 0);
         android.widget.HorizontalScrollView toolStrip = new android.widget.HorizontalScrollView(app);
         toolStrip.addView(tools);
@@ -781,7 +829,8 @@ final class PictureOffer {
         final Runnable keep = () -> prefs.edit().putString(programKey, programs.get(Math.max(0, pick.getSelectedItemPosition()))).putString(promptKey, prompt.getText().toString().trim())
             .putBoolean(programKey + "-ref-on", useRef.isChecked()).putString(programKey + "-ref", ref[0]).putBoolean(programKey + "-swap", swap.isChecked())
             .putBoolean(programKey + "-outdir-on", useOut.isChecked() && !outdir[0].isEmpty()).putString(programKey + "-outdir", outdir[0])
-            .putBoolean(programKey + "-ref-random", randomRef.isChecked()).putString(programKey + "-ref-src", refSrc[0]).apply();
+            .putBoolean(programKey + "-ref-random", randomRef.isChecked()).putString(programKey + "-ref-src", refSrc[0])
+            .putBoolean(programKey + "-alt-on", variate.isChecked()).apply();
         autosendAsk = new AlertDialog.Builder(app).setTitle(title).setView(sv)
             .setPositiveButton("OK", (d, w) -> {
                 keep.run();

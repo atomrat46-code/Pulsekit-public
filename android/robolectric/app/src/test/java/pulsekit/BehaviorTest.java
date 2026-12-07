@@ -17517,6 +17517,53 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Autosend's Variate: a checkbox and its button after SC; the alternative prompt kept; each picture sent with one of the two prompts at random, the alternative without the extra reference. */
+  @Test
+  public void s355_autosend_variate() throws Exception {
+    StringBuilder out = new StringBuilder();
+    PyJavRecent.remember(app.getFilesDir(), "SogniPedit.java", "--prompt x", null, null);
+    android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
+    String key = PictureOffer.RANDOM_SEND_KEY;
+    prefs.edit().remove(key + "-alt-on").remove(key + "-alt-prompt").apply();
+    PictureOffer.configureRandomSend(app);
+    idle();
+    View w = PictureOffer.autosendAsk.getWindow().getDecorView();
+    android.widget.CheckBox on = (android.widget.CheckBox) w.findViewWithTag("autosend-variate-on");
+    View button = w.findViewWithTag("autosend-variate");
+    out.append("off: ").append(on.isChecked()).append(' ').append(button.isEnabled()).append('\n');
+    on.performClick();
+    out.append("on: ").append(button.isEnabled()).append('\n');
+    button.performClick();
+    idle();
+    ((android.widget.EditText) PictureOffer.variateAsk.getWindow().getDecorView().findViewWithTag("autosend-variate-prompt")).setText("Another pose");
+    PictureOffer.variateAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PictureOffer.autosendAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("kept: ").append(PictureOffer.altPromptOf(app, key)).append('\n');
+    // Each picture: the prompt and the reference, or the alternative prompt and no reference.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    java.util.List<Object[]> list = new java.util.ArrayList<Object[]>();
+    for (int i = 0; i < 20; i++) list.add(new Object[] {"p" + i + ".png", "/x/p" + i + ".png", null});
+    BatchQueue q = AutoRender.startSendAll("SogniPedit.java", ps, "", list, "Main prompt", "", "/r/ref.png", false, false, null, "Another pose", new java.util.Random(7));
+    int main = 0, alt = 0, wrong = 0;
+    for (int i = 0; i < q.params.size(); i++) {
+      String run = q.params.get(i);
+      boolean a = run.contains("Another pose"), r = run.contains("/r/ref.png"), pic = run.contains("/x/p" + i + ".png");
+      if (a && !r && pic) alt++;
+      else if (!a && r && run.contains("Main prompt") && pic) main++;
+      else wrong++;
+    }
+    out.append("runs: ").append(main > 0).append(' ').append(alt > 0).append(' ').append(wrong).append(' ').append(AutoRender.ALT_RUNS.size() == alt).append(' ').append(q.notes.toString().contains("Variate: run")).append('\n');
+    BatchQueue.stop();
+    // Unticked: off.
+    prefs.edit().putBoolean(key + "-alt-on", false).apply();
+    out.append("unticked: ").append(PictureOffer.altPromptOf(app, key)).append('\n');
+    String r = out.toString();
+    System.out.println(r);
+    if (!r.equals("off: false false\non: true\nkept: Another pose\nruns: true true 0 true true\nunticked: null\n")) throw new AssertionError(r);
+  }
+
   /** Additional text's Use switch; Autosend's Randomize: the source the file was picked from, a random picture from it for each picture sent. */
   @Test
   public void s354_additional_text_use_random_reference() throws Exception {

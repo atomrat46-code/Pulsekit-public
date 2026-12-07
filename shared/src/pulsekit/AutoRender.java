@@ -271,7 +271,22 @@ public final class AutoRender {
   /** As above; `refEach`: each picture's own extra reference (Randomize: a random one from where the file was picked), else `extraRef`. */
   public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
       java.util.function.Supplier<String> refEach) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, clips, refEach, null, null);
+  }
+
+  /** Which runs Variate gave the alternative prompt (their numbers from 1), for the batch log; set by startSendAll. */
+  public static final List<Integer> ALT_RUNS = new ArrayList<Integer>();
+
+  /**
+   * As above; `altPrompt` (Variate, null: off): each picture's prompt picked at random between `prompt` and it; a run with the
+   * alternative prompt gets no extra reference (its picture in the first picture row).
+   */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
+      java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random) {
+    ALT_RUNS.clear();
     if (pictures == null || pictures.isEmpty()) return null;
+    java.util.Random pick = random != null ? random : new java.util.Random();
+    boolean variate = altPrompt != null && altPrompt.trim().length() > 0;
     List<String> slots = clips ? new ArrayList<String>() : pictureSlots(ps);
     String slot = slots.isEmpty() ? null : slots.get(0);
     String refSlot = null;
@@ -287,16 +302,22 @@ public final class AutoRender {
     for (Object[] pic : pictures) {
       String name = (String) pic[0], path = (String) pic[1];
       if (from == null && pic[2] instanceof BatchLog.Entry) from = (BatchLog.Entry) pic[2];
+      // Variate: this picture's prompt the alternative one (no extra reference: the picture in the first picture row).
+      boolean alt = variate && pick.nextBoolean();
+      if (alt) ALT_RUNS.add(params.size() + 1);
+      String runPrompt = alt ? altPrompt : prompt;
+      String runSlot = alt && !slots.isEmpty() ? slots.get(0) : slot, runRefSlot = alt ? null : refSlot;
       String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
       for (int i = 0; i < ps.size() && i < values.length; i++) {
         ProgramParams.Param p = ps.get(i);
         if (java.util.Arrays.asList(FolderRuns.OWN).contains(p.token)) values[i] = "";
-        else if (p.token.equals(slot)) values[i] = path;
-        else if (refSlot != null && p.token.equals(refSlot)) {
+        else if (p.token.equals(runSlot)) values[i] = path;
+        else if (runRefSlot != null && p.token.equals(runRefSlot)) {
           String own = refEach == null ? null : refEach.get();
           values[i] = own != null && !own.isEmpty() ? own : extraRef;
         }
-        else if (p.flag && p.token.equals("--prompt") && prompt != null && prompt.trim().length() > 0) values[i] = prompt.trim();
+        else if (alt && (refSlot != null && p.token.equals(refSlot) || slot != null && p.token.equals(slot))) values[i] = "";
+        else if (p.flag && p.token.equals("--prompt") && runPrompt != null && runPrompt.trim().length() > 0) values[i] = runPrompt.trim();
         else if (p.flag && !p.takesValue && p.token.equals("--delete_from_sogni")) values[i] = "true";
       }
       params.add(ProgramParams.build(ps, values));
@@ -315,6 +336,7 @@ public final class AutoRender {
     q.alsoLog = from;
     q.notes.add(AUTOSEND + " image: " + pictures.size() + (pictures.size() == 1 ? " picture" : " pictures") + " from SogniChat's batch to " + program
         + (prompt != null && prompt.trim().length() > 0 ? " with the prompt \"" + prompt.trim() + "\"" : "") + "; its Params put back after");
+    if (!ALT_RUNS.isEmpty()) q.notes.add("Variate: run" + (ALT_RUNS.size() == 1 ? " " : "s ") + ALT_RUNS + " with the alternative prompt (no extra reference)");
     return q;
   }
 
