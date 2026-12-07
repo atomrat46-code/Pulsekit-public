@@ -17519,6 +17519,54 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A chain step's Variate: Process both output videos (Multiple), each file once, those made with the alternative prompt before with the step's alternative prompt. */
+  @Test
+  public void s359_chain_step_both_videos() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // The step's Alternative prompt window: the checkbox with Multiple only.
+    PictureOffer.alternativePrompt(app, "pk-chainstep-Videojatko-0");
+    idle();
+    View box = PictureOffer.variateAsk.getWindow().getDecorView();
+    android.widget.CheckBox both = (android.widget.CheckBox) box.findViewWithTag("autosend-variate-pairs");
+    android.widget.Spinner mode = (android.widget.Spinner) box.findViewWithTag("autosend-variate-mode");
+    mode.setSelection(0);
+    idle();
+    out.append("randomize: ").append(both.getVisibility() == View.VISIBLE).append('\n');
+    mode.setSelection(1);
+    idle();
+    out.append("multiple: ").append(both.getVisibility() == View.VISIBLE).append(' ').append(both.getText().toString().startsWith("Process both output videos")).append('\n');
+    ((android.widget.EditText) box.findViewWithTag("autosend-variate-prompt")).setText("She turns around.");
+    both.setChecked(true);
+    PictureOffer.variateAsk.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+    idle();
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putBoolean("pk-chainstep-Videojatko-0-alt-on", true).commit();
+    out.append("ticked: ").append(PictureOffer.pairsTicked(app, "pk-chainstep-Videojatko-0")).append('\n');
+    // Made with the alternative prompt: the name ends "_alt".
+    out.append("alt: ").append(AutoRender.madeWithAlternative("a_autosend_alt.png")).append(AutoRender.madeWithAlternative("a_autosend2_alt.mp4")).append(AutoRender.madeWithAlternative("a_autosend_alt_1.png"))
+        .append(AutoRender.madeWithAlternative("a_autosend_alt_autosend2.mp4")).append(AutoRender.madeWithAlternative("a_autosend2.mp4")).append('\n');
+    // Secondary autosend's names, one for each run (Multiple's second "_alt").
+    BatchQueue two = BatchQueue.files("SogniJoin.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("a", "b"), java.util.Arrays.asList("x_autosend.png", "x_autosend.png"), java.util.Arrays.asList("x_autosend.png", "x_autosend.png"), null);
+    out.append("second: ").append(AutoRender.secondNames(two, java.util.Arrays.asList(2))).append('\n');
+    BatchQueue.stop();
+    // The step: each clip once, the alternative one with the alternative prompt.
+    String src = PyJavParams.programTextOf(app, "SogniJoin.java");
+    Chains.Chain c = new Chains.Chain();
+    c.name = "Videojatko";
+    c.steps.add("SogniJoin.java");
+    java.util.List<Object[]> clips = new java.util.ArrayList<Object[]>();
+    for (String n : new String[] {"a_autosend2.mp4", "a_autosend2_alt.mp4", "b_autosend_alt_autosend2.mp4"}) clips.add(new Object[] {n, "/x/" + n, null});
+    BatchQueue q = Chains.startStep(c, 0, ProgramParams.parse(src), "", clips, PyJavHints.status("SogniJoin.java", src, null), "He walks on.", null, false, null, "She turns around.", true, true);
+    out.append("step: ").append(q.runs.size()).append(' ').append(q.outNames).append(' ').append(q.params.get(0).contains("He walks on.")).append(q.params.get(1).contains("She turns around.")).append(q.params.get(2).contains("He walks on.")).append('\n');
+    BatchQueue.stop();
+    // Not ticked: Multiple as it is, both prompts for each clip.
+    BatchQueue m = Chains.startStep(c, 0, ProgramParams.parse(src), "", clips, PyJavHints.status("SogniJoin.java", src, null), "He walks on.", null, false, null, "She turns around.", true, false);
+    out.append("multiple runs: ").append(m.runs.size()).append('\n');
+    BatchQueue.stop();
+    String r = out.toString();
+    if (!r.equals("randomize: false\nmultiple: true true\nticked: true\nalt: truetruetruefalsefalse\nsecond: [x_autosend2, x_autosend2_alt]\n"
+        + "step: 3 [a_autosend2_SogniJoin, a_autosend2_alt_SogniJoin_alt, b_autosend_alt_autosend2_SogniJoin] truetruetrue\nmultiple runs: 6\n")) throw new AssertionError(r);
+  }
+
   /** A batch over with failed runs: Retry failed asked; the failed runs go again in their own places, then what comes after. */
   @Test
   public void s358_retry_failed_runs() throws Exception {

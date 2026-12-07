@@ -298,11 +298,41 @@ public final class AutoRender {
   }
 
   /**
+   * Whether the stage before made this file with its alternative prompt: its name ends "_alt" (Autosend's "_autosend_alt",
+   * Secondary autosend's "_autosend2_alt", a chain step's "_SogniJoin_alt"), a number or "(1)" after it allowed.
+   */
+  public static boolean madeWithAlternative(String name) {
+    if (name == null) return false;
+    String stem = new java.io.File(name).getName().replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+    return stem.matches("(?i).*_alt([_-]?\\d+)?(\\s*\\(\\d+\\))?");
+  }
+
+  /** Secondary autosend's output names, one for each run: "<picture>_autosend2", "_alt" after it for a run with its alternative prompt. */
+  public static List<String> secondNames(BatchQueue q, List<Integer> altRuns) {
+    List<String> out = new ArrayList<String>();
+    for (int i = 0; i < q.labels.size(); i++) {
+      String stem = q.labels.get(i).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
+      out.add((stem.endsWith("_autosend") ? stem + "2" : stem + "_autosend2") + (altRuns != null && altRuns.contains(Integer.valueOf(i + 1)) ? "_alt" : ""));
+    }
+    return out;
+  }
+
+  /**
    * As above; `pairs` (Secondary autosend's Process both output images from Autosend 1): each picture once, Autosend 1's
    * alternative prompt's pictures with the alternative prompt (no extra reference), the others with the prompt.
    */
   public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
       java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random, boolean multiple, boolean pairs) {
+    return startSendAll(program, ps, saved, pictures, prompt, usage, extraRef, swap, clips, refEach, altPrompt, random, multiple, pairs ? AutoRender::fromAlternative : null);
+  }
+
+  /**
+   * As above; `altOf` (null: no pairs) says which files go with the alternative prompt, each file once: Secondary autosend's
+   * Autosend 1's alternative pictures, a chain step's Process both output videos (the files the stage before made with its alternative prompt).
+   */
+  public static BatchQueue startSendAll(String program, List<ProgramParams.Param> ps, String saved, List<Object[]> pictures, String prompt, String usage, String extraRef, boolean swap, boolean clips,
+      java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random, boolean multiple, java.util.function.Predicate<String> altOf) {
+    boolean pairs = altOf != null;
     ALT_RUNS.clear();
     if (pictures == null || pictures.isEmpty()) return null;
     java.util.Random pick = random != null ? random : new java.util.Random();
@@ -324,7 +354,7 @@ public final class AutoRender {
       String name = (String) pic[0], path = (String) pic[1];
       if (from == null && pic[2] instanceof BatchLog.Entry) from = (BatchLog.Entry) pic[2];
       // Variate: Randomize, the prompt or the alternative one at random; Multiple, the prompt and then the alternative one.
-      boolean[] kinds = variate && pairs ? new boolean[] {fromAlternative(name)} : variate && multiple ? new boolean[] {false, true} : new boolean[] {variate && pick.nextBoolean()};
+      boolean[] kinds = variate && pairs ? new boolean[] {altOf.test(name)} : variate && multiple ? new boolean[] {false, true} : new boolean[] {variate && pick.nextBoolean()};
       for (boolean alt : kinds) {
       // (The alternative: no extra reference, the picture in the first picture row.)
       if (alt) ALT_RUNS.add(params.size() + 1);

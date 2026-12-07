@@ -358,10 +358,12 @@ final class PictureOffer {
         box.addView(mode, new LinearLayout.LayoutParams(-1, -2));
         // Secondary autosend with Multiple: Autosend 1's two pictures, each with its own prompt (Autosend 1 with Variate's Multiple too).
         final android.widget.CheckBox pairs = new android.widget.CheckBox(app);
-        pairs.setText(PAIRS);
+        // (A chain step's: the files the step before made with its two prompts, videos or pictures.)
+        final boolean chainStep = programKey.startsWith("pk-chainstep-");
+        pairs.setText(chainStep ? PAIRS_CHAIN : PAIRS);
         pairs.setTag("autosend-variate-pairs");
         pairs.setChecked(prefs.getBoolean(programKey + "-alt-pairs", false));
-        final boolean second = programKey.contains("autosend2");
+        final boolean second = programKey.contains("autosend2") || chainStep;
         pairs.setVisibility(second && mode.getSelectedItemPosition() == 1 ? android.view.View.VISIBLE : android.view.View.GONE);
         mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
@@ -386,6 +388,13 @@ final class PictureOffer {
 
     /** Secondary autosend's Multiple: Autosend 1's two output images, each with its own prompt. */
     static final String PAIRS = "Process both output images from Autosend 1";
+    /** A chain step's Multiple: the step before's two output files (its prompt's and its alternative prompt's), each with its own prompt. */
+    static final String PAIRS_CHAIN = "Process both output videos (the step before's: its prompt's with the prompt, its alternative prompt's with the alternative prompt)";
+
+    /** Process both output videos (or images) ticked, with Variate's Multiple and an alternative prompt. */
+    static boolean pairsTicked(MainActivity app, String key) {
+        return app.getSharedPreferences(MainActivity.UI_PREFS, 0).getBoolean(key + "-alt-pairs", false) && altPromptOf(app, key) != null && altMultiple(app, key);
+    }
 
     /**
      * Process both output images from Autosend 1, ticked and in force: the Secondary autosend's Variate on with Multiple and
