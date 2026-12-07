@@ -655,6 +655,13 @@ public final class AnswerParts {
 
   /** The answer's avatar part (`avatar`) or background part: its fields with their headings, in their order; "" when there is none. */
   public static String part(String text, boolean avatar) {
+    // A scenery (no one in it): all of it the background (a plain paragraph of a street lost most of it), no avatar.
+    // (A text already the background's, every heading a background one: as before, its sentences sorted.)
+    if (scenery(text) && !backgroundHeadingsOnly(text)) {
+      if (avatar) return "";
+      String bg = sceneryText(text);
+      return bg == null || plainOnly(bg) || placeOnly && lightOnly(bg) ? "" : bg;
+    }
     // Create actions: what she does goes to the action text, not hers.
     if (avatar && actionsOn) return withActions(text)[0];
     return partWith(text, avatar, false);
@@ -763,7 +770,7 @@ public final class AnswerParts {
         while (s.find()) {
           String sentence = s.group();
           String bare = sentence.replaceAll("(?i),?\\s*(?:and\\s+)?(?:casting|creating|with|leaving)\\s+(?:only\\s+)?(?:minimal|soft|few|no|little|gentle|subtle|faint)\\s+shadows\\b", "");
-          if (PLACE_SENTENCE.matcher(bare).find() && !PERSON.matcher(bare).find()) kept.append(sentence);
+          if (PLACE_SENTENCE.matcher(bare).find() && !aboutPerson(bare)) kept.append(sentence);
         }
         String indent = line.replaceAll("^(\\s*).*$", "$1");
         line = indent + kept.toString().replaceAll("^\\s+", "");
@@ -982,6 +989,65 @@ public final class AnswerParts {
   /** Someone in a background sentence (the person the picture is of, or anyone). */
   static final Pattern PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|woman|women|girl|man|men|person|people|subject|model|figure|characters?|viewer|viewer's"
       + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies|blonde?|brunette|redhead|auburn|ginger)\\b");
+  /** A background sentence about a person: PERSON's words, shadows alone not one ("soft light with long shadows" is the place's). */
+  static boolean aboutPerson(String sentence) {
+    return PERSON.matcher(sentence.replaceAll("(?i)\\bshadows?\\b", "")).find();
+  }
+
+  /**
+   * Someone in the picture: a person's words ("a mountain face", "a body of water", "man-made", people far off in a
+   * street are not). An answer with none is a scenery: all of it its background, no avatar.
+   */
+  static final Pattern SCENE_PERSON = Pattern.compile("(?i)\\b(?:she|her|hers|herself|he|him|his|himself|woman|women|girls?|(?<!-)man(?!-)|(?<!-)men(?!-)|boys?|lady|ladies|gentleman|person|model|bride|groom|child|guy|couple"
+      + "|selfie|wearing|wears|worn|dressed|outfit|hair|hairstyle|eyes|lips|cheeks?|smil(?:e|es|ing)|posing|poses|avatar)\\b");
+
+  /** Whether an answer is a scenery (no one in it): its text after the question, as written. */
+  public static boolean scenery(String text) {
+    if (text == null || text.trim().isEmpty()) return false;
+    // (A refusal, or a text of no place at all, is no scenery: nothing to render.)
+    return !SCENE_PERSON.matcher(text).find() && SCENE_PLACE.matcher(text).find() && !REFUSAL.matcher(text).find();
+  }
+
+  /** A place's words (a scenery has one at least). */
+  static final Pattern SCENE_PLACE = Pattern.compile("(?i)\\b(?:background|setting|scene|scenery|environment|surroundings|landscape|cityscape|seascape|sky|clouds?|sun|sunset|sunrise|dawn|dusk|night|"
+      + "mountains?|hills?|valley|lake|river|sea|ocean|beach|shore|coast|waves?|water|forest|woods|trees?|garden|park|field|meadow|desert|snow|street|road|alley|town|city|village|buildings?|houses?|"
+      + "architecture|church|castle|bridge|harbou?r|room|interior|indoors?|outdoors?|lighting|light|foreground)\\b");
+  /** A refusal or an apology instead of a description. */
+  static final Pattern REFUSAL = Pattern.compile("(?i)\\b(?:i\\s+can(?:'|\u2019)?t|i\\s+cannot|i\\s+am\\s+unable|i'm\\s+unable|unable\\s+to\\s+(?:help|provide|describe)|sorry|i\\s+won't)\\b");
+
+  /** Whether a text has headings or fields and all of them are the background's ("Background", "Setting and Lighting"). */
+  static boolean backgroundHeadingsOnly(String text) {
+    Matcher m = Pattern.compile("\\*\\*([^*\\n]+?)\\*\\*").matcher(text);
+    boolean any = false;
+    while (m.find()) {
+      any = true;
+      if (kind(m.group(1)) != 2) return false;
+    }
+    return any;
+  }
+
+  /** A line before the description ("Here is a description of the image:", "Sure!"): not the place's. */
+  static final Pattern INTRO_LINE = Pattern.compile("(?i)^\\s*(?:here\\s+is|here's|sure|okay|ok|certainly|of\\s+course|absolutely)\\b[^\\n]*$|^[^*\\n]*\\bdescri(?:be|ption)\\b[^*\\n]*:\\s*$");
+
+  /** A scenery's background text: all of it, its lead-in lines left out, "The image shows a street" as "A street"; null when nothing is left. */
+  static String sceneryText(String text) {
+    StringBuilder out = new StringBuilder();
+    for (String line : lines(text).split("\n")) {
+      if (INTRO_LINE.matcher(line).matches()) continue;
+      String t = line;
+      Matcher lead = PHOTO_LEAD.matcher(t.trim());
+      if (lead.find()) {
+        String rest = t.trim().substring(lead.end());
+        t = rest.isEmpty() ? "" : Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
+      }
+      if (t.trim().isEmpty() && out.length() == 0) continue;
+      out.append(t).append('\n');
+    }
+    String bg = out.toString().replaceAll("\n{3,}", "\n\n").trim();
+    if (bg.isEmpty()) return null;
+    return hasHeadings(bg) ? bg : "**Background**\n" + bg;
+  }
+
   /** About the photograph, not the place (focus, bokeh, resolution, the camera): nothing for a render to draw. */
   static final Pattern PHOTO_ONLY = Pattern.compile("(?i)\\b(?:visual\\s+style|art\\s+style|aesthetic|digitally\\s+illustrated|illustrat(?:ed|ion)|anime|comic(?:-book)?|cartoon|rendered|shading|out\\s+of\\s+focus|bokeh|depth\\s+of\\s+field|soft\\s+focus|in\\s+focus|blurr?(?:ed|y)?|resolution|smartphone|camera|photo(?:graph)?|image|selfie)\\b");
   /** The photo's blur in a sentence of the place ("completely out of focus", "blurred"): cut, the place kept. */
@@ -1038,7 +1104,7 @@ public final class AnswerParts {
         if (sentence.matches("(?i)^\\W*(?:the\\s+|its\\s+)?[\\w-]+(?:\\s+[\\w-]+)?\\s+(?:is|are|appears|seems)\\s*[.!?]?$")) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
-        if (PERSON.matcher(sentence).find() || PHOTO_ONLY.matcher(sentence).find()) {
+        if (aboutPerson(sentence) || PHOTO_ONLY.matcher(sentence).find()) {
           // A field whose first sentence is about her (her handbag): the rest of it is too ("It features a gold clasp").
           if (wasFirst && lm.matches()) {
             kept.setLength(0);

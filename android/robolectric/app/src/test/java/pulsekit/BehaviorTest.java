@@ -17528,6 +17528,46 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A scenery answer (no one in it): all of it the background, no avatar; a person's Lighting kept; a refusal none; with a word list, Unsorted backgrounds. */
+  @Test
+  public void s364_scenery_backgrounds() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String street = "Here is a description of the image:\n\nThe image shows a narrow cobblestone street in an old town. Tall pastel houses with flower boxes line both sides. Warm evening sunlight falls across the facades, and string lights hang overhead.";
+    String beach = "**Top Half: The Beach**\n\n*   **Sand:** Dry, pale cream-colored sand with ripples.\n\n**Bottom Half: The Ocean and Wave**\n\n*   **The Wave Face:** The lower half of the image captures a wave in motion.";
+    String person = "**Subject:** A woman with long red hair.\n**Lighting:** Soft, warm morning light with long shadows.\n**Background:** A brick wall with ivy.";
+    String refusal = "I'm sorry, but I can't describe this image.";
+    out.append("street: ").append(AnswerParts.scenery(street)).append(" [").append(AnswerParts.part(street, true)).append("] ").append(AnswerParts.part(street, false).replace("\n", " | ")).append('\n');
+    out.append("beach: ").append(AnswerParts.scenery(beach)).append(' ').append(AnswerParts.part(beach, false).equals(beach)).append('\n');
+    out.append("person: ").append(AnswerParts.scenery(person)).append(' ').append(AnswerParts.part(person, false).replace("\n", " | ")).append('\n');
+    // (A "vertical (portrait) oriented photograph" of a beach, a human footprint in the sand: still sceneries.)
+    out.append("portrait, footprint: ").append(AnswerParts.scenery("The image is a vertical (portrait) oriented photograph of a beach with palm trees."))
+        .append(AnswerParts.scenery("A single human footprint in the dry sand, as someone approached the water. The heel is deep.")).append('\n');
+    out.append("refusal: ").append(AnswerParts.scenery(refusal)).append(" [").append(AnswerParts.part(refusal, false)).append("]\n");
+    // Group by word list: a scenery no list has a word of into Unsorted backgrounds (its background text), a person into Unsorted.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s364");
+    WordLists.save("Hair colors", "Red hair = red\n");
+    TextReady.remember(app.getFilesDir(), "SogniChat.java", TextReady.CUT_AFTER, TextReady.SOGNI_REPLY, "", TextReady.FROM_FILE, TextReady.OFF);
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", AutoRender.NO_RENDER, WordLists.TOKEN, "Hair colors", AnswerParts.CREATE_AVATARS));
+    AnswerParts.take("SogniChat.java", argv);
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    // (Red roofs: no Red hair, the avatar's list not looked through a scenery.)
+    files.add(new JavaRun.FileOut("Scene_1.txt", ("=== You ===\nDescribe\n\n=== Sogni ===\n" + street.replace("pastel houses", "red-roofed houses")).getBytes("UTF-8")));
+    files.add(new JavaRun.FileOut("Person_1.txt", "=== You ===\nDescribe\n\n=== Sogni ===\n**The Woman:** *   **Hair:** Short brown hair. **Background:** A grey wall.".getBytes("UTF-8")));
+    TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", files, 0), null);
+    java.util.TreeMap<String, String> groups = new java.util.TreeMap<String, String>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.put(x.group, x.group.equals("Unsorted backgrounds") ? x.text.contains("cobblestone") + " " + x.text.contains("Here is") + " " + x.text.contains("Hair") : "person " + x.text.contains("brown hair"));
+    out.append("groups: ").append(groups).append('\n');
+    // (Do not render and the word list off again: they are kept between scenarios.)
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
+    String r = out.toString();
+    if (!r.equals("street: true [] **Background** | A narrow cobblestone street in an old town. Tall pastel houses with flower boxes line both sides. Warm evening sunlight falls across the facades, and string lights hang overhead.\n"
+        + "beach: true true\nperson: false **Lighting:** | Soft, warm morning light with long shadows. |  | **Background:** | A brick wall with ivy.\n"
+        + "portrait, footprint: truetrue\nrefusal: false []\ngroups: {Unsorted=person true, Unsorted backgrounds=true false false}\n")) throw new AssertionError(r);
+  }
+
   /** A picked folder's file read where it is: its document id as its place (else it is copied). */
   @Test
   public void s363_picked_file_real_place() throws Exception {
@@ -17605,6 +17645,8 @@ public class BehaviorTest {
     java.util.TreeMap<String, Integer> groups = new java.util.TreeMap<String, Integer>();
     for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, 1, Integer::sum);
     out.append("groups: ").append(groups).append('\n');
+    // (Do not render and the word list off again: they are kept between scenarios.)
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     String r = out.toString();
     if (!r.equals("plugins button: false\nsearch: Search the Words and groups logs | 1 Glasses: added to SogniPadd's group Glasses 2 times\n"
         + "add: Added \"zzqword\" to the list (Save keeps it) | \"ZZQWORD\" is in the list already | \"ZZQWORD\" is in the list already\n"

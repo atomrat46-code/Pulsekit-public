@@ -68,6 +68,8 @@ final class TextOffer {
     static final String RANDOM_GROUP = "Random";
     /** Group by word list: the group of the avatar texts with no word of the list (sorted by hand later). */
     static final String UNSORTED = "Unsorted";
+    /** The same for a scenery (no one in it): its background text. */
+    static final String UNSORTED_BG = "Unsorted backgrounds";
 
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
@@ -215,27 +217,34 @@ final class TextOffer {
                     // Group by word list: the avatar text into the Send to program's group of each word of the list it has.
                     if (avatar && WordLists.inUse != null) {
                         // (Each list in its own part: the avatar section, the background section or the whole answer.)
-                        String bgForList = WordLists.wantsBackground(WordLists.inUse) ? (whole ? text : AnswerParts.partWith(text, false, false)) : null;
-                        java.util.List<String[]> found = WordLists.matchParts(WordLists.inUse, piece, bgForList, text);
+                        // (A scenery's: its background text, the lead-in left out; else the whole answer as before.)
+                        String sceneBg = whole ? AnswerParts.part(text, false) : null;
+                        String bgForList = WordLists.wantsBackground(WordLists.inUse) ? (whole ? (sceneBg != null && !sceneBg.isEmpty() ? sceneBg : text) : AnswerParts.partWith(text, false, false)) : null;
+                        // A scenery (no one in it): the avatar's lists not looked through it (a landscape's red roofs are no red hair).
+                        boolean scene = whole && AnswerParts.scenery(text);
+                        java.util.List<String[]> found = WordLists.matchParts(WordLists.inUse, scene ? null : piece, bgForList, text);
                         java.util.List<String> words = new java.util.ArrayList<String>();
                         for (String[] fw : found) words.add(fw[0]);
                         // No word of the list in it: named under Unmatched files (it needs a word or a rule).
                         if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1]});
-                        // ... and into the program's Unsorted group, to sort by hand later (the same text there: not again).
+                        // ... and into the program's Unsorted group, to sort by hand later (the same text there: not again);
+                        // a scenery (no one in it) into Unsorted backgrounds, its background text.
+                        final String unsortedGroup = scene ? UNSORTED_BG : UNSORTED;
                         if (words.isEmpty() && (piece.trim().length() > 0 || text.trim().length() > 0)) {
                             try {
                                 PromptVault wv = wordVault;
                                 if (wv == null) throw new Exception("the database could not be opened");
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
                                 if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
-                                String said = groupIndex[0].send(wv, made[0], piece.trim().length() > 0 ? piece : text, UNSORTED);
-                                int[] c = wordCounts.get(UNSORTED);
-                                if (c == null) wordCounts.put(UNSORTED, c = new int[2]);
+                                String sendText = scene && sceneBg != null && !sceneBg.isEmpty() ? sceneBg : piece.trim().length() > 0 ? piece : text;
+                                String said = groupIndex[0].send(wv, made[0], sendText, unsortedGroup);
+                                int[] c = wordCounts.get(unsortedGroup);
+                                if (c == null) wordCounts.put(unsortedGroup, c = new int[2]);
                                 if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) c[0]++;
                                 else c[1]++;
                                 wordTo = to;
                             } catch (Exception ex) {
-                                if (log != null) log.accept("Group by word list: could not send " + made[0] + " to " + UNSORTED + " (" + ex.getMessage() + ")");
+                                if (log != null) log.accept("Group by word list: could not send " + made[0] + " to " + unsortedGroup + " (" + ex.getMessage() + ")");
                             }
                         }
                         if (!words.isEmpty()) {
