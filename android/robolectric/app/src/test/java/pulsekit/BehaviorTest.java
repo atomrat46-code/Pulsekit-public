@@ -17605,6 +17605,12 @@ public class BehaviorTest {
     View rb = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers");
     out.append("button: ").append(rb != null && rb.isShown()).append(' ').append(rb != null && ((View) rb.getParent()).findViewWithTag("logs-refresh") != null).append('\n');
     LogsScreen.entry.dismiss();
+    // A run whose answers were saved as it ended (a folder run cut short): marked, nothing to recover.
+    java.io.File savedLog = new java.io.File(app.getCacheDir(), "s365-saved.txt");
+    java.nio.file.Files.write(savedLog.toPath(), log.getBytes("UTF-8"));
+    ChatRecover.markSaved(savedLog, 1);
+    String savedText = new String(java.nio.file.Files.readAllBytes(savedLog.toPath()), "UTF-8");
+    out.append("saved at end: ").append(ChatRecover.has(log)).append(ChatRecover.has(savedText)).append(' ').append(savedText.trim().endsWith("1 answer saved when the run ended")).append('\n');
     ChatRecover.Found f = ChatRecover.read(log);
     String chat = new String(f.answers.get(0).bytes, "UTF-8");
     out.append("found: ").append(ChatRecover.has(log)).append(' ').append(f.answers.size()).append(' ').append(f.answers.get(0).name).append(' ').append(f.sources).append(' ').append(ChatFolder.key(f.argv)).append('\n');
@@ -17635,7 +17641,7 @@ public class BehaviorTest {
     }
     PendingAnswers.clear(app.getFilesDir());
     String r = out.toString();
-    if (!r.equals("limit: truefalsetrue 1000100 500\nbutton: true true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
+    if (!r.equals("limit: truefalsetrue 1000100 500\nbutton: true true\nsaved at end: truefalse true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
         + "chat: SogniChat conversation|Model: m1||=== You ===|Describe it.||Picture a.png is attached.||=== Sogni ===|A quiet beach at dawn.||**Sky:** Pink.|\n"
         + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n"
         + "again: true Recovered: <time>: 1 answer saved again (Recover answers); 2 files marked unprocessed to ask about again\n")) throw new AssertionError(r);

@@ -31,6 +31,17 @@ public final class ChatRecover {
     return log != null && (log.startsWith(DONE_MARK) || log.contains("\n" + DONE_MARK));
   }
 
+  /** A run's log marked: its answers were saved when it ended (a folder run cut short), nothing to recover. */
+  public static void markSaved(java.io.File logFile, int answers) {
+    if (logFile == null || answers <= 0) return;
+    String line = "\n\n" + DONE_MARK + Logs.time(System.currentTimeMillis()) + ": " + answers + (answers == 1 ? " answer" : " answers") + " saved when the run ended\n";
+    try {
+      java.nio.file.Files.write(logFile.toPath(), line.getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+    } catch (Exception ignored) {
+      // (Not marked: Recover answers stays offered.)
+    }
+  }
+
   /** The log entry's file marked recovered: a line at its end, when and how many. */
   public static void markRecovered(java.io.File logFile, int answers, int askedAgain) {
     if (logFile == null) return;

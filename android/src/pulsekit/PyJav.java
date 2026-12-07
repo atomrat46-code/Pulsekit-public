@@ -2338,6 +2338,8 @@ final class PyJav {
         final boolean partialFolder = !ok && pulsekit.ChatFolder.folderRun(program, argv) && made != null && !pulsekit.ChatFolder.answers(made.files).isEmpty();
         if (partialFolder) this.pkAddLogLine(pulsekit.SogniSections.app(program) + " ended before the folder was done: the " + pulsekit.ChatFolder.answers(made.files).size() + " answers it made are saved");
         final boolean okChat = ok || partialFolder;
+        // (Its Program runs entry, written as it ended: marked once its answers are saved, so it offers no Recover answers.)
+        final java.io.File partialLog = partialFolder ? pulsekit.Logs.lastRun : null;
         final boolean chatFolder = okChat && pulsekit.ChatFolder.autoSaved(program, argv);
         // The folder's files answered kept (Skip already processed leaves them out next time), also after a run some failed in.
         // (Answers saved here: marked once they are saved, Pulsekit stopping before that leaving them unprocessed.)
@@ -2386,6 +2388,7 @@ final class PyJav {
                         folderDone ? pulsekit.ChatFolder.key(argv) : null, folderDone ? pulsekit.ChatFolder.answered(madeLog) : null);
                     TextOffer.saveAnswers(app, program, argv, made, said);
                     pulsekit.PendingAnswers.clear(app.getFilesDir());
+                    if (partialLog != null) pulsekit.ChatRecover.markSaved(partialLog, pulsekit.ChatFolder.answers(made.files).size());
                     if (markLater && pulsekit.ChatFolder.folderRun(program, argv)) pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(argv), pulsekit.ChatFolder.answered(madeLog));
                 } catch (Throwable ex) {
                     said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage())

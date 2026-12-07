@@ -255,8 +255,13 @@ public final class Logs {
     boolean brief = "vst_render.py".equals(name) || DkKits.PROGRAM.equals(name);
     sb.append("Started: ").append(time(started)).append(brief ? "\n\n" : "\n\nOutput:\n").append(brief ? summary(log) : log == null ? "" : log);
     String title = name + (code == 0 ? " finished" : " failed (exit code " + code + ")");
-    return failed ? put(RUNS, title, sb.toString()) : write(RUNS, title, sb.toString());
+    File f = failed ? put(RUNS, title, sb.toString()) : write(RUNS, title, sb.toString());
+    lastRun = f;
+    return f;
   }
+
+  /** The Program runs entry written last (a SogniChat run's: marked once its answers are saved, so no Recover answers on it). */
+  public static volatile File lastRun;
 
   /** The lines of a long run's output kept in its summary: its outcome, its zips, its bench's and models' steps, what failed. */
   static final java.util.regex.Pattern SUMMARY_KEEP = java.util.regex.Pattern.compile("^\\s*(?:Failed|Succeeded|Runs:|Plugins:|Zip|Zipped|vst_render:|Kits?\\b|Hit model|Cymbal|Leave one out|Learning|==|Stopped|Results zip|Unzip folder|Skipped|Error|Traceback|Wrote .*test beat|Not a number|DK |Note:|Song:)");
