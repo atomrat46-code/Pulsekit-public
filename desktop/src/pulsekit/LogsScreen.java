@@ -384,6 +384,42 @@ final class LogsScreen {
      * Randomize: random texts of the batch (its avatar files, else its answers' avatar parts); a window of their properties with
      * checkboxes; Create: a character of the ticked ones, each from a random text, saved as Random_Avatar<n>.txt in Downloads.
      */
+    static final String RECOVER = "Recover answers";
+    /** What Recover answers said last; Recover's answer in place of its question (the scenarios). */
+    static volatile String recoverSaid = "";
+    static volatile Boolean recoverSure;
+
+    /**
+     * Recover answers (as the phone's): a SogniChat run's answers read from its log (the whole output kept beside it), saved as
+     * the run would have saved them (Output folder, Send to group, word lists, with SogniChat's Params as they are); the folder's
+     * files the run answered whose answers the log left out marked unprocessed again. The entry marked recovered.
+     */
+    static void recoverAnswers(Pulsekit app, java.awt.Component parent, Logs.Entry at) {
+        String log = Logs.fullText(at);
+        final ChatRecover.Found f = ChatRecover.read(log);
+        if (f.answers.isEmpty()) {
+            recoverSaid = "No answers in this log to recover";
+            if (recoverSure == null) javax.swing.JOptionPane.showMessageDialog(parent, recoverSaid, RECOVER, javax.swing.JOptionPane.PLAIN_MESSAGE);
+            return;
+        }
+        String key = ChatFolder.key(f.argv);
+        java.util.Set<String> got = new java.util.HashSet<String>(f.sources);
+        java.util.List<String> missing = new java.util.ArrayList<String>();
+        for (String n : ChatRecover.answeredInBatch(ChatRecover.started(log))) if (!got.contains(n)) missing.add(n);
+        String msg = f.answers.size() + (f.answers.size() == 1 ? " answer" : " answers") + " found in this log. They are saved as the run would have saved them "
+            + "(Output folder, Send to group, word lists), with SogniChat's Params as they are now."
+            + (missing.isEmpty() ? "" : "\n\n" + missing.size() + (missing.size() == 1 ? " file" : " files") + " the run answered not in the log: marked unprocessed again.");
+        boolean go = recoverSure != null ? recoverSure : javax.swing.JOptionPane.showConfirmDialog(parent, msg, RECOVER, javax.swing.JOptionPane.OK_CANCEL_OPTION) == javax.swing.JOptionPane.OK_OPTION;
+        if (!go) return;
+        int unmarked = key == null ? 0 : ChatFolder.unmark(key, missing);
+        java.util.List<PythonRun.FileOut> files = new java.util.ArrayList<PythonRun.FileOut>();
+        for (JavaRun.FileOut a : f.answers) files.add(new PythonRun.FileOut(a.name, a.bytes));
+        if (app != null && app.pyJav != null) app.pyJav.saveAnswers("SogniChat.java", f.argv, files);
+        if (at.file != null) ChatRecover.markRecovered(at.file, f.answers.size(), unmarked);
+        recoverSaid = RECOVER + ": " + f.answers.size() + " answers saved" + (unmarked > 0 ? "; " + unmarked + " files to ask about again" : "");
+        app.setNow(recoverSaid);
+    }
+
     static void randomize(Pulsekit app, java.awt.Component parent) {
         boolean[] fromAvatars = {false};
         List<String> pool = LogTools.randomPool(shownFiles, fromAvatars);
@@ -682,6 +718,15 @@ final class LogsScreen {
         row2.add(zip);
         row2.add(zipAll);
         row2.add(random);
+        // Recover answers: a SogniChat run's answers read from its log and saved as the run would have saved them.
+        JButton recover = new JButton(RECOVER);
+        recover.setName("logs-recover");
+        recover.setToolTipText("A SogniChat run's answers from its log, saved as the run would have saved them");
+        recover.addActionListener(e -> {
+            Logs.Entry at = list.getSelectedValue();
+            if (at != null) recoverAnswers(app, dialog, at);
+        });
+        row2.add(recover);
         row2.add(find);
         north.add(row1);
         north.add(row2);
