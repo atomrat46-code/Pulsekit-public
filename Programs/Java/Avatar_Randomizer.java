@@ -134,10 +134,18 @@ public final class Avatar_Randomizer {
   static final Pattern HEADING = Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*([^*]+?):?\\*\\*:?\\s*$");
   static final Pattern FIELD = Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?\\s*(.*)$");
 
+  /** Names for one section ("Attire", "Outfit": Clothing): their texts in one list, the name the most common one's. */
+  static final String[][] SAME_NAME = {{"Clothing", "attire", "outfit", "clothes", "clothing", "garment", "garments", "wardrobe", "apparel", "dress", "top", "shirt", "blouse"},
+      {"Jewelry", "jewelry", "jewellery"}, {"Earrings", "earring", "earrings"}, {"Necklace", "necklace", "necklaces"}, {"Glasses", "glasses", "eyeglasses", "eyewear", "spectacles"},
+      {"Lips", "lip", "lips"}, {"Eyebrows", "eyebrow", "eyebrows", "brows"}, {"Eyelashes", "eyelash", "eyelashes", "lashes"}, {"Hair", "hair", "hairstyle", "hair style", "hairdo"},
+      {"Skin", "skin", "complexion", "skin tone"}, {"Makeup", "makeup", "make-up", "make up"}, {"Headwear", "headwear", "hat", "hats", "headpiece"}};
+
+  /** A property's name as shown, its other names one ("eye color" and "Eye Color:" are "Eye color"; "Attire" is Clothing). */
   static String key(String label) {
     String k = label == null ? "" : label.replaceAll("[:*]+", " ").replaceAll("\\s+", " ").trim();
     if (k.isEmpty()) return k;
     k = k.toLowerCase(Locale.ROOT);
+    for (String[] g : SAME_NAME) for (int i = 1; i < g.length; i++) if (g[i].equals(k)) return g[0];
     return Character.toUpperCase(k.charAt(0)) + k.substring(1);
   }
 
@@ -148,6 +156,9 @@ public final class Avatar_Randomizer {
     t = t.replaceAll("(?<=[.!?\"\u201d)])[ \\t]+(\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:?))", "\n$1");
     // A heading with its text after it on the line: the heading a line of its own.
     t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))[ \\t]+(?=\\S)", "$1\n");
+    // "**Clothing** **Clothing and Accessories:** *   She...": headings one after another, each a line of its own.
+    t = t.replaceAll("(\\*\\*[^*\\n]{1,60}\\*\\*:?)[ \\t]+(?=\\*\\*[^*\\n]{1,60}(?::\\*\\*|\\*\\*))", "$1\n");
+    t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n]{1,60}(?::\\*\\*|\\*\\*:?))[ \\t]+(?=[*\\-+][ \\t]+\\S)", "$1\n");
     // "**Hair** She has...": a heading with no colon and its text on the line too: the heading a line of its own.
     t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n:]{1,60}\\*\\*)[ \\t]+(?=[A-Z\"\u201c(])", "$1\n");
     return t;
@@ -185,7 +196,19 @@ public final class Avatar_Randomizer {
 
   /** Words that name the same part ("top" is clothing): a part written once. */
   static final String[][] SAME = {{"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
-      {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant"}, {"face", "facial", "complexion"}, {"hair", "hairstyle"}};
+      {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant", "accessories", "accessory"}, {"face", "facial"},
+      {"skin", "complexion"}, {"hair", "hairstyle"}, {"eyebrows", "eyebrow", "brows"}, {"eyelashes", "eyelash", "lashes"}, {"lips", "lip"}, {"glasses", "eyeglasses", "eyewear"}};
+
+  /** A small part's words in a text: a section of it left out when the avatar's text has them already (Eyes that say her eyebrows: no Eyebrows). */
+  static final String[][] MENTIONED = {{"eyebrows", "\\b(?:eyebrows?|brows)\\b"}, {"eyelashes", "\\b(?:eyelash(?:es)?|lashes)\\b"}, {"lips", "\\b(?:lips?|lipstick)\\b"},
+      {"jewelry", "\\b(?:earrings?|necklaces?|bracelets?|pendants?|chokers?|jewell?ery)\\b"}, {"glasses", "\\b(?:glasses|eyeglasses|spectacles|sunglasses)\\b"},
+      {"makeup", "\\b(?:makeup|make-up|eyeliner|mascara|eyeshadow|lipstick)\\b"}, {"nose", "\\bnose\\b"}, {"ears", "\\bears?\\b"}};
+
+  /** Whether a section's small part is in the avatar's text already. */
+  static boolean mentioned(Set<String> parts, CharSequence written) {
+    for (String[] m : MENTIONED) if (parts.contains(m[0]) && Pattern.compile("(?i)" + m[1]).matcher(written).find()) return true;
+    return false;
+  }
   static final Set<String> FILLER = new HashSet<String>(java.util.Arrays.asList("and", "of", "the", "her", "details", "features", "detail", "other", "overall", "head"));
 
   static Set<String> parts(String property) {
@@ -267,7 +290,8 @@ public final class Avatar_Randomizer {
       Set<String> ps = parts(k);
       boolean twice = false;
       for (String p : ps) twice |= written.contains(p) || from == null && anchoredParts.contains(p);
-      if (twice) continue;
+      // (A small part the avatar's text tells already: "Eyes" with her eyebrows, no Eyebrows; Accessories' earrings, no Jewelry.)
+      if (twice || from == null && n > 0 && mentioned(ps, sb)) continue;
       if (from == null) {
         int room = maxChars <= 0 ? Integer.MAX_VALUE : maxChars - reserved - sb.length() - ("*   **" + k + ":** \n").length();
         List<Integer> fit = new ArrayList<Integer>();
@@ -586,11 +610,18 @@ public final class Avatar_Randomizer {
       } else wantedKeys.add(key(w));
     }
     List<String> chosen = new ArrayList<String>();
+    // None picked: a section only a few texts have ("Right", "Window": a place's, in an answer with her in it too) left out.
+    int rare = Math.max(3, texts.size() / 1000), rareOut = 0;
     for (String k : order) {
       if (excludedKeys.contains(k)) continue;
+      if (wantedKeys.isEmpty() && counts.get(k) < rare) {
+        rareOut++;
+        continue;
+      }
       // None picked: every section the texts have (each in as often as they have it); else those picked.
       if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
     }
+    if (rareOut > 0) System.out.println("Rare sections: " + rareOut + " in fewer than " + rare + " texts each left out (tick one in Config to use it)");
     if (COHERENT) System.out.println("Character model: each section's text picked to fit the avatar's others (texts sharing their words more likely)");
     if (VARIETY) System.out.println("Variety: a section's text used already in this run less likely");
     if (!avoid.isEmpty()) System.out.println("Avoid " + avoid + ": " + avoided + " section text" + (avoided == 1 ? "" : "s") + " left out");

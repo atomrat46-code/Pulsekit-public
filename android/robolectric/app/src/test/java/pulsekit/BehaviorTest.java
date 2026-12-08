@@ -17528,6 +17528,15 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar section names: other names of one part are one section ("Attire" and "Outfit" are Clothing, "Eyewear" Glasses). */
+  @Test
+  public void s378_section_names_merged() throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (String n : new String[] {"Attire", "**Outfit:**", "Jewellery", "Eyewear", "Complexion", "Hairstyle", "Hat", "Eye Color", "Brows"}) out.append(RandomTraits.key(n)).append(';');
+    String r = out.toString();
+    if (!r.equals("Clothing;Clothing;Jewelry;Glasses;Skin;Hair;Headwear;Eye color;Eyebrows;")) throw new AssertionError(r);
+  }
+
   /** Avatar Randomizer's sources: a place's text gives no avatar (not the whole room as one), nor does an avatar it made before. */
   @Test
   public void s377_avatar_sources() throws Exception {
