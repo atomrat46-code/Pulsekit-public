@@ -17528,6 +17528,20 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** SogniChat's picked folder: asked for Photos and videos once (then read where they are); the run waiting goes on when it is answered. Real files: subfolder ones by their own name. */
+  @Test
+  public void s371_folder_read_in_place() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("real: ").append(MidiFolder.realFile("primary:Pictures/Trip/a.jpg")).append(' ').append(MidiFolder.realFile("msf:123")).append('\n');
+    int[] ran = {0};
+    MediaBrowser.afterAnswer = () -> ran[0]++;
+    MediaBrowser.mediaAnswered(app);
+    MediaBrowser.mediaAnswered(app);
+    out.append("went on: ").append(ran[0]).append(' ').append(MediaBrowser.afterAnswer == null).append('\n');
+    String r = out.toString();
+    if (!r.equals("real: /storage/emulated/0/Pictures/Trip/a.jpg null\nwent on: 1 true\n")) throw new AssertionError(r);
+  }
+
   /** PyJav's Output, hint and top status line kept when Pulsekit is left, put back when it shows the same program again with an empty Output. */
   @Test
   public void s370_output_kept_when_left() throws Exception {

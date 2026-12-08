@@ -1639,8 +1639,23 @@ final class PyJav {
             final java.io.File work = dir;
             final String key = stageKey;
             final boolean wasBatch = byBatch;
-            app.setNow(pulsekit.SogniSections.app(name) + ": copying the input folder's files\u2026");
-            this.pkAddLogLine("Copying the input folder's files\u2026");
+            // Pictures and videos are read where they are only with Photos and videos allowed: asked once, then the run goes on (copies without it).
+            if (!pulsekit.MediaBrowser.askedForFolder && !pulsekit.MediaBrowser.mediaAllowed(app)) {
+                pulsekit.MediaBrowser.askedForFolder = true;
+                pulsekit.MediaBrowser.afterAnswer = () -> {
+                    this.pkForcedArgs = forcedWas;
+                    this.pkFromBatch = wasBatch;
+                    this.pkRunConfirmed = true;
+                    this.pkUsageRunOk = !wasBatch;
+                    if (name.equals(app.pyName)) this.pkRunPyJav();
+                };
+                app.setNow(pulsekit.SogniSections.app(name) + ": allow Photos and videos, so the folder's pictures are read where they are (not copied)");
+                this.pkAddLogLine("Asking for Photos and videos: with it the input folder's pictures and videos are read where they are, without it they are copied.");
+                pulsekit.MediaBrowser.askMedia(app);
+                return;
+            }
+            app.setNow(pulsekit.SogniSections.app(name) + ": getting the input folder's files ready\u2026");
+            this.pkAddLogLine("Getting the input folder's files ready (read where they are, copied only when Pulsekit may not read them there)\u2026");
             new Thread(() -> {
                 StringBuilder note = new StringBuilder();
                 java.util.List<String> got;
