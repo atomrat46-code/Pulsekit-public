@@ -91,9 +91,21 @@ public final class AvatarGroups {
   /** A section's avatar text with its lines (a whole answer's avatar part; a one-line text split at its headings). */
   static String avatarOf(String text) {
     if (text == null) return "";
+    // (An avatar made by Avatar_Randomizer, in a word list's group too: not a source again, or its own texts come back ever more.)
+    if (randomized(text)) return "";
     String av = AnswerParts.partWith(text, true, false);
-    if (av == null || av.trim().isEmpty() || RandomTraits.properties(av).isEmpty()) av = AnswerParts.lines(text);
+    if (av == null || av.trim().isEmpty() || RandomTraits.properties(av).isEmpty()) {
+      // A place's text (a room, a street: its background part, or no one in it): no avatar. Else a text the parts do not
+      // sort (its own headings): as it is.
+      if (AnswerParts.scenery(text) || !AnswerParts.part(text, false).trim().isEmpty()) return "";
+      av = AnswerParts.lines(text);
+    }
     return clean(av);
+  }
+
+  /** Whether a text is an avatar Avatar_Randomizer made ("**Randomized character**" first). */
+  static boolean randomized(String text) {
+    return text.replaceFirst("^\\s+", "").regionMatches(true, 0, "**" + RandomTraits.TITLE + "**", 0, RandomTraits.TITLE.length() + 4);
   }
 
   /** The Auto-exclude words' sentences (SogniChat's Word list, as edited) out of an avatar text, its conversions made. */

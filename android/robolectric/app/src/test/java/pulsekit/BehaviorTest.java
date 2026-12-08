@@ -17528,6 +17528,21 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar Randomizer's sources: a place's text gives no avatar (not the whole room as one), nor does an avatar it made before. */
+  @Test
+  public void s377_avatar_sources() throws Exception {
+    String room = "**Overall Scene:** An interior room, likely a hallway. The lighting is soft. **Foreground (Left Side):** *   **Nightstand:** On the lower left, there is a dark wood nightstand. *   **Lamp:** A table lamp with a white shade.";
+    String made = "**Randomized character** *   **Hair:** Red hair. *   **Eyes:** Green eyes.";
+    String her = "**Appearance** She has long red hair and green eyes. **Clothing** She is wearing a blue dress.";
+    StringBuilder out = new StringBuilder();
+    out.append("room: [").append(AvatarGroups.avatarText(room).trim()).append("]\n");
+    out.append("made: [").append(AvatarGroups.avatarText(made).trim()).append("]\n");
+    String a = AvatarGroups.avatarText(her);
+    out.append("her: ").append(a.contains("red hair")).append(a.contains("blue dress")).append('\n');
+    String r = out.toString();
+    if (!r.equals("room: []\nmade: []\nher: truetrue\n")) throw new AssertionError(r + a);
+  }
+
   /** Program Section Collections opens with the program picked last there (none yet: the first one with groups). */
   @Test
   public void s376_collections_last_program() throws Exception {

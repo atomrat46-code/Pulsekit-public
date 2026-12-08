@@ -148,6 +148,8 @@ public final class Avatar_Randomizer {
     t = t.replaceAll("(?<=[.!?\"\u201d)])[ \\t]+(\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:?))", "\n$1");
     // A heading with its text after it on the line: the heading a line of its own.
     t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))[ \\t]+(?=\\S)", "$1\n");
+    // "**Hair** She has...": a heading with no colon and its text on the line too: the heading a line of its own.
+    t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n:]{1,60}\\*\\*)[ \\t]+(?=[A-Z\"\u201c(])", "$1\n");
     return t;
   }
 
@@ -425,7 +427,8 @@ public final class Avatar_Randomizer {
       }
       // (One answer is in many groups, "Almond eyes" and "20-30": read once, by its text.)
       Set<String> answers = new HashSet<String>();
-      int twice = 0;
+      int twice = 0, made0 = 0;
+      List<String> bodies = new ArrayList<String>();
       Set<String> only = new HashSet<String>(), without = new HashSet<String>();
       for (String g : list(include)) only.add(g.toLowerCase(Locale.ROOT));
       for (String g : list(exclude)) without.add(g.toLowerCase(Locale.ROOT));
@@ -448,15 +451,55 @@ public final class Avatar_Randomizer {
             twice++;
             continue;
           }
-          String t = unflatten(body);
-          if (clean != null) t = String.valueOf(clean.invoke(null, t));
-          if (t.trim().isEmpty()) continue;
-          raw.add(t);
+          // (An avatar this program made, in another group too: not a source again.)
+          if (body.trim().startsWith("**" + TITLE + "**")) {
+            made0++;
+            continue;
+          }
+          bodies.add(unflatten(body));
         }
       } finally {
         z.close();
       }
+      // Each text's avatar part (a few ms each: thousands of answers), on every processor at once, in the zip's order.
+      final Method cleaner = clean;
+      final String[] made = new String[bodies.size()];
+      final List<String> src = bodies;
+      int threads = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+      java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+      final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+      final Exception[] failed = new Exception[1];
+      List<java.util.concurrent.Future<?>> jobs = new ArrayList<java.util.concurrent.Future<?>>();
+      for (int w = 0; w < threads; w++) jobs.add(pool.submit(new Runnable() {
+        public void run() {
+          for (int i; (i = next.getAndIncrement()) < src.size(); ) {
+            if (Thread.currentThread().isInterrupted()) return;
+            try {
+              made[i] = cleaner == null ? src.get(i) : String.valueOf(cleaner.invoke(null, src.get(i)));
+            } catch (Exception ex) {
+              failed[0] = ex;
+              made[i] = src.get(i);
+            }
+          }
+        }
+      }));
+      try {
+        for (java.util.concurrent.Future<?> j : jobs) j.get();
+      } catch (InterruptedException ex) {
+        pool.shutdownNow();
+        System.out.println("Failed: stopped while reading the zip");
+        return 1;
+      } finally {
+        pool.shutdown();
+      }
+      int noAvatar = 0;
+      for (String t : made) {
+        if (t == null || t.trim().isEmpty()) noAvatar++;
+        else raw.add(t);
+      }
       if (twice > 0) System.out.println("The same answer in several groups: " + twice + " read once only");
+      if (made0 > 0) System.out.println("Avatars made by Avatar_Randomizer before: " + made0 + " left out (not sources again)");
+      if (noAvatar > 0) System.out.println("No avatar in " + noAvatar + " text" + (noAvatar == 1 ? "" : "s") + " (a place, a background or lighting only)");
       source = zf.getName() + "'s " + groupsRead.size() + " group" + (groupsRead.size() == 1 ? "" : "s") + (list(include).isEmpty() ? (list(exclude).isEmpty() ? "" : ", without " + list(exclude)) : " " + list(include));
     } else if (inputDir.length() > 0) {
       File d = new File(localPath(inputDir));
