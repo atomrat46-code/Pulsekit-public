@@ -17528,6 +17528,44 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Extract all: All groups in one zip (a folder for each group inside), for a computer's Avatar_Randomizer (Groups zip). */
+  @Test
+  public void s375_extract_one_zip() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    String[][] rows = {{"Red", "Prompt: A red kite.\n"}, {"Red", "Prompt: A red boat.\n"}, {"Blue", "Prompt: A blue sky.\n"}, {null, "Prompt: No group.\n"}};
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", r[1]);
+      if (r[0] != null) vault.groupSogniSection(sec.id, r[0]);
+      Thread.sleep(3);
+    }
+    ProgramCollectionsScreen.extractAll(app, "SogniPadd");
+    idle();
+    View ev = ProgramCollectionsScreen.extractWin.getWindow().getDecorView();
+    out.append("choices: ").append(((TextView) ev.findViewWithTag("extract-each")).getText()).append(" | ").append(((TextView) ev.findViewWithTag("extract-one")).getText()).append('\n');
+    ((android.widget.RadioButton) ev.findViewWithTag("extract-one")).setChecked(true);
+    ((android.widget.EditText) ev.findViewWithTag("extract-name")).setText("groups-s375");
+    ev.findViewWithTag("extract-go").performClick();
+    ProgramCollectionsScreen.extractThread.join(20000);
+    idle();
+    String said = ((TextView) ev.findViewWithTag("extract-status")).getText().toString();
+    out.append("status: ").append(said.replaceAll(", \\d+ KB.*$", "")).append('\n');
+    ProgramCollectionsScreen.extractWin.dismiss();
+    // The zip: a folder for each group (the section with no group not in it).
+    java.util.List<String> names = new java.util.ArrayList<String>();
+    byte[] z = SectionCollection.zip(java.util.Arrays.asList(vault.sogniSections("SogniPadd").stream().filter(x -> x.group != null && !x.group.trim().isEmpty()).toArray(PromptVault.SogniSection[]::new)));
+    java.util.zip.ZipInputStream zi = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(z));
+    for (java.util.zip.ZipEntry e = zi.getNextEntry(); e != null; e = zi.getNextEntry()) names.add(e.getName().replaceAll("/.*$", "/"));
+    java.util.Collections.sort(names);
+    out.append("folders: ").append(names).append('\n');
+    out.append("kept: ").append(ProgramCollectionsScreen.oneZip).append('\n');
+    ProgramCollectionsScreen.oneZip = false;
+    String r = out.toString();
+    if (!r.equals("choices: A zip for each group | All groups in one zip (a folder for each group inside)\nstatus: Done: 2 groups (3 sections) in one zip\nfolders: [Blue/, Red/, Red/]\nkept: true\n")) throw new AssertionError(r);
+  }
+
   /** LoRA_Trainer (a computer only): its Params on the Dataset, Training and Setup tabs. */
   @Test
   public void s374_lora_trainer_params() throws Exception {

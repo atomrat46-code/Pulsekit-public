@@ -19,12 +19,14 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
  *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
+ *   --text_zip <file>    a zip of groups instead (Program Section Collections' Extract all, "All groups in one zip"):
+ *                         a folder for each group; --groups and --exclude_groups pick among them.
  *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it);
  *                         "!name": that one left out completely.
  *   --count N             how many avatars are made (default 10).
@@ -57,7 +59,7 @@ import java.util.regex.Pattern;
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -359,6 +361,7 @@ public final class Avatar_Randomizer {
     if (exclude.trim().isEmpty()) exclude = "Chat nassut; Uudet; Random; Random avatars";
     if (exclude.trim().equalsIgnoreCase("none")) exclude = "";
     String inputDir = arg(a, "--text_dir", "").trim();
+    String textZip = arg(a, "--text_zip", "").trim();
     boolean untilStop = has(a, "--until_stop"), noGroup = has(a, "--no_group");
     int count = 10;
     try {
@@ -401,7 +404,46 @@ public final class Avatar_Randomizer {
     Class<?> pk = groups();
     List<String> raw = new ArrayList<String>();
     String source;
-    if (inputDir.length() > 0) {
+    if (textZip.length() > 0) {
+      File zf = new File(localPath(textZip));
+      if (!zf.isFile()) {
+        System.out.println("Failed: " + textZip + " is not a file");
+        return 2;
+      }
+      Method clean = null;
+      if (pk != null) {
+        try {
+          clean = pk.getMethod("clean", String.class);
+        } catch (Exception ex) {
+          clean = null;
+        }
+      }
+      Set<String> only = new HashSet<String>(), without = new HashSet<String>();
+      for (String g : list(include)) only.add(g.toLowerCase(Locale.ROOT));
+      for (String g : list(exclude)) without.add(g.toLowerCase(Locale.ROOT));
+      Set<String> groupsRead = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+      java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zf));
+      try {
+        for (java.util.zip.ZipEntry e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+          String name = e.getName();
+          if (e.isDirectory() || !name.toLowerCase(Locale.ROOT).endsWith(".txt")) continue;
+          int slash = name.lastIndexOf('/');
+          String group = slash > 0 ? name.substring(name.lastIndexOf('/', slash - 1) + 1, slash) : "";
+          String low = group.toLowerCase(Locale.ROOT);
+          if (!only.isEmpty() && !only.contains(low) || only.isEmpty() && without.contains(low)) continue;
+          java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+          byte[] buf = new byte[8192];
+          for (int r; (r = z.read(buf)) > 0; ) b.write(buf, 0, r);
+          String t = unflatten(new String(b.toByteArray(), StandardCharsets.UTF_8));
+          if (clean != null) t = String.valueOf(clean.invoke(null, t));
+          raw.add(t);
+          groupsRead.add(group.isEmpty() ? "(no group)" : group);
+        }
+      } finally {
+        z.close();
+      }
+      source = zf.getName() + "'s " + groupsRead.size() + " group" + (groupsRead.size() == 1 ? "" : "s") + (list(include).isEmpty() ? (list(exclude).isEmpty() ? "" : ", without " + list(exclude)) : " " + list(include));
+    } else if (inputDir.length() > 0) {
       File d = new File(localPath(inputDir));
       File[] fs = d.isDirectory() ? d.listFiles() : null;
       if (fs == null) {
