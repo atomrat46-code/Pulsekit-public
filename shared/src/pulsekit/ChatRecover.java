@@ -141,6 +141,8 @@ public final class ChatRecover {
         reply = null;
         continue;
       }
+      // (SogniChat's own timing line, before the answer: not part of it.)
+      if (l.startsWith("Sogni answered in ") || l.startsWith("Sogni answered ") && l.contains("asking again")) continue;
       reply.append(l).append('\n');
     }
     return f;

@@ -75,6 +75,11 @@ public final class JavaRun {
     public volatile long download;
     /** When the run printed something last (a folder run is kept going while it does). */
     public volatile long lastAdd = System.currentTimeMillis();
+    /** Output's tail made last, and for which output (runningTail). */
+    volatile String tail;
+    volatile long tailAt = -1;
+    /** How many times it printed (Output's tail made again when it changes). */
+    volatile long added;
     private volatile boolean workflowKept;
 
     /** The run's File > Downloads run: its workflow id kept there (now, when it was printed already). */
@@ -96,7 +101,9 @@ public final class JavaRun {
       if (this.text.length() > 200000) this.text.delete(0, this.text.length() - 100000);
       synchronized (this.stamped) {
         this.lineStart = stamp(this.stamped, s, this.lineStart, clock(System.currentTimeMillis()));
-        if (this.stamped.length() > 240000) this.stamped.delete(0, this.stamped.length() - 120000);
+        if (this.stamped.length() > 600000) this.stamped.delete(0, this.stamped.length() - 400000);
+        // (Counted once it is in: Output's tail made again for it.)
+        this.added++;
       }
       // "Workflow: <id>": kept with the download at once (Android may close the app before the run ends).
       if (this.download != 0 && !this.workflowKept && s.indexOf("Workflow: ") >= 0) {
@@ -250,10 +257,17 @@ public final class JavaRun {
 
   /** The last LIVE_LINES lines the program printed so far, each with its time ("…" first when there were more). */
   public static String runningTail(Live live) {
-    String text = live == null ? "" : live.stamped().trim();
+    if (live == null) return "";
+    // (Made again only when the program printed something: Output is redrawn every second for its clock.)
+    long printed = live.added;
+    if (live.tail != null && live.tailAt == printed) return live.tail;
+    String text = live.stamped().trim();
     int at = text.length();
     for (int n = 0; n < LIVE_LINES && at > 0; n++) at = text.lastIndexOf('\n', at - 1);
-    return at > 0 ? "\u2026\n" + text.substring(at + 1) : text;
+    String tail = at > 0 ? "\u2026 (the earlier lines are in the run's log: File > Logs, Program runs, when it ends)\n" + text.substring(at + 1) : text;
+    live.tail = tail;
+    live.tailAt = printed;
+    return tail;
   }
 
   /** Output's text while a run goes: the "Running…" line, then the last lines the program printed so far. */
@@ -264,7 +278,7 @@ public final class JavaRun {
   }
 
   /** How many of the program's last lines Output shows while it runs. */
-  static final int LIVE_LINES = 300;
+  static final int LIVE_LINES = 1500;
 
   private static String two(long v) {
     return v < 10 ? "0" + v : String.valueOf(v);

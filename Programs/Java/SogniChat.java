@@ -92,7 +92,7 @@ public final class SogniChat {
   }
 
   /** Printed first, so a run's log shows which SogniChat ran. */
-  static final String VERSION = "SogniChat 2026-12-07b";
+  static final String VERSION = "SogniChat 2026-12-08";
 
   /** The first line of a saved conversation, and the lines that start each turn in it. */
   static final String HEAD = "SogniChat conversation";
@@ -404,7 +404,10 @@ public final class SogniChat {
           }
         }
       } else {
+        long askedAt = System.currentTimeMillis();
         payload = api.chat(SogniApi.chatInput(chosen, system, turns, (int) maxTokens, thinking, offered ? "creative-tools" : null, false, media));
+        // (Where a file's time goes: Sogni's answer, most of it.)
+        System.out.println("Sogni answered in " + Math.round((System.currentTimeMillis() - askedAt) / 1000.0) + " s");
         reply = SogniApi.chatReply(payload);
         calls = SogniApi.chatToolCalls(payload);
         started = SogniApi.chatWorkflows(payload);
@@ -685,7 +688,11 @@ public final class SogniChat {
       System.out.println();
       System.out.println("=== File " + (k + 1) + " of " + items.size() + ": " + f.getName() + " ===");
       lastMade = new ArrayList<String>();
+      long fileStart = System.currentTimeMillis();
       int code = run(one.toArray(new String[0]));
+      System.out.println("File " + (k + 1) + " done in " + Math.round((System.currentTimeMillis() - fileStart) / 1000.0) + " s");
+      // (The model list once: asking Sogni for it again for each file only took time.)
+      rest.remove("--models");
       if (code == 0 && !lastMade.isEmpty()) made.addAll(lastMade);
       else failed.add(f.getName());
     }
