@@ -1874,6 +1874,9 @@ public final class ProgramParams {
     } else if (t.equals("--no_group")) {
       p.tab = OUTPUT;
       p.label = "Not into a group: the text files only";
+    } else if (t.equals(AvatarDb.TO_DB)) {
+      p.tab = OUTPUT;
+      p.label = "Avatar db: each avatar into the Avatar editor's database too (with Auto render, its picture's thumbnail once rendered, linked to the picture; the thumbnail stays if the picture is gone)";
     }
   }
 

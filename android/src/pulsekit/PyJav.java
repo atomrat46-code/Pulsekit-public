@@ -2541,6 +2541,23 @@ final class PyJav {
                 for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.startsWith("Random_Avatar") && f.name.endsWith(".txt")) files.add(new String[] {f.name, new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8)});
                 if (!files.isEmpty()) randoms = files;
             }
+            // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
+            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
+                AvatarEditorScreen.init(app);
+                pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
+                int added = 0;
+                for (String[] r : randoms) {
+                    try {
+                        pulsekit.AvatarDb.addRandom(r[0], r[1]);
+                        added++;
+                    } catch (Exception ex) {
+                        this.pkAddLogLine("Avatar db: " + r[0] + " not added (" + ex.getMessage() + ")");
+                    }
+                }
+                avatarDbSaid = "Avatar db: " + added + " avatar" + (added == 1 ? "" : "s") + " added to the Avatar editor's database"
+                    + (argv.contains("--auto_render") ? " (their pictures' thumbnails as they are rendered)" : "");
+                this.pkAddLogLine(avatarDbSaid);
+            }
             if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains("--auto_render") && !randoms.isEmpty() && batch == null) {
                 final java.util.List<String[]> toRender = randoms;
                 final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
@@ -3391,6 +3408,9 @@ final class PyJav {
     static volatile String randomRenderSaid;
 
     /** Avatar_Randomizer's Auto render: each avatar it made rendered by `renderer` (SogniPadd), as the avatar round renders one. */
+    /** What Avatar db did last (the tests). */
+    static volatile String avatarDbSaid;
+
     void pkRenderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir) {
         this.pkRenderRandoms(avatars, renderer, imageDir, null);
     }

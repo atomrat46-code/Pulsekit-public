@@ -17528,6 +17528,33 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Randomizer's Avatar db: each avatar a random avatar entry; its rendered picture's thumbnail added, linked to the picture, kept when the picture is gone. */
+  @Test
+  public void s381_randomizer_avatar_db() throws Exception {
+    StringBuilder out = new StringBuilder();
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db-s381");
+    AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    for (ProgramParams.Param p : ps) if (p.token.equals(AvatarDb.TO_DB)) out.append("row: ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.label.startsWith("Avatar db:")).append('\n');
+    AvatarDb.Entry e = AvatarDb.addRandom("Random_Avatar_261208_1.txt", "**Randomized character**\n*   **Hair:** Red curls.");
+    out.append("added: ").append(e.name).append(' ').append(e.type).append(' ').append(AvatarDb.WAITING.containsKey("Random_Avatar_261208_1.txt")).append('\n');
+    // Its picture rendered (a file in the run's folder; saved in Download).
+    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(600, 800, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.File pic = new java.io.File(app.getCacheDir(), "Random_Avatar_261208_1_img.png");
+    java.io.FileOutputStream fo = new java.io.FileOutputStream(pic);
+    bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo);
+    fo.close();
+    out.append("picture: ").append(AvatarDb.pictureMade("Random_Avatar_261208_1.txt", pic.getAbsolutePath(), "content://x/Random_Avatar_261208_1_img.png")).append('\n');
+    out.append("again: ").append(AvatarDb.pictureMade("Random_Avatar_261208_1.txt", pic.getAbsolutePath(), null)).append('\n');
+    pic.delete();
+    AvatarDb.Entry back = AvatarDb.get(e.id);
+    out.append("entry: ").append(back.get("avatar").contains("Red curls")).append(' ').append(back.orig.get("avatar")).append(' ').append(AvatarDb.thumbFile(back.thumb.get("avatar")) != null).append('\n');
+    AvatarDb.delete(e.id);
+    String r = out.toString();
+    if (!r.equals("row: Output false true\nadded: Random_Avatar_261208_1 random_avatar true\npicture: Avatar db: Random_Avatar_261208_1's picture added\nagain: null\n"
+        + "entry: true content://x/Random_Avatar_261208_1_img.png true\n")) throw new AssertionError(r);
+  }
+
   /** Image preview: Ref Grp and Res Grp; Add to PL (a playlist picked, or a new one); Add to thumbs PL (a thumbnail, its original kept); Img and Txt to Avatar editor. */
   @Test
   public void s380_preview_playlists_img_txt() throws Exception {

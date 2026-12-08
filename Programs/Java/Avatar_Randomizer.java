@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
@@ -43,6 +43,8 @@ import java.util.regex.Pattern;
  *   --to_program P        the program whose group gets each avatar (default Avatar_Randomizer).
  *   --to_group G          that group (default Random avatars).
  *   --no_group            no group: the text files only.
+ *   --to_avatar_db        in Pulsekit: each avatar into the Avatar editor's database too (with --auto_render, its
+ *                         picture's thumbnail once rendered, linked to the picture; the thumbnail stays if the picture goes).
  *   --auto_render         each avatar rendered (by --render_program, default SogniPadd) when the run is over.
  *   --autosend_image      in Pulsekit: each rendered picture sent on to the program and prompt in its Configure.
  *   --secondary_autosend  in Pulsekit: those pictures sent on again (its own Configure).
@@ -59,7 +61,7 @@ import java.util.regex.Pattern;
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -735,6 +737,7 @@ public final class Avatar_Randomizer {
     if (made > 0) System.out.println("Drawn from " + used.size() + " different texts of the " + texts.size());
     System.out.println((made == 0 ? "Failed: no avatar made" : "Succeeded: ") + (made == 0 ? "" : made + " avatar" + (made == 1 ? "" : "s") + " made" + (stopped ? " (stopped by Stop)" : ""))
         + (made == 0 || !toGroups ? "" : ", " + grouped + " into " + toProgram + "'s group " + toGroup + (same > 0 ? " (" + same + " there already)" : "")));
+    if (has(a, "--to_avatar_db") && made > 0) System.out.println("Avatar db: " + made + " avatar" + (made == 1 ? "" : "s") + " for the Avatar editor's database" + (pk == null ? " (only in Pulsekit)" : " (the phone app adds them: the Avatar editor is there)"));
     if (has(a, "--auto_render") && made > 0) System.out.println("Auto render: " + made + " avatar" + (made == 1 ? "" : "s") + " rendered next, by " + arg(a, "--render_program", "SogniPadd"));
     return 0;
   }
