@@ -185,6 +185,8 @@ public final class ProgramParams {
     boolean join = has(out, "--extend_output");
     // Avatar_Randomizer: avatars made of other avatar texts' properties (a program's groups as the source).
     boolean randomizer = has(out, "--from_program") && has(out, "--to_group");
+    // LoRA_Trainer: an SDXL LoRA from the rendered avatars (a computer's NVIDIA GPU, kohya-ss sd-scripts).
+    boolean loraTrainer = has(out, "--sd_scripts") && has(out, "--trigger");
     // SogniPedit: Krea 2 Identity Edit of a picture, with Skin Detail and other Krea 2 LoRAs.
     boolean pic = has(out, "--image2") && has(out, "--skin_detail");
     // SogniPadd: a picture from a prompt alone, with Krea 2 LoRAs.
@@ -278,6 +280,7 @@ public final class ProgramParams {
       if (splitWav || cutWav || wav2mp3) knownWavFolder(p);
       if (wav2mp3) knownWav2Mp3(p);
       if (randomizer) knownRandomizer(p);
+      if (loraTrainer) knownLoraTrainer(p);
       // Aspect ratio 2 (SogniPadd, SogniTextVideo): each picture or video made again in that shape.
       if (p.flag && p.token.equals("--aspect2") && (padd || textVideo)) {
         p.label = "Aspect ratio 2: each " + (textVideo ? "video" : "picture") + " made again in this shape (the same as the first: not made)";
@@ -625,6 +628,7 @@ public final class ProgramParams {
       save.optional = true;
       save.label = "Save this run into DB (the program, all its params, input and result files)";
       out.add(save);
+      if (loraTrainer) save.tab = LORA_TRAINING;
     }
     // SogniMusic, MidiDrumGen and DrumMidi_CRT: their result into the AudioMixer (Pulsekit adds it).
     if ((drumMidi || drumGen || sogniMusic || drumAlong) && !has(out, MixerOut.FLAG)) out.add(MixerOut.param());
@@ -1383,6 +1387,7 @@ public final class ProgramParams {
     // (Avatar_Randomizer's: Input, Config, Run, Output.)
     String[] order = VST_TABS;
     for (Param p : ps) if (RANDOM_CONFIG.equals(p.tab)) order = new String[] {INPUT, RANDOM_CONFIG, RANDOM_CHARACTER, RANDOM_RUN, OUTPUT};
+    for (Param p : ps) if (LORA_DATASET.equals(p.tab)) order = new String[] {LORA_DATASET, LORA_TRAINING, LORA_SETUP};
     for (String t : order) for (Param p : ps) if (t.equals(p.tab) && !out.contains(t)) out.add(t);
     for (Param p : ps) if (p.tab != null && !out.contains(p.tab)) out.add(p.tab);
     return out;
@@ -1864,6 +1869,50 @@ public final class ProgramParams {
     } else if (t.equals("--no_group")) {
       p.tab = OUTPUT;
       p.label = "Not into a group: the text files only";
+    }
+  }
+
+  /** LoRA_Trainer's tabs. */
+  public static final String LORA_DATASET = "Dataset", LORA_TRAINING = "Training", LORA_SETUP = "Setup";
+
+  /** LoRA_Trainer's rows: the pictures and their captions (Dataset), the training (Training), sd-scripts (Setup). */
+  private static void knownLoraTrainer(Param p) {
+    String t = p.token;
+    String[][] rows = {
+        {"--step", LORA_DATASET, "Step: dataset (the folder only), train (an existing dataset), all (both), setup (sd-scripts and its Python packages, once)", "all (default)"},
+        {"--images", LORA_DATASET, "Rendered pictures (X_Avatar_img12.png, Random_Avatar_..._img1.png; _autosend ones left out)", "a folder", "dir"},
+        {"--texts", LORA_DATASET, "Their avatar texts (X_Avatar12.txt, Random_Avatar_....txt): each picture's caption", "empty: beside the pictures", "dir"},
+        {"--subfolders", LORA_DATASET, "Include subfolders"},
+        {"--dataset", LORA_DATASET, "Dataset folder made (img/<repeats>_<trigger>: each picture and its caption)", "empty: <pictures>/LoRA dataset", "dir"},
+        {"--trigger", LORA_DATASET, "Trigger word: the LoRA learns it (put it in a prompt to call the look)", "pkchar (default)"},
+        {"--class_word", LORA_DATASET, "What it is, after the trigger word", "woman (default); none: left out"},
+        {"--caption_chars", LORA_DATASET, "Longest caption, in characters (SDXL reads about 225 tokens)", "600 (default)"},
+        {"--min_size", LORA_DATASET, "Pictures smaller than this (short side, pixels) left out", "512 (default)"},
+        {"--repeats", LORA_DATASET, "Each picture seen this many times an epoch", "10 (default)"},
+        {"--base_model", LORA_TRAINING, "SDXL checkpoint trained on (.safetensors: SDXL base 1.0, or one made from it)", "a file"},
+        {"--output", LORA_TRAINING, "Where the LoRA goes", "empty: <dataset>/output", "dir"},
+        {"--name", LORA_TRAINING, "LoRA's file name", "pk_avatars (default)"},
+        {"--resolution", LORA_TRAINING, "Resolution (SDXL's own 1024; 768 with little video memory)", "1024 (default; 768 with Low VRAM)"},
+        {"--dim", LORA_TRAINING, "LoRA size (network dim)", "16 (default)"},
+        {"--alpha", LORA_TRAINING, "Network alpha", "8 (default)"},
+        {"--learning_rate", LORA_TRAINING, "Learning rate", "1e-4 (default)"},
+        {"--epochs", LORA_TRAINING, "Epochs", "10 (default)"},
+        {"--save_every", LORA_TRAINING, "A LoRA saved every this many epochs too (to compare them)", "2 (default)"},
+        {"--batch", LORA_TRAINING, "Pictures a step", "1 (default)"},
+        {"--unet_only", LORA_TRAINING, "U-Net only: the text encoders not trained (less video memory)"},
+        {"--low_vram", LORA_TRAINING, "Low VRAM (8 GB): U-Net only, 768, latents on disk, Adafactor"},
+        {"--dry_run", LORA_TRAINING, "Dry run: the command written (train.bat / train.sh in the dataset), not run"},
+        {"--sd_scripts", LORA_SETUP, "kohya-ss sd-scripts folder (Step setup downloads it here)", "e.g. C:\\AI\\sd-scripts", "dir"},
+        {"--python", LORA_SETUP, "Its Python", "empty: its venv's (setup: python, 3.10)"},
+        {"--cuda", LORA_SETUP, "Setup: PyTorch's CUDA build", "cu124 (default); cu121, cu118"}};
+    for (String[] r : rows) {
+      if (!r[0].equals(t)) continue;
+      p.tab = r[1];
+      p.label = r[2];
+      if (r.length > 3) p.hint = r[3];
+      if (r.length > 4) p.dir = true;
+      if (t.equals("--step")) p.choices = new String[] {"all", "dataset", "train", "setup"};
+      if (t.equals("--base_model")) p.ext = "safetensors";
     }
   }
 

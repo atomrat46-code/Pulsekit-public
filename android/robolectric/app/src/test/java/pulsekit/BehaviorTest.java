@@ -17528,6 +17528,26 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** LoRA_Trainer (a computer only): its Params on the Dataset, Training and Setup tabs. */
+  @Test
+  public void s374_lora_trainer_params() throws Exception {
+    java.io.File f = null;
+    for (String at : new String[] {"../../../Programs/Java/LoRA_Trainer.java", "../../Programs/Java/LoRA_Trainer.java", "../Programs/Java/LoRA_Trainer.java", "Programs/Java/LoRA_Trainer.java"}) if (new java.io.File(at).isFile()) f = new java.io.File(at);
+    if (f == null) throw new AssertionError("LoRA_Trainer.java not found from " + new java.io.File(".").getAbsolutePath());
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+    StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
+    int unlabelled = 0;
+    for (ProgramParams.Param p : ps) {
+      if (p.tab == null) unlabelled++;
+      if (p.token.equals("--step")) out.append("step: ").append(java.util.Arrays.toString(p.choices)).append('\n');
+      if (p.token.equals("--images") || p.token.equals("--sd_scripts")) out.append(p.token).append(' ').append(p.dir).append(' ').append(p.tab).append('\n');
+      if (p.token.equals("--low_vram")) out.append("low: ").append(p.takesValue).append(' ').append(p.tab).append('\n');
+    }
+    out.append("rows without a tab: ").append(unlabelled).append('\n');
+    String r = out.toString();
+    if (!r.equals("tabs: [Dataset, Training, Setup]\nstep: [all, dataset, train, setup]\n--images true Dataset\n--sd_scripts true Setup\nlow: false Training\nrows without a tab: 0\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Character tab: Want, Avoid, Character model and Variety, between Config and Run. */
   @Test
   public void s373_character_model_tab() throws Exception {
