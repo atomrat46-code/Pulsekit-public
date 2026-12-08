@@ -21,7 +21,8 @@ public final class ChatRecover {
 
   /** Whether a log entry is a SogniChat run with answers in it. */
   public static boolean has(String log) {
-    return log != null && log.contains("Program: SogniChat") && log.contains("\nWrote ") && log.contains("Prompt: ") && !recovered(log);
+    // (A run that finished saved its answers itself; one closed while saving them offers Save the answers again in its Params.)
+    return log != null && log.contains("Program: SogniChat") && log.contains("\nWrote ") && log.contains("Prompt: ") && !recovered(log) && !log.contains("\nExit code: 0\n");
   }
 
   /** The line a log gets once its answers are recovered (Recover answers is not offered for it again). */
