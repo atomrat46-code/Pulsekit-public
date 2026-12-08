@@ -604,7 +604,8 @@ public final class TextReady {
   private static final java.util.Map<String, String> PLAINS = new java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
     @Override
     protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
-      return size() > 20000;
+      // (More than a big program has: SogniPadd past 20000 sections made each save work them all out again.)
+      return size() > 80000;
     }
   };
 
@@ -622,9 +623,27 @@ public final class TextReady {
   }
 
   static String plain(String t) {
-    String s = t == null ? "" : t.replaceAll("\\s+", " ").trim();
-    s = s.replaceAll("^[\"'\u201c\u201d\u2018\u2019]+|[\"'\u201c\u201d\u2018\u2019]+$", "").trim();
-    return s.toLowerCase(java.util.Locale.ROOT);
+    // (Without regular expressions: thousands of sections each save, and Android checks each replacement.)
+    if (t == null) return "";
+    StringBuilder sb = new StringBuilder(t.length());
+    boolean space = false;
+    for (int i = 0; i < t.length(); i++) {
+      char c = t.charAt(i);
+      if (Character.isWhitespace(c)) space = sb.length() > 0;
+      else {
+        if (space) sb.append(' ');
+        space = false;
+        sb.append(c);
+      }
+    }
+    int a = 0, b = sb.length();
+    while (a < b && isQuote(sb.charAt(a))) a++;
+    while (b > a && isQuote(sb.charAt(b - 1))) b--;
+    return sb.substring(a, b).trim().toLowerCase(java.util.Locale.ROOT);
+  }
+
+  static boolean isQuote(char c) {
+    return c == '"' || c == '\'' || c == '\u201c' || c == '\u201d' || c == '\u2018' || c == '\u2019';
   }
 
   /**

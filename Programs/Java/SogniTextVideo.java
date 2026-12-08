@@ -1218,9 +1218,9 @@ public final class SogniTextVideo {
         try {
           return this.request("POST", "/v1/chat/completions", inputJson);
         } catch (ApiException ex) {
-          if (attempt >= 2 || (ex.status != 500 && ex.status != 502 && ex.status != 503 && ex.status != 504)) throw ex;
+          if (attempt >= 2 || (ex.status != 500 && ex.status != 502 && ex.status != 503 && ex.status != 504 && (ex.status < 520 || ex.status > 524))) throw ex; // (also Cloudflare's 520-524: 524, no answer within about 100 s)
           int wait = 15 * (attempt + 1);
-          System.out.println("Sogni answered " + ex.status + (ex.status == 504 ? " (gateway timeout: the model did not answer in time)" : ex.status == 500 ? " (the model's request failed)" : " (busy)") + "; asking again in " + wait + " s");
+          System.out.println("Sogni answered " + ex.status + (ex.status == 504 ? " (gateway timeout: the model did not answer in time)" : ex.status == 500 ? " (the model's request failed)" : ex.status == 524 ? " (Cloudflare timeout: no answer within about 100 s)" : " (busy)") + "; asking again in " + wait + " s");
           try {
             Thread.sleep(wait * 1000L);
           } catch (InterruptedException ie) {

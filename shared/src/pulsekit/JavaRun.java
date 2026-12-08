@@ -34,6 +34,22 @@ public final class JavaRun {
     return RUN_MS;
   }
 
+  /**
+   * A run that goes through many files (SogniChat's input folder: --input_dir, or --dir_file given more than once):
+   * its time limit is from the last thing it printed, not from its start (150 pictures at 36 s each took 90 minutes;
+   * a 75 minute limit stopped it at the 125th).
+   */
+  public static boolean manyFiles(List<String> argv) {
+    // (Avatar_Randomizer's Until Stop too: it prints each avatar, and goes on until Stop.)
+    return argv != null && (argv.contains("--input_dir") || argv.contains("--until_stop") || java.util.Collections.frequency(argv, "--dir_file") > 1);
+  }
+
+  /** The run's end: `end`, or for a run of many files `limit` after it printed last (when that is later). */
+  public static long endFor(long end, long limit, Live live, boolean many) {
+    if (!many || live == null) return end;
+    return Math.max(end, live.lastAdd + limit);
+  }
+
   private static int indexOf(byte[] data, byte[] needle) {
     outer:
     for (int i = 0; i + needle.length <= data.length; i++) {
@@ -57,6 +73,13 @@ public final class JavaRun {
 
     /** Its File > Downloads run (0: none): the workflow id is kept there the moment the program prints it. */
     public volatile long download;
+    /** When the run printed something last (a folder run is kept going while it does). */
+    public volatile long lastAdd = System.currentTimeMillis();
+    /** Output's tail made last, and for which output (runningTail). */
+    volatile String tail;
+    volatile long tailAt = -1;
+    /** How many times it printed (Output's tail made again when it changes). */
+    volatile long added;
     private volatile boolean workflowKept;
 
     /** The run's File > Downloads run: its workflow id kept there (now, when it was printed already). */
@@ -73,11 +96,14 @@ public final class JavaRun {
 
     public void add(String s) {
       if (s == null) return;
+      this.lastAdd = System.currentTimeMillis();
       this.text.append(s);
       if (this.text.length() > 200000) this.text.delete(0, this.text.length() - 100000);
       synchronized (this.stamped) {
         this.lineStart = stamp(this.stamped, s, this.lineStart, clock(System.currentTimeMillis()));
-        if (this.stamped.length() > 240000) this.stamped.delete(0, this.stamped.length() - 120000);
+        if (this.stamped.length() > 600000) this.stamped.delete(0, this.stamped.length() - 400000);
+        // (Counted once it is in: Output's tail made again for it.)
+        this.added++;
       }
       // "Workflow: <id>": kept with the download at once (Android may close the app before the run ends).
       if (this.download != 0 && !this.workflowKept && s.indexOf("Workflow: ") >= 0) {
@@ -231,10 +257,23 @@ public final class JavaRun {
 
   /** The last LIVE_LINES lines the program printed so far, each with its time ("…" first when there were more). */
   public static String runningTail(Live live) {
-    String text = live == null ? "" : live.stamped().trim();
+    if (live == null) return "";
+    // (Made again only when the program printed something: Output is redrawn every second for its clock.)
+    long printed = live.added;
+    if (live.tail != null && live.tailAt == printed) return live.tail;
+    String text = live.stamped().trim();
+    // A folder run (SogniChat's): the file going on only, from its "=== File k of N" line (the files before it are done and saved).
+    int file = text.lastIndexOf("=== File ");
+    if (file > 0) {
+      int line = text.lastIndexOf('\n', file);
+      text = text.substring(line + 1);
+    }
     int at = text.length();
     for (int n = 0; n < LIVE_LINES && at > 0; n++) at = text.lastIndexOf('\n', at - 1);
-    return at > 0 ? "\u2026\n" + text.substring(at + 1) : text;
+    String tail = at > 0 ? "\u2026 (the earlier lines are in the run's log: File > Logs, Program runs, when it ends)\n" + text.substring(at + 1) : text;
+    live.tail = tail;
+    live.tailAt = printed;
+    return tail;
   }
 
   /** Output's text while a run goes: the "Running…" line, then the last lines the program printed so far. */
@@ -245,7 +284,7 @@ public final class JavaRun {
   }
 
   /** How many of the program's last lines Output shows while it runs. */
-  static final int LIVE_LINES = 300;
+  static final int LIVE_LINES = 1500;
 
   private static String two(long v) {
     return v < 10 ? "0" + v : String.valueOf(v);
@@ -273,13 +312,16 @@ public final class JavaRun {
     return m.lookingAt() ? m.group(1) + "/" + m.group(2) : null;
   }
 
-  /** A folder run's file so far ("=== File 3 of 20: a.txt ===" from SogniChat's input folder) as "Processing file 3/20", or null. */
+  /** A folder run's file so far ("=== File 3 of 20: a.txt ===" from SogniChat's input folder) as "Files: 2 of 20 processed · 18 left", or null. */
   static String fileCount(String log) {
     if (log == null) return null;
     int at = log.lastIndexOf("=== File ");
     if (at < 0 || log.indexOf("Folder done:", at) >= 0) return null;
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("=== File (\\d+) of (\\d+)").matcher(log.substring(at));
-    return m.lookingAt() ? "Processing file " + m.group(1) + "/" + m.group(2) : null;
+    if (!m.lookingAt()) return null;
+    // The file going on is not processed yet: "Files: 74 of 150 processed · 76 left".
+    int on = Integer.parseInt(m.group(1)), of = Integer.parseInt(m.group(2));
+    return "Files: " + (on - 1) + " of " + of + " processed \u00b7 " + (of - on + 1) + " left";
   }
 
   private static String newsOnly(String log) {
@@ -1186,7 +1228,9 @@ public final class JavaRun {
     byte[] buf = new byte[4096];
     long deadline = System.currentTimeMillis() + waitMs;
     Live live = live();
-    while (System.currentTimeMillis() < deadline) {
+    // A folder of files: kept going while it prints (the limit from its last output).
+    boolean many = manyFiles(cmd);
+    while (System.currentTimeMillis() < (deadline = endFor(deadline, waitMs, live, many))) {
       if (live != null && live.aborted()) break;
       while (in.available() > 0) {
         int n = in.read(buf);
@@ -1200,7 +1244,7 @@ public final class JavaRun {
     if (proc.isAlive()) {
       proc.destroyForcibly();
       boolean stopped = live != null && live.aborted();
-      bos.write((stopped ? "\nAborted." : "\nTimed out (" + (waitMs / 1000) + "s).").getBytes(StandardCharsets.UTF_8));
+      bos.write((stopped ? "\nAborted." : many ? "\nTimed out (no output for " + (waitMs / 1000) + "s)." : "\nTimed out (" + (waitMs / 1000) + "s).").getBytes(StandardCharsets.UTF_8));
     }
     int n;
     try {

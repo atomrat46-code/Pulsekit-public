@@ -42,6 +42,52 @@ final class LogsScreen {
         last.show();
     }
 
+    static final String RECOVER = "Recover answers";
+    /** Recover answers' question shown last, and what it said (the tests). */
+    static AlertDialog recoverAsk;
+    static String recoverSaid;
+
+    /**
+     * Recover answers: a SogniChat run's answers read from its log (each answer, the file it was written as), saved as
+     * the run would have saved them (Output folder, Send to group, word lists: Save the answers again, with SogniChat's
+     * Params as they are). The folder's files the run answered whose answers the log left out (a long log is cut in its
+     * middle) are marked unprocessed, so Skip already processed asks about them again.
+     */
+    static void recoverAnswers(final MainActivity app, final String log) {
+        recoverAnswers(app, log, null);
+    }
+
+    /** As above; `from` (its log entry) marked recovered once they are saved: no Recover answers on it again. */
+    static void recoverAnswers(final MainActivity app, final String log, final Logs.Entry from) {
+        // (A long run's whole output when it was kept beside its entry: the entry is cut in its middle.)
+        final ChatRecover.Found f = ChatRecover.read(from != null ? Logs.fullText(from) : log);
+        if (f.answers.isEmpty()) {
+            recoverSaid = "No answers in this log to recover";
+            android.widget.Toast.makeText(app, recoverSaid, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String key = ChatFolder.key(f.argv);
+        java.util.Set<String> got = new java.util.HashSet<String>(f.sources);
+        final java.util.List<String> missing = new java.util.ArrayList<String>();
+        for (String n : ChatRecover.answeredInBatch(ChatRecover.started(log))) if (!got.contains(n)) missing.add(n);
+        String msg = f.answers.size() + (f.answers.size() == 1 ? " answer" : " answers") + " found in this log. They are saved as the run would have saved them "
+            + "(Output folder, Send to group, word lists), with SogniChat's Params as they are now."
+            + (missing.isEmpty() ? "" : "\n\n" + missing.size() + (missing.size() == 1 ? " file" : " files") + " the run answered" + (missing.size() == 1 ? " is" : " are")
+                + " not in the log (a long log is cut in its middle): marked unprocessed again, so the next run with Skip already processed asks about " + (missing.size() == 1 ? "it" : "them") + ".");
+        recoverAsk = new AlertDialog.Builder(app).setTitle(RECOVER).setMessage(msg)
+            .setPositiveButton("Recover", (d, w) -> {
+                int unmarked = key == null ? 0 : ChatFolder.unmark(key, missing);
+                PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", f.argv, PyJavParams.load(app, "SogniChat.java"), f.answers);
+                if (from != null) ChatRecover.markRecovered(from.file, f.answers.size(), unmarked);
+                recoverSaid = RECOVER + ": " + f.answers.size() + " answers being saved" + (unmarked > 0 ? "; " + unmarked + " files to ask about again" : "");
+                app.setNow(recoverSaid);
+                if (entry != null) entry.dismiss();
+                if (last != null) last.dismiss();
+                app.pyJav.pkSaveAnswersAgain(PendingAnswers.read(app.getFilesDir(), "SogniChat.java"));
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
     /** Search's window and what it found last (the tests). */
     static AlertDialog searchDialog;
     static java.util.List<String[]> searchFound;
@@ -2005,6 +2051,7 @@ final class LogsScreen {
         });
         delete.setTag("logs-delete");
         top.addView(delete);
+
         // Previous and Next: the entry before and after this one in its type's list (Batches: the batch logs).
         final java.util.List<Logs.Entry> same = Logs.entries(e.type);
         int at = -1;
@@ -2040,6 +2087,13 @@ final class LogsScreen {
         row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
         java.util.List<TextView> second = new java.util.ArrayList<TextView>();
         second.add(refresh);
+        // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
+        // (On the second row: the first one is full with Delete, Previous and Next.)
+        if (ChatRecover.has(text)) {
+            TextView recover = app.outline(RECOVER, false, v -> recoverAnswers(app, text, e));
+            recover.setTag("logs-recover-answers");
+            second.add(recover);
+        }
         if (batch) {
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");

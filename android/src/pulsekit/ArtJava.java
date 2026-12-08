@@ -229,13 +229,16 @@ public final class ArtJava {
       long limit = LIMIT_MS.get() == null ? JavaRun.RUN_MS : LIMIT_MS.get().longValue();
       long end = System.currentTimeMillis() + limit;
       JavaRun.Live live = JavaRun.live();
+      // A folder of files (SogniChat's input folder): kept going while it prints, the limit from its last output.
+      final boolean many = JavaRun.manyFiles(java.util.Arrays.asList(args));
       // Waited in steps, so Abort (DrumMidi found no hits) stops the run at once.
-      while (t.isAlive() && System.currentTimeMillis() < end && !(live != null && live.aborted())) t.join(Math.min(500L, Math.max(1L, end - System.currentTimeMillis())));
+      while (t.isAlive() && System.currentTimeMillis() < (end = JavaRun.endFor(end, limit, live, many)) && !(live != null && live.aborted()))
+        t.join(Math.min(500L, Math.max(1L, end - System.currentTimeMillis())));
       if (t.isAlive()) {
         t.interrupt();
         boolean stopped = live != null && live.aborted();
         code[0] = stopped ? 130 : 124;
-        ps.println(stopped ? "Aborted." : "Timed out (" + (limit / 1000) + "s).");
+        ps.println(stopped ? "Aborted." : many ? "Timed out (no output for " + (limit / 1000) + "s)." : "Timed out (" + (limit / 1000) + "s).");
       }
       ps.flush();
     } finally {

@@ -2334,16 +2334,22 @@ final class PyJav {
         // SogniChat --input_dir / --output_dir: each answer cut at Document ready's delimiter (the one used last)
         // and saved, into the output folder when one is given (ChatFolder); a folder's run shows no Document ready.
         // (Silent auto mode too: no Document ready, the answer saved, sent and rendered by itself.)
-        final boolean chatFolder = ok && pulsekit.ChatFolder.autoSaved(program, argv);
+        // A folder run cut short (timed out, a failure) after some of its files: the answers it made saved as they would have been.
+        final boolean partialFolder = !ok && pulsekit.ChatFolder.folderRun(program, argv) && made != null && !pulsekit.ChatFolder.answers(made.files).isEmpty();
+        if (partialFolder) this.pkAddLogLine(pulsekit.SogniSections.app(program) + " ended before the folder was done: the " + pulsekit.ChatFolder.answers(made.files).size() + " answers it made are saved");
+        final boolean okChat = ok || partialFolder;
+        // (Its Program runs entry, written as it ended: marked once its answers are saved, so it offers no Recover answers.)
+        final java.io.File partialLog = partialFolder ? pulsekit.Logs.lastRun : null;
+        final boolean chatFolder = okChat && pulsekit.ChatFolder.autoSaved(program, argv);
         // The folder's files answered kept (Skip already processed leaves them out next time), also after a run some failed in.
         // (Answers saved here: marked once they are saved, Pulsekit stopping before that leaving them unprocessed.)
-        final boolean markLater = ok && pulsekit.ChatFolder.autoSaved(program, argv);
+        final boolean markLater = okChat && pulsekit.ChatFolder.autoSaved(program, argv);
         if (pulsekit.ChatFolder.folderRun(program, argv) && !markLater) pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(argv), pulsekit.ChatFolder.answered(madeLog));
         // (One answer with Document ready: saved when it closes, as shown there, %g the group Send to group used.)
         final boolean readyShown = ok && !inBatch && !chatFolder && pulsekit.TextReady.wanted(program) && pulsekit.TextReady.textOf(made == null ? null : made.files) != null;
         // (Saved, sent as sections and then rendered off the screen's thread: a folder's answers took long enough
         // there that Android said not responding and closed the app before any was rendered.)
-        final boolean saveHere = ok && !readyShown && (chatFolder || PictureCopies.wants(program) && pulsekit.ChatFolder.arg(argv, "--output_dir") != null);
+        final boolean saveHere = okChat && !readyShown && (chatFolder || PictureCopies.wants(program) && pulsekit.ChatFolder.arg(argv, "--output_dir") != null);
         final String autoTarget = chatFolder && !inBatch ? pulsekit.AutoRender.target(argv) : null;
         if (saveHere) {
             final java.util.List<String[]> rendered = new java.util.ArrayList<String[]>();
@@ -2382,6 +2388,7 @@ final class PyJav {
                         folderDone ? pulsekit.ChatFolder.key(argv) : null, folderDone ? pulsekit.ChatFolder.answered(madeLog) : null);
                     TextOffer.saveAnswers(app, program, argv, made, said);
                     pulsekit.PendingAnswers.clear(app.getFilesDir());
+                    if (partialLog != null) pulsekit.ChatRecover.markSaved(partialLog, pulsekit.ChatFolder.answers(made.files).size());
                     if (markLater && pulsekit.ChatFolder.folderRun(program, argv)) pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(argv), pulsekit.ChatFolder.answered(madeLog));
                 } catch (Throwable ex) {
                     said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage())

@@ -127,6 +127,14 @@ final class ProgramCollectionsScreen {
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, -2);
         ol.leftMargin = app.dp(6);
         tools.addView(older, ol);
+        // Rem. all dupl.: every group's sections with the same prompt as an older one there, deleted (asked first).
+        android.widget.TextView dupl = app.outline(DUPL, false, v -> removeDuplicates(app, appsE.get(Math.max(0, pick.getSelectedItemPosition())), () -> {
+            if (refill[0] != null) refill[0].run();
+        }));
+        dupl.setTag("program-collections-duplicates");
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.leftMargin = app.dp(6);
+        tools.addView(dupl, dl);
         under.setTag("program-collections-view");
         col.addView(under, new LinearLayout.LayoutParams(-1, 0, 1f));
         final java.util.List<String> appsF = apps;
@@ -178,8 +186,52 @@ final class ProgramCollectionsScreen {
         if (last.getWindow() != null) last.getWindow().setLayout((int) (m.widthPixels * 0.98), (int) (m.heightPixels * 0.9));
     }
 
-    static final String EXTRACT = "Extract all groups";
-    static final String OLDER = "Keep newest versions";
+    static final String EXTRACT = "Extract all";
+    static final String OLDER = "Keep newest";
+    static final String DUPL = "Rem. all dupl.";
+    /** What Rem. all dupl. said last, and its question (the tests). */
+    static volatile String duplSaid;
+    static AlertDialog duplAsk;
+
+    /** Every group of `program`: sections with the same prompt as an older one there counted, then deleted when asked (the oldest kept). */
+    static void removeDuplicates(final MainActivity app, final String program, final Runnable after) {
+        app.setNow("Looking for duplicates in " + program + "'s groups\u2026");
+        new Thread(() -> {
+            final PromptVault v;
+            final java.util.List<PromptVault.SogniSection> dupl;
+            try {
+                v = PromptVault.open(app.getFilesDir());
+                dupl = SectionCollection.duplicatesInGroups(v.sogniSections(program));
+            } catch (Exception ex) {
+                final String why = "Could not read the groups: " + ex.getMessage();
+                app.runOnUiThread(() -> app.setNow(why));
+                return;
+            }
+            final java.util.Set<String> groups = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+            for (PromptVault.SogniSection x : dupl) groups.add(x.group == null ? "" : x.group);
+            app.runOnUiThread(() -> {
+                if (dupl.isEmpty()) {
+                    duplSaid = program + ": no duplicates in its groups";
+                    app.setNow(duplSaid);
+                    android.widget.Toast.makeText(app, duplSaid, 0).show();
+                    return;
+                }
+                duplAsk = new AlertDialog.Builder(app).setTitle(DUPL + " \u00b7 " + program)
+                    .setMessage(dupl.size() + (dupl.size() == 1 ? " section is a duplicate" : " sections are duplicates") + " in " + groups.size() + (groups.size() == 1 ? " group" : " groups")
+                        + " (the same prompt as an older section there). Delete them, the oldest of each kept?")
+                    .setPositiveButton("Delete", (d, w) -> new Thread(() -> {
+                        final int n = SectionCollectionScreen.deleteAll(v, dupl);
+                        app.runOnUiThread(() -> {
+                            duplSaid = program + ": " + n + (n == 1 ? " duplicate" : " duplicates") + " deleted from " + groups.size() + (groups.size() == 1 ? " group" : " groups");
+                            app.setNow(duplSaid);
+                            android.widget.Toast.makeText(app, duplSaid, 1).show();
+                            if (after != null) after.run();
+                        });
+                    }, "pulsekit-duplicates").start())
+                    .setNegativeButton("Cancel", null).show();
+            });
+        }, "pulsekit-duplicates").start();
+    }
     /** What Keep newest versions said last (the tests). */
     static volatile String olderSaid;
 

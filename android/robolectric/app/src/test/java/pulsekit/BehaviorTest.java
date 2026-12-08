@@ -17528,6 +17528,157 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A long run's whole output kept beside its log entry (the entry is cut in its middle): Recover answers reads every answer from it. */
+  @Test
+  public void s367_full_run_output() throws Exception {
+    StringBuilder log = new StringBuilder();
+    for (int i = 1; i <= 600; i++) {
+      log.append("=== File ").append(i).append(" of 600: p").append(i).append(".png ===\nModel m1\nPrompt: Describe it. [+ picture p").append(i).append(".png, 1 MB]\n\n");
+      for (int k = 0; k < 15; k++) log.append("A long sentence about the sea and the sky in picture ").append(i).append(", line ").append(k).append(".\n");
+      log.append("\nTokens: 10 in, 20 out\nWrote answer-p").append(i).append(".txt\nSucceeded: answer-p").append(i).append(".txt\n\n");
+    }
+    java.io.File f = Logs.run("SogniChat.java", java.util.Arrays.asList("answer.txt", "--input_dir", "/x"), 124, log.toString(), System.currentTimeMillis() - 1000);
+    Logs.Entry e = null;
+    for (Logs.Entry x : Logs.entries(Logs.RUNS)) if (x.file.equals(f)) e = x;
+    String cut = Logs.text(e), full = Logs.fullText(e);
+    String r = "cut " + cut.contains("characters left out") + " | full " + !full.contains("characters left out") + " | answers " + ChatRecover.read(cut).answers.size() + " of " + ChatRecover.read(full).answers.size();
+    // Deleted with its entry.
+    Logs.delete(java.util.Collections.singletonList(e));
+    r += " | gone " + !new java.io.File(f.getPath() + Logs.FULL).exists();
+    if (!r.matches("cut true \\| full true \\| answers \\d+ of 600 \\| gone true") || r.contains("answers 600 of")) throw new AssertionError(r);
+  }
+
+  /** Program Section Collections: Extract all, Keep newest, Rem. all dupl. (every group's same prompts but the oldest deleted). */
+  @Test
+  public void s366_remove_all_duplicates() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    vault.holdSaves();
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.releaseSaves();
+    // Blonde: the same prompt three times (a second recovery), and another; Red: the same prompt once (another group: not a duplicate).
+    String[][] rows = {{"Blonde", "Prompt: Long blonde hair.\n"}, {"Blonde", "Prompt: long blonde  hair.\n"}, {"Blonde", "Prompt: Long blonde hair.\n"}, {"Blonde", "Prompt: Short blonde hair.\n"}, {"Red", "Prompt: Long blonde hair.\n"}};
+    long firstId = 0;
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", r[1], true);
+      vault.groupSogniSection(sec.id, r[0]);
+      if (firstId == 0) firstId = sec.id;
+    }
+    out.append("found: ").append(SectionCollection.duplicatesInGroups(vault.sogniSections("SogniPadd")).size()).append('\n');
+    ProgramCollectionsScreen.show(app);
+    idle();
+    View pv = ProgramCollectionsScreen.last.getWindow().getDecorView();
+    out.append("buttons: ").append(((TextView) pv.findViewWithTag("program-collections-extract")).getText()).append(" | ").append(((TextView) pv.findViewWithTag("program-collections-older")).getText())
+        .append(" | ").append(((TextView) pv.findViewWithTag("program-collections-duplicates")).getText()).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    ProgramCollectionsScreen.duplAsk = null;
+    ProgramCollectionsScreen.duplSaid = null;
+    ProgramCollectionsScreen.removeDuplicates(app, "SogniPadd", null);
+    for (int i = 0; i < 250 && ProgramCollectionsScreen.duplAsk == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    String asked = String.valueOf(((TextView) ProgramCollectionsScreen.duplAsk.findViewById(android.R.id.message)).getText());
+    ProgramCollectionsScreen.duplAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 250 && ProgramCollectionsScreen.duplSaid == null; i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    java.util.List<String> left = new java.util.ArrayList<String>();
+    boolean oldestKept = false;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) {
+      left.add(x.group + ":" + SectionCollection.formOf(x).prompt);
+      if (x.id == firstId) oldestKept = true;
+    }
+    java.util.Collections.sort(left);
+    out.append("asked: ").append(asked.startsWith("2 sections are duplicates in 1 group")).append('\n');
+    out.append("left: ").append(left).append(' ').append(oldestKept).append(" | ").append(ProgramCollectionsScreen.duplSaid).append('\n');
+    String r = out.toString();
+    if (!r.equals("found: 2\nbuttons: Extract all | Keep newest | Rem. all dupl.\nasked: true\n"
+        + "left: [Blonde:Long blonde hair., Blonde:Short blonde hair., Red:Long blonde hair.] true | SogniPadd: 2 duplicates deleted from 1 group\n")) throw new AssertionError(r);
+  }
+
+  /** A folder run's time limit from its last output; Recover answers: a SogniChat run's answers read from its log, the files whose answers the log lost asked about again. */
+  @Test
+  public void s365_recover_answers() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // The limit: from the start for one file, from the last output for a folder.
+    JavaRun.Live live = new JavaRun.Live();
+    live.lastAdd = 1000000L;
+    out.append("limit: ").append(JavaRun.manyFiles(java.util.Arrays.asList("--input_dir", "/x"))).append(JavaRun.manyFiles(java.util.Arrays.asList("--file", "a.png"))).append(JavaRun.manyFiles(java.util.Arrays.asList("--until_stop", "--count", "10")))
+        .append(' ').append(JavaRun.endFor(500L, 100L, live, true)).append(' ').append(JavaRun.endFor(500L, 100L, live, false)).append('\n');
+    // Output's tail while it runs: made again only when the program printed something.
+    JavaRun.Live lv = new JavaRun.Live();
+    lv.add("one\ntwo\n");
+    String t1 = JavaRun.runningTail(lv), t2 = JavaRun.runningTail(lv);
+    lv.add("three\n");
+    String t3 = JavaRun.runningTail(lv);
+    // A folder run: the file going on only; the status line counts the files done and left.
+    JavaRun.Live fl = new JavaRun.Live();
+    fl.add("Folder Pics: 3 files\n=== File 1 of 3: a.png ===\nFirst answer.\nFile 1 done in 40 s\n=== File 2 of 3: b.png ===\nPrompt: Describe it.\n");
+    String ft = JavaRun.runningTail(fl);
+    out.append("file only: ").append(!ft.contains("First answer")).append(ft.contains("=== File 2 of 3")).append(' ').append(JavaRun.fileCount(fl.text())).append('\n');
+    out.append("tail: ").append(t1 == t2).append(' ').append(t3.contains("three")).append(' ').append(JavaRun.LIVE_LINES).append('\n');
+    // The run's batch log: three files answered (the third one's answer not in the run's log).
+    long now = System.currentTimeMillis();
+    ChatFolder.doneDir = new java.io.File(app.getFilesDir(), "done-s365");
+    BatchLog.Entry b = BatchLog.begin("SogniChat: input folder Pics (3 files)", java.util.Arrays.asList("a.png", "b.png", "c.png"), null);
+    for (int i = 0; i < 3; i++) b.run(i, BatchLog.DONE, null);
+    b.state("finished", true);
+    String log = "Program: SogniChat.java\nArguments: answer_%g%.txt --prompt \"Describe it.\" --input_dir /cache/chat-folder --done_key content://pics\nExit code: 124\nStarted: " + Logs.time(now) + "\n\nOutput:\n"
+        + "=== File 1 of 3: a.png ===\nModel m1\nPrompt: Describe it. [+ picture a.png, 2.69 MB]\nSogni answered in 41 s\n\nA quiet beach at dawn.\n\n**Sky:** Pink.\n\nTokens: 10 in, 20 out\nWrote answer_%g%-a.txt\nSucceeded: answer_%g%-a.txt\n\n"
+        + "[... 5000 characters left out ...]\n\n"
+        + "=== File 3 of 3: c.png ===\nModel m1\nPrompt: Describe it. [+ picture c.png, 1 MB]\nTimed out (4500s).\n";
+    // Its Program runs entry: Recover answers on the second row (by Refresh), shown.
+    Logs.put(Logs.RUNS, "SogniChat.java failed (exit code 124)", log);
+    LogsScreen.open(app, Logs.entries(Logs.RUNS).get(0), () -> {});
+    idle();
+    View rb = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers");
+    out.append("button: ").append(rb != null && rb.isShown()).append(' ').append(rb != null && ((View) rb.getParent()).findViewWithTag("logs-refresh") != null).append('\n');
+    LogsScreen.entry.dismiss();
+    // A run whose answers were saved as it ended (a folder run cut short): marked, nothing to recover.
+    java.io.File savedLog = new java.io.File(app.getCacheDir(), "s365-saved.txt");
+    java.nio.file.Files.write(savedLog.toPath(), log.getBytes("UTF-8"));
+    ChatRecover.markSaved(savedLog, 1);
+    String savedText = new String(java.nio.file.Files.readAllBytes(savedLog.toPath()), "UTF-8");
+    out.append("saved at end: ").append(ChatRecover.has(log)).append(ChatRecover.has(savedText)).append(' ').append(savedText.trim().endsWith("1 answer saved when the run ended")).append('\n');
+    ChatRecover.Found f = ChatRecover.read(log);
+    String chat = new String(f.answers.get(0).bytes, "UTF-8");
+    out.append("found: ").append(ChatRecover.has(log)).append(' ').append(f.answers.size()).append(' ').append(f.answers.get(0).name).append(' ').append(f.sources).append(' ').append(ChatFolder.key(f.argv)).append('\n');
+    out.append("chat: ").append(chat.replace("\n", "|")).append('\n');
+    out.append("batch: ").append(ChatRecover.answeredInBatch(ChatRecover.started(log))).append('\n');
+    // Marked processed, then the ones not recovered unmarked.
+    ChatFolder.markDone("content://pics", java.util.Arrays.asList("a.png", "b.png", "c.png"));
+    final Logs.Entry runs = Logs.entries(Logs.RUNS).get(0);
+    LogsScreen.open(app, runs, () -> {});
+    idle();
+    LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers").performClick();
+    idle();
+    String asked = String.valueOf(((TextView) LogsScreen.recoverAsk.findViewById(android.R.id.message)).getText());
+    out.append("asked: ").append(asked.startsWith("1 answer found in this log.")).append(' ').append(asked.contains("2 files the run answered are not in the log")).append('\n');
+    LogsScreen.recoverAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("done after: ").append(new java.util.TreeSet<String>(ChatFolder.done("content://pics"))).append(" | ").append(LogsScreen.recoverSaid).append('\n');
+    // Recovered: the entry says so at its end, and has no Recover answers again.
+    LogsScreen.open(app, runs, () -> {});
+    idle();
+    String marked = Logs.text(runs);
+    out.append("again: ").append(LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-recover-answers") == null).append(' ')
+        .append(marked.substring(marked.lastIndexOf(ChatRecover.DONE_MARK)).replaceAll("\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d", "<time>").trim()).append('\n');
+    LogsScreen.entry.dismiss();
+    for (int i = 0; i < 250 && PyJav.pkSaveAgainThread != null && PyJav.pkSaveAgainThread.isAlive(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    PendingAnswers.clear(app.getFilesDir());
+    String r = out.toString();
+    if (!r.equals("limit: truefalsetrue 1000100 500\nfile only: truetrue Files: 1 of 3 processed \u00b7 2 left\ntail: true true 1500\nbutton: true true\nsaved at end: truefalse true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
+        + "chat: SogniChat conversation|Model: m1||=== You ===|Describe it.||Picture a.png is attached.||=== Sogni ===|A quiet beach at dawn.||**Sky:** Pink.|\n"
+        + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n"
+        + "again: true Recovered: <time>: 1 answer saved again (Recover answers); 2 files marked unprocessed to ask about again\n")) throw new AssertionError(r);
+  }
+
   /** A scenery answer (no one in it): all of it the background, no avatar; a person's Lighting kept; a refusal none; with a word list, Unsorted backgrounds. */
   @Test
   public void s364_scenery_backgrounds() throws Exception {
@@ -21499,7 +21650,7 @@ public class BehaviorTest {
         && t.contains("batch group: Batch 1 | [Img-Batch 1, --prompt, x] | put 1 in true | next Batch 2")
         && t.contains("usage: Sogni usage: daily.usedPct 85.5%, monthlyPercent 20% | ask at 80 true, near 90 true, at 95 false | threshold 80")
         && t.contains("usage kept: asked true | line Batch 1/3 \u00b7 Sogni usage 85.5% | summary Files stopped: 0 of 3 runs succeeded, 3 not run|") && t.contains("|  Sogni usage: daily.usedPct 85.5%, monthlyPercent 20%\n")
-        && t.contains("running: Processing file 3/20 | done: null") && t.contains("batch line: Running\u2026 0:00 \u00b7 Batch 2/3 | after: Running\u2026 0:00 | rows: true true") && t.contains("held saves: writes before release 0, after 1")
+        && t.contains("running: Files: 2 of 20 processed \u00b7 18 left | done: null") && t.contains("batch line: Running\u2026 0:00 \u00b7 Batch 2/3 | after: Running\u2026 0:00 | rows: true true") && t.contains("held saves: writes before release 0, after 1")
         && t.contains("output after select: Image%n") && t.contains("output after Select program list: Image%n") && t.contains("none kept: ''")
         && t.contains("raw answer kept: none true, output name false, name first false, other program true | saved into: name, no folder '', no name null, folder /o")
         && t.contains("batch folder row: true | taken Batches/run%n | left [--prompt, x, --seed, 3] | folder Batches/run1 | used Batches/run1 | single run null");

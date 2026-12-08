@@ -446,6 +446,29 @@ public final class ChatFolder {
     runLog = null;
   }
 
+  /** The folder `key`'s files `names` unprocessed again (Skip already processed asks about them next run); how many. */
+  public static int unmark(String key, java.util.Collection<String> names) {
+    if (key == null || key.isEmpty() || doneDir == null || names == null || names.isEmpty()) return 0;
+    File f = new File(doneDir, DONE_FILE);
+    if (!f.isFile()) return 0;
+    java.util.Set<String> drop = new java.util.HashSet<String>();
+    for (String n : names) drop.add(FirstFrames.original(n));
+    try {
+      StringBuilder keep = new StringBuilder();
+      int gone = 0;
+      for (String line : new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+        if (line.isEmpty()) continue;
+        int t = line.indexOf('\t');
+        if (t > 0 && line.substring(0, t).equals(key) && drop.contains(line.substring(t + 1))) gone++;
+        else keep.append(line).append('\n');
+      }
+      java.nio.file.Files.write(f.toPath(), keep.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return gone;
+    } catch (Exception ex) {
+      return 0;
+    }
+  }
+
   /** Reset processed: the folder `key`'s files all unprocessed again (Skip already processed goes over them next run); how many were forgotten. */
   public static int clearDone(String key) {
     if (key == null || key.isEmpty() || doneDir == null) return 0;
