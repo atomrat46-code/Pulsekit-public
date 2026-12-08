@@ -1337,6 +1337,15 @@ final class PyJav {
                         int put = BatchGroup.add(PromptDb.dir(), batch.group, fs);
                         if (put > 0 && app.pyLog != null) app.pyLog.append("\n" + BatchGroup.said(batch.group, put));
                     }
+                    // SogniChat_Chain: the run's answer (its chat file's, cleaned with Auto-exclude) kept for the next step.
+                    if (result.code == 0 && batch.chatPics != null && result.files != null && batch.next >= 1)
+                        for (PythonRun.FileOut f : result.files) if (f != null && f.name != null && f.name.toLowerCase().endsWith(".txt") && f.bytes != null) {
+                            String ans = Chains.answerOf(f.bytes);
+                            if (!ans.isEmpty()) {
+                                batch.chatAnswers.put(batch.next - 1, ans);
+                                break;
+                            }
+                        }
                     // Chain (SogniPadd): what the run made kept for the chain, which starts when the batch is over.
                     if (result.code == 0 && !batch.joining && !batch.chained && Chain.target(name, this.loadParams(name)) != null) batch.chainItems.addAll(chainItems(savedPictures, argv));
                     // Auto render of SogniChat's answers: the saved answer renamed with the pictures made from it.
@@ -3034,6 +3043,8 @@ final class PyJav {
             }
         }
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(true);
+        // Its pictures kept for a chain (the program's Chaining list, a chain's step, Avatar_Randomizer's Use chain).
+        if (q.next == 0 && !q.collect) q.collect = this.collectsForChain(q);
         final String program;
         java.util.List<String> args;
         if (q.hasNext()) {
@@ -3199,6 +3210,8 @@ final class PyJav {
         q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(false);
         this.testNote(q.summary());
+        // Its pictures through the chain picked (a chain's step: its next step).
+        if (!q.stopping && !q.kept) this.afterChain(q);
         // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
         if (q.chatAuto && !q.avatarRound && !q.stopping && AnswerParts.roundWaiting()) {
             final String target = q.program;
@@ -3759,6 +3772,205 @@ final class PyJav {
 
     /** The avatar round's line said last (the tests). */
     static volatile String avatarRoundSaid;
+
+    /** What Chaining did last (the scenarios). */
+    static volatile String chainingSaid = "";
+
+    /** The chain Avatar_Randomizer's Params picked (Use chain), or null. */
+    Chains.Chain randomChain() {
+        return Chains.picked(this.loadParams("Avatar_Randomizer.java"));
+    }
+
+    /** Whether a batch's pictures are kept for a chain. */
+    boolean collectsForChain(BatchQueue q) {
+        if (q.chainName != null) return true;
+        if (q.kind != null && q.kind.startsWith(AutoRender.RANDOM_KIND)) return this.randomChain() != null;
+        return !q.silent && !q.chained && Chains.picked(this.loadParams(q.program)) != null;
+    }
+
+    /** A batch over (not stopped): a chain's step → its next step; else the chain its program (or Avatar_Randomizer) picked. */
+    void afterChain(BatchQueue q) {
+        final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
+        final BatchLog.Entry log = q.log;
+        if (q.chainName != null && q.chatPics != null) {
+            // SogniChat_Chain: its answers to the next step, each with its picture(s).
+            final Chains.Chain c = Chains.get(q.chainName);
+            final int next = q.chainStep + 1;
+            final java.util.Map<String, String> answers = new java.util.LinkedHashMap<String, String>();
+            final java.util.List<String> withAnswers = new java.util.ArrayList<String>();
+            for (java.util.Map.Entry<Integer, String> a : q.chatAnswers.entrySet()) {
+                if (a.getKey() >= q.chatPics.size()) continue;
+                for (String p : q.chatPics.get(a.getKey())) {
+                    answers.put(new File(p).getName(), a.getValue());
+                    withAnswers.add(p);
+                }
+            }
+            if (c != null && next < c.steps.size() && !withAnswers.isEmpty()) SwingUtilities.invokeLater(() -> {
+                this.stepAnswers = answers;
+                this.startChainStep(c, next, withAnswers, log);
+            });
+            else {
+                chainingSaid = Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + q.chatAnswers.size() + (q.chatAnswers.size() == 1 ? " answer" : " answers") + " made last)";
+                this.testNote(chainingSaid);
+                if (log != null) log.addAfter(chainingSaid);
+            }
+            return;
+        }
+        if (q.chainName != null && q.passPics != null) pics.clear();
+        if (q.chainName != null && q.passPics != null) pics.addAll(q.passPics);
+        if (q.chainName != null) {
+            final Chains.Chain c = Chains.get(q.chainName);
+            final int next = q.chainStep + 1;
+            if (c != null && next < c.steps.size() && !pics.isEmpty()) SwingUtilities.invokeLater(() -> this.startChainStep(c, next, pics, log));
+            else {
+                chainingSaid = Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + pics.size() + (pics.size() == 1 ? " picture" : " pictures") + " made last)";
+                this.testNote(chainingSaid);
+                if (log != null) log.addAfter(chainingSaid);
+            }
+            return;
+        }
+        if (pics.isEmpty()) return;
+        final Chains.Chain own = q.kind != null && q.kind.startsWith(AutoRender.RANDOM_KIND) ? this.randomChain() : q.silent || q.chained ? null : Chains.picked(this.loadParams(q.program));
+        if (own != null) SwingUtilities.invokeLater(() -> this.startChainStep(own, 0, pics, log));
+    }
+
+    /** A chain's step: its program on the pictures (as its Params are), one run each; its pictures go on to the next step. */
+    void startChainStep(Chains.Chain c, int step, java.util.List<String> pics, BatchLog.Entry log) {
+        if (step >= c.steps.size() || pics.isEmpty()) return;
+        if (BatchQueue.current() != null) {
+            javax.swing.Timer t = new javax.swing.Timer(10000, e -> this.startChainStep(c, step, pics, log));
+            t.setRepeats(false);
+            t.start();
+            return;
+        }
+        // SogniChat_Chain before it: each picture's answer, its prompt here (taken once).
+        final java.util.Map<String, String> answerOf = this.stepAnswers;
+        this.stepAnswers = null;
+        String target = c.steps.get(step);
+        if (Chains.CHAT_STEP.equals(target)) {
+            this.startChatChainStep(c, step, pics, log);
+            return;
+        }
+        String program = programTextOf(target);
+        // Avatar_Thumbs: once on all the pictures, the same pictures to the next step.
+        if (program != null && Chains.passesOn(target)) {
+            this.startPassStep(c, step, pics, log, target, program);
+            return;
+        }
+        java.util.List<Object[]> all = new java.util.ArrayList<Object[]>();
+        for (String p : pics) all.add(new Object[] {new File(p).getName().replaceFirst("^\\d{6,}-", ""), p, log});
+        // The step's own prompt (Configure in the Chaining window).
+        String stepPrompt = ChainingWindow.prompt(c.name, step);
+        BatchQueue q = program == null ? null : Chains.startStep(c, step, ProgramParams.parse(program), this.loadParams(target), all, PyJavHints.status(target, program, null), stepPrompt, null, false, null, null, false, false);
+        if (q != null && answerOf != null) {
+            // Each run's prompt: SogniChat_Chain's answer for its picture.
+            java.util.List<ProgramParams.Param> tps = ProgramParams.parse(program);
+            for (int i = 0; i < q.params.size() && i < q.sentPictures.size(); i++) {
+                String an = answerOf.get(new File(q.sentPictures.get(i)).getName());
+                if (an != null) q.params.set(i, Chains.withPrompt(tps, q.params.get(i), an));
+            }
+        }
+        // A program of a prompt only (SogniPadd) after SogniChat_Chain: one run for each answer, the answer its prompt.
+        if (q == null && answerOf != null && program != null) {
+            java.util.List<ProgramParams.Param> tps = ProgramParams.parse(program);
+            String saved = this.loadParams(target);
+            java.util.List<String> params = new java.util.ArrayList<String>(), labels = new java.util.ArrayList<String>();
+            java.util.Set<String> seen = new java.util.LinkedHashSet<String>();
+            for (java.util.Map.Entry<String, String> e : answerOf.entrySet()) {
+                if (!seen.add(e.getValue())) continue;
+                params.add(Chains.withPrompt(tps, saved, e.getValue()));
+                labels.add(e.getKey());
+            }
+            q = BatchQueue.files(target, tps, params, labels, labels, null);
+            if (q != null) {
+                q.kind = "chain: " + c.name;
+                q.chainName = c.name;
+                q.chainStep = step;
+                q.noShow = true;
+            }
+        }
+        if (q == null) {
+            chainingSaid = Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + SogniSections.app(target) + ") passed over: "
+                + (program == null ? (Chains.CHAT_STEP.equals(target) || Chains.passesOn(target) ? "not on the desktop yet" : "its source was not found") : "it takes none of these files");
+            this.testNote(chainingSaid);
+            if (log != null) log.addAfter(chainingSaid);
+            if (step + 1 < c.steps.size()) this.startChainStep(c, step + 1, pics, log);
+            return;
+        }
+        q.alsoLog = log;
+        q.collect = true;
+        chainingSaid = Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + SogniSections.app(target) + " on " + pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        this.testNote(chainingSaid);
+        this.batchNext(q);
+    }
+
+    /** SogniChat_Chain's answers for the next step, by its pictures' names (taken by startChainStep). */
+    java.util.Map<String, String> stepAnswers;
+
+    /** A step that passes its pictures on (Avatar_Thumbs): its program once on a list of all of them; the next step gets the same pictures. */
+    void startPassStep(Chains.Chain c, int step, java.util.List<String> pics, BatchLog.Entry log, String target, String program) {
+        File list = new File(new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "chain-lists"), "step-" + System.currentTimeMillis() + ".txt");
+        try {
+            list.getParentFile().mkdirs();
+            Files.write(list.toPath(), (String.join("\n", pics) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ex) {
+            chainingSaid = Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + SogniSections.app(target) + ") passed over: its list could not be written";
+            this.testNote(chainingSaid);
+            if (step + 1 < c.steps.size()) this.startChainStep(c, step + 1, pics, log);
+            return;
+        }
+        java.util.List<ProgramParams.Param> ps = ProgramParams.parse(program);
+        String label = pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        BatchQueue q = BatchQueue.files(target, ps, java.util.Collections.singletonList(Chains.listParams(ps, this.loadParams(target), list.getAbsolutePath())),
+            java.util.Collections.singletonList(label), java.util.Collections.singletonList(label), null);
+        if (q == null) return;
+        q.passPics = new java.util.ArrayList<String>(pics);
+        q.kind = "chain: " + c.name;
+        q.chainName = c.name;
+        q.chainStep = step;
+        q.silent = true;
+        q.noShow = true;
+        q.alsoLog = log;
+        chainingSaid = Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + SogniSections.app(target) + " on " + label + " (the same pictures go on to the next step)";
+        this.testNote(chainingSaid);
+        this.batchNext(q);
+    }
+
+    /** SogniChat_Chain: SogniChat asked about the pictures (a picture and its "_alt" twin in one question); each answer kept for the next step. */
+    void startChatChainStep(Chains.Chain c, int step, java.util.List<String> pics, BatchLog.Entry log) {
+        String chat = programTextOf("SogniChat.java");
+        if (chat == null) {
+            chainingSaid = Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (SogniChat_Chain) passed over: SogniChat's source was not found";
+            this.testNote(chainingSaid);
+            if (log != null) log.addAfter(chainingSaid);
+            return;
+        }
+        String stepPrompt = ChainingWindow.prompt(c.name, step);
+        java.util.List<String> saved = JavaRun.split(this.loadParams("SogniChat.java") == null ? "" : this.loadParams("SogniChat.java"));
+        String prompt = stepPrompt != null && !stepPrompt.trim().isEmpty() ? stepPrompt : ChatFolder.arg(saved, "--prompt");
+        String model = ChatFolder.arg(saved, "--model");
+        boolean noFilter = saved.contains("--no_filter");
+        java.util.List<java.util.List<String>> groups = Chains.pairs(pics);
+        java.util.List<String> params = new java.util.ArrayList<String>(), labels = new java.util.ArrayList<String>();
+        for (java.util.List<String> g : groups) {
+            params.add(Chains.chatParams(prompt, model, noFilter, g));
+            StringBuilder l = new StringBuilder();
+            for (String f : g) l.append(l.length() == 0 ? "" : " + ").append(new File(f).getName());
+            labels.add(l.toString());
+        }
+        BatchQueue q = BatchQueue.files("SogniChat.java", ProgramParams.parse(chat), params, labels, labels, null);
+        if (q == null) return;
+        q.chatPics = groups;
+        q.kind = "chain: " + c.name;
+        q.chainName = c.name;
+        q.chainStep = step;
+        q.silent = true;
+        q.noShow = true;
+        q.alsoLog = log;
+        chainingSaid = Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", SogniChat_Chain on " + pics.size() + (pics.size() == 1 ? " file" : " files") + " (" + groups.size() + (groups.size() == 1 ? " question" : " questions") + ")";
+        this.testNote(chainingSaid);
+        this.batchNext(q);
+    }
 
     /** What Avatar_Randomizer's after-run did last (the tests). */
     static volatile String randomRenderSaid = "", avatarDbSaid = "";

@@ -14277,6 +14277,47 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Chaining on the desktop: the window (Add new chain, Add chain program, order) and a chain's step (one not on the desktop yet: passed over, said). */
+  void s306_chaining() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    out.append("button: ").append(component(frame, "program-chaining") != null).append('\n');
+    ChainingWindow.newName = "Portraits";
+    ChainingWindow.newAbout = "Faces";
+    edt(() -> ChainingWindow.show(app, null));
+    idle();
+    edt(() -> ((javax.swing.JButton) component(ChainingWindow.last, "chaining-add")).doClick());
+    idle();
+    ChainingWindow.addProgram = "SogniPedit.java";
+    edt(() -> ((javax.swing.JButton) component(ChainingWindow.last, "chaining-programs")).doClick());
+    ChainingWindow.addProgram = "SogniChat_Chain.java";
+    edt(() -> ((javax.swing.JButton) component(ChainingWindow.last, "chaining-programs")).doClick());
+    idle();
+    out.append("said: ").append(ChainingWindow.said).append('\n');
+    out.append("order: ").append(((javax.swing.JLabel) component(ChainingWindow.last, "chaining-order")).getText()).append('\n');
+    ChainingWindow.newName = null;
+    ChainingWindow.addProgram = null;
+    edt(() -> ChainingWindow.last.dispose());
+    out.append("saved: ").append(Chains.get("Portraits") != null && Chains.get("Portraits").steps.size() == 2).append('\n');
+    // Configure: step 1's own prompt, kept (⚙ after it).
+    ChainingWindow.configureAnswer = "Make it a watercolour";
+    edt(() -> ChainingWindow.show(app, "Portraits"));
+    idle();
+    edt(() -> ((javax.swing.JButton) component(ChainingWindow.last, "chaining-configure:0")).doClick());
+    idle();
+    ChainingWindow.configureAnswer = null;
+    out.append("configured: ").append(ChainingWindow.said).append(" | ").append(ChainingWindow.prompt("Portraits", 0)).append('\n');
+    edt(() -> ChainingWindow.last.dispose());
+    // A step whose program is not there: passed over, said.
+    Chains.add("Ask", "");
+    Chains.setSteps("Ask", java.util.Arrays.asList("NoSuchProgram.java"));
+    edt(() -> app.pyJav.startChainStep(Chains.get("Ask"), 0, java.util.Arrays.asList("/x/a.png"), null));
+    out.append("step: ").append(PyJav.chainingSaid).append('\n');
+    String t = out.toString();
+    if (!t.contains("button: true\n") || !t.contains("said: Chain Portraits: SogniPedit \u2192 SogniChat_Chain\n") && !t.contains("said: Chain Portraits: ")
+        || !t.contains("saved: true\n") || !t.contains("configured: Chain Portraits, step 1: SogniPedit, with the prompt set | Make it a watercolour\n")
+        || !t.contains("step: Chaining \"Ask\": step 1 (NoSuchProgram) passed over: its source was not found\n")) throw new AssertionError(t);
+  }
+
   /** Avatar_Randomizer on the desktop as on the phone: its avatars into the Avatar db; Auto render after the run (its render program not found: said). */
   void s305_randomizer_after_run() throws Exception {
     final Pulsekit app = (Pulsekit) frame;

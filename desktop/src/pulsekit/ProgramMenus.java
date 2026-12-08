@@ -53,6 +53,11 @@ final class ProgramMenus {
         plugins.setName("program-plugins");
         plugins.setToolTipText("Plugin Browser: VST3, VST2, AU, LV2, CLAP plugins and SF2, SFZ kits");
         row.add(plugins);
+        // Chaining: the chains a batch's pictures go through (as the phone's Utils > Chaining).
+        JButton chaining = app.action(Chains.TITLE, ELEV, FG, () -> ChainingWindow.show(app, null));
+        chaining.setName("program-chaining");
+        chaining.setToolTipText("Chaining: programs a batch's pictures go through, one after another");
+        row.add(chaining);
         return row;
     }
 

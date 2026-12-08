@@ -232,6 +232,9 @@ final class DrumMidiSettingsPage {
         // The Avatar editor's database (Avatar_Randomizer's Avatar db writes into it), as the phone keeps it.
         AvatarDb.dir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "avatar-db");
         AvatarDb.thumbMaker = PyJav::thumbJpeg;
+        // Chains (the phone's are in its own sogni folder), and the pictures a chain's steps keep.
+        Chains.dir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "sogni");
+        BatchQueue.keepDir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "chain-pictures");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo), read with VLC.
         FirstFrames.grab = f -> VlcPlayer.available() ? VideoFrames.frame(f.getPath(), 0, 0) : null;
         SogniHistory.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
