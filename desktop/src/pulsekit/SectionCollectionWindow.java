@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Point;
+import java.io.File;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -101,7 +102,22 @@ public final class SectionCollectionWindow {
     close.addActionListener(e -> this.dialog.dispose());
     JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
     bottom.add(close);
+    // Extract all, Keep newest, Rem. all dupl.: every group of the program at once (as the phone's Program Section Collections).
+    JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    JButton extract = new JButton(EXTRACT);
+    extract.setName("sc-extract");
+    extract.addActionListener(e -> this.extractAll());
+    JButton older = new JButton(OLDER);
+    older.setName("sc-older");
+    older.addActionListener(e -> this.keepNewest());
+    JButton dupl = new JButton(DUPL);
+    dupl.setName("sc-dupl");
+    dupl.addActionListener(e -> this.removeDuplicates());
+    tools.add(extract);
+    tools.add(older);
+    tools.add(dupl);
     JPanel content = new JPanel(new BorderLayout());
+    content.add(tools, BorderLayout.NORTH);
     content.add(split, BorderLayout.CENTER);
     content.add(bottom, BorderLayout.SOUTH);
     this.dialog.setContentPane(content);
@@ -172,6 +188,134 @@ public final class SectionCollectionWindow {
       importSaid = "Could not import the sections: " + ex.getMessage();
       this.say(importSaid);
     }
+  }
+
+  static final String EXTRACT = "Extract all", OLDER = "Keep newest", DUPL = "Rem. all dupl.";
+  static final String EACH_ZIP = "A zip for each group", ONE_ZIP = "All groups in one zip";
+  /** The scenarios' answers: Extract all's folder and choice (true: one zip); what the tools said last. */
+  static volatile File extractDir;
+  static volatile Boolean extractOne;
+  static volatile String toolSaid = "";
+
+  /** Extract all: every group of the program zipped, a zip for each or all in one (a folder for each group inside), into a folder picked. */
+  void extractAll() {
+    Boolean one = extractOne;
+    if (one == null) {
+      Object[] opts = {EACH_ZIP, ONE_ZIP, "Cancel"};
+      int a = JOptionPane.showOptionDialog(this.dialog, "Every group of " + this.app + " is zipped (its sections, as a group's Export makes them).", EXTRACT + " \u00b7 " + this.app,
+          JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+      if (a != 0 && a != 1) return;
+      one = a == 1;
+    }
+    File dir = extractDir;
+    if (dir == null) {
+      javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+      fc.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+      fc.setDialogTitle(EXTRACT + ": the folder the zips go into");
+      if (fc.showSaveDialog(this.dialog) != javax.swing.JFileChooser.APPROVE_OPTION) return;
+      dir = fc.getSelectedFile();
+    }
+    dir.mkdirs();
+    try {
+      List<PromptVault.SogniSection> all = this.vault().sogniSections(this.app);
+      List<PromptVault.SogniSection> grouped = new java.util.ArrayList<PromptVault.SogniSection>();
+      for (PromptVault.SogniSection x : all) if (x.group != null && !x.group.trim().isEmpty()) grouped.add(x);
+      int groups = SogniSections.groupNames(all).size();
+      if (grouped.isEmpty()) toolSaid = this.app + " has no groups";
+      else if (one) {
+        File to = new File(dir, this.app.replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-all-groups-sections.zip");
+        java.nio.file.Files.write(to.toPath(), SectionCollection.zip(grouped));
+        toolSaid = "Done: " + groups + " groups (" + grouped.size() + " sections) in one zip, " + (to.length() / 1024) + " KB: " + to.getPath();
+      } else {
+        java.util.Map<String, List<PromptVault.SogniSection>> by = new java.util.LinkedHashMap<String, List<PromptVault.SogniSection>>();
+        for (PromptVault.SogniSection x : grouped) {
+          String k = x.group.trim().toLowerCase(java.util.Locale.ROOT);
+          if (!by.containsKey(k)) by.put(k, new java.util.ArrayList<PromptVault.SogniSection>());
+          by.get(k).add(x);
+        }
+        for (List<PromptVault.SogniSection> g : by.values()) {
+          String file = (this.app + "-" + g.get(0).group.trim()).replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-sections.zip";
+          java.nio.file.Files.write(new File(dir, file).toPath(), SectionCollection.zip(g));
+        }
+        toolSaid = "Done: " + by.size() + (by.size() == 1 ? " group" : " groups") + " (" + grouped.size() + " sections) zipped into " + dir.getPath();
+      }
+    } catch (Exception ex) {
+      toolSaid = "Stopped: " + ex.getMessage();
+    }
+    this.say(toolSaid);
+  }
+
+  /** Keep newest: every group's older versions of its answers (a rescan stored them again), deleted when asked. */
+  void keepNewest() {
+    this.deleteAsked(true);
+  }
+
+  /** Rem. all dupl.: every group's sections with the same prompt as an older one there, deleted when asked (the oldest kept). */
+  void removeDuplicates() {
+    this.deleteAsked(false);
+  }
+
+  void deleteAsked(boolean olderVersions) {
+    try {
+      PromptVault v = this.vault();
+      List<PromptVault.SogniSection> gone = olderVersions ? SectionCollection.olderVersions(v.sogniSections(this.app)) : SectionCollection.duplicatesInGroups(v.sogniSections(this.app));
+      java.util.Set<String> groups = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+      for (PromptVault.SogniSection x : gone) groups.add(x.group == null ? "" : x.group);
+      if (gone.isEmpty()) {
+        toolSaid = this.app + (olderVersions ? ": one version of each answer in every group already" : ": no duplicates in its groups");
+        this.say(toolSaid);
+        return;
+      }
+      String what = gone.size() + (olderVersions ? (gone.size() == 1 ? " older version" : " older versions") : (gone.size() == 1 ? " duplicate" : " duplicates"));
+      if (!this.confirm(what + " in " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ". Delete them?", olderVersions ? OLDER : DUPL)) return;
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.SogniSection x : gone) ids.add(x.id);
+      int n = v.deleteSogniSections(ids);
+      toolSaid = this.app + ": " + n + (olderVersions ? (n == 1 ? " older version" : " older versions") : (n == 1 ? " duplicate" : " duplicates")) + " deleted from " + groups.size() + (groups.size() == 1 ? " group" : " groups");
+      this.say(toolSaid);
+      this.refresh();
+    } catch (Exception ex) {
+      toolSaid = "Could not read the groups: " + ex.getMessage();
+      this.say(toolSaid);
+    }
+  }
+
+  /** The program Sections opened last (opened with it next time). */
+  static File lastProgramFile() {
+    return new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "collections-program.txt");
+  }
+
+  /** Sections (as the phone's Program Section Collections): a program with sections (the one used last first), then its collection. */
+  static void pickAndShow(Component owner, String answer) {
+    java.util.List<String> apps = new java.util.ArrayList<String>();
+    try {
+      apps.addAll(PromptDb.vault().sogniSectionApps());
+    } catch (Exception ignored) {
+      // none
+    }
+    if (apps.isEmpty()) {
+      JOptionPane.showMessageDialog(owner, "No program has sections yet.");
+      return;
+    }
+    String last = null;
+    try {
+      last = new String(java.nio.file.Files.readAllBytes(lastProgramFile().toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+    } catch (Exception ignored) {
+      // none yet
+    }
+    if (last != null && apps.contains(last)) {
+      apps.remove(last);
+      apps.add(0, last);
+    }
+    Object got = answer != null ? answer : JOptionPane.showInputDialog(owner, "Program", SectionCollection.TITLE, JOptionPane.QUESTION_MESSAGE, null, apps.toArray(), apps.get(0));
+    if (got == null) return;
+    try {
+      lastProgramFile().getParentFile().mkdirs();
+      java.nio.file.Files.write(lastProgramFile().toPath(), got.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // not kept
+    }
+    show(owner, got.toString());
   }
 
   void say(String text) {

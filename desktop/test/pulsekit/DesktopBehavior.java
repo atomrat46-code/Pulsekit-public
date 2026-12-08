@@ -14277,6 +14277,43 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Program Section Collections' tools on the desktop: Sections (the program used last), Extract all (one zip), Rem. all dupl., Keep newest. */
+  void s307_collection_tools() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    PromptVault v = PromptDb.vault();
+    String[][] rows = {{"Red", "Prompt: A red kite.\nDescription: first\n"}, {"Red", "Prompt: A red kite.\nDescription: second\n"}, {"Blue", "Prompt: A blue sky.\n"}};
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = v.addSogniSection("SogniPadd", r[1]);
+      if (sec == null) throw new AssertionError("not added: " + r[1]);
+      v.groupSogniSection(sec.id, r[0]);
+      Thread.sleep(3);
+    }
+    out.append("button: ").append(component(frame, "program-sections") != null).append('\n');
+    SectionCollectionWindow.sure = Boolean.TRUE;
+    SectionCollectionWindow.extractOne = Boolean.TRUE;
+    final File dir = new File(new File(System.getProperty("user.home")), "extracted");
+    SectionCollectionWindow.extractDir = dir;
+    SectionCollectionWindow.last = null;
+    SwingUtilities.invokeLater(() -> SectionCollectionWindow.pickAndShow(app, "SogniPadd"));
+    for (int i = 0; i < 100 && (SectionCollectionWindow.last == null || !SectionCollectionWindow.last.dialog.isVisible()); i++) Thread.sleep(100);
+    final SectionCollectionWindow w = SectionCollectionWindow.last;
+    out.append("tools: ").append(component(w.dialog, "sc-extract") != null).append(component(w.dialog, "sc-older") != null).append(component(w.dialog, "sc-dupl") != null).append('\n');
+    edt(w::extractAll);
+    out.append("extract: ").append(SectionCollectionWindow.toolSaid.replaceAll(", \\d+ KB.*$", "")).append(' ').append(new File(dir, "SogniPadd-all-groups-sections.zip").isFile()).append('\n');
+    edt(w::removeDuplicates);
+    out.append("dupl: ").append(SectionCollectionWindow.toolSaid).append('\n');
+    edt(w::keepNewest);
+    out.append("older: ").append(SectionCollectionWindow.toolSaid).append('\n');
+    edt(() -> w.dialog.dispose());
+    SectionCollectionWindow.sure = null;
+    SectionCollectionWindow.extractOne = null;
+    SectionCollectionWindow.extractDir = null;
+    out.append("remembered: ").append(new String(Files.readAllBytes(SectionCollectionWindow.lastProgramFile().toPath()), StandardCharsets.UTF_8)).append('\n');
+    String t = out.toString();
+    if (!t.contains("button: true\n") || !t.contains("tools: truetruetrue\n") || !t.contains("extract: Done: 2 groups (3 sections) in one zip true\n")
+        || !t.contains("dupl: SogniPadd: 1 duplicate deleted from 1 group\n") || !t.contains("remembered: SogniPadd\n")) throw new AssertionError(t);
+  }
+
   /** Chaining on the desktop: the window (Add new chain, Add chain program, order) and a chain's step (one not on the desktop yet: passed over, said). */
   void s306_chaining() throws Exception {
     final Pulsekit app = (Pulsekit) frame;

@@ -58,6 +58,11 @@ final class ProgramMenus {
         chaining.setName("program-chaining");
         chaining.setToolTipText("Chaining: programs a batch's pictures go through, one after another");
         row.add(chaining);
+        // Sections: a program's section collection (the one used last first), with Extract all, Keep newest, Rem. all dupl.
+        JButton sections = app.action("Sections", ELEV, FG, () -> SectionCollectionWindow.pickAndShow(app, null));
+        sections.setName("program-sections");
+        sections.setToolTipText("Program Section Collections: a program's groups and sections");
+        row.add(sections);
         return row;
     }
 
