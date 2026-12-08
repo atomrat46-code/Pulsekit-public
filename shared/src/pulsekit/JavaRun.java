@@ -261,19 +261,58 @@ public final class JavaRun {
     // (Made again only when the program printed something: Output is redrawn every second for its clock.)
     long printed = live.added;
     if (live.tail != null && live.tailAt == printed) return live.tail;
-    String text = live.stamped().trim();
-    // A folder run (SogniChat's): the file going on only, from its "=== File k of N" line (the files before it are done and saved).
-    int file = text.lastIndexOf("=== File ");
-    if (file > 0) {
-      int line = text.lastIndexOf('\n', file);
-      text = text.substring(line + 1);
+    // A folder run (SogniChat's): the answer to the last file done, alone (its settings and notes not: the status line has the count).
+    String plain = live.text();
+    if (plain.contains("=== File ")) {
+      String[] last = lastAnswer(plain);
+      java.util.regex.Matcher on = java.util.regex.Pattern.compile("=== File (\\d+) of (\\d+)").matcher(plain.substring(Math.max(0, plain.lastIndexOf("=== File "))));
+      String tail = last == null ? (on.lookingAt() ? "Waiting for the first answer (file " + on.group(1) + " of " + on.group(2) + ")\u2026" : "Waiting for the first answer\u2026")
+          : BLOCK + "\n" + last[0] + "\n\n" + last[1] + "\n" + BLOCK_END;
+      live.tail = tail;
+      live.tailAt = printed;
+      return tail;
     }
+    String text = live.stamped().trim();
     int at = text.length();
     for (int n = 0; n < LIVE_LINES && at > 0; n++) at = text.lastIndexOf('\n', at - 1);
     String tail = at > 0 ? "\u2026 (the earlier lines are in the run's log: File > Logs, Program runs, when it ends)\n" + text.substring(at + 1) : text;
     live.tail = tail;
     live.tailAt = printed;
     return tail;
+  }
+
+  /** Lines kept together, in reading order, when Output shows the newest line first (an answer): the block's first and last line. */
+  public static final String BLOCK = "\u2060\u2063", BLOCK_END = "\u2063\u2060";
+
+  /**
+   * A folder run's last answer so far: {"File 3 of 80: a.png · Sogni answered in 41 s", the answer}, or null before the first.
+   * (From the program's output: the text after the file's question, up to its Tokens or Wrote line.)
+   */
+  public static String[] lastAnswer(String log) {
+    if (log == null) return null;
+    int wrote = log.lastIndexOf("\nWrote ");
+    while (wrote >= 0) {
+      int head = log.lastIndexOf("=== File ", wrote);
+      int prompt = log.lastIndexOf("\nPrompt: ", wrote);
+      if (head >= 0 && prompt > head) {
+        String headLine = log.substring(head, log.indexOf('\n', head) < 0 ? log.length() : log.indexOf('\n', head)).replaceAll("^=== |\\s*===\\s*$", "");
+        String took = null;
+        StringBuilder answer = new StringBuilder();
+        int from = log.indexOf('\n', prompt + 1);
+        for (String l : log.substring(from < 0 ? wrote : from + 1, wrote).split("\n", -1)) {
+          if (l.startsWith("Sogni answered in ")) {
+            took = l.trim();
+            continue;
+          }
+          if (l.startsWith("Tokens: ") || l.startsWith("Note: ")) continue;
+          answer.append(l).append('\n');
+        }
+        String a = answer.toString().trim();
+        if (!a.isEmpty()) return new String[] {headLine + (took == null ? "" : " \u00b7 " + took), a};
+      }
+      wrote = wrote > 0 ? log.lastIndexOf("\nWrote ", wrote - 1) : -1;
+    }
+    return null;
   }
 
   /** Output's text while a run goes: the "Running…" line, then the last lines the program printed so far. */

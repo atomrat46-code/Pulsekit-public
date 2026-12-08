@@ -17616,9 +17616,12 @@ public class BehaviorTest {
     String t3 = JavaRun.runningTail(lv);
     // A folder run: the file going on only; the status line counts the files done and left.
     JavaRun.Live fl = new JavaRun.Live();
-    fl.add("Folder Pics: 3 files\n=== File 1 of 3: a.png ===\nFirst answer.\nFile 1 done in 40 s\n=== File 2 of 3: b.png ===\nPrompt: Describe it.\n");
+    JavaRun.Live none = new JavaRun.Live();
+    none.add("Folder Pics: 3 files\n=== File 1 of 3: a.png ===\nPrompt: Describe it.\n");
+    fl.add("Folder Pics: 3 files\n=== File 1 of 3: a.png ===\nNote: a.png is 1088x1888 pixels\nPrompt: Describe it. [+ picture a.png, 1 MB]\nSogni answered in 41 s\n\nA quiet beach.\n\n**Sky:** Pink.\n\nTokens: 1 in, 2 out\nWrote answer-a.txt\nSucceeded: answer-a.txt\nFile 1 done in 42 s\n"
+        + "=== File 2 of 3: b.png ===\nNote: settings\nPrompt: Describe it.\n");
     String ft = JavaRun.runningTail(fl);
-    out.append("file only: ").append(!ft.contains("First answer")).append(ft.contains("=== File 2 of 3")).append(' ').append(JavaRun.fileCount(fl.text())).append('\n');
+    out.append("answer only: ").append(JavaRun.runningTail(none)).append(" | ").append(LogView.reversed(ft).replace("\n", "|")).append(" | ").append(JavaRun.fileCount(fl.text())).append('\n');
     out.append("tail: ").append(t1 == t2).append(' ').append(t3.contains("three")).append(' ').append(JavaRun.LIVE_LINES).append('\n');
     // The run's batch log: three files answered (the third one's answer not in the run's log).
     long now = System.currentTimeMillis();
@@ -17673,7 +17676,7 @@ public class BehaviorTest {
     }
     PendingAnswers.clear(app.getFilesDir());
     String r = out.toString();
-    if (!r.equals("limit: truefalsetrue 1000100 500\nfile only: truetrue Files: 1 of 3 processed \u00b7 2 left\ntail: true true 1500\nbutton: true true\nsaved at end: truefalse true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
+    if (!r.equals("limit: truefalsetrue 1000100 500\nanswer only: Waiting for the first answer (file 1 of 3)\u2026 | File 1 of 3: a.png \u00b7 Sogni answered in 41 s||A quiet beach.||**Sky:** Pink. | Files: 1 of 3 processed \u00b7 2 left\ntail: true true 1500\nbutton: true true\nsaved at end: truefalse true\nfound: true 1 answer_%g%-a.txt [a.png] content://pics\n"
         + "chat: SogniChat conversation|Model: m1||=== You ===|Describe it.||Picture a.png is attached.||=== Sogni ===|A quiet beach at dawn.||**Sky:** Pink.|\n"
         + "batch: [a.png, b.png, c.png]\nasked: true true\ndone after: [a.png] | Recover answers: 1 answers being saved; 2 files to ask about again\n"
         + "again: true Recovered: <time>: 1 answer saved again (Recover answers); 2 files marked unprocessed to ask about again\n")) throw new AssertionError(r);
