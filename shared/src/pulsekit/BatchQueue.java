@@ -208,6 +208,7 @@ public final class BatchQueue {
     q.doneKey = doneKey;
     for (int i = 0; i < params.size(); i++) q.runs.add(new ArrayList<String>());
     now = q;
+    lastMade = q;
     return q;
   }
 
@@ -224,10 +225,13 @@ public final class BatchQueue {
     if (anyName) q.fileNames.addAll(names);
     q.doneKey = doneKey;
     now = q;
+    lastMade = q;
     return q;
   }
 
   private static BatchQueue now;
+  /** The batch made last (the tests: a chain step that started and ended before it was looked at). */
+  public static volatile BatchQueue lastMade;
 
   private BatchQueue() {}
 
@@ -254,6 +258,7 @@ public final class BatchQueue {
     }
     if (q.program.length() == 0 || q.runs.isEmpty()) return null;
     now = q;
+    lastMade = q;
     return q;
   }
 
@@ -273,6 +278,7 @@ public final class BatchQueue {
       q.runs.add(new ArrayList<String>());
     }
     now = q;
+    lastMade = q;
     return q;
   }
 
@@ -350,6 +356,7 @@ public final class BatchQueue {
   /** The batch made the one going on again (Retry failed after it was over). */
   public static synchronized void again(BatchQueue q) {
     now = q;
+    lastMade = q;
   }
 
   /** Where the phone saved each file a run made, by its name ("Download/Batches/Testi_5.png"): the batch log's previews. */

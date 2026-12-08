@@ -17528,6 +17528,50 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** LoRA_Trainer (a computer only): its Params on the Dataset, Training and Setup tabs. */
+  @Test
+  public void s374_lora_trainer_params() throws Exception {
+    java.io.File f = null;
+    for (String at : new String[] {"../../../Programs/Java/LoRA_Trainer.java", "../../Programs/Java/LoRA_Trainer.java", "../Programs/Java/LoRA_Trainer.java", "Programs/Java/LoRA_Trainer.java"}) if (new java.io.File(at).isFile()) f = new java.io.File(at);
+    if (f == null) throw new AssertionError("LoRA_Trainer.java not found from " + new java.io.File(".").getAbsolutePath());
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+    StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
+    int unlabelled = 0;
+    for (ProgramParams.Param p : ps) {
+      if (p.tab == null) unlabelled++;
+      if (p.token.equals("--step")) out.append("step: ").append(java.util.Arrays.toString(p.choices)).append('\n');
+      if (p.token.equals("--images") || p.token.equals("--sd_scripts")) out.append(p.token).append(' ').append(p.dir).append(' ').append(p.tab).append('\n');
+      if (p.token.equals("--low_vram")) out.append("low: ").append(p.takesValue).append(' ').append(p.tab).append('\n');
+    }
+    out.append("rows without a tab: ").append(unlabelled).append('\n');
+    String r = out.toString();
+    if (!r.equals("tabs: [Dataset, Training, Setup]\nstep: [all, dataset, train, setup]\n--images true Dataset\n--sd_scripts true Setup\nlow: false Training\nrows without a tab: 0\n")) throw new AssertionError(r);
+  }
+
+  /** Avatar_Randomizer's Character tab: Want, Avoid, Character model and Variety, between Config and Run. */
+  @Test
+  public void s373_character_model_tab() throws Exception {
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
+    for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
+    String r = out.toString();
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n")) throw new AssertionError(r);
+  }
+
+  /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
+  @Test
+  public void s372_vehicle_and_driver() throws Exception {
+    String t = "Based on the image provided, here is a precise description:\n\n**Perspective and Composition**\nThe image is a point-of-view (POV) shot taken from just behind the hood of a classic convertible car, looking forward down a tree-lined avenue. The composition converges on a vanishing point in the center of the road.\n\n**The Foreground (The Vehicle)**\n*   **The Car:** A vintage, light mint-green convertible (identifiable as a 1950s-era Chrysler by the hood ornament and emblem).\n*   **Details:** In the immediate foreground, the broad, curving hood features a chrome hood ornament shaped like a stylized winged bird or aircraft. A chrome emblem reading \"CHRYSLER\" sits above a heavy, horizontal chrome grille. Round headlights with chrome bezels flank the grille. A windshield wiper rests on the glass.\n*   **Interior and Driver:** Through the windshield, a woman with long brown hair is visible in the driver's seat. She is wearing a white top or dress and is holding the steering wheel, looking straight ahead or slightly to the right. The interior features white leather seats and a tan dashboard. A rearview mirror hangs from the top center of the windshield, and a slender silver antenna stands vertically on the hood's left side (passenger side).\n\n**The Midground (The Street and Landscape)**\n*   **The Road:** A paved asphalt road curves slightly in the distance, with visible lane markings and a crosswalk or shaded area further down.\n*   **Palm Trees:** Symmetrical rows of tall, slender Royal Palm trees line both sides of the street. They appear to be trimmed of fronds except at the very top, giving them a clean, vertical silhouette.\n";
+    String av = AnswerParts.partWith(t, true, false), bg = AnswerParts.part(t, false), ac = AnswerParts.actionPart(t);
+    StringBuilder out = new StringBuilder();
+    out.append("avatar: ").append(av.contains("A woman with long brown hair.")).append(av.contains("She is wearing a white top or dress.")).append(!av.contains("Chrysler")).append(!av.contains("mirror")).append('\n');
+    out.append("action: ").append(ac.contains("She sits in the driver's seat. She is holding the steering wheel")).append(!ac.contains("hood ornament")).append('\n');
+    out.append("background: ").append(bg.contains("mint-green convertible")).append(bg.contains("rearview mirror")).append(!bg.contains("woman")).append(bg.contains("vertical silhouette")).append('\n');
+    out.append("silhouette: ").append(AnswerParts.aboutPerson("Her silhouette is outlined against the window.")).append('\n');
+    String r = out.toString();
+    if (!r.equals("avatar: truetruetruetrue\naction: truetrue\nbackground: truetruetruetrue\nsilhouette: true\n")) throw new AssertionError(r + "\n" + av + "\n--\n" + ac + "\n--\n" + bg);
+  }
+
   /** SogniChat's picked folder: asked for Photos and videos once (then read where they are); the run waiting goes on when it is answered. Real files: subfolder ones by their own name. */
   @Test
   public void s371_folder_read_in_place() throws Exception {
@@ -17651,10 +17695,14 @@ public class BehaviorTest {
     q.chatAnswers.put(0, answer);
     BatchQueue.stop();
     app.pyJav.pkStepAnswers = null;
+    BatchQueue.lastMade = null;
     app.pyJav.pkAfterChain(q);
     // (Its next step started off the handler: its runs and their prompts.)
-    org.robolectric.shadows.ShadowLooper.idleMainLooper();
-    BatchQueue next = BatchQueue.current();
+    for (int i = 0; i < 200 && BatchQueue.lastMade == null; i++) {
+      Thread.sleep(10);
+      org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    }
+    BatchQueue next = BatchQueue.lastMade;
     String nextParams = next == null ? "" : String.join(" || ", next.params);
     out.append("next: ").append(next == null ? "none" : next.program).append(' ').append(next == null ? 0 : next.runs.size()).append(' ')
         .append(nextParams.split("A quiet beach at dawn\\.", -1).length - 1).append('\n');
@@ -17664,7 +17712,7 @@ public class BehaviorTest {
     if (!r.equals("listed: true Second file (sent in the same question) | Input\n"
         + "pairs: [[/k/1111111-a_SogniJoin.png, /k/2222222-a_SogniJoin_alt.png], [/k/b.png]]\n"
         + "params: --prompt \"Describe both.\" --model m1 --no_filter --file /k/1111111-a_SogniJoin.png --file2 /k/2222222-a_SogniJoin_alt.png\n"
-        + "answer: A quiet beach at dawn.\nprompt: true\nnext: SogniPedit.java 2 2\n")) throw new AssertionError(r);
+        + "answer: A quiet beach at dawn.\nprompt: true\nnext: SogniPedit.java 2 2\n")) throw new AssertionError(r + " | said=" + PyJav.chainingSaid + " | now=" + app.now.getText());
   }
 
   /** A long run's whole output kept beside its log entry (the entry is cut in its middle): Recover answers reads every answer from it. */
@@ -18661,7 +18709,7 @@ public class BehaviorTest {
     BatchQueue.stop();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("tabs: [Input, Config, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
         + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\nlinked: content://x/Random_Avatar_1.txt\n")) throw new AssertionError(r);
   }
 

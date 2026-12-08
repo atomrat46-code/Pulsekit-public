@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
@@ -46,12 +46,18 @@ import java.util.regex.Pattern;
  *   --secondary_autosend  in Pulsekit: those pictures sent on again (its own Configure).
  *   --stop_at_usage P     in Pulsekit: Sogni's fair-use usage read before each render, autosend and chain run;
  *                         at P% or over (or fast rendering paused) the batch stops, and what comes after it.
+ *   --want <terms>        general parameters, separated by ";" ("red hair; 1950s; formal"): each avatar has every one of
+ *                         them, a section whose text has all of a term's words taken for it first.
+ *   --avoid <terms>       section texts with any of these (separated by ";") never used.
+ *   --character_model     the sections picked to fit together: a section's text that shares more words with what the
+ *                         avatar has already (a vintage dress with victory rolls) more likely, drawn from every text.
+ *   --variety             a section's text used already in this run less likely: fewer look-alike avatars.
  *   --seed N              the same avatars again with the same texts.
  */
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -213,31 +219,133 @@ public final class Avatar_Randomizer {
     int n = 0;
     int most = 1;
     for (String k : chosen) if (having.get(k) != null) most = Math.max(most, having.get(k).size());
+    // The character's words so far (Character model: the next section's text that shares them more likely).
+    Set<String> soFar = new HashSet<String>();
+    // General parameters: for each, a section whose text has it, decided first (the others then fit with it).
+    Map<String, Integer> anchored = new LinkedHashMap<String, Integer>();
+    Set<String> anchoredParts = new HashSet<String>();
+    int reserved = 0;
+    for (String term : WANT) {
+      boolean has = false;
+      for (Map.Entry<String, Integer> e : anchored.entrySet()) has |= matches(texts.get(e.getValue()).get(e.getKey()), term);
+      if (has) continue;
+      List<String> keys = new ArrayList<String>();
+      List<Integer> froms = new ArrayList<Integer>();
+      for (String k : chosen) {
+        if (anchored.containsKey(k) || having.get(k) == null) continue;
+        boolean twice = false;
+        for (String p : parts(k)) twice |= anchoredParts.contains(p);
+        if (twice) continue;
+        for (Integer i : having.get(k)) {
+          String t = texts.get(i).get(k);
+          if (!matches(t, term) || maxChars > 0 && reserved + t.length() + k.length() + 12 > maxChars - sb.length()) continue;
+          keys.add(k);
+          froms.add(i);
+        }
+      }
+      if (keys.isEmpty()) continue;
+      List<Double> w = new ArrayList<Double>();
+      for (int j = 0; j < keys.size(); j++) w.add(weight(keys.get(j), texts.get(froms.get(j)).get(keys.get(j)), soFar));
+      int j = pick(w, random);
+      anchored.put(keys.get(j), froms.get(j));
+      anchoredParts.addAll(parts(keys.get(j)));
+      String t = texts.get(froms.get(j)).get(keys.get(j));
+      reserved += t.length() + keys.get(j).length() + 12;
+      soFar.addAll(words(t));
+    }
     for (String k : chosen) {
       List<Integer> have = having.get(k);
       if (have == null || have.isEmpty()) continue;
+      Integer from = anchored.get(k);
+      if (from != null) reserved -= texts.get(from).get(k).length() + k.length() + 12;
       // (As often as the texts have it, against the most common section picked: texts name a part in many ways, so that one is in all.)
-      if (!always && random.nextInt(most) >= have.size()) continue;
+      if (from == null && !always && random.nextInt(most) >= have.size()) continue;
       Set<String> ps = parts(k);
       boolean twice = false;
-      for (String p : ps) twice |= written.contains(p);
+      for (String p : ps) twice |= written.contains(p) || from == null && anchoredParts.contains(p);
       if (twice) continue;
-      Integer from = null;
-      if (maxChars <= 0) from = have.get(random.nextInt(have.size()));
-      else {
-        int room = maxChars - sb.length() - ("*   **" + k + ":** \n").length();
+      if (from == null) {
+        int room = maxChars <= 0 ? Integer.MAX_VALUE : maxChars - reserved - sb.length() - ("*   **" + k + ":** \n").length();
         List<Integer> fit = new ArrayList<Integer>();
-        for (Integer i : have) if (texts.get(i).get(k).length() <= room) fit.add(i);
-        if (!fit.isEmpty()) from = fit.get(random.nextInt(fit.size()));
+        List<Double> w = new ArrayList<Double>();
+        for (Integer i : have) {
+          String t = texts.get(i).get(k);
+          if (t.length() > room) continue;
+          fit.add(i);
+          w.add(weight(k, t, soFar));
+        }
+        if (!fit.isEmpty()) from = fit.get(pick(w, random));
       }
       if (from == null) continue;
       String line = texts.get(from).get(k);
       if (used != null) used.add(from);
       written.addAll(ps);
+      soFar.addAll(words(line));
+      String u = k + "\n" + line;
+      USES.put(u, USES.containsKey(u) ? USES.get(u) + 1 : 1);
       sb.append("*   **").append(k).append(":** ").append(line).append('\n');
       n++;
     }
     return n == 0 ? null : sb.toString().trim() + "\n";
+  }
+
+  // ---- Character model ----
+
+  /** General parameters (--want), each avatar has them. */
+  static final List<String> WANT = new ArrayList<String>();
+  /** --character_model, --variety. */
+  static boolean COHERENT, VARIETY;
+  /** How often a section's text was used in this run (--variety). */
+  static final Map<String, Integer> USES = new HashMap<String, Integer>();
+  static final Set<String> COMMON_WORDS = new HashSet<String>(java.util.Arrays.asList("with", "that", "this", "which", "from", "into", "onto", "over", "under", "their", "there", "they",
+      "have", "has", "been", "being", "were", "very", "slightly", "appears", "appear", "seems", "seem", "visible", "looks", "look", "also", "some", "more", "most", "while", "where",
+      "her", "hers", "she", "is", "are", "and", "the", "its", "it's", "both", "each", "other", "small", "light", "dark", "medium", "left", "right", "side", "sides", "around", "upper", "lower",
+      "front", "back", "part", "parts", "worn", "wears", "wearing", "style", "styled", "shape", "shaped", "color", "colour", "tone", "toned", "features", "feature", "subtle", "natural"));
+
+  /** A text's own words (4 letters or more, not the common ones). */
+  static Set<String> words(String text) {
+    Set<String> out = new HashSet<String>();
+    for (String w : text.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) if (w.length() >= 4 && !COMMON_WORDS.contains(w)) out.add(w);
+    return out;
+  }
+
+  /** Whether a text has every word of a term ("red hair": "red, wavy hair"; "1950s": "1950s-era"). */
+  static boolean matches(String text, String term) {
+    if (text == null) return false;
+    String low = text.toLowerCase(Locale.ROOT);
+    for (String w : term.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+      if (w.isEmpty()) continue;
+      if (!Pattern.compile("(?<![a-z0-9])" + Pattern.quote(w)).matcher(low).find()) return false;
+    }
+    return true;
+  }
+
+  /** A section's text's weight: more with the words the avatar has (--character_model), less for one used already (--variety). */
+  static double weight(String key, String text, Set<String> soFar) {
+    double w = 1;
+    if (COHERENT && !soFar.isEmpty()) {
+      Set<String> mine = words(text);
+      int shared = 0;
+      for (String x : mine) if (soFar.contains(x)) shared++;
+      w += 6.0 * shared / Math.max(1, Math.min(mine.size(), 12));
+    }
+    if (VARIETY) {
+      Integer u = USES.get(key + "\n" + text);
+      if (u != null) w /= 1 + 3 * u;
+    }
+    return w;
+  }
+
+  /** An index picked by its weight. */
+  static int pick(List<Double> w, Random random) {
+    double sum = 0;
+    for (double x : w) sum += x;
+    double r = random.nextDouble() * sum;
+    for (int i = 0; i < w.size(); i++) {
+      r -= w.get(i);
+      if (r < 0) return i;
+    }
+    return w.size() - 1;
   }
 
   static int run(String[] a) throws Exception {
@@ -325,9 +433,27 @@ public final class Avatar_Randomizer {
       System.out.println(USAGE);
       return 2;
     }
+    WANT.clear();
+    WANT.addAll(list(arg(a, "--want", "")));
+    List<String> avoid = list(arg(a, "--avoid", ""));
+    COHERENT = has(a, "--character_model");
+    VARIETY = has(a, "--variety");
+    USES.clear();
     List<Map<String, String>> texts = new ArrayList<Map<String, String>>();
+    int avoided = 0;
     for (String t : raw) {
       Map<String, String> p = properties(t);
+      // Avoid: a section's text with one of those words never used.
+      for (java.util.Iterator<Map.Entry<String, String>> it = p.entrySet().iterator(); it.hasNext(); ) {
+        String v = it.next().getValue();
+        for (String x : avoid) {
+          if (matches(v, x)) {
+            it.remove();
+            avoided++;
+            break;
+          }
+        }
+      }
       if (!p.isEmpty()) texts.add(p);
     }
     if (texts.size() < 2) {
@@ -364,6 +490,22 @@ public final class Avatar_Randomizer {
       if (excludedKeys.contains(k)) continue;
       // None picked: every section the texts have (each in as often as they have it); else those picked.
       if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
+    }
+    if (COHERENT) System.out.println("Character model: each section's text picked to fit the avatar's others (texts sharing their words more likely)");
+    if (VARIETY) System.out.println("Variety: a section's text used already in this run less likely");
+    if (!avoid.isEmpty()) System.out.println("Avoid " + avoid + ": " + avoided + " section text" + (avoided == 1 ? "" : "s") + " left out");
+    // General parameters: those no section text has, said and dropped.
+    for (java.util.Iterator<String> it = WANT.iterator(); it.hasNext(); ) {
+      String term = it.next();
+      int found = 0;
+      for (String k : chosen) {
+        List<Integer> l = having.get(k);
+        if (l != null) for (Integer i : l) if (matches(texts.get(i).get(k), term)) found++;
+      }
+      if (found == 0) {
+        System.out.println("Want \"" + term + "\": in no section text of those used (left out)");
+        it.remove();
+      } else System.out.println("Want \"" + term + "\": " + found + " section text" + (found == 1 ? "" : "s") + " to pick from");
     }
     if (!excludedKeys.isEmpty()) System.out.println("Left out completely: " + excludedKeys.size() + " section" + (excludedKeys.size() == 1 ? "" : "s"));
     // Every ticked section in each avatar: only with sections ticked (none ticked: every section, each as often as the texts have it).
