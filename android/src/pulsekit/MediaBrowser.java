@@ -366,6 +366,10 @@ final class MediaBrowser {
     }
 
     static final int MEDIA_PERMISSION = 79;
+    /** What is done when the permission is answered instead (SogniChat's run waiting to read its folder where it is). */
+    static Runnable afterAnswer;
+    /** Asked once for a SogniChat folder run (allowed or not, the next runs do not ask). */
+    static boolean askedForFolder;
 
     /** Whether Pulsekit may read the pictures, videos and sounds other apps saved (Download included). */
     static boolean mediaAllowed(MainActivity app) {
@@ -389,6 +393,12 @@ final class MediaBrowser {
 
     /** The permission was answered: the browser shown reads its folder again. */
     static void mediaAnswered(MainActivity app) {
+        Runnable then = afterAnswer;
+        afterAnswer = null;
+        if (then != null) {
+            then.run();
+            return;
+        }
         MediaBrowser b = last;
         if (b != null && b.dialog != null && b.dialog.isShowing()) b.load(b.here());
         if (!mediaAllowed(app)) app.setNow("Without the permission Download shows only the files Pulsekit saved");

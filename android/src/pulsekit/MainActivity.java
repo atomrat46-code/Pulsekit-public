@@ -1275,6 +1275,17 @@ public class MainActivity extends UiKit {
     }
 
     @Override
+    protected void onStop() {
+        // PyJav's Output and status lines kept: Android may make the window again (or close Pulsekit) while it is away.
+        try {
+            if (this.pyJav != null) this.pyJav.pkSaveOutput();
+        } catch (Throwable ignored) {
+            // only not kept
+        }
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
         this.gridEditor.hideLenMenu();
         this.playback.stop();

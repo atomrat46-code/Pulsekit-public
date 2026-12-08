@@ -339,6 +339,17 @@ public final class Playlist {
     return shown + (again ? " added again to playlist " : " added to playlist ") + n + " (" + p.items.size() + (p.items.size() == 1 ? " file)" : " files)");
   }
 
+  /** Where the app keeps its playlists (set at its start), for programs: Avatar_Thumbs' --to_playlist. */
+  public static volatile File home;
+
+  /** A program's files into the app's playlist `name` (by reflection: programs see only the JDK): what it says. */
+  public static String addFromProgram(String name, List<String> paths) {
+    if (home == null) return "Not added to playlist " + name + ": the app's playlists are not known here";
+    List<String[]> files = new ArrayList<String[]>();
+    for (String p : paths) files.add(new String[] {p, new File(p).getName()});
+    return addAll(home, name, files);
+  }
+
   /** The Media browser's File item: the folder's pictures, videos and music (the kinds ticked) into a playlist. */
   public static final String ADD_FOLDER = "Add folder's media files to playlist";
   public static final String ADD_NEW = "Add new";

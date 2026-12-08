@@ -9,7 +9,7 @@ import java.util.Locale;
  * first frame), each linked to its full-size original in thumbs.txt (thumb, original's path, type), which
  * the Avatar editor reads. Input: a picture or video, a folder, or a list of paths (a batch log's files).
  *
- * Usage: java Avatar_Thumbs <picture|video|folder> [--list paths.txt] [--subfolders] [--types avatar,action,background,autosend,random_avatar,other] [--size N] [--outdir <folder>] [--playlist]
+ * Usage: java Avatar_Thumbs <picture|video|folder> [--list paths.txt] [--subfolders] [--types avatar,action,background,autosend,random_avatar,other] [--size N] [--outdir <folder>] [--playlist] [--to_playlist <name>]
  *
  *   <picture|video|folder>  one file, or every picture and video in the folder.
  *   --list paths.txt        a file of paths, one a line (a batch log's files): those, instead of or besides the input.
@@ -18,13 +18,17 @@ import java.util.Locale;
  *   --size N                the thumbnails' largest side in pixels (default 256).
  *   --outdir <folder>       where the thumbnails and thumbs.txt go (default: beside PyJav's other output).
  *   --playlist              also Avatar_Thumbs.m3u, the thumbnails as a playlist (the Media browser opens it).
+ *   --to_playlist <name>    in Pulsekit: the thumbnails added to its playlist of that name (made when new).
+ *
+ * In a chain (Utils > Chaining) it runs once on all the step's pictures, and the next step gets the
+ * original pictures, not the thumbnails.
  *
  * Inside Pulsekit the pictures are read by the app (Android's decoder, ImageIO on the desktop); elsewhere by ImageIO.
  */
 public final class Avatar_Thumbs {
   private Avatar_Thumbs() {}
 
-  static final String USAGE = "Usage: java Avatar_Thumbs <picture|video|folder> [--list paths.txt] [--subfolders] [--types avatar,action,background,autosend,random_avatar,other] [--size N] [--outdir <folder>] [--playlist]";
+  static final String USAGE = "Usage: java Avatar_Thumbs <picture|video|folder> [--list paths.txt] [--subfolders] [--types avatar,action,background,autosend,random_avatar,other] [--size N] [--outdir <folder>] [--playlist] [--to_playlist <name>]";
   static final String[] TYPES = {"avatar", "action", "background", "autosend", "random_avatar", "other"};
 
   public static void main(String[] args) throws Exception {
@@ -63,7 +67,7 @@ public final class Avatar_Thumbs {
   }
 
   static int run(String[] args) throws Exception {
-    String input = null, list = null, outdir = null;
+    String input = null, list = null, outdir = null, toPlaylist = null;
     boolean deep = false, playlist = false;
     int size = 256;
     List<String> types = new ArrayList<String>();
@@ -77,6 +81,7 @@ public final class Avatar_Thumbs {
         } else if (a.equals("--size") && i + 1 < args.length) size = Integer.parseInt(args[++i].trim());
         else if (a.equals("--outdir") && i + 1 < args.length) outdir = args[++i];
         else if (a.equals("--playlist")) playlist = true;
+        else if (a.equals("--to_playlist") && i + 1 < args.length) toPlaylist = args[++i].trim();
         else if (a.startsWith("--")) {
           System.out.println("Failed: unknown switch " + a);
           System.out.println(USAGE);
@@ -134,6 +139,7 @@ public final class Avatar_Thumbs {
     StringBuilder index = new StringBuilder("# thumb\toriginal\ttype\n");
     StringBuilder m3u = new StringBuilder("#EXTM3U\n");
     int made = 0, failed = 0, skipped = 0;
+    List<String> madePaths = new ArrayList<String>();
     java.util.Map<String, Integer> byType = new java.util.TreeMap<String, Integer>();
     for (File f : files) {
       String t = type(f.getName());
@@ -156,6 +162,7 @@ public final class Avatar_Thumbs {
         fos.close();
       }
       index.append(name).append('\t').append(f.getAbsolutePath()).append('\t').append(t).append('\n');
+      madePaths.add(to.getAbsolutePath());
       m3u.append(name).append('\n');
       Integer n = byType.get(t);
       byType.put(t, n == null ? 1 : n + 1);
@@ -172,9 +179,22 @@ public final class Avatar_Thumbs {
       write(new File(out, "Avatar_Thumbs.m3u"), m3u.toString());
       System.out.println("Wrote Avatar_Thumbs.m3u");
     }
+    if (toPlaylist != null && toPlaylist.length() > 0) System.out.println("Playlist: " + toPlaylist(toPlaylist, madePaths));
     System.out.println("Succeeded: " + made + " thumbnail" + (made == 1 ? "" : "s") + " " + byType + (failed > 0 ? ", " + failed + " could not be read" : "")
         + (skipped > 0 ? ", " + skipped + " of other types left out" : ""));
     return 0;
+  }
+
+  /** The thumbnails into Pulsekit's playlist `name` (its Playlist class, by reflection); what it says. */
+  static String toPlaylist(String name, List<String> paths) {
+    try {
+      ClassLoader cl = Thread.currentThread().getContextClassLoader();
+      if (cl == null) cl = Avatar_Thumbs.class.getClassLoader();
+      java.lang.reflect.Method m = Class.forName("pulsekit.Playlist", true, cl).getMethod("addFromProgram", String.class, List.class);
+      return String.valueOf(m.invoke(null, name, paths));
+    } catch (Throwable ex) {
+      return "not added to " + name + " (only inside Pulsekit)";
+    }
   }
 
   static void write(File f, String text) throws Exception {

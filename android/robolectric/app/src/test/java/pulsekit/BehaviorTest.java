@@ -17528,6 +17528,145 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** SogniChat's picked folder: asked for Photos and videos once (then read where they are); the run waiting goes on when it is answered. Real files: subfolder ones by their own name. */
+  @Test
+  public void s371_folder_read_in_place() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("real: ").append(MidiFolder.realFile("primary:Pictures/Trip/a.jpg")).append(' ').append(MidiFolder.realFile("msf:123")).append('\n');
+    int[] ran = {0};
+    MediaBrowser.afterAnswer = () -> ran[0]++;
+    MediaBrowser.mediaAnswered(app);
+    MediaBrowser.mediaAnswered(app);
+    out.append("went on: ").append(ran[0]).append(' ').append(MediaBrowser.afterAnswer == null).append('\n');
+    String r = out.toString();
+    if (!r.equals("real: /storage/emulated/0/Pictures/Trip/a.jpg null\nwent on: 1 true\n")) throw new AssertionError(r);
+  }
+
+  /** PyJav's Output, hint and top status line kept when Pulsekit is left, put back when it shows the same program again with an empty Output. */
+  @Test
+  public void s370_output_kept_when_left() throws Exception {
+    StringBuilder out = new StringBuilder();
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "CompareHits.java");
+    TextView log = (TextView) get("pkPyLog");
+    log.setText("A quiet beach at dawn.\nFiles: 3 of 3 processed");
+    app.pyJav.pkHintFull = "Answers saved: 3";
+    app.setNow("CompareHits: done");
+    app.pyJav.pkSaveOutput();
+    log.setText("");
+    app.pyJav.pkPyHint.setText("");
+    app.setNow(null);
+    app.pyJav.pkRestoreOutput();
+    String back = log.getText().toString();
+    out.append("back: ").append(back.startsWith("A quiet beach at dawn.\nFiles: 3 of 3 processed\n(Kept from ")).append(back.endsWith("when Pulsekit was left)"))
+      .append(' ').append(app.pyJav.pkPyHint.getText()).append(" | ").append(app.now.getText()).append('\n');
+    // Not over a shown Output, and not for another program.
+    log.setText("New run");
+    app.pyJav.pkRestoreOutput();
+    out.append("shown: ").append(log.getText()).append('\n');
+    String was = app.pyName;
+    log.setText("");
+    app.pyName = "SogniChat.java";
+    app.pyJav.pkRestoreOutput();
+    out.append("other: [").append(log.getText()).append("]\n");
+    app.pyName = was;
+    new java.io.File(app.getFilesDir(), PyJav.LAST_OUTPUT).delete();
+    String r = out.toString();
+    if (!r.equals("back: truetrue Answers saved: 3 | CompareHits: done\nshown: New run\nother: []\n")) throw new AssertionError(r);
+  }
+
+  /** Avatar_Thumbs in a chain: once on all the pictures (--list), its thumbnails into its folder and a playlist, the original pictures to the next step. */
+  @Test
+  public void s369_thumbs_chain_step() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File pics = new java.io.File(app.getCacheDir(), "s369-pics");
+    pics.mkdirs();
+    java.util.List<String> paths = new java.util.ArrayList<String>();
+    for (String n : new String[] {"a_Avatar1.png", "b_Background1.png"}) {
+      android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(40, 30, android.graphics.Bitmap.Config.ARGB_8888);
+      java.io.File f = new java.io.File(pics, n);
+      java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+      bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo);
+      fo.close();
+      paths.add(f.getAbsolutePath());
+    }
+    java.io.File thumbs = new java.io.File(app.getCacheDir(), "s369-thumbs");
+    String text = PyJavParams.programTextOf(app, "Avatar_Thumbs.java");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(text);
+    String params = Chains.listParams(ps, "--outdir " + thumbs.getAbsolutePath() + " --to_playlist \"Thumbs s369\"", "/cache/list.txt");
+    out.append("params: ").append(params.contains("--list /cache/list.txt")).append(params.contains("--to_playlist")).append(' ').append(Chains.passesOn("Avatar_Thumbs.java")).append('\n');
+    for (ProgramParams.Param p : ps) if (p.token.equals("--to_playlist")) out.append("row: ").append(p.label).append('\n');
+    // The chain: Avatar_Thumbs alone; the batch over, the originals said to go on.
+    PyJavParams.store(app, "Avatar_Thumbs.java", "--outdir " + thumbs.getAbsolutePath() + " --to_playlist \"Thumbs s369\"");
+    Playlist.home = app.getFilesDir();
+    Chains.add("Thumbs chain", "");
+    Chains.setSteps("Thumbs chain", java.util.Arrays.asList("Avatar_Thumbs.java"));
+    PyJav.chainingSaid = null;
+    app.pyJav.pkStartChainStep(Chains.get("Thumbs chain"), 0, paths, null);
+    BatchQueue q = BatchQueue.current();
+    out.append("step: ").append(q != null && q.runs.size() == 1).append(' ').append(q != null && q.passPics.equals(paths)).append('\n');
+    for (int i = 0; i < 500 && (BatchQueue.current() != null || PyJav.chainingSaid == null || !PyJav.chainingSaid.contains("done")); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    // (Programs are not compiled in the tests: the run fails here, and the originals still go on.)
+    out.append("done: ").append(PyJav.chainingSaid).append('\n');
+    // --to_playlist: the program's thumbnails into the app's playlist.
+    out.append("playlist: ").append(Playlist.addFromProgram("Thumbs s369", paths)).append(' ').append(Playlist.load(app.getFilesDir(), "Thumbs s369").items.size()).append('\n');
+    Chains.delete("Thumbs chain");
+    PyJavParams.store(app, "Avatar_Thumbs.java", "");
+    String r = out.toString();
+    if (!r.equals("params: truetrue true\nrow: Add the thumbnails to playlist\nstep: true true\n"
+        + "done: Chaining \"Thumbs chain\": done (1 of 1 steps, 2 pictures passed on)\nplaylist: 2 files added to Thumbs s369: 2 files in it 2\n")) throw new AssertionError(r);
+  }
+
+  /** SogniChat_Chain: a picture and its _alt twin in one question (--file and --file2), the answer cleaned and given to the next step as its prompt with the same pictures. */
+  @Test
+  public void s368_sognichat_chain() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // In the chain programs' list, after SogniChat; SogniChat's Params have Second file.
+    java.util.List<String> choices = ChainingScreen.choices(app);
+    out.append("listed: ").append(choices.indexOf(Chains.CHAT_STEP) == choices.indexOf("SogniChat.java") + 1).append(' ');
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) if (p.token.equals("--file2")) out.append(p.label).append(" | ").append(p.tab);
+    out.append('\n');
+    // Twins (kept copies at different times) together, the others alone.
+    java.util.List<java.util.List<String>> groups = Chains.pairs(java.util.Arrays.asList("/k/1111111-a_SogniJoin.png", "/k/b.png", "/k/2222222-a_SogniJoin_alt.png"));
+    out.append("pairs: ").append(groups).append('\n');
+    out.append("params: ").append(Chains.chatParams("Describe both.", "m1", true, groups.get(0))).append('\n');
+    // The answer: after === Sogni ===, Auto-exclude's sentences out.
+    String chat = "SogniChat conversation\nModel: m1\n\n=== You ===\nDescribe both.\n\n=== Sogni ===\nA quiet beach at dawn. There is a watermark in the corner.\n";
+    String answer = Chains.answerOf(chat.getBytes("UTF-8"));
+    out.append("answer: ").append(answer).append('\n');
+    // The next step's prompt: the answer, in the program's --prompt row.
+    java.util.List<ProgramParams.Param> pedit = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    out.append("prompt: ").append(Chains.withPrompt(pedit, "--prompt \"old\"", answer).contains("A quiet beach at dawn.")).append('\n');
+    // After the step: each picture of a pair with its answer, to the next step.
+    Chains.add("Describe chain", "");
+    Chains.setSteps("Describe chain", java.util.Arrays.asList(Chains.CHAT_STEP, "SogniPedit.java"));
+    BatchQueue q = BatchQueue.files("SogniChat.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("x", "y"), java.util.Arrays.asList("a", "b"), java.util.Arrays.asList("a", "b"), null);
+    q.chatPics = groups;
+    q.chainName = "Describe chain";
+    q.chainStep = 0;
+    q.chatAnswers.put(0, answer);
+    BatchQueue.stop();
+    app.pyJav.pkStepAnswers = null;
+    app.pyJav.pkAfterChain(q);
+    // (Its next step started off the handler: its runs and their prompts.)
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    BatchQueue next = BatchQueue.current();
+    String nextParams = next == null ? "" : String.join(" || ", next.params);
+    out.append("next: ").append(next == null ? "none" : next.program).append(' ').append(next == null ? 0 : next.runs.size()).append(' ')
+        .append(nextParams.split("A quiet beach at dawn\\.", -1).length - 1).append('\n');
+    BatchQueue.stop();
+    Chains.delete("Describe chain");
+    String r = out.toString();
+    if (!r.equals("listed: true Second file (sent in the same question) | Input\n"
+        + "pairs: [[/k/1111111-a_SogniJoin.png, /k/2222222-a_SogniJoin_alt.png], [/k/b.png]]\n"
+        + "params: --prompt \"Describe both.\" --model m1 --no_filter --file /k/1111111-a_SogniJoin.png --file2 /k/2222222-a_SogniJoin_alt.png\n"
+        + "answer: A quiet beach at dawn.\nprompt: true\nnext: SogniPedit.java 2 2\n")) throw new AssertionError(r);
+  }
+
   /** A long run's whole output kept beside its log entry (the entry is cut in its middle): Recover answers reads every answer from it. */
   @Test
   public void s367_full_run_output() throws Exception {
@@ -17934,6 +18073,7 @@ public class BehaviorTest {
   public void s359_chain_step_both_videos() throws Exception {
     StringBuilder out = new StringBuilder();
     // The step's Alternative prompt window: the checkbox with Multiple only.
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString("pk-chainstep-Videojatko-0", "SogniJoin.java").commit();
     PictureOffer.alternativePrompt(app, "pk-chainstep-Videojatko-0");
     idle();
     View box = PictureOffer.variateAsk.getWindow().getDecorView();
@@ -17945,6 +18085,8 @@ public class BehaviorTest {
     mode.setSelection(1);
     idle();
     out.append("multiple: ").append(both.getVisibility() == View.VISIBLE).append(' ').append(both.getText().toString().startsWith("Process both output videos")).append('\n');
+    // (As the step's program takes them: SogniChat any file, SogniPadd pictures.)
+    out.append("kinds: ").append(PictureOffer.pairsChain(app, "SogniChat.java").substring(0, 26).trim()).append(" | ").append(PictureOffer.pairsChain(app, "SogniPadd.java").substring(0, 27).trim()).append('\n');
     ((android.widget.EditText) box.findViewWithTag("autosend-variate-prompt")).setText("She turns around.");
     both.setChecked(true);
     PictureOffer.variateAsk.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
@@ -17973,7 +18115,7 @@ public class BehaviorTest {
     out.append("multiple runs: ").append(m.runs.size()).append('\n');
     BatchQueue.stop();
     String r = out.toString();
-    if (!r.equals("randomize: false\nmultiple: true true\nticked: true\nalt: truetruetruefalsefalse\nsecond: [x_autosend2, x_autosend2_alt]\n"
+    if (!r.equals("randomize: false\nmultiple: true true\nkinds: Process both output files | Process both output images\nticked: true\nalt: truetruetruefalsefalse\nsecond: [x_autosend2, x_autosend2_alt]\n"
         + "step: 3 [a_autosend2_SogniJoin, a_autosend2_alt_SogniJoin_alt, b_autosend_alt_autosend2_SogniJoin] truetruetrue\nmultiple runs: 6\n")) throw new AssertionError(r);
   }
 

@@ -181,6 +181,84 @@ public final class Chains {
   }
 
   /** A picture or a video clip a step can go on with (pictures to a picture program, clips to a video program such as SogniJoin). */
+  /**
+   * SogniChat_Chain: a chain step (not a program file) that asks SogniChat about the pictures it gets (a picture and its
+   * "_alt" twin, the step before's prompt's and alternative prompt's, in one question), its answer cleaned with the
+   * Auto-exclude list, and gives the next step the answer as its prompt with the same picture(s) (a program of a prompt
+   * only, SogniPadd: one run for each answer).
+   */
+  public static final String CHAT_STEP = "SogniChat_Chain.java";
+
+  /**
+   * A step that makes something of its pictures and passes the same pictures on (Avatar_Thumbs: thumbnails and their
+   * thumbs.txt, and a playlist): run once on all of them (--list), the next step gets the originals.
+   */
+  public static boolean passesOn(String program) {
+    return "Avatar_Thumbs.java".equals(program);
+  }
+
+  /** Such a step's Params: its own, with the pictures' list as --list and no single input. */
+  public static String listParams(List<ProgramParams.Param> ps, String saved, String listFile) {
+    String[] v = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    for (int i = 0; i < ps.size() && i < v.length; i++) {
+      ProgramParams.Param p = ps.get(i);
+      if (p.flag && "--list".equals(p.token)) v[i] = listFile;
+      else if (!p.flag && !p.output) v[i] = "";
+    }
+    return ProgramParams.build(ps, v);
+  }
+
+  /** The files in groups of one or two: a file and its "_alt" twin (the same name with _alt) together, in their order. */
+  public static List<List<String>> pairs(List<String> files) {
+    List<List<String>> out = new ArrayList<List<String>>();
+    java.util.Map<String, List<String>> byStem = new java.util.HashMap<String, List<String>>();
+    for (String f : files) {
+      // (A kept copy's "1234567-" before its name left aside: the twins were kept at different times.)
+      String stem = new File(f).getName().replaceFirst("^\\d{6,}-", "").replaceAll("\\.[A-Za-z0-9]{1,5}$", "").replaceAll("(?i)_alt$", "").toLowerCase(java.util.Locale.ROOT);
+      List<String> g = byStem.get(stem);
+      if (g != null && g.size() < 2) {
+        g.add(f);
+        continue;
+      }
+      g = new ArrayList<String>();
+      g.add(f);
+      byStem.put(stem, g);
+      out.add(g);
+    }
+    return out;
+  }
+
+  /** SogniChat's Params for a SogniChat_Chain run: the prompt, its model and filter, the file (and the second one) in one question. */
+  public static String chatParams(String prompt, String model, boolean noFilter, List<String> group) {
+    StringBuilder sb = new StringBuilder("--prompt ").append(JavaRun.quoteArg(prompt == null || prompt.trim().isEmpty() ? "Describe the image. Be precise." : prompt.trim()));
+    if (model != null && !model.trim().isEmpty()) sb.append(" --model ").append(JavaRun.quoteArg(model.trim()));
+    if (noFilter) sb.append(" --no_filter");
+    if (group.size() > 0) sb.append(" --file ").append(JavaRun.quoteArg(group.get(0)));
+    if (group.size() > 1) sb.append(" --file2 ").append(JavaRun.quoteArg(group.get(1)));
+    return sb.toString();
+  }
+
+  /** A SogniChat chat file's answer (after "=== Sogni ==="), cleaned with the Auto-exclude list; "" when there is none. */
+  public static String answerOf(byte[] chat) {
+    if (chat == null) return "";
+    String t = new String(chat, java.nio.charset.StandardCharsets.UTF_8);
+    int at = t.lastIndexOf("=== Sogni ===");
+    String answer = at < 0 ? "" : t.substring(at + "=== Sogni ===".length()).trim();
+    return answer.isEmpty() ? "" : TextReady.autoExclude(answer).trim();
+  }
+
+  /** `params` with `prompt` as its prompt (the program's --prompt row; as it is when it has none). */
+  public static String withPrompt(List<ProgramParams.Param> ps, String params, String prompt) {
+    if (prompt == null || prompt.isEmpty()) return params;
+    String[] v = ProgramParams.values(ps, params == null ? "" : params, "");
+    boolean set = false;
+    for (int i = 0; i < ps.size() && i < v.length; i++) if (ps.get(i).flag && "--prompt".equals(ps.get(i).token)) {
+      v[i] = prompt;
+      set = true;
+    }
+    return set ? ProgramParams.build(ps, v) : params;
+  }
+
   public static boolean usable(String path) {
     return path != null && (picture(path) || video(path)) && new File(path).isFile();
   }

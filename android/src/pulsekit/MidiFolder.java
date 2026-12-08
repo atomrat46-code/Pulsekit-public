@@ -98,7 +98,7 @@ final class MidiFolder {
         boolean deepChat = argv.contains("--subfolders");
         List<String[]> found = new ArrayList<String[]>();
         if (!listKids(ctx, ChatFolder::kind, tree, startDoc(tree), "", deepChat, found, 0)) note.append("Could not read ").append(MediaDir.label(v));
-        for (String[] k : found) kids.add(new String[] {k[0], k[1].replace("/", " - ")});
+        for (String[] k : found) kids.add(new String[] {k[0], k[1].replace("/", " - "), k[1].substring(k[1].lastIndexOf('/') + 1)});
         // Copies ("Image1 (1).png" beside "Image1.png", "Image1(1)(1).png"...): not copied, not asked about.
         java.util.List<String> kidNames = new java.util.ArrayList<String>();
         for (String[] k : kids) kidNames.add(k[1]);
@@ -129,7 +129,7 @@ final class MidiFolder {
         List<File> given = new ArrayList<File>();
         for (int i = 0; i < kids.size() && i < max; i++) {
             File real = realFile(kids.get(i)[0]);
-            if (real != null && real.getName().equals(kids.get(i)[1]) && real.isFile() && real.canRead() && real.length() > 0) {
+            if (real != null && real.getName().equals(kids.get(i)[2]) && real.isFile() && real.canRead() && real.length() > 0) {
                 given.add(real);
                 n++;
                 direct++;
@@ -156,6 +156,7 @@ final class MidiFolder {
         if (note.length() > 0) note.append("; ");
         note.append(n).append(n == 1 ? " file" : " files").append(" from ").append(MediaDir.label(v))
             .append(direct == n ? " (read where they are)" : direct > 0 ? " (" + direct + " read where they are, " + (n - direct) + " copied)" : " (copied)")
+            .append(direct < n && ctx instanceof MainActivity && !MediaBrowser.mediaAllowed((MainActivity) ctx) ? " (Pulsekit may not read pictures and videos where they are: allow Photos and videos in its app settings)" : "")
             .append(kids.size() > max ? " (the first " + max + " of " + kids.size() + " by name: Max files)" : "")
             .append(skipped > 0 ? "; " + skipped + " answered before left out (Skip already processed)" : "");
         // Given one by one (SogniChat does not list the folder): videos as their first frames.

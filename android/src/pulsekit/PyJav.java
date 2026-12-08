@@ -428,6 +428,49 @@ final class PyJav {
      * PyJav starts with the program run last (Recent's first) and its parameters, not run, unless a
      * program was opened already (a file given to the app).
      */
+    /** The file PyJav's last Output, hint and status line are kept in (pkSaveOutput). */
+    static final String LAST_OUTPUT = "pyjav-last-output.txt";
+    static final String SEP = "\n\u0000\n";
+    /** What was put back last (the tests). */
+    static volatile String restoredSaid;
+
+    /** PyJav's Output (its last 100000 characters), the hint below the program buttons and the top status line, kept with the program and the time. */
+    void pkSaveOutput() {
+        if (this.pkPyLog == null || app.pyName == null) return;
+        String out = String.valueOf(this.pkPyLog.getText());
+        if (out.isEmpty() || out.equals("Output appears here.")) return;
+        if (out.length() > 100000) out = out.substring(out.length() - 100000);
+        String top = app.now == null ? "" : String.valueOf(app.now.getText());
+        String body = app.pyName + "\n" + System.currentTimeMillis() + SEP + (this.pkHintFull == null ? "" : this.pkHintFull) + SEP + top + SEP + out;
+        try {
+            java.nio.file.Files.write(new java.io.File(app.getFilesDir(), LAST_OUTPUT).toPath(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // not kept
+        }
+    }
+
+    /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
+    void pkRestoreOutput() {
+        if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
+        String shown = String.valueOf(this.pkPyLog.getText());
+        if (!shown.isEmpty() && !shown.equals("Output appears here.")) return;
+        java.io.File f = new java.io.File(app.getFilesDir(), LAST_OUTPUT);
+        if (!f.isFile()) return;
+        try {
+            String[] part = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split(SEP, 4);
+            if (part.length < 4) return;
+            String[] head = part[0].split("\n");
+            if (head.length < 2 || !head[0].equals(app.pyName)) return;
+            String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(Long.parseLong(head[1].trim())));
+            restoredSaid = "(Kept from " + when + ", when Pulsekit was left)";
+            if (this.pkPyHint != null && !part[1].isEmpty()) this.pkPyHint.setText(part[1]);
+            if (!part[2].isEmpty()) app.setNow(part[2]);
+            this.pkPyLog.setText(part[3] + "\n" + restoredSaid);
+        } catch (Exception ignored) {
+            // nothing put back
+        }
+    }
+
     void pkOpenLastProgram() {
         if (!"drum_midi.py".equals(app.pyName)) return;
         this.pkPyRecentItems = pulsekit.PyJavRecent.load(app.getFilesDir());
@@ -466,7 +509,11 @@ final class PyJav {
         this.pkPyRecent.setOnItemSelectedListener(pulsekit.PyJavUi.recent(app));
         this.pkRefreshRecent(0);
         // The program run last (Recent's first) is open when PyJav starts, once the pane is built.
-        app.pyPane.post(this::pkOpenLastProgram);
+        app.pyPane.post(() -> {
+            this.pkOpenLastProgram();
+            // What Output and the status lines said when Pulsekit was left (Android made the window again meanwhile).
+            this.pkRestoreOutput();
+        });
         // The hint keeps its full text for filling in a program's args (pkHintText); it shows it
         // without the "Extra args:" line, which the Arguments box below shows itself.
         this.pkPyHint = new android.widget.TextView(app) {
@@ -1592,8 +1639,23 @@ final class PyJav {
             final java.io.File work = dir;
             final String key = stageKey;
             final boolean wasBatch = byBatch;
-            app.setNow(pulsekit.SogniSections.app(name) + ": copying the input folder's files\u2026");
-            this.pkAddLogLine("Copying the input folder's files\u2026");
+            // Pictures and videos are read where they are only with Photos and videos allowed: asked once, then the run goes on (copies without it).
+            if (!pulsekit.MediaBrowser.askedForFolder && !pulsekit.MediaBrowser.mediaAllowed(app)) {
+                pulsekit.MediaBrowser.askedForFolder = true;
+                pulsekit.MediaBrowser.afterAnswer = () -> {
+                    this.pkForcedArgs = forcedWas;
+                    this.pkFromBatch = wasBatch;
+                    this.pkRunConfirmed = true;
+                    this.pkUsageRunOk = !wasBatch;
+                    if (name.equals(app.pyName)) this.pkRunPyJav();
+                };
+                app.setNow(pulsekit.SogniSections.app(name) + ": allow Photos and videos, so the folder's pictures are read where they are (not copied)");
+                this.pkAddLogLine("Asking for Photos and videos: with it the input folder's pictures and videos are read where they are, without it they are copied.");
+                pulsekit.MediaBrowser.askMedia(app);
+                return;
+            }
+            app.setNow(pulsekit.SogniSections.app(name) + ": getting the input folder's files ready\u2026");
+            this.pkAddLogLine("Getting the input folder's files ready (read where they are, copied only when Pulsekit may not read them there)\u2026");
             new Thread(() -> {
                 StringBuilder note = new StringBuilder();
                 java.util.List<String> got;
@@ -2395,6 +2457,7 @@ final class PyJav {
                         + " (kept: " + pulsekit.PendingAnswers.RESUME + " in " + pulsekit.SogniSections.app(program) + "'s Params)");
                 } finally {
                     TextOffer.stage = null;
+                    app.runOnUiThread(this::pkSaveOutput);
                     try {
                         RunKeeper.stop(app);
                     } catch (Throwable ignored) {
@@ -2525,6 +2588,15 @@ final class PyJav {
             // Autosend: a picture that came back (nearly) as it was sent is said (a failure Sogni did not report).
             String sent = batch.sentNow();
             if (ok && sent != null) for (String c : copies) if (pkSamePicture(sent, c)) this.pkAddLogLine(pulsekit.AutoRender.AUTOSEND + ": " + new java.io.File(c).getName() + " came back unaltered (as " + new java.io.File(sent).getName() + " was sent)");
+            // SogniChat_Chain: the run's answer (its chat file's, cleaned with Auto-exclude) kept for the next step.
+            if (ok && batch.chatPics != null && made != null && made.files != null && batch.next >= 1)
+                for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.toLowerCase().endsWith(".txt")) {
+                    String a = pulsekit.Chains.answerOf(f.bytes);
+                    if (!a.isEmpty()) {
+                        batch.chatAnswers.put(batch.next - 1, a);
+                        break;
+                    }
+                }
             batch.done(status, copies);
             // No connection to Sogni (the phone offline, its name not found): the batch pauses, kept from this run on.
             if (!ok && !batch.joining && pulsekit.BatchSave.offline(status + "\n" + (madeLog == null ? "" : madeLog))) {
@@ -3498,12 +3570,39 @@ final class PyJav {
             if (chat != null && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(chat, 0, pics, log));
             return;
         }
+        if (q.chainName != null && q.chatPics != null) {
+            // SogniChat_Chain: its answers to the next step, each with its picture(s).
+            final pulsekit.Chains.Chain c = pulsekit.Chains.get(q.chainName);
+            final int next = q.chainStep + 1;
+            final java.util.Map<String, String> answers = new java.util.LinkedHashMap<String, String>();
+            final java.util.List<String> withAnswers = new java.util.ArrayList<String>();
+            for (java.util.Map.Entry<Integer, String> a : q.chatAnswers.entrySet()) {
+                if (a.getKey() >= q.chatPics.size()) continue;
+                for (String p : q.chatPics.get(a.getKey())) {
+                    answers.put(new java.io.File(p).getName(), a.getValue());
+                    withAnswers.add(p);
+                }
+            }
+            if (c != null && next < c.steps.size() && !withAnswers.isEmpty()) app.handler.post(() -> {
+                this.pkStepAnswers = answers;
+                this.pkStartChainStep(c, next, withAnswers, log);
+            });
+            else {
+                chainingSaid = pulsekit.Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, "
+                    + q.chatAnswers.size() + (q.chatAnswers.size() == 1 ? " answer" : " answers") + " made last)";
+                this.pkAddLogLine(chainingSaid);
+                if (log != null) log.addAfter(chainingSaid);
+            }
+            return;
+        }
         if (q.chainName != null) {
             final pulsekit.Chains.Chain c = pulsekit.Chains.get(q.chainName);
             final int next = q.chainStep + 1;
-            if (c != null && next < c.steps.size() && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(c, next, pics, log));
+            // (Avatar_Thumbs: the pictures it was given go on, not its thumbnails.)
+            final java.util.List<String> onward = q.passPics != null ? q.passPics : pics;
+            if (c != null && next < c.steps.size() && !onward.isEmpty()) app.handler.post(() -> this.pkStartChainStep(c, next, onward, log));
             else {
-                chainingSaid = pulsekit.Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + pics.size() + (pics.size() == 1 ? " picture" : " pictures") + " made last)";
+                chainingSaid = pulsekit.Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + onward.size() + (onward.size() == 1 ? " picture" : " pictures") + (q.passPics != null ? " passed on" : " made last") + ")";
                 this.pkAddLogLine(chainingSaid);
                 if (log != null) log.addAfter(chainingSaid);
             }
@@ -3559,8 +3658,20 @@ final class PyJav {
             app.handler.postDelayed(() -> this.pkStartChainStep(c, step, pics, log, stopAt), 10000);
             return;
         }
+        // SogniChat_Chain before it: each picture's answer, its prompt here (taken once).
+        final java.util.Map<String, String> answerOf = this.pkStepAnswers;
+        this.pkStepAnswers = null;
         String target = c.steps.get(step);
+        if (pulsekit.Chains.CHAT_STEP.equals(target)) {
+            this.pkStartChatChainStep(c, step, pics, log, stopAt);
+            return;
+        }
         String program = this.pkSourceOf(target);
+        // Avatar_Thumbs: once on all the pictures, the same pictures to the next step.
+        if (program != null && pulsekit.Chains.passesOn(target)) {
+            this.pkStartPassStep(c, step, pics, log, stopAt, target, program);
+            return;
+        }
         // The step's own settings (its Configure on the Chaining page): prompt, extra reference (Randomize), Variate, Output folder.
         String key = ChainingScreen.stepKey(c.name, step);
         boolean own = ChainingScreen.configured(app, c.name, step);
@@ -3570,6 +3681,35 @@ final class PyJav {
             : pulsekit.Chains.startStep(c, step, pulsekit.ProgramParams.parse(program), PyJavParams.load(app, target), pkPictures(pics, log), pulsekit.PyJavHints.status(target, program, null),
                 stepPrompt, ref == null ? null : ref[0], ref != null && "swap".equals(ref[1]), ref == null ? null : PictureOffer.refEach(app, key), own ? PictureOffer.altPromptOf(app, key) : null,
                 own && PictureOffer.altMultiple(app, key), own && PictureOffer.pairsTicked(app, key));
+        if (q != null && answerOf != null) {
+            // Each run's prompt: SogniChat_Chain's answer for its picture.
+            java.util.List<pulsekit.ProgramParams.Param> tps = pulsekit.ProgramParams.parse(program);
+            for (int i = 0; i < q.params.size() && i < q.sentPictures.size(); i++) {
+                String a = answerOf.get(new java.io.File(q.sentPictures.get(i)).getName());
+                if (a != null) q.params.set(i, pulsekit.Chains.withPrompt(tps, q.params.get(i), a));
+            }
+        }
+        // A program of a prompt only (SogniPadd) after SogniChat_Chain: one run for each answer, the answer its prompt.
+        if (q == null && answerOf != null && program != null) {
+            java.util.List<pulsekit.ProgramParams.Param> tps = pulsekit.ProgramParams.parse(program);
+            String saved = PyJavParams.load(app, target);
+            java.util.List<String> params = new java.util.ArrayList<String>(), labels = new java.util.ArrayList<String>();
+            java.util.Set<String> seen = new java.util.LinkedHashSet<String>();
+            for (java.util.Map.Entry<String, String> e : answerOf.entrySet()) {
+                if (!seen.add(e.getValue())) continue;
+                params.add(pulsekit.Chains.withPrompt(tps, saved, e.getValue()));
+                labels.add(e.getKey());
+            }
+            q = pulsekit.BatchQueue.files(target, tps, params, labels, labels, null);
+            if (q != null) {
+                q.kind = "chain: " + c.name;
+                q.chainName = c.name;
+                q.chainStep = step;
+                q.noShow = true;
+                String suffix = "_" + pulsekit.SogniSections.app(target).replaceAll("[^A-Za-z0-9]+", "");
+                for (String l : labels) q.outNames.add(l.replaceFirst("^\\d{6,}-", "").replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + suffix);
+            }
+        }
         if (q != null && own) PictureOffer.outdirInto(app, key, q);
         if (q == null) {
             chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: "
@@ -3584,6 +3724,87 @@ final class PyJav {
         q.collect = true;
         chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + pics.size()
             + (pics.size() == 1 ? " picture" : " pictures");
+        this.pkAddLogLine(chainingSaid);
+        this.pkBatchNext(q);
+    }
+
+    /**
+     * A step that passes its pictures on (Avatar_Thumbs): its program once, on a list of all the pictures (its own Params,
+     * its Output folder when the step has one); the next step gets the same pictures (pkAfterChain).
+     */
+    void pkStartPassStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log, int stopAt, String target, String program) {
+        java.io.File list = new java.io.File(new java.io.File(app.getCacheDir(), "chain-lists"), "step-" + System.currentTimeMillis() + ".txt");
+        try {
+            list.getParentFile().mkdirs();
+            java.nio.file.Files.write(list.toPath(), (String.join("\n", pics) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ex) {
+            chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: its list could not be written";
+            this.pkAddLogLine(chainingSaid);
+            if (step + 1 < c.steps.size()) this.pkStartChainStep(c, step + 1, pics, log, stopAt);
+            return;
+        }
+        java.util.List<pulsekit.ProgramParams.Param> ps = pulsekit.ProgramParams.parse(program);
+        String label = pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.files(target, ps, java.util.Collections.singletonList(pulsekit.Chains.listParams(ps, PyJavParams.load(app, target), list.getAbsolutePath())),
+            java.util.Collections.singletonList(label), java.util.Collections.singletonList(label), null);
+        if (q == null) return;
+        q.passPics = new java.util.ArrayList<String>(pics);
+        q.kind = "chain: " + c.name;
+        q.chainName = c.name;
+        q.chainStep = step;
+        q.silent = true;
+        q.noShow = true;
+        q.usageStop = stopAt;
+        q.alsoLog = log;
+        String key = ChainingScreen.stepKey(c.name, step);
+        if (ChainingScreen.configured(app, c.name, step)) PictureOffer.outdirInto(app, key, q);
+        chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + label
+            + " (the same pictures go on to the next step)";
+        this.pkAddLogLine(chainingSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** SogniChat_Chain's answers for the next step, by its pictures' names (taken by pkStartChainStep). */
+    java.util.Map<String, String> pkStepAnswers;
+
+    /**
+     * SogniChat_Chain: SogniChat asked about the pictures (a picture and its "_alt" twin in one question), with the step's
+     * prompt (else SogniChat's own) and SogniChat's model; each answer is kept for the next step (pkAfterChain).
+     */
+    void pkStartChatChainStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log, int stopAt) {
+        String chat = this.pkSourceOf("SogniChat.java");
+        if (chat == null) {
+            chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (SogniChat_Chain) passed over: SogniChat's source was not found";
+            this.pkAddLogLine(chainingSaid);
+            if (log != null) log.addAfter(chainingSaid);
+            return;
+        }
+        String key = ChainingScreen.stepKey(c.name, step);
+        String stepPrompt = ChainingScreen.configured(app, c.name, step) ? app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(key + "-prompt", "") : "";
+        java.util.List<String> saved = pulsekit.JavaRun.split(PyJavParams.load(app, "SogniChat.java") == null ? "" : PyJavParams.load(app, "SogniChat.java"));
+        String prompt = stepPrompt != null && !stepPrompt.trim().isEmpty() ? stepPrompt : pulsekit.ChatFolder.arg(saved, "--prompt");
+        String model = pulsekit.ChatFolder.arg(saved, "--model");
+        boolean noFilter = saved.contains("--no_filter");
+        java.util.List<java.util.List<String>> groups = pulsekit.Chains.pairs(pics);
+        java.util.List<String> params = new java.util.ArrayList<String>(), labels = new java.util.ArrayList<String>();
+        for (java.util.List<String> g : groups) {
+            params.add(pulsekit.Chains.chatParams(prompt, model, noFilter, g));
+            StringBuilder l = new StringBuilder();
+            for (String f : g) l.append(l.length() == 0 ? "" : " + ").append(new java.io.File(f).getName());
+            labels.add(l.toString());
+        }
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.files("SogniChat.java", pulsekit.ProgramParams.parse(chat), params, labels, labels, null);
+        if (q == null) return;
+        q.chatPics = groups;
+        q.kind = "chain: " + c.name;
+        q.chainName = c.name;
+        q.chainStep = step;
+        q.silent = true;
+        q.noShow = true;
+        q.usageStop = stopAt;
+        q.alsoLog = log;
+        chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", SogniChat_Chain on " + pics.size()
+            + (pics.size() == 1 ? " file" : " files") + " (" + groups.size() + (groups.size() == 1 ? " question" : " questions") + ")";
         this.pkAddLogLine(chainingSaid);
         this.pkBatchNext(q);
     }
@@ -4146,6 +4367,7 @@ final class PyJav {
                 said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
             } finally {
                 TextOffer.stage = null;
+                app.runOnUiThread(this::pkSaveOutput);
                 try {
                     RunKeeper.stop(app);
                 } catch (Throwable ignored) {

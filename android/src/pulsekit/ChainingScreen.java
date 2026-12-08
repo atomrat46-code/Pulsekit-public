@@ -237,6 +237,9 @@ final class ChainingScreen {
         java.util.List<String> out = new java.util.ArrayList<String>();
         for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) if (!out.contains(p)) out.add(p);
         if (app.programMenus != null) for (String p : app.programMenus.list("Java")) if (p.endsWith(".java") && !out.contains(p)) out.add(p);
+        // SogniChat_Chain: SogniChat as a chain step (its answer the next step's prompt), after SogniChat.
+        int at = out.indexOf("SogniChat.java");
+        if (!out.contains(Chains.CHAT_STEP)) out.add(at < 0 ? out.size() : at + 1, Chains.CHAT_STEP);
         return out;
     }
 
