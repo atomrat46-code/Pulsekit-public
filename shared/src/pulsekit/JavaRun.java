@@ -262,6 +262,12 @@ public final class JavaRun {
     long printed = live.added;
     if (live.tail != null && live.tailAt == printed) return live.tail;
     String text = live.stamped().trim();
+    // A folder run (SogniChat's): the file going on only, from its "=== File k of N" line (the files before it are done and saved).
+    int file = text.lastIndexOf("=== File ");
+    if (file > 0) {
+      int line = text.lastIndexOf('\n', file);
+      text = text.substring(line + 1);
+    }
     int at = text.length();
     for (int n = 0; n < LIVE_LINES && at > 0; n++) at = text.lastIndexOf('\n', at - 1);
     String tail = at > 0 ? "\u2026 (the earlier lines are in the run's log: File > Logs, Program runs, when it ends)\n" + text.substring(at + 1) : text;
@@ -306,13 +312,16 @@ public final class JavaRun {
     return m.lookingAt() ? m.group(1) + "/" + m.group(2) : null;
   }
 
-  /** A folder run's file so far ("=== File 3 of 20: a.txt ===" from SogniChat's input folder) as "Processing file 3/20", or null. */
+  /** A folder run's file so far ("=== File 3 of 20: a.txt ===" from SogniChat's input folder) as "Files: 2 of 20 processed · 18 left", or null. */
   static String fileCount(String log) {
     if (log == null) return null;
     int at = log.lastIndexOf("=== File ");
     if (at < 0 || log.indexOf("Folder done:", at) >= 0) return null;
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("=== File (\\d+) of (\\d+)").matcher(log.substring(at));
-    return m.lookingAt() ? "Processing file " + m.group(1) + "/" + m.group(2) : null;
+    if (!m.lookingAt()) return null;
+    // The file going on is not processed yet: "Files: 74 of 150 processed · 76 left".
+    int on = Integer.parseInt(m.group(1)), of = Integer.parseInt(m.group(2));
+    return "Files: " + (on - 1) + " of " + of + " processed \u00b7 " + (of - on + 1) + " left";
   }
 
   private static String newsOnly(String log) {
