@@ -58,6 +58,8 @@ final class DrumMidiSettingsPage {
         // Avatar_Randomizer: the groups it draws from and writes into (the app's database), the properties seen.
         final java.io.File filesDir = app.getFilesDir();
         AvatarGroups.vault = () -> PromptVault.open(filesDir);
+        // Avatar_Thumbs' --to_playlist: the app's playlists.
+        Playlist.home = filesDir;
         AvatarGroups.seenFile = new java.io.File(new java.io.File(filesDir, "sogni"), "avatar-properties.txt");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo).
         FirstFrames.dir = new java.io.File(app.getCacheDir(), "first-frames");

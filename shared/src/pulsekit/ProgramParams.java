@@ -320,6 +320,11 @@ public final class ProgramParams {
       }
       // SogniVideo, SogniMusic and SogniChat: Sogni's Safe Content Filter off for the run.
       if (p.flag && !p.takesValue && p.token.equals("--no_filter")) p.label = "Content filter off (Sogni's Safe Content Filter)";
+      // Avatar_Thumbs: its thumbnails into one of the app's playlists.
+      if (p.flag && p.takesValue && p.token.equals("--to_playlist")) {
+        p.label = "Add the thumbnails to playlist";
+        p.hint = "a playlist's name (made when new); empty: none";
+      }
       if (drumGen && p.flag && p.takesValue && p.token.equals("--style")) {
         p.hint = "the app's style, or one from the list";
         p.choices = StyleDb.names();

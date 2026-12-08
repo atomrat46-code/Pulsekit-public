@@ -189,6 +189,25 @@ public final class Chains {
    */
   public static final String CHAT_STEP = "SogniChat_Chain.java";
 
+  /**
+   * A step that makes something of its pictures and passes the same pictures on (Avatar_Thumbs: thumbnails and their
+   * thumbs.txt, and a playlist): run once on all of them (--list), the next step gets the originals.
+   */
+  public static boolean passesOn(String program) {
+    return "Avatar_Thumbs.java".equals(program);
+  }
+
+  /** Such a step's Params: its own, with the pictures' list as --list and no single input. */
+  public static String listParams(List<ProgramParams.Param> ps, String saved, String listFile) {
+    String[] v = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    for (int i = 0; i < ps.size() && i < v.length; i++) {
+      ProgramParams.Param p = ps.get(i);
+      if (p.flag && "--list".equals(p.token)) v[i] = listFile;
+      else if (!p.flag && !p.output) v[i] = "";
+    }
+    return ProgramParams.build(ps, v);
+  }
+
   /** The files in groups of one or two: a file and its "_alt" twin (the same name with _alt) together, in their order. */
   public static List<List<String>> pairs(List<String> files) {
     List<List<String>> out = new ArrayList<List<String>>();

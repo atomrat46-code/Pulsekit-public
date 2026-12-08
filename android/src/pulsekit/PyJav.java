@@ -3535,9 +3535,11 @@ final class PyJav {
         if (q.chainName != null) {
             final pulsekit.Chains.Chain c = pulsekit.Chains.get(q.chainName);
             final int next = q.chainStep + 1;
-            if (c != null && next < c.steps.size() && !pics.isEmpty()) app.handler.post(() -> this.pkStartChainStep(c, next, pics, log));
+            // (Avatar_Thumbs: the pictures it was given go on, not its thumbnails.)
+            final java.util.List<String> onward = q.passPics != null ? q.passPics : pics;
+            if (c != null && next < c.steps.size() && !onward.isEmpty()) app.handler.post(() -> this.pkStartChainStep(c, next, onward, log));
             else {
-                chainingSaid = pulsekit.Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + pics.size() + (pics.size() == 1 ? " picture" : " pictures") + " made last)";
+                chainingSaid = pulsekit.Chains.TITLE + " \"" + q.chainName + "\": done (" + (q.chainStep + 1) + " of " + (c == null ? "?" : String.valueOf(c.steps.size())) + " steps, " + onward.size() + (onward.size() == 1 ? " picture" : " pictures") + (q.passPics != null ? " passed on" : " made last") + ")";
                 this.pkAddLogLine(chainingSaid);
                 if (log != null) log.addAfter(chainingSaid);
             }
@@ -3602,6 +3604,11 @@ final class PyJav {
             return;
         }
         String program = this.pkSourceOf(target);
+        // Avatar_Thumbs: once on all the pictures, the same pictures to the next step.
+        if (program != null && pulsekit.Chains.passesOn(target)) {
+            this.pkStartPassStep(c, step, pics, log, stopAt, target, program);
+            return;
+        }
         // The step's own settings (its Configure on the Chaining page): prompt, extra reference (Randomize), Variate, Output folder.
         String key = ChainingScreen.stepKey(c.name, step);
         boolean own = ChainingScreen.configured(app, c.name, step);
@@ -3654,6 +3661,42 @@ final class PyJav {
         q.collect = true;
         chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + pics.size()
             + (pics.size() == 1 ? " picture" : " pictures");
+        this.pkAddLogLine(chainingSaid);
+        this.pkBatchNext(q);
+    }
+
+    /**
+     * A step that passes its pictures on (Avatar_Thumbs): its program once, on a list of all the pictures (its own Params,
+     * its Output folder when the step has one); the next step gets the same pictures (pkAfterChain).
+     */
+    void pkStartPassStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log, int stopAt, String target, String program) {
+        java.io.File list = new java.io.File(new java.io.File(app.getCacheDir(), "chain-lists"), "step-" + System.currentTimeMillis() + ".txt");
+        try {
+            list.getParentFile().mkdirs();
+            java.nio.file.Files.write(list.toPath(), (String.join("\n", pics) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ex) {
+            chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " (" + pulsekit.SogniSections.app(target) + ") passed over: its list could not be written";
+            this.pkAddLogLine(chainingSaid);
+            if (step + 1 < c.steps.size()) this.pkStartChainStep(c, step + 1, pics, log, stopAt);
+            return;
+        }
+        java.util.List<pulsekit.ProgramParams.Param> ps = pulsekit.ProgramParams.parse(program);
+        String label = pics.size() + (pics.size() == 1 ? " picture" : " pictures");
+        pulsekit.BatchQueue q = pulsekit.BatchQueue.files(target, ps, java.util.Collections.singletonList(pulsekit.Chains.listParams(ps, PyJavParams.load(app, target), list.getAbsolutePath())),
+            java.util.Collections.singletonList(label), java.util.Collections.singletonList(label), null);
+        if (q == null) return;
+        q.passPics = new java.util.ArrayList<String>(pics);
+        q.kind = "chain: " + c.name;
+        q.chainName = c.name;
+        q.chainStep = step;
+        q.silent = true;
+        q.noShow = true;
+        q.usageStop = stopAt;
+        q.alsoLog = log;
+        String key = ChainingScreen.stepKey(c.name, step);
+        if (ChainingScreen.configured(app, c.name, step)) PictureOffer.outdirInto(app, key, q);
+        chainingSaid = pulsekit.Chains.TITLE + " \"" + c.name + "\": step " + (step + 1) + " of " + c.steps.size() + ", " + pulsekit.SogniSections.app(target) + " on " + label
+            + " (the same pictures go on to the next step)";
         this.pkAddLogLine(chainingSaid);
         this.pkBatchNext(q);
     }

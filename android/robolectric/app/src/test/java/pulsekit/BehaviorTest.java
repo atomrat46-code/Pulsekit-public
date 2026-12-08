@@ -17528,6 +17528,51 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Thumbs in a chain: once on all the pictures (--list), its thumbnails into its folder and a playlist, the original pictures to the next step. */
+  @Test
+  public void s369_thumbs_chain_step() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File pics = new java.io.File(app.getCacheDir(), "s369-pics");
+    pics.mkdirs();
+    java.util.List<String> paths = new java.util.ArrayList<String>();
+    for (String n : new String[] {"a_Avatar1.png", "b_Background1.png"}) {
+      android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(40, 30, android.graphics.Bitmap.Config.ARGB_8888);
+      java.io.File f = new java.io.File(pics, n);
+      java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+      bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo);
+      fo.close();
+      paths.add(f.getAbsolutePath());
+    }
+    java.io.File thumbs = new java.io.File(app.getCacheDir(), "s369-thumbs");
+    String text = PyJavParams.programTextOf(app, "Avatar_Thumbs.java");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(text);
+    String params = Chains.listParams(ps, "--outdir " + thumbs.getAbsolutePath() + " --to_playlist \"Thumbs s369\"", "/cache/list.txt");
+    out.append("params: ").append(params.contains("--list /cache/list.txt")).append(params.contains("--to_playlist")).append(' ').append(Chains.passesOn("Avatar_Thumbs.java")).append('\n');
+    for (ProgramParams.Param p : ps) if (p.token.equals("--to_playlist")) out.append("row: ").append(p.label).append('\n');
+    // The chain: Avatar_Thumbs alone; the batch over, the originals said to go on.
+    PyJavParams.store(app, "Avatar_Thumbs.java", "--outdir " + thumbs.getAbsolutePath() + " --to_playlist \"Thumbs s369\"");
+    Playlist.home = app.getFilesDir();
+    Chains.add("Thumbs chain", "");
+    Chains.setSteps("Thumbs chain", java.util.Arrays.asList("Avatar_Thumbs.java"));
+    PyJav.chainingSaid = null;
+    app.pyJav.pkStartChainStep(Chains.get("Thumbs chain"), 0, paths, null);
+    BatchQueue q = BatchQueue.current();
+    out.append("step: ").append(q != null && q.runs.size() == 1).append(' ').append(q != null && q.passPics.equals(paths)).append('\n');
+    for (int i = 0; i < 500 && (BatchQueue.current() != null || PyJav.chainingSaid == null || !PyJav.chainingSaid.contains("done")); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    // (Programs are not compiled in the tests: the run fails here, and the originals still go on.)
+    out.append("done: ").append(PyJav.chainingSaid).append('\n');
+    // --to_playlist: the program's thumbnails into the app's playlist.
+    out.append("playlist: ").append(Playlist.addFromProgram("Thumbs s369", paths)).append(' ').append(Playlist.load(app.getFilesDir(), "Thumbs s369").items.size()).append('\n');
+    Chains.delete("Thumbs chain");
+    PyJavParams.store(app, "Avatar_Thumbs.java", "");
+    String r = out.toString();
+    if (!r.equals("params: truetrue true\nrow: Add the thumbnails to playlist\nstep: true true\n"
+        + "done: Chaining \"Thumbs chain\": done (1 of 1 steps, 2 pictures passed on)\nplaylist: 2 files added to Thumbs s369: 2 files in it 2\n")) throw new AssertionError(r);
+  }
+
   /** SogniChat_Chain: a picture and its _alt twin in one question (--file and --file2), the answer cleaned and given to the next step as its prompt with the same pictures. */
   @Test
   public void s368_sognichat_chain() throws Exception {
