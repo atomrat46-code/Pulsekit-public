@@ -229,6 +229,9 @@ final class DrumMidiSettingsPage {
         // Avatar_Thumbs' --to_playlist: the app's playlists.
         Playlist.home = PromptDb.dir();
         AvatarGroups.seenFile = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "avatar-properties.txt");
+        // The Avatar editor's database (Avatar_Randomizer's Avatar db writes into it), as the phone keeps it.
+        AvatarDb.dir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "avatar-db");
+        AvatarDb.thumbMaker = PyJav::thumbJpeg;
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo), read with VLC.
         FirstFrames.grab = f -> VlcPlayer.available() ? VideoFrames.frame(f.getPath(), 0, 0) : null;
         SogniHistory.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
