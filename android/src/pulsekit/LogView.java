@@ -26,9 +26,27 @@ final class LogView extends android.widget.TextView {
     /** The lines the other way round (the newest, written last, at the top). */
     static String reversed(CharSequence text) {
         String[] lines = String.valueOf(text).split("\n", -1);
+        // (A block, an answer, kept in reading order: one unit of its lines, its marks left out.)
+        java.util.List<String> units = new java.util.ArrayList<String>();
+        StringBuilder block = null;
+        for (String l : lines) {
+            if (block == null && l.equals(pulsekit.JavaRun.BLOCK)) {
+                block = new StringBuilder();
+                continue;
+            }
+            if (block != null) {
+                if (l.equals(pulsekit.JavaRun.BLOCK_END)) {
+                    units.add(block.toString());
+                    block = null;
+                } else block.append(block.length() == 0 ? "" : "\n").append(l);
+                continue;
+            }
+            units.add(l);
+        }
+        if (block != null) units.add(block.toString());
         StringBuilder sb = new StringBuilder();
-        for (int i = lines.length - 1; i >= 0; i--) {
-            sb.append(lines[i]);
+        for (int i = units.size() - 1; i >= 0; i--) {
+            sb.append(units.get(i));
             if (i > 0) sb.append('\n');
         }
         return sb.toString();
@@ -50,7 +68,7 @@ final class LogView extends android.widget.TextView {
     public void setText(CharSequence text, BufferType type) {
         this.logical = text == null ? "" : text;
         CharSequence shown = this.logical.length() > SHOWN ? newest(this.logical) : this.logical;
-        super.setText(newestFirst ? reversed(shown) : shown, type);
+        super.setText(newestFirst ? reversed(shown) : String.valueOf(shown).replace(pulsekit.JavaRun.BLOCK_END + "\n", "").replace(pulsekit.JavaRun.BLOCK_END, "").replace(pulsekit.JavaRun.BLOCK + "\n", ""), type);
     }
 
     /** Shown again in the order now set. */
