@@ -365,6 +365,10 @@ public final class BatchQueue {
   public int usageReadFor = -1;
   public String stopWhy;
 
+  /** SogniChat_Chain's step: each run's pictures (one or two), and its answer once made (by the run's index). */
+  public List<List<String>> chatPics;
+  public final java.util.Map<Integer, String> chatAnswers = new java.util.TreeMap<Integer, String>();
+
   /** Its entry in File > Logs' Batches (begun with its first run). */
   public BatchLog.Entry log;
 

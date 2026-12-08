@@ -44,7 +44,7 @@ public final class PictureCopies {
 
   /** As above; `notes` gets why a big JPEG got no smaller copy (for the run's log). */
   public static List<String> withCopies(List<String> argv, List<File> made, List<String> notes) {
-    if (argv == null || !(argv.contains("--file") || argv.contains("--dir_file"))) return argv;
+    if (argv == null || !(argv.contains("--file") || argv.contains("--file2") || argv.contains("--dir_file"))) return argv;
     Shrinker s = shrinker;
     if (s == null) {
       // Not set yet (the app sets it at start): the platform's own one, by name.
@@ -62,7 +62,7 @@ public final class PictureCopies {
       String a = argv.get(i);
       out.add(a);
       // (--dir_file: a file of --input_dir's folder, ChatFolder.)
-      if (!("--file".equals(a) || "--dir_file".equals(a)) || i + 1 >= argv.size()) continue;
+      if (!("--file".equals(a) || "--file2".equals(a) || "--dir_file".equals(a)) || i + 1 >= argv.size()) continue;
       String path = argv.get(++i);
       out.add(path);
       if (i + 1 < argv.size() && "--seen_copy".equals(argv.get(i + 1))) continue;

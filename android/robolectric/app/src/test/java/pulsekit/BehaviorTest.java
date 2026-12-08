@@ -17528,6 +17528,52 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** SogniChat_Chain: a picture and its _alt twin in one question (--file and --file2), the answer cleaned and given to the next step as its prompt with the same pictures. */
+  @Test
+  public void s368_sognichat_chain() throws Exception {
+    StringBuilder out = new StringBuilder();
+    // In the chain programs' list, after SogniChat; SogniChat's Params have Second file.
+    java.util.List<String> choices = ChainingScreen.choices(app);
+    out.append("listed: ").append(choices.indexOf(Chains.CHAT_STEP) == choices.indexOf("SogniChat.java") + 1).append(' ');
+    for (ProgramParams.Param p : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) if (p.token.equals("--file2")) out.append(p.label).append(" | ").append(p.tab);
+    out.append('\n');
+    // Twins (kept copies at different times) together, the others alone.
+    java.util.List<java.util.List<String>> groups = Chains.pairs(java.util.Arrays.asList("/k/1111111-a_SogniJoin.png", "/k/b.png", "/k/2222222-a_SogniJoin_alt.png"));
+    out.append("pairs: ").append(groups).append('\n');
+    out.append("params: ").append(Chains.chatParams("Describe both.", "m1", true, groups.get(0))).append('\n');
+    // The answer: after === Sogni ===, Auto-exclude's sentences out.
+    String chat = "SogniChat conversation\nModel: m1\n\n=== You ===\nDescribe both.\n\n=== Sogni ===\nA quiet beach at dawn. There is a watermark in the corner.\n";
+    String answer = Chains.answerOf(chat.getBytes("UTF-8"));
+    out.append("answer: ").append(answer).append('\n');
+    // The next step's prompt: the answer, in the program's --prompt row.
+    java.util.List<ProgramParams.Param> pedit = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"));
+    out.append("prompt: ").append(Chains.withPrompt(pedit, "--prompt \"old\"", answer).contains("A quiet beach at dawn.")).append('\n');
+    // After the step: each picture of a pair with its answer, to the next step.
+    Chains.add("Describe chain", "");
+    Chains.setSteps("Describe chain", java.util.Arrays.asList(Chains.CHAT_STEP, "SogniPedit.java"));
+    BatchQueue q = BatchQueue.files("SogniChat.java", new java.util.ArrayList<ProgramParams.Param>(), java.util.Arrays.asList("x", "y"), java.util.Arrays.asList("a", "b"), java.util.Arrays.asList("a", "b"), null);
+    q.chatPics = groups;
+    q.chainName = "Describe chain";
+    q.chainStep = 0;
+    q.chatAnswers.put(0, answer);
+    BatchQueue.stop();
+    app.pyJav.pkStepAnswers = null;
+    app.pyJav.pkAfterChain(q);
+    // (Its next step started off the handler: its runs and their prompts.)
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    BatchQueue next = BatchQueue.current();
+    String nextParams = next == null ? "" : String.join(" || ", next.params);
+    out.append("next: ").append(next == null ? "none" : next.program).append(' ').append(next == null ? 0 : next.runs.size()).append(' ')
+        .append(nextParams.split("A quiet beach at dawn\\.", -1).length - 1).append('\n');
+    BatchQueue.stop();
+    Chains.delete("Describe chain");
+    String r = out.toString();
+    if (!r.equals("listed: true Second file (sent in the same question) | Input\n"
+        + "pairs: [[/k/1111111-a_SogniJoin.png, /k/2222222-a_SogniJoin_alt.png], [/k/b.png]]\n"
+        + "params: --prompt \"Describe both.\" --model m1 --no_filter --file /k/1111111-a_SogniJoin.png --file2 /k/2222222-a_SogniJoin_alt.png\n"
+        + "answer: A quiet beach at dawn.\nprompt: true\nnext: SogniPedit.java 2 2\n")) throw new AssertionError(r);
+  }
+
   /** A long run's whole output kept beside its log entry (the entry is cut in its middle): Recover answers reads every answer from it. */
   @Test
   public void s367_full_run_output() throws Exception {

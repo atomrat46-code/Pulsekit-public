@@ -840,6 +840,12 @@ public final class ProgramParams {
       p.refs = true;
       p.label = "File (text, MIDI, picture, audio or video)";
     }
+    if (p.flag && p.takesValue && p.token.equals("--file2") && chat) {
+      p.ext = "any";
+      p.refs = true;
+      p.label = "Second file (sent in the same question)";
+      p.hint = "optional";
+    }
     if (p.flag && p.token.equals("--no_wav")) p.label = "No WAV copy (PyJav keeps every track also as a WAV)";
     if (p.takesValue && p.token.equals("--compare_models")) {
       p.label = "Compare models: the same request on each, ranked (each is a paid run)";
@@ -1287,7 +1293,7 @@ public final class ProgramParams {
   static String sogniTab(Param p) {
     String t = p.token;
     if (!p.flag) return p.output ? OUTPUT : INPUT;
-    if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--system", "--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files",
+    if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--file2", "--system", "--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files",
         "--skip_done", ChatFolder.STRICT, Persona.TOKEN, "--input_as", "--section", "--workflow", "--chat", "--run", "--continue").contains(t) || t.matches("--ref\\d+")) return INPUT;
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;

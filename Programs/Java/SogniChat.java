@@ -158,7 +158,8 @@ public final class SogniChat {
       String a = args[i];
       if (a.equals("--prompt") && i + 1 < args.length) prompt = args[++i];
       else if (a.equals("--system") && i + 1 < args.length) system = args[++i];
-      else if (a.equals("--file") && i + 1 < args.length) {
+      else if ((a.equals("--file") || a.equals("--file2")) && i + 1 < args.length) {
+        // (--file2: a second file in the same question; Pulsekit's SogniChat_Chain gives a pair so.)
         String f = args[++i].trim();
         if (f.length() > 0) {
           files.add(f);
@@ -707,7 +708,7 @@ public final class SogniChat {
   }
 
   static void usage() {
-    System.out.println("Usage: java SogniChat [output_name] [--prompt text] [--file notes.txt|song.mid|picture.jpg] [--continue chat.txt] [--system text] [--model id] "
+    System.out.println("Usage: java SogniChat [output_name] [--prompt text] [--file notes.txt|song.mid|picture.jpg] [--file2 picture.png] [--continue chat.txt] [--system text] [--model id] "
         + "[--max_tokens N] [--thinking] [--models] [--tools] [--run_tools] [--unlimited] [--filter_on] [--run run_id] [--max_cost N] [--variations N] [--confirm_cost] [--saveprompt] [--key_file credentials.txt] [--input_dir folder] [--max_files N] [--skip_done] [--subfolders] [--output_dir folder] [--send_program name] [--send_group name] [--auto_render] [--silent_auto] [--stop_at_usage 95] [--batch_prompt text] [--answer_tool image|edit|animate|video|music]");
   }
 
