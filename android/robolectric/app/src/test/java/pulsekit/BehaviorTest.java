@@ -17528,6 +17528,33 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** The Avatar editor's Close shown (Save as, Import and Export in a row of their own); Scan's results say a tap opens the file in the editor. */
+  @Test
+  public void s379_avatar_editor_buttons() throws Exception {
+    StringBuilder out = new StringBuilder();
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    AvatarDb.Entry a = new AvatarDb.Entry();
+    a.name = "Random_Avatar1";
+    a.type = "random_avatar";
+    a.text.put("avatar", "**Randomized character**\n*   **Hair:** Red curls.");
+    AvatarEditorScreen.scanResults(app, java.util.Arrays.asList(a, a));
+    idle();
+    View rv = AvatarEditorScreen.scanResults.getWindow().getDecorView();
+    out.append("results: ").append(org.robolectric.Shadows.shadowOf(AvatarEditorScreen.scanResults).getTitle()).append(" | ").append(((TextView) rv.findViewWithTag("avatar-results-how")).getText().toString().startsWith("Tap a file to open it in the Avatar editor")).append('\n');
+    AvatarEditorScreen.scanResults.dismiss();
+    AvatarEditorScreen.show(app, a);
+    idle();
+    View ev = AvatarEditorScreen.last.getWindow().getDecorView();
+    out.append("bar: ").append(AvatarEditorScreen.last.getButton(AlertDialog.BUTTON_POSITIVE).getText()).append(' ').append(AvatarEditorScreen.last.getButton(AlertDialog.BUTTON_NEGATIVE).getText())
+        .append(' ').append(AvatarEditorScreen.last.getButton(AlertDialog.BUTTON_NEUTRAL).getVisibility() != View.VISIBLE).append('\n');
+    out.append("row: ").append(((TextView) ev.findViewWithTag("avatar-editor-save-as")).getText()).append(' ').append(((TextView) ev.findViewWithTag("avatar-editor-import")).getText())
+        .append(' ').append(((TextView) ev.findViewWithTag("avatar-editor-export")).getText()).append('\n');
+    AvatarEditorScreen.last.dismiss();
+    out.append("log buttons: ").append(LogsScreen.RANDOM).append(" | ").append(LogsScreen.AVATAR_EDITOR).append('\n');
+    String r = out.toString();
+    if (!r.equals("results: Pick a file to open \u00b7 2 | true\nbar: Save Close true\nrow: Save as Import Export\nlog buttons: Random | Avatar editor\n")) throw new AssertionError(r);
+  }
+
   /** Avatar section names: other names of one part are one section ("Attire" and "Outfit" are Clothing, "Eyewear" Glasses). */
   @Test
   public void s378_section_names_merged() throws Exception {

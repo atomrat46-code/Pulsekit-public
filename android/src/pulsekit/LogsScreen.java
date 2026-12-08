@@ -701,7 +701,9 @@ final class LogsScreen {
     /** Entity selector: an avatar text's sections and fields, each with a checkbox (unticked: out of the text). */
     static final String ENTITY_SELECTOR = LogTools.ENTITY_SELECTOR, RENDER = LogTools.RENDER;
     /** A batch log entry's and a group section's button: its avatar data in the Avatar editor. */
-    static final String AVATAR_EDITOR = "Open in Avatar editor";
+    static final String AVATAR_EDITOR = "Avatar editor";
+    /** The batch log's Randomize button (shorter: the buttons fit a row). */
+    static final String RANDOM = "Random";
     static AlertDialog entityDialog;
 
     /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
@@ -2097,7 +2099,7 @@ final class LogsScreen {
         if (batch) {
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");
-            TextView random = app.outline(RandomTraits.BUTTON, false, v -> randomize(app, BatchLog.files(text)));
+            TextView random = app.outline(RANDOM, false, v -> randomize(app, BatchLog.files(text)));
             random.setTag("logs-randomize");
             // Open in Avatar editor: the entry's avatar and action texts with their pictures.
             TextView avatars = app.outline(AVATAR_EDITOR, false, v -> AvatarEditorScreen.openFiles(app, BatchLog.files(text), e.title));
