@@ -56,7 +56,25 @@ final class ChainingWindow {
                     final int at = i;
                     JPanel r = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
                     r.setAlignmentX(0f);
-                    r.add(new JLabel((i + 1) + ". " + SogniSections.app(c.steps.get(i))));
+                    r.add(new JLabel((i + 1) + ". " + SogniSections.app(c.steps.get(i)) + (prompt(name, i).isEmpty() ? "" : " \u2699")));
+                    // Configure: this step's own prompt (empty: its program's own).
+                    JButton conf = new JButton("Configure");
+                    conf.setName("chaining-configure:" + i);
+                    conf.addActionListener(e -> {
+                        javax.swing.JTextArea area = new javax.swing.JTextArea(prompt(name, at), 6, 40);
+                        area.setLineWrap(true);
+                        area.setWrapStyleWord(true);
+                        String typed = configureAnswer;
+                        if (typed == null) {
+                            int ok = JOptionPane.showConfirmDialog(d, new javax.swing.JScrollPane(area), Chains.TITLE + " \u00b7 " + name + " \u00b7 step " + (at + 1) + " \u00b7 prompt (empty: the program's own)", JOptionPane.OK_CANCEL_OPTION);
+                            if (ok != JOptionPane.OK_OPTION) return;
+                            typed = area.getText();
+                        }
+                        setPrompt(name, at, typed);
+                        said = "Chain " + name + ", step " + (at + 1) + ": " + SogniSections.app(Chains.get(name).steps.get(at)) + (typed.trim().isEmpty() ? " (its own prompt)" : ", with the prompt set");
+                        fill[0].run();
+                    });
+                    r.add(conf);
                     if (i > 0) {
                         JButton up = new JButton("↑");
                         up.setName("chaining-up:" + i);
@@ -64,6 +82,9 @@ final class ChainingWindow {
                             java.util.List<String> s = new java.util.ArrayList<String>(Chains.get(name).steps);
                             java.util.Collections.swap(s, at, at - 1);
                             Chains.setSteps(name, s);
+                            String p0 = prompt(name, at), p1 = prompt(name, at - 1);
+                            setPrompt(name, at, p1);
+                            setPrompt(name, at - 1, p0);
                             fill[0].run();
                         });
                         r.add(up);
@@ -74,6 +95,8 @@ final class ChainingWindow {
                         java.util.List<String> s = new java.util.ArrayList<String>(Chains.get(name).steps);
                         s.remove(at);
                         Chains.setSteps(name, s);
+                        for (int k = at; k < s.size(); k++) setPrompt(name, k, prompt(name, k + 1));
+                        setPrompt(name, s.size(), "");
                         fill[0].run();
                     });
                     r.add(x);
@@ -139,6 +162,46 @@ final class ChainingWindow {
         fill[0].run();
         d.setLocationRelativeTo(parent);
         d.setVisible(true);
+    }
+
+    /** Configure's answer in place of its window (the scenarios). */
+    static volatile String configureAnswer;
+
+    /** The steps' own prompts (Configure), kept as the phone keeps them, by chain and step. */
+    static java.io.File promptsFile() {
+        return new java.io.File(new java.io.File(System.getProperty("user.home", "."), ".pulsekit"), "chain-steps.properties");
+    }
+
+    static synchronized java.util.Properties prompts() {
+        java.util.Properties p = new java.util.Properties();
+        try (java.io.InputStream in = new java.io.FileInputStream(promptsFile())) {
+            p.load(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // none yet
+        }
+        return p;
+    }
+
+    /** A step's own prompt ("": its program's own). */
+    static String prompt(String chain, int step) {
+        return prompts().getProperty(key(chain, step), "");
+    }
+
+    static synchronized void setPrompt(String chain, int step, String prompt) {
+        java.util.Properties p = prompts();
+        if (prompt == null || prompt.trim().isEmpty()) p.remove(key(chain, step));
+        else p.setProperty(key(chain, step), prompt.trim());
+        try (java.io.OutputStream out = new java.io.FileOutputStream(promptsFile())) {
+            promptsFile().getParentFile().mkdirs();
+            p.store(new java.io.OutputStreamWriter(out, java.nio.charset.StandardCharsets.UTF_8), "Chaining steps' own prompts");
+        } catch (Exception ignored) {
+            // not kept
+        }
+    }
+
+    /** A step's key, as the phone's (pk-chainstep-<chain>-<step>). */
+    static String key(String chain, int step) {
+        return "pk-chainstep-" + chain.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_") + "-" + step;
     }
 
     /** The programs a chain can have: the Java menu's (as the phone lists them), SogniChat_Chain after SogniChat. */

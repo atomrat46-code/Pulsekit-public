@@ -14298,14 +14298,24 @@ public final class DesktopBehavior {
     ChainingWindow.addProgram = null;
     edt(() -> ChainingWindow.last.dispose());
     out.append("saved: ").append(Chains.get("Portraits") != null && Chains.get("Portraits").steps.size() == 2).append('\n');
-    // A chain whose only step is not on the desktop yet: passed over, said.
+    // Configure: step 1's own prompt, kept (⚙ after it).
+    ChainingWindow.configureAnswer = "Make it a watercolour";
+    edt(() -> ChainingWindow.show(app, "Portraits"));
+    idle();
+    edt(() -> ((javax.swing.JButton) component(ChainingWindow.last, "chaining-configure:0")).doClick());
+    idle();
+    ChainingWindow.configureAnswer = null;
+    out.append("configured: ").append(ChainingWindow.said).append(" | ").append(ChainingWindow.prompt("Portraits", 0)).append('\n');
+    edt(() -> ChainingWindow.last.dispose());
+    // A step whose program is not there: passed over, said.
     Chains.add("Ask", "");
-    Chains.setSteps("Ask", java.util.Arrays.asList("SogniChat_Chain.java"));
+    Chains.setSteps("Ask", java.util.Arrays.asList("NoSuchProgram.java"));
     edt(() -> app.pyJav.startChainStep(Chains.get("Ask"), 0, java.util.Arrays.asList("/x/a.png"), null));
     out.append("step: ").append(PyJav.chainingSaid).append('\n');
     String t = out.toString();
     if (!t.contains("button: true\n") || !t.contains("said: Chain Portraits: SogniPedit \u2192 SogniChat_Chain\n") && !t.contains("said: Chain Portraits: ")
-        || !t.contains("saved: true\n") || !t.contains("step: Chaining \"Ask\": step 1 (SogniChat_Chain) passed over: not on the desktop yet\n")) throw new AssertionError(t);
+        || !t.contains("saved: true\n") || !t.contains("configured: Chain Portraits, step 1: SogniPedit, with the prompt set | Make it a watercolour\n")
+        || !t.contains("step: Chaining \"Ask\": step 1 (NoSuchProgram) passed over: its source was not found\n")) throw new AssertionError(t);
   }
 
   /** Avatar_Randomizer on the desktop as on the phone: its avatars into the Avatar db; Auto render after the run (its render program not found: said). */
