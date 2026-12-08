@@ -145,7 +145,7 @@ public final class TextReady {
         if (have != null) group = have;
         else if (!group.trim().isEmpty()) this.spelled.put(group.trim().toLowerCase(java.util.Locale.ROOT), group.trim());
       }
-      String k = key(group, plain(text));
+      String k = key(group, fingerprint(plain(text)));
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();
       String name = DownloadMove.nameFor(fileName, choices(null)).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
@@ -594,8 +594,9 @@ public final class TextReady {
 
   /** The program's section whose prompt is `text` (case, spaces and quotes around it aside), or null. */
   public static PromptVault.SogniSection sameText(PromptVault vault, String app, String text) {
-    String want = plain(text);
-    if (vault == null || want.isEmpty()) return null;
+    String p = plain(text);
+    if (vault == null || p.isEmpty()) return null;
+    String want = fingerprint(p);
     for (PromptVault.SogniSection s : vault.sogniSections(app)) if (want.equals(plainOf(s))) return s;
     return null;
   }
@@ -609,17 +610,33 @@ public final class TextReady {
     }
   };
 
+  /**
+   * A section's prompt as plain() makes it, as a fingerprint (its length and two hashes): only compared, so the texts of tens of
+   * thousands of sections are not held in memory twice more (SogniPadd's 85000 sections ran Save the answers out of memory).
+   */
   static String plainOf(PromptVault.SogniSection s) {
     String t = s.text == null ? "" : s.text;
+    // (Kept by the section's id and its text's own fingerprint: the text itself not kept.)
+    String k = s.id + ":" + t.length() + ":" + t.hashCode();
     synchronized (PLAINS) {
-      String p = PLAINS.get(t);
+      String p = PLAINS.get(k);
       if (p != null) return p;
     }
-    String p = plain(SectionCollection.formOf(s).prompt);
+    String p = fingerprint(plain(SectionCollection.formOf(s).prompt));
     synchronized (PLAINS) {
-      PLAINS.put(t, p);
+      PLAINS.put(k, p);
     }
     return p;
+  }
+
+  /** A text's fingerprint: its length and two hashes (equal texts, equal fingerprints; different ones practically never equal). */
+  static String fingerprint(String t) {
+    long h = 0xcbf29ce484222325L;
+    for (int i = 0; i < t.length(); i++) {
+      h ^= t.charAt(i);
+      h *= 0x100000001b3L;
+    }
+    return t.length() + ":" + Integer.toHexString(t.hashCode()) + ":" + Long.toHexString(h);
   }
 
   static String plain(String t) {
