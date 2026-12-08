@@ -17528,6 +17528,16 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar_Randomizer's Character tab: Want, Avoid, Character model and Variety, between Config and Run. */
+  @Test
+  public void s373_character_model_tab() throws Exception {
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
+    for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
+    String r = out.toString();
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n")) throw new AssertionError(r);
+  }
+
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
   @Test
   public void s372_vehicle_and_driver() throws Exception {
@@ -17665,13 +17675,14 @@ public class BehaviorTest {
     q.chatAnswers.put(0, answer);
     BatchQueue.stop();
     app.pyJav.pkStepAnswers = null;
+    BatchQueue.lastMade = null;
     app.pyJav.pkAfterChain(q);
     // (Its next step started off the handler: its runs and their prompts.)
-    for (int i = 0; i < 200 && BatchQueue.current() == null; i++) {
+    for (int i = 0; i < 200 && BatchQueue.lastMade == null; i++) {
       Thread.sleep(10);
       org.robolectric.shadows.ShadowLooper.idleMainLooper();
     }
-    BatchQueue next = BatchQueue.current();
+    BatchQueue next = BatchQueue.lastMade;
     String nextParams = next == null ? "" : String.join(" || ", next.params);
     out.append("next: ").append(next == null ? "none" : next.program).append(' ').append(next == null ? 0 : next.runs.size()).append(' ')
         .append(nextParams.split("A quiet beach at dawn\\.", -1).length - 1).append('\n');
@@ -18678,7 +18689,7 @@ public class BehaviorTest {
     BatchQueue.stop();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("tabs: [Input, Config, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\nconfig: Hair; Eyes true true\ntexts: 2 1 [Hair, Eyes] [Blonde\t1, Blue eyes\t1, Chat nassut\t1, Red hair\t1]\nwritten: true [Random avatars] 1 0\n"
         + "failed: Render Anna_avatar failed: no picture made (SogniPadd; File > Logs has the run)\nlinked: content://x/Random_Avatar_1.txt\n")) throw new AssertionError(r);
   }
 

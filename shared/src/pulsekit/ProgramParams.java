@@ -1291,7 +1291,7 @@ public final class ProgramParams {
   /** The Sogni programs' Batch tab (Batch folder, group, usage warning, Chain, Batch prompt, Auto render). */
   public static final String BATCH = "Batch";
   /** Avatar_Randomizer's tabs. */
-  public static final String RANDOM_CONFIG = "Config", RANDOM_RUN = "Run";
+  public static final String RANDOM_CONFIG = "Config", RANDOM_RUN = "Run", RANDOM_CHARACTER = "Character";
   public static final String[] VST_TABS = {INPUT, OUTPUT, PLUGINS, BATCH, AnswerParts.TAB, AnswerParts.BG_TAB, SETTINGS, FILES, MODEL, HITS};
 
   /** A Sogni program's row's tab: Input (what it starts from), Output (where its files go), Batch, else Settings. */
@@ -1382,7 +1382,7 @@ public final class ProgramParams {
     List<String> out = new ArrayList<String>();
     // (Avatar_Randomizer's: Input, Config, Run, Output.)
     String[] order = VST_TABS;
-    for (Param p : ps) if (RANDOM_CONFIG.equals(p.tab)) order = new String[] {INPUT, RANDOM_CONFIG, RANDOM_RUN, OUTPUT};
+    for (Param p : ps) if (RANDOM_CONFIG.equals(p.tab)) order = new String[] {INPUT, RANDOM_CONFIG, RANDOM_CHARACTER, RANDOM_RUN, OUTPUT};
     for (String t : order) for (Param p : ps) if (t.equals(p.tab) && !out.contains(t)) out.add(t);
     for (Param p : ps) if (p.tab != null && !out.contains(p.tab)) out.add(p.tab);
     return out;
@@ -1825,6 +1825,20 @@ public final class ProgramParams {
       p.label = "Stop at usage (%): Sogni's fair-use usage read before each render, autosend and chain run; at this or over, they stop (Run asks first when it is near)";
       p.hint = "e.g. 95; empty: not read";
       p.showWhen = "--auto_render";
+    } else if (t.equals("--want")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Want: general parameters each avatar has (a section whose text has all of a term's words is taken for it first), separated by ;";
+      p.hint = "e.g. red hair; 1950s; formal; empty: none";
+    } else if (t.equals("--avoid")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Avoid: section texts with any of these never used, separated by ;";
+      p.hint = "e.g. glasses; tattoo; empty: none";
+    } else if (t.equals("--character_model")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Character model: the sections picked to fit together (a section's text sharing more words with the avatar's others more likely: a vintage dress with victory rolls)";
+    } else if (t.equals("--variety")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Variety: a section's text used already in this run less likely (fewer look-alike avatars)";
     } else if (t.equals("--seed")) {
       p.tab = RANDOM_RUN;
       p.label = "Seed: the same avatars again from the same texts";
