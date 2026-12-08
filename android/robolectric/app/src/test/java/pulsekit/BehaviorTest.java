@@ -17528,6 +17528,31 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Program Section Collections opens with the program picked last there (none yet: the first one with groups). */
+  @Test
+  public void s376_collections_last_program() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<String> apps = java.util.Arrays.asList("SogniChat", "SogniPadd", "SogniPedit");
+    java.util.List<Integer> groups = java.util.Arrays.asList(0, 261, 3);
+    out.append("start: ").append(ProgramCollectionsScreen.startAt(apps, groups, null)).append(' ').append(ProgramCollectionsScreen.startAt(apps, groups, "SogniPedit"))
+        .append(' ').append(ProgramCollectionsScreen.startAt(apps, groups, "Gone")).append('\n');
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", "Prompt: A red kite.\n");
+    vault.groupSogniSection(sec.id, "Red s376");
+    PyJavRecent.remember(app.getFilesDir(), "SogniPadd.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPadd.java"), null);
+    app.getSharedPreferences("pulsekit", 0).edit().putString(ProgramCollectionsScreen.LAST_PROGRAM, "SogniPadd").apply();
+    ProgramCollectionsScreen.show(app);
+    idle();
+    android.widget.Spinner pick = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+    out.append("shown: ").append(String.valueOf(pick.getSelectedItem()).replaceAll(" \\(\\d+\\)$", "")).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    vault.deleteSogniSection(sec.id);
+    app.getSharedPreferences("pulsekit", 0).edit().remove(ProgramCollectionsScreen.LAST_PROGRAM).apply();
+    String r = out.toString();
+    if (!r.equals("start: 1 2 1\nshown: SogniPadd\n")) throw new AssertionError(r);
+  }
+
   /** Extract all: All groups in one zip (a folder for each group inside), for a computer's Avatar_Randomizer (Groups zip). */
   @Test
   public void s375_extract_one_zip() throws Exception {

@@ -83,6 +83,11 @@ public final class AvatarGroups {
     return texts;
   }
 
+  /** A text read from a groups zip (Avatar_Randomizer's Groups zip, by reflection): its avatar part, Auto-exclude's sentences out. */
+  public static String avatarText(String text) {
+    return avatarOf(text);
+  }
+
   /** A section's avatar text with its lines (a whole answer's avatar part; a one-line text split at its headings). */
   static String avatarOf(String text) {
     if (text == null) return "";

@@ -67,6 +67,16 @@ final class ProgramCollectionsScreen {
         showNow(app);
     }
 
+    /** The program picked last in this window (opened with it next time). */
+    static final String LAST_PROGRAM = "collectionsProgram";
+
+    /** Where the window opens: `last` when it is listed, else the first program with groups, else the first. */
+    static int startAt(java.util.List<String> apps, java.util.List<Integer> groups, String last) {
+        if (last != null && apps.indexOf(last) >= 0) return apps.indexOf(last);
+        for (int i = 0; i < apps.size() && i < groups.size(); i++) if (groups.get(i) > 0) return i;
+        return 0;
+    }
+
     static void showNow(final MainActivity app) {
         java.util.List<String> apps = new java.util.ArrayList<String>();
         for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
@@ -85,6 +95,7 @@ final class ProgramCollectionsScreen {
         for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
         shownApps = apps;
         final java.util.List<String> labels = new java.util.ArrayList<String>();
+        final java.util.List<Integer> groupCounts = new java.util.ArrayList<Integer>();
         for (String a : apps) {
             int groups = 0;
             try {
@@ -93,6 +104,7 @@ final class ProgramCollectionsScreen {
                 // 0
             }
             labels.add(VirtualPrograms.label(a) + " (" + groups + ")");
+            groupCounts.add(groups);
         }
         LinearLayout col = app.col();
         col.setPadding(app.dp(8), app.dp(4), app.dp(8), 0);
@@ -106,6 +118,8 @@ final class ProgramCollectionsScreen {
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, labels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         pick.setAdapter(adapter);
+        // The program picked last here; none yet (or gone): the first one with groups.
+        pick.setSelection(startAt(apps, groupCounts, app.getSharedPreferences("pulsekit", 0).getString(LAST_PROGRAM, null)));
         col.addView(pick, new LinearLayout.LayoutParams(-1, -2));
         // Extract all groups: each group of the program picked in a zip of its own, into a folder.
         final java.util.List<String> appsE = apps;
@@ -150,6 +164,7 @@ final class ProgramCollectionsScreen {
         pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (position >= 0 && position < appsF.size()) app.getSharedPreferences("pulsekit", 0).edit().putString(LAST_PROGRAM, appsF.get(position)).apply();
                 fill[0].run();
             }
 

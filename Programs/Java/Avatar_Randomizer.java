@@ -410,14 +410,22 @@ public final class Avatar_Randomizer {
         System.out.println("Failed: " + textZip + " is not a file");
         return 2;
       }
+      // In Pulsekit: a whole answer's avatar part (its background and the photo's words out), Auto-exclude's sentences out.
       Method clean = null;
       if (pk != null) {
         try {
-          clean = pk.getMethod("clean", String.class);
+          clean = pk.getMethod("avatarText", String.class);
         } catch (Exception ex) {
-          clean = null;
+          try {
+            clean = pk.getMethod("clean", String.class);
+          } catch (Exception ex2) {
+            clean = null;
+          }
         }
       }
+      // (One answer is in many groups, "Almond eyes" and "20-30": read once, by its text.)
+      Set<String> answers = new HashSet<String>();
+      int twice = 0;
       Set<String> only = new HashSet<String>(), without = new HashSet<String>();
       for (String g : list(include)) only.add(g.toLowerCase(Locale.ROOT));
       for (String g : list(exclude)) without.add(g.toLowerCase(Locale.ROOT));
@@ -434,14 +442,21 @@ public final class Avatar_Randomizer {
           java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
           byte[] buf = new byte[8192];
           for (int r; (r = z.read(buf)) > 0; ) b.write(buf, 0, r);
-          String t = unflatten(new String(b.toByteArray(), StandardCharsets.UTF_8));
-          if (clean != null) t = String.valueOf(clean.invoke(null, t));
-          raw.add(t);
           groupsRead.add(group.isEmpty() ? "(no group)" : group);
+          String body = new String(b.toByteArray(), StandardCharsets.UTF_8);
+          if (!answers.add(body.replaceAll("\\s+", " ").trim())) {
+            twice++;
+            continue;
+          }
+          String t = unflatten(body);
+          if (clean != null) t = String.valueOf(clean.invoke(null, t));
+          if (t.trim().isEmpty()) continue;
+          raw.add(t);
         }
       } finally {
         z.close();
       }
+      if (twice > 0) System.out.println("The same answer in several groups: " + twice + " read once only");
       source = zf.getName() + "'s " + groupsRead.size() + " group" + (groupsRead.size() == 1 ? "" : "s") + (list(include).isEmpty() ? (list(exclude).isEmpty() ? "" : ", without " + list(exclude)) : " " + list(include));
     } else if (inputDir.length() > 0) {
       File d = new File(localPath(inputDir));
