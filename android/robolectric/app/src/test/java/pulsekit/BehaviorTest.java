@@ -17528,6 +17528,46 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Image preview: Ref Grp and Res Grp; Add to PL (a playlist picked, or a new one); Add to thumbs PL (a thumbnail, its original kept); Img and Txt to Avatar editor. */
+  @Test
+  public void s380_preview_playlists_img_txt() throws Exception {
+    StringBuilder out = new StringBuilder();
+    out.append("labels: ").append(java.util.Arrays.toString(MediaDir.READY_SAVES_SHORT)).append('\n');
+    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(600, 800, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    byte[] bytes = png.toByteArray();
+    // Add to PL: the window (dropdown, Add new PL), a new playlist typed, Add.
+    PlaylistScreen.addPicture(app, "Testi_52.png", bytes);
+    idle();
+    View pw = PlaylistScreen.pickWin.getWindow().getDecorView();
+    out.append("window: ").append(org.robolectric.Shadows.shadowOf(PlaylistScreen.pickWin).getTitle()).append(" | ").append(((TextView) pw.findViewWithTag("playlist-new")).getText()).append('\n');
+    pw.findViewWithTag("playlist-new").performClick();
+    idle();
+    AlertDialog nameAsk = (AlertDialog) ShadowDialog.getLatestDialog();
+    ((android.widget.EditText) nameAsk.getWindow().getDecorView().findViewWithTag("playlist-name-field")).setText("Faces s380");
+    nameAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("picked: ").append(((android.widget.Spinner) pw.findViewWithTag("playlist-pick")).getSelectedItem()).append('\n');
+    PlaylistScreen.pickWin.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("in it: ").append(Playlist.load(app.getFilesDir(), "Faces s380").items.size()).append('\n');
+    // Add to thumbs PL: the thumbnail into the playlist, its original kept with it.
+    String said = PlaylistScreen.thumbInto(app.getFilesDir(), app.getCacheDir(), "Thumbs s380", "Testi_52.png", bytes, "content://x/Testi_52.png");
+    Playlist tp = Playlist.load(app.getFilesDir(), "Thumbs s380");
+    String thumb = tp.items.isEmpty() ? "" : tp.items.get(0).file;
+    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+    o.inJustDecodeBounds = true;
+    android.graphics.BitmapFactory.decodeFile(thumb, o);
+    out.append("thumb: ").append(thumb.endsWith("Testi_52_thumb.jpg")).append(' ').append(Math.max(o.outWidth, o.outHeight) <= 256).append(' ').append(PlaylistScreen.originalOf(app.getFilesDir(), thumb)).append('\n');
+    // Img and Txt to Avatar editor: the text's avatar and background parts, the picture its avatar's.
+    AvatarDb.Entry e = LogsScreen.imgTxtEntry("answer_Testi_52.txt", "**Appearance**\nShe has long blonde wavy hair.\n\n**Background**\nA dark bar with warm lights.", "/x/Testi_52.png");
+    out.append("entry: ").append(e.name).append(" | ").append(e.get("avatar").contains("blonde")).append(' ').append(e.get("background").contains("dark bar")).append(' ').append(e.orig.get("avatar")).append('\n');
+    String r = out.toString();
+    if (!r.equals("labels: [Ref Grp, Res Grp, Save to file]\nwindow: Add to PL \u00b7 Testi_52.png | Add new PL\npicked: Faces s380\nin it: 1\n"
+        + "thumb: true true content://x/Testi_52.png\nentry: Testi_52 | true true /x/Testi_52.png\n")) throw new AssertionError(r + said);
+  }
+
   /** The Avatar editor's Close shown (Save as, Import and Export in a row of their own); Scan's results say a tap opens the file in the editor. */
   @Test
   public void s379_avatar_editor_buttons() throws Exception {
@@ -22642,7 +22682,7 @@ public class BehaviorTest {
     out.append("groups ").append(names).append(" alphabetical ").append(alpha).append(" | no group question ").append(noAsk).append(" | saved after a restart ").append(restart).append('\n');
     write("s202_ready_row_switches_prompt_tabs", out.toString());
     out.append("picture capped ").append(capped).append('\n');
-    boolean ok = capped && alpha && noAsk && restart && codes && above && labels.equals("Reference;Result;Save to file;") && kept.equals("--prompt \"a b\" --unlimited") && never.contains("--saveprompt") && onPrompts && onEntries;
+    boolean ok = capped && alpha && noAsk && restart && codes && above && labels.equals("Ref Grp;Res Grp;Save to file;") && kept.equals("--prompt \"a b\" --unlimited") && never.contains("--saveprompt") && onPrompts && onEntries;
     if (!ok) throw new AssertionError(out.toString());
   }
 

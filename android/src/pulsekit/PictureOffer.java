@@ -153,6 +153,17 @@ final class PictureOffer {
             procRow.addView(process, plp);
             procRow.addView(autosend, new LinearLayout.LayoutParams(-2, -2));
             col.addView(procRow);
+            // Add to PL (a playlist picked, or a new one) and Add to thumbs PL (a thumbnail of it, its original kept with it).
+            TextView toPl = app.outline(PlaylistScreen.ADD_PL, false, v -> PlaylistScreen.addPicture(app, pic.name, pic.bytes));
+            toPl.setTag("picture-playlist:" + f.name);
+            TextView toThumbs = app.outline(PlaylistScreen.ADD_THUMBS_PL, false, v -> PlaylistScreen.addThumb(app, pic.name, pic.bytes, addressOf(pic.name)));
+            toThumbs.setTag("picture-thumbs-playlist:" + f.name);
+            LinearLayout plRow = app.row();
+            plRow.setPadding(0, app.dp(4), 0, 0);
+            plRow.addView(toPl, plp);
+            plRow.addView(toThumbs, new LinearLayout.LayoutParams(-2, -2));
+            col.addView(plRow);
+            shownBytes = pic.bytes;
             shown++;
         }
         if (shown == 0) return false;
@@ -183,6 +194,12 @@ final class PictureOffer {
         stopAsk = new AlertDialog.Builder(app).setTitle("Stop the run?").setMessage("The batch stops, and the run in progress too.")
             .setPositiveButton("Stop", (d, w) -> app.pyJav.pkStopMulti()).setNegativeButton("Keep running", null).show();
     }
+
+    /** The picture shown last (Img and Txt to Avatar editor: kept when its own place cannot be read). */
+    static volatile byte[] shownBytes;
+    static final String OPEN_TEXT = "Open text", IMG_TXT = "Img and Txt to Avatar editor";
+    /** The Text button's menu shown last (the tests). */
+    static AlertDialog textMenu;
 
     /** The batch log's Delete for the next preview (consumed by it), or null. */
     static Runnable deleteNext;
@@ -1002,7 +1019,15 @@ final class PictureOffer {
         if (nav[0] == null) prev.setAlpha(0.4f);
         if (nav[1] == null) next.setAlpha(0.4f);
         // Text: the answer it was made from (its run line in the batch log).
+        // (With Img and Txt to Avatar editor: a menu, Open text first.)
         TextView text = app.pill("Text", false, v -> {
+            if (nav.length > 5 && nav[5] != null) {
+                textMenu = new AlertDialog.Builder(app).setItems(new String[] {OPEN_TEXT, IMG_TXT}, (d, w) -> {
+                    if (self[0] != null) self[0].dismiss();
+                    nav[w == 0 ? 2 : 5].run();
+                }).setNegativeButton("Cancel", null).show();
+                return;
+            }
             if (self[0] != null) self[0].dismiss();
             nav[2].run();
         });
