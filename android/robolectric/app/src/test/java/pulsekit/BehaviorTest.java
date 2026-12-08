@@ -17528,6 +17528,26 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** A long run's whole output kept beside its log entry (the entry is cut in its middle): Recover answers reads every answer from it. */
+  @Test
+  public void s367_full_run_output() throws Exception {
+    StringBuilder log = new StringBuilder();
+    for (int i = 1; i <= 600; i++) {
+      log.append("=== File ").append(i).append(" of 600: p").append(i).append(".png ===\nModel m1\nPrompt: Describe it. [+ picture p").append(i).append(".png, 1 MB]\n\n");
+      for (int k = 0; k < 15; k++) log.append("A long sentence about the sea and the sky in picture ").append(i).append(", line ").append(k).append(".\n");
+      log.append("\nTokens: 10 in, 20 out\nWrote answer-p").append(i).append(".txt\nSucceeded: answer-p").append(i).append(".txt\n\n");
+    }
+    java.io.File f = Logs.run("SogniChat.java", java.util.Arrays.asList("answer.txt", "--input_dir", "/x"), 124, log.toString(), System.currentTimeMillis() - 1000);
+    Logs.Entry e = null;
+    for (Logs.Entry x : Logs.entries(Logs.RUNS)) if (x.file.equals(f)) e = x;
+    String cut = Logs.text(e), full = Logs.fullText(e);
+    String r = "cut " + cut.contains("characters left out") + " | full " + !full.contains("characters left out") + " | answers " + ChatRecover.read(cut).answers.size() + " of " + ChatRecover.read(full).answers.size();
+    // Deleted with its entry.
+    Logs.delete(java.util.Collections.singletonList(e));
+    r += " | gone " + !new java.io.File(f.getPath() + Logs.FULL).exists();
+    if (!r.matches("cut true \\| full true \\| answers \\d+ of 600 \\| gone true") || r.contains("answers 600 of")) throw new AssertionError(r);
+  }
+
   /** Program Section Collections: Extract all, Keep newest, Rem. all dupl. (every group's same prompts but the oldest deleted). */
   @Test
   public void s366_remove_all_duplicates() throws Exception {

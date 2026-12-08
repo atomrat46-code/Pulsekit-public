@@ -228,7 +228,10 @@ public final class Logs {
 
   public static int delete(List<Entry> entries) {
     int n = 0;
-    for (Entry e : entries) if (e.file.delete()) n++;
+    for (Entry e : entries) {
+      fullOf(e.file).delete();
+      if (e.file.delete()) n++;
+    }
     return n;
   }
 
@@ -257,7 +260,36 @@ public final class Logs {
     String title = name + (code == 0 ? " finished" : " failed (exit code " + code + ")");
     File f = failed ? put(RUNS, title, sb.toString()) : write(RUNS, title, sb.toString());
     lastRun = f;
+    // A long run's whole output kept beside its entry (the entry itself is cut in its middle, for the log viewer):
+    // Recover answers reads it from there.
+    if (f != null && sb.length() > MAX_CHARS) {
+      try {
+        java.nio.file.Files.write(fullOf(f).toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+      } catch (Exception ignored) {
+        // only the cut entry
+      }
+    }
     return f;
+  }
+
+  /** The whole text of a long entry, beside it ("<entry>.full"): not one of the entries (not .txt). */
+  public static final String FULL = ".full";
+
+  static File fullOf(File entry) {
+    return new File(entry.getParentFile(), entry.getName() + FULL);
+  }
+
+  /** An entry's whole text: the kept full one of a long run, else the entry as it is. */
+  public static String fullText(Entry e) {
+    File full = e == null || e.file == null ? null : fullOf(e.file);
+    if (full != null && full.isFile()) {
+      try {
+        return new String(Files.readAllBytes(full.toPath()), StandardCharsets.UTF_8);
+      } catch (Exception ignored) {
+        // the entry's own
+      }
+    }
+    return text(e);
   }
 
   /** The Program runs entry written last (a SogniChat run's: marked once its answers are saved, so no Recover answers on it). */
@@ -366,6 +398,7 @@ public final class Logs {
     Collections.sort(names, Collections.reverseOrder());
     for (int i = keep; i < names.size(); i++) {
       new File(dir(), names.get(i)).delete();
+      new File(dir(), names.get(i) + FULL).delete();
       READ.remove(names.get(i));
     }
   }
@@ -390,6 +423,7 @@ public final class Logs {
       Collections.sort(names, Collections.reverseOrder());
       for (int i = keep; i < names.size(); i++) {
         new File(dir(), names.get(i)).delete();
+        new File(dir(), names.get(i) + FULL).delete();
         READ.remove(names.get(i));
       }
     }

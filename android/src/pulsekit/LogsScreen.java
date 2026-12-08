@@ -59,7 +59,8 @@ final class LogsScreen {
 
     /** As above; `from` (its log entry) marked recovered once they are saved: no Recover answers on it again. */
     static void recoverAnswers(final MainActivity app, final String log, final Logs.Entry from) {
-        final ChatRecover.Found f = ChatRecover.read(log);
+        // (A long run's whole output when it was kept beside its entry: the entry is cut in its middle.)
+        final ChatRecover.Found f = ChatRecover.read(from != null ? Logs.fullText(from) : log);
         if (f.answers.isEmpty()) {
             recoverSaid = "No answers in this log to recover";
             android.widget.Toast.makeText(app, recoverSaid, android.widget.Toast.LENGTH_SHORT).show();
