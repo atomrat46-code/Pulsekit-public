@@ -360,7 +360,7 @@ final class PictureOffer {
         final android.widget.CheckBox pairs = new android.widget.CheckBox(app);
         // (A chain step's: the files the step before made with its two prompts, videos or pictures.)
         final boolean chainStep = programKey.startsWith("pk-chainstep-");
-        pairs.setText(chainStep ? PAIRS_CHAIN : PAIRS);
+        pairs.setText(chainStep ? pairsChain(app, prefs.getString(programKey, "")) : PAIRS);
         pairs.setTag("autosend-variate-pairs");
         pairs.setChecked(prefs.getBoolean(programKey + "-alt-pairs", false));
         final boolean second = programKey.contains("autosend2") || chainStep;
@@ -390,6 +390,22 @@ final class PictureOffer {
     static final String PAIRS = "Process both output images from Autosend 1";
     /** A chain step's Multiple: the step before's two output files (its prompt's and its alternative prompt's), each with its own prompt. */
     static final String PAIRS_CHAIN = "Process both output videos (the step before's: its prompt's with the prompt, its alternative prompt's with the alternative prompt)";
+
+    /**
+     * A chain step's checkbox as its program takes them: videos (SogniJoin), images (a picture program) or files (SogniChat:
+     * pictures, videos, sound and text alike).
+     */
+    static String pairsChain(MainActivity app, String program) {
+        String what = "images";
+        if (program != null && !program.isEmpty()) {
+            if ("SogniChat.java".equals(program)) what = "files";
+            else {
+                String text = PyJavParams.programTextOf(app, program);
+                if (text != null && Chains.takesVideo(PyJavHints.status(program, text, null))) what = "videos";
+            }
+        }
+        return PAIRS_CHAIN.replace("output videos", "output " + what);
+    }
 
     /** Process both output videos (or images) ticked, with Variate's Multiple and an alternative prompt. */
     static boolean pairsTicked(MainActivity app, String key) {

@@ -17934,6 +17934,7 @@ public class BehaviorTest {
   public void s359_chain_step_both_videos() throws Exception {
     StringBuilder out = new StringBuilder();
     // The step's Alternative prompt window: the checkbox with Multiple only.
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString("pk-chainstep-Videojatko-0", "SogniJoin.java").commit();
     PictureOffer.alternativePrompt(app, "pk-chainstep-Videojatko-0");
     idle();
     View box = PictureOffer.variateAsk.getWindow().getDecorView();
@@ -17945,6 +17946,8 @@ public class BehaviorTest {
     mode.setSelection(1);
     idle();
     out.append("multiple: ").append(both.getVisibility() == View.VISIBLE).append(' ').append(both.getText().toString().startsWith("Process both output videos")).append('\n');
+    // (As the step's program takes them: SogniChat any file, SogniPadd pictures.)
+    out.append("kinds: ").append(PictureOffer.pairsChain(app, "SogniChat.java").substring(0, 26).trim()).append(" | ").append(PictureOffer.pairsChain(app, "SogniPadd.java").substring(0, 27).trim()).append('\n');
     ((android.widget.EditText) box.findViewWithTag("autosend-variate-prompt")).setText("She turns around.");
     both.setChecked(true);
     PictureOffer.variateAsk.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
@@ -17973,7 +17976,7 @@ public class BehaviorTest {
     out.append("multiple runs: ").append(m.runs.size()).append('\n');
     BatchQueue.stop();
     String r = out.toString();
-    if (!r.equals("randomize: false\nmultiple: true true\nticked: true\nalt: truetruetruefalsefalse\nsecond: [x_autosend2, x_autosend2_alt]\n"
+    if (!r.equals("randomize: false\nmultiple: true true\nkinds: Process both output files | Process both output images\nticked: true\nalt: truetruetruefalsefalse\nsecond: [x_autosend2, x_autosend2_alt]\n"
         + "step: 3 [a_autosend2_SogniJoin, a_autosend2_alt_SogniJoin_alt, b_autosend_alt_autosend2_SogniJoin] truetruetrue\nmultiple runs: 6\n")) throw new AssertionError(r);
   }
 
