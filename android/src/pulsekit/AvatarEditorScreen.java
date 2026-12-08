@@ -101,35 +101,36 @@ final class AvatarEditorScreen {
         auto.setVisibility(withAutosend.isChecked() ? 0 : 8);
         withBackground.setOnCheckedChangeListener((b, on) -> bg.setVisibility(on ? 0 : 8));
         withAutosend.setOnCheckedChangeListener((b, on) -> auto.setVisibility(on ? 0 : 8));
+        // Save as, Import and Export in a row of their own (with Save and Close in the window's bar, five did not fit a phone:
+        // all but Save were off the screen).
+        LinearLayout files = app.row();
+        TextView saveAs = app.outline("Save as", false, v -> {
+            take(entry);
+            String n = entry.name.isEmpty() ? "avatar" : entry.name.replaceAll("[\\\\/:*?\"<>|]", "_");
+            SaveText.save(app, n + AvatarDb.PROFILE_EXT, AvatarDb.profile(entry));
+        });
+        saveAs.setTag("avatar-editor-save-as");
+        TextView imp = app.outline("Import", false, v -> MediaBrowser.choose(app, (n, f) -> importFile(app, f), null));
+        imp.setTag("avatar-editor-import");
+        TextView exp = app.outline("Export", false, v -> export(app));
+        exp.setTag("avatar-editor-export");
+        for (TextView b : new TextView[] {saveAs, imp, exp}) {
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
+            bl.rightMargin = app.dp(6);
+            files.addView(b, bl);
+        }
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
+        fl.topMargin = app.dp(8);
+        col.addView(files, fl);
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
         last = new AlertDialog.Builder(app).setTitle(AvatarDb.TITLE).setView(sv)
             .setPositiveButton("Save", null)
-            .setNeutralButton("Save as", null)
             .setNegativeButton("Close", null).create();
         last.setOnShowListener(d -> {
             android.widget.Button save = last.getButton(AlertDialog.BUTTON_POSITIVE);
             save.setTag("avatar-editor-save");
             save.setOnClickListener(v -> save(app, entry));
-            android.widget.Button saveAs = last.getButton(AlertDialog.BUTTON_NEUTRAL);
-            saveAs.setTag("avatar-editor-save-as");
-            saveAs.setOnClickListener(v -> {
-                take(entry);
-                String n = entry.name.isEmpty() ? "avatar" : entry.name.replaceAll("[\\\\/:*?\"<>|]", "_");
-                SaveText.save(app, n + AvatarDb.PROFILE_EXT, AvatarDb.profile(entry));
-            });
-            if (!(saveAs.getParent() instanceof android.view.ViewGroup)) return;
-            android.view.ViewGroup bar = (android.view.ViewGroup) saveAs.getParent();
-            android.widget.Button imp = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
-            imp.setText("Import");
-            imp.setTag("avatar-editor-import");
-            imp.setOnClickListener(v -> MediaBrowser.choose(app, (n, f) -> importFile(app, f), null));
-            android.widget.Button exp = new android.widget.Button(app, null, android.R.attr.buttonBarButtonStyle);
-            exp.setText("Export");
-            exp.setTag("avatar-editor-export");
-            exp.setOnClickListener(v -> export(app));
-            bar.addView(imp, bar.indexOfChild(saveAs) + 1);
-            bar.addView(exp, bar.indexOfChild(imp) + 1);
         });
         last.show();
         // A scanned profile's pictures: their thumbnails made now (only thumbnails are kept).
@@ -481,16 +482,22 @@ final class AvatarEditorScreen {
     }
 
     static final String[] RESULT_TYPES = {"all", "avatar", "action", "random_avatar"};
+    static final String RESULTS_TITLE = "Pick a file to open";
+    static final String RESULTS_HOW = "Tap a file to open it in the Avatar editor (long press: a favourite). The list can be narrowed by type or by words in its name or text.";
 
     /** Results: the profiles found, a type to show (All, avatar, action, random avatar) and a search; a tap loads one, a long press makes it a favourite (saved). */
     static void scanResults(final MainActivity app, final java.util.List<AvatarDb.Entry> all) {
         LinearLayout col = app.col();
         col.setPadding(app.dp(12), app.dp(6), app.dp(12), app.dp(6));
+        // (Not a search window: what a tap does, first.)
+        TextView how = app.text(RESULTS_HOW, 13, false);
+        how.setTag("avatar-results-how");
+        col.addView(how);
         LinearLayout bar = app.row();
         final android.widget.Spinner type = spinner(app, java.util.Arrays.asList(RESULT_TYPES), "avatar-results-type");
         bar.addView(type, new LinearLayout.LayoutParams(0, -2, 1f));
         final EditText term = new EditText(app);
-        term.setHint("Search");
+        term.setHint("Filter by name or text");
         term.setSingleLine(true);
         term.setTag("avatar-results-term");
         bar.addView(term, new LinearLayout.LayoutParams(0, -2, 1.2f));
@@ -513,7 +520,7 @@ final class AvatarEditorScreen {
         fill.run();
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
-        scanResults = new AlertDialog.Builder(app).setTitle("Results \u00b7 " + all.size()).setView(sv).setNegativeButton("Close", null).show();
+        scanResults = new AlertDialog.Builder(app).setTitle(RESULTS_TITLE + " \u00b7 " + all.size()).setView(sv).setNegativeButton("Close", null).show();
     }
 
     /** The results' rows: a thumbnail (made off the screen's thread from the original), the name and the first line. */

@@ -908,6 +908,118 @@ final class PlaylistScreen {
         }
     }
 
+    static final String ADD_PL = "Add to PL", ADD_THUMBS_PL = "Add to thumbs PL", NEW_PL = "Add new PL";
+    /** The playlist window shown last and the playlist Add to thumbs PL used last (kept). */
+    static AlertDialog pickWin;
+    static final String THUMBS_LAST = "thumbsPlaylist", THUMB_LINKS = "thumb-links.txt";
+
+    /**
+     * A playlist picked in a window of its own: a dropdown of the playlists (`first` first, else the one used last for this kind of
+     * file) and Add new PL (a name typed: a new playlist, picked); Add hands the one picked to `add`.
+     */
+    static void pickPlaylist(final MainActivity app, String title, String fileTitle, String first, final java.util.function.Consumer<String> add) {
+        final File dir = app.getFilesDir();
+        final java.util.List<String> names = new java.util.ArrayList<String>();
+        String[] rows = Playlist.menuFor(dir, fileTitle)[1];
+        for (int i = 0; i < rows.length - 1; i++) names.add(rows[i]);
+        if (first != null && !first.isEmpty()) {
+            names.remove(first);
+            names.add(0, first);
+        }
+        if (names.isEmpty()) names.add(Playlist.DEFAULT);
+        LinearLayout col = app.col();
+        col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        final android.widget.Spinner pick = new android.widget.Spinner(app);
+        pick.setTag("playlist-pick");
+        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, names);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        pick.setAdapter(adapter);
+        col.addView(pick, new LinearLayout.LayoutParams(-1, -2));
+        TextView fresh = app.outline(NEW_PL, false, v -> named(app, Playlist.NEW, "", typed -> {
+            String n = typed == null ? "" : typed.trim();
+            if (n.isEmpty()) return;
+            if (!names.contains(n)) names.add(0, n);
+            adapter.notifyDataSetChanged();
+            pick.setSelection(names.indexOf(n));
+        }));
+        fresh.setTag("playlist-new");
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
+        fl.topMargin = app.dp(8);
+        col.addView(fresh, fl);
+        pickWin = new AlertDialog.Builder(app).setTitle(title).setView(col)
+            .setPositiveButton("Add", (d, w) -> {
+                Object it = pick.getSelectedItem();
+                if (it != null) add.accept(it.toString());
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Add to PL (Image preview, Picture ready): the picture kept beside the playlists, into the playlist picked. */
+    static void addPicture(final MainActivity app, final String name, final byte[] bytes) {
+        pickPlaylist(app, ADD_PL + " \u00b7 " + name, name, null, list -> {
+            String path = keep(app, name, bytes, null);
+            if (path != null) confirmAdd(app, list, path, name);
+        });
+    }
+
+    /**
+     * Add to thumbs PL: a thumbnail of the picture (256 pixels, "<name>_thumb.jpg", beside the playlists) into the playlist picked
+     * (the one picked last for thumbnails first); the thumbnail's original kept with it (thumb-links.txt: thumbnail, original).
+     */
+    static void addThumb(final MainActivity app, final String name, final byte[] bytes, final String original) {
+        final android.content.SharedPreferences prefs = app.getSharedPreferences("pulsekit", 0);
+        pickPlaylist(app, ADD_THUMBS_PL + " \u00b7 " + name, name.replaceAll("\\.[^.]+$", "") + "_thumb.jpg", prefs.getString(THUMBS_LAST, "Thumbnails"), list -> {
+            prefs.edit().putString(THUMBS_LAST, list).apply();
+            new Thread(() -> {
+                String said;
+                try {
+                    said = thumbInto(app.getFilesDir(), app.getCacheDir(), list, name, bytes, original);
+                } catch (Exception ex) {
+                    said = "Could not make " + name + "'s thumbnail: " + ex.getMessage();
+                }
+                final String s2 = said;
+                app.runOnUiThread(() -> app.setNow(s2));
+            }, "pulsekit-thumb-playlist").start();
+        });
+    }
+
+    /** The thumbnail made and added (see addThumb); what was done. */
+    static String thumbInto(File dir, File cache, String list, String name, byte[] bytes, String original) throws Exception {
+        File tmp = new File(cache, "thumb-src-" + name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+        java.nio.file.Files.write(tmp.toPath(), bytes);
+        byte[] jpg = Thumbs.thumb(tmp.getAbsolutePath(), 256);
+        tmp.delete();
+        if (jpg == null) return "Could not make a thumbnail of " + name;
+        File thumbs = new File(new File(Playlist.folder(dir), "files"), "thumbs");
+        thumbs.mkdirs();
+        String tname = name.replaceAll("\\.[^.]+$", "").replaceAll("[\\\\/:*?\"<>|]", "_") + "_thumb.jpg";
+        File t = new File(thumbs, tname);
+        java.nio.file.Files.write(t.toPath(), jpg);
+        // The thumbnail's original (where the picture is), for finding it from the thumbnail.
+        if (original != null && !original.isEmpty()) {
+            File links = new File(Playlist.folder(dir), THUMB_LINKS);
+            java.nio.file.Files.write(links.toPath(), (t.getAbsolutePath() + "\t" + original + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        }
+        return Playlist.addTo(dir, list, t.getAbsolutePath(), tname);
+    }
+
+    /** A thumbnail's original (Add to thumbs PL), or null. */
+    static String originalOf(File dir, String thumbPath) {
+        try {
+            File links = new File(Playlist.folder(dir), THUMB_LINKS);
+            if (!links.isFile()) return null;
+            String found = null;
+            for (String line : new String(java.nio.file.Files.readAllBytes(links.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                int tab = line.indexOf('\t');
+                if (tab > 0 && line.substring(0, tab).equals(thumbPath)) found = line.substring(tab + 1);
+            }
+            return found;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     /** Add to playlist for a run's file (Picture ready, Video ready): kept beside the playlists, then the list of playlists. */
     static void addReady(MainActivity app, String name, byte[] bytes, File from) {
         String path = keep(app, name, bytes, from);

@@ -489,8 +489,67 @@ final class LogsScreen {
             }, "pulsekit-input-text").start();
         }
         if (prev == null && next == null && textAt == null && inImage == null) return null;
+        // Img and Txt to Avatar editor: a picture and the text it was made from, as one profile (its thumbnail linked to the picture).
+        final String picName = name;
+        Runnable toEditor = textAt == null || MediaDir.kind(name) != MediaDir.PICTURE ? null : () -> imgTxtToEditor(app, picName, text, textAt);
         return new Runnable[] {prev == null ? null : () -> preview(app, prev[0], prev[1]), next == null ? null : () -> preview(app, next[0], next[1]),
-            textAt == null ? null : () -> preview(app, text, textAt), inImage, inText};
+            textAt == null ? null : () -> preview(app, text, textAt), inImage, inText, toEditor};
+    }
+
+    /**
+     * Img and Txt to Avatar editor: the picture (where it is; not readable there: the shown one kept in the Avatar editor's folder)
+     * and its text (read where the log has it) as a profile in the Avatar editor: the text's avatar and background parts, the
+     * picture's thumbnail linked to it.
+     */
+    static void imgTxtToEditor(final MainActivity app, final String picName, final String textName, final String textAt) {
+        final String picAt = picName.equals(previewed) ? previewedAt : entryFiles.get(picName);
+        final byte[] shown = PictureOffer.shownBytes;
+        app.setNow("Avatar editor: reading " + textName + "\u2026");
+        new Thread(() -> {
+            String text = null;
+            for (int k = 0; k < 4 && text == null; k++) {
+                try {
+                    java.io.InputStream in = open(app, textName, textAt, k);
+                    if (in != null) text = new String(readAll(in), java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception ex) {
+                    // the next place
+                }
+            }
+            String orig = picAt;
+            boolean readable = orig != null && (orig.startsWith("content://") || new java.io.File(orig).isFile());
+            if (!readable && shown != null) {
+                try {
+                    java.io.File keep = new java.io.File(new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db"), "originals");
+                    keep.mkdirs();
+                    java.io.File to = new java.io.File(keep, picName.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                    java.nio.file.Files.write(to.toPath(), shown);
+                    orig = to.getAbsolutePath();
+                } catch (Exception ex) {
+                    orig = null;
+                }
+            }
+            final String t = text, o = orig;
+            app.runOnUiThread(() -> {
+                if (t == null) {
+                    app.setNow(textName + ": not read (" + textAt + ")");
+                    return;
+                }
+                AvatarEditorScreen.init(app);
+                AvatarEditorScreen.show(app, imgTxtEntry(textName, t, o));
+            });
+        }, "pulsekit-img-txt").start();
+    }
+
+    /** The profile Img and Txt to Avatar editor makes: named by the text, its avatar and background parts, the picture its avatar's. */
+    static AvatarDb.Entry imgTxtEntry(String textName, String text, String picture) {
+        AvatarDb.Entry e = new AvatarDb.Entry();
+        e.name = textName.replaceAll("(?i)\\.txt$", "").replaceFirst("^answer_", "");
+        String av = AnswerParts.part(text, true);
+        e.text.put("avatar", av.trim().isEmpty() ? text.trim() : av);
+        String bg = AnswerParts.part(text, false);
+        if (!bg.trim().isEmpty()) e.text.put("background", bg);
+        if (picture != null) e.orig.put("avatar", picture);
+        return e;
     }
 
     /**
@@ -701,7 +760,9 @@ final class LogsScreen {
     /** Entity selector: an avatar text's sections and fields, each with a checkbox (unticked: out of the text). */
     static final String ENTITY_SELECTOR = LogTools.ENTITY_SELECTOR, RENDER = LogTools.RENDER;
     /** A batch log entry's and a group section's button: its avatar data in the Avatar editor. */
-    static final String AVATAR_EDITOR = "Open in Avatar editor";
+    static final String AVATAR_EDITOR = "Avatar editor";
+    /** The batch log's Randomize button (shorter: the buttons fit a row). */
+    static final String RANDOM = "Random";
     static AlertDialog entityDialog;
 
     /** A text's entities: {first line, line after its last, 1 for a heading (its whole section) else 0}, and their names. */
@@ -2097,7 +2158,7 @@ final class LogsScreen {
         if (batch) {
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");
-            TextView random = app.outline(RandomTraits.BUTTON, false, v -> randomize(app, BatchLog.files(text)));
+            TextView random = app.outline(RANDOM, false, v -> randomize(app, BatchLog.files(text)));
             random.setTag("logs-randomize");
             // Open in Avatar editor: the entry's avatar and action texts with their pictures.
             TextView avatars = app.outline(AVATAR_EDITOR, false, v -> AvatarEditorScreen.openFiles(app, BatchLog.files(text), e.title));

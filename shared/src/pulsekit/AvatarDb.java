@@ -167,6 +167,49 @@ public final class AvatarDb {
     write(all);
   }
 
+  // ---- Avatar_Randomizer's Avatar db (--to_avatar_db) ----
+
+  public static final String TO_DB = "--to_avatar_db";
+  /** The avatars written into the database, waiting for their rendered picture: entry id by the avatar's file name. */
+  public static final java.util.Map<String, Long> WAITING = new java.util.concurrent.ConcurrentHashMap<String, Long>();
+  /** A picture's thumbnail (JPEG, at most 256 pixels), made by the app (Android's own decoder); null: none made. */
+  public static volatile java.util.function.Function<String, byte[]> thumbMaker;
+
+  /** An avatar Avatar_Randomizer made, as a random avatar entry (named by its file, its text the avatar's); it then waits for its picture. */
+  public static Entry addRandom(String fileName, String text) throws java.io.IOException {
+    Entry e = new Entry();
+    e.name = fileName.replaceAll("(?i)\\.txt$", "");
+    e.type = "random_avatar";
+    e.text.put("avatar", text == null ? "" : text.trim());
+    save(e);
+    WAITING.put(fileName, e.id);
+    return e;
+  }
+
+  /**
+   * Auto render made the avatar `label`'s picture (`local`: the file as made; `address`: where it was saved): its thumbnail into
+   * the thumbs folder, the entry's avatar picture (linked to the original; the thumbnail stays when the original is gone). What
+   * was done, or null when the avatar is not waiting.
+   */
+  public static String pictureMade(String label, String local, String address) {
+    Long id = label == null ? null : WAITING.remove(label);
+    if (id == null) return null;
+    try {
+      Entry e = get(id);
+      if (e == null) return null;
+      java.util.function.Function<String, byte[]> maker = thumbMaker;
+      byte[] jpg = maker == null || local == null ? null : maker.apply(local);
+      if (jpg == null) return "Avatar db: no thumbnail of " + new File(local == null ? "?" : local).getName();
+      String orig = address != null && !address.isEmpty() ? address : local;
+      e.thumb.put("avatar", keepThumb(orig, jpg));
+      e.orig.put("avatar", orig);
+      save(e);
+      return "Avatar db: " + e.name + "'s picture added";
+    } catch (Exception ex) {
+      return "Avatar db: " + ex.getMessage();
+    }
+  }
+
   public static synchronized Entry get(long id) {
     for (Entry e : all()) if (e.id == id) return e;
     return null;

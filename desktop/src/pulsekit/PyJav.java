@@ -1297,6 +1297,8 @@ final class PyJav {
                 else if (madeMidi != null && result.code == 0 && "DrumMidi_CRT.jar".equals(name) && this.hitsAsked) this.offerMidi(madeMidi.name, madeMidi.bytes);
                 this.hitsAsked = false;
                 // MediaBrowser: its folder in the Media browser.
+                // Avatar_Randomizer: the avatars it made into the Avatar db, and rendered (Auto render), as on the phone.
+                if ("Avatar_Randomizer.java".equals(name)) this.afterRandomizer(argv, result, verdict, inBatch);
                 String browse = result.code == 0 && "MediaBrowser.java".equals(name) ? MediaDir.opened(result.log) : null;
                 if (browse != null) app.mediaBrowser.open(new File(browse));
                 // PlayList: the playlist it wrote (or merged) kept with the playlists, and opened in the Playlist window.
@@ -2907,8 +2909,87 @@ final class PyJav {
      * The batch's next step: its next run, else JoinVideo on its clips (--join), else the summary.
      * Each run is the program's own, with the arguments BatchRun planned.
      */
+    /** Stop at usage: what was said last (the tests); the usage reply used instead of Sogni's (the tests). */
+    static volatile String usageStopSaid;
+    static volatile Object usageReplyForTests;
+    /** Retry failed asked when a batch's runs failed (off in the scenarios but the ones about it); what it said last. */
+    static boolean askRetry = true;
+    static volatile String retrySaid;
+
+    /** SogniChat's flow (its Auto render, avatar round, autosends): its own Stop at usage applies to it. */
+    boolean chatFlow(BatchQueue q) {
+        return q.chatAuto || q.avatarRound || AutoRender.KIND1.equals(q.kind) || AutoRender.KIND2.equals(q.kind);
+    }
+
+    /** Stop at usage: Sogni's usage read off the window's thread; under the limit the batch goes on, at it or over it is stopped. */
+    void usageStopCheck(final BatchQueue q) {
+        new Thread(() -> {
+            Object got;
+            try {
+                got = usageReplyForTests != null ? usageReplyForTests : SogniUsage.fetch();
+            } catch (Throwable ex) {
+                got = ex;
+            }
+            final Object reply = got;
+            SwingUtilities.invokeLater(() -> {
+                if (reply instanceof Throwable) {
+                    this.testNote("Stop at usage: Sogni usage not read (" + ((Throwable) reply).getMessage() + "); the batch goes on");
+                    this.batchNext(q);
+                    return;
+                }
+                String why = SogniUsage.over(reply, q.usageStop);
+                if (why == null) {
+                    q.usageShort = SogniUsage.brief(reply);
+                    this.batchNext(q);
+                    return;
+                }
+                q.stopWhy = why;
+                q.stopping = true;
+                usageStopSaid = "Stopped: " + why + ". " + SogniSections.app(q.program) + "'s batch stopped before run " + (q.next + 1) + " of " + q.runs.size()
+                    + " (what was to come after it left out too)";
+                this.testNote(usageStopSaid);
+                app.setNow(usageStopSaid);
+                if (q.alsoLog != null) q.alsoLog.addAfter(usageStopSaid);
+                q.notes.add(usageStopSaid);
+                this.batchOver(q);
+            });
+        }, "pulsekit-usage-stop").start();
+    }
+
+    /**
+     * Runs failed (a lost connection, "Unexpected end of stream"): asked once whether to run them again before what comes after.
+     * True when they run again (the batch goes on with them).
+     */
+    boolean askRetryFailed(BatchQueue q) {
+        if (!askRetry || q.stopping || q.kept || q.retryAsked || q.joining || q.failedRuns().isEmpty()) return false;
+        q.retryAsked = true;
+        String question = q.retryQuestion();
+        retrySaid = question;
+        Object[] options = {"Retry failed", "Go on"};
+        int ans = JOptionPane.showOptionDialog(app, question, "Retry failed runs?", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+        if (ans != 0) return false;
+        if (BatchQueue.current() != null) {
+            this.testNote("Retry failed: another batch is running; going on without the failed runs");
+            return false;
+        }
+        int n = q.retryFailed();
+        this.testNote("Retry failed: " + n + (n == 1 ? " run" : " runs") + " of " + SogniSections.app(q.program) + " again");
+        if (q.log != null) q.log.state("retrying " + n + " failed", false);
+        BatchQueue.again(q);
+        this.batchNext(q);
+        return true;
+    }
+
     void batchNext(final BatchQueue q) {
         if (q == null) return;
+        // SogniChat's own Stop at usage: its Auto render, avatar round and autosends too.
+        if (q.usageStop == 0 && q.next == 0 && this.chatFlow(q)) q.usageStop = SogniUsage.stopLimit(" " + this.loadParams("SogniChat.java"));
+        // Stop at usage (Avatar_Randomizer's, SogniChat's): Sogni's usage read before each run; at the limit or over, the batch stops.
+        if (q.usageStop > 0 && q.hasNext() && q.usageReadFor != q.next) {
+            q.usageReadFor = q.next;
+            this.usageStopCheck(q);
+            return;
+        }
         // Params' Usage warning: Sogni's fair-use usage read before the first run (off the window's thread); at it or over, asked.
         if (!q.usageChecked && q.next == 0) {
             q.usageChecked = true;
@@ -3111,9 +3192,11 @@ final class PyJav {
     }
 
     void batchOver(BatchQueue q) {
-        // Its batch log: finished or stopped.
-        q.ended(q.stopping ? "stopped (Stop batch)" : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         BatchQueue.stop();
+        // Runs failed: asked once whether to retry them before what comes after.
+        if (this.askRetryFailed(q)) return;
+        // Its batch log: finished or stopped.
+        q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(false);
         this.testNote(q.summary());
         // Auto render of SogniChat's answers over (not stopped): its avatars rendered last, in a round of their own.
@@ -3676,6 +3759,101 @@ final class PyJav {
 
     /** The avatar round's line said last (the tests). */
     static volatile String avatarRoundSaid;
+
+    /** What Avatar_Randomizer's after-run did last (the tests). */
+    static volatile String randomRenderSaid = "", avatarDbSaid = "";
+    /** Avatar_Randomizer's Stop at usage, for the render it starts. */
+    int nextUsageStop;
+
+    /**
+     * After Avatar_Randomizer: its avatars (its files, else those it put in a group) into the Avatar editor's database (Avatar db),
+     * and rendered by its render program (Auto render), each picture named Random_Avatar_<date>_<n>_img.
+     */
+    void afterRandomizer(java.util.List<String> argv, PythonRun.Result result, String verdict, boolean inBatch) {
+        java.util.List<String[]> randoms = AvatarGroups.takeMade();
+        java.util.List<String[]> files = new java.util.ArrayList<String[]>();
+        if (result != null && result.files != null) for (PythonRun.FileOut f : result.files)
+            if (f != null && f.name != null && f.name.startsWith("Random_Avatar") && f.name.endsWith(".txt") && f.bytes != null) files.add(new String[] {f.name, new String(f.bytes, StandardCharsets.UTF_8)});
+        if (!files.isEmpty()) randoms = files;
+        boolean ok = result != null && result.code == 0 || verdict != null && verdict.startsWith("Stopped");
+        if (!ok || argv == null || randoms.isEmpty()) return;
+        if (argv.contains(AvatarDb.TO_DB)) {
+            int added = 0;
+            for (String[] r : randoms) {
+                try {
+                    AvatarDb.addRandom(r[0], r[1]);
+                    added++;
+                } catch (Exception ex) {
+                    this.testNote("Avatar db: " + r[0] + " not added (" + ex.getMessage() + ")");
+                }
+            }
+            avatarDbSaid = "Avatar db: " + added + " avatar" + (added == 1 ? "" : "s") + " added to the Avatar editor's database" + (argv.contains("--auto_render") ? " (their pictures' thumbnails as they are rendered)" : "");
+            this.testNote(avatarDbSaid);
+        }
+        if (argv.contains("--auto_render") && !inBatch) {
+            this.nextUsageStop = SogniUsage.stopLimit(" " + String.join(" ", argv));
+            this.renderRandoms(randoms, ChatFolder.arg(argv, "--render_program"), ChatFolder.arg(argv, "--image_outdir"));
+        }
+    }
+
+    /** Avatar_Randomizer's Auto render: each avatar as the render program's prompt, one run each, its Params put back after. */
+    void renderRandoms(java.util.List<String[]> avatars, String renderer, String imageDir) {
+        String target = renderer == null || renderer.trim().isEmpty() ? "SogniPadd.java" : renderer.trim();
+        if (!target.toLowerCase().matches(".+\\.(java|py|jar)$")) target = target + ".java";
+        if (BatchQueue.current() != null) {
+            randomRenderSaid = "Avatar_Randomizer: Auto render left out (a batch is running)";
+            this.testNote(randomRenderSaid);
+            return;
+        }
+        String text = programTextOf(target);
+        if (text == null) {
+            randomRenderSaid = "Avatar_Randomizer: Auto render left out (" + target + " not found)";
+            this.testNote(randomRenderSaid);
+            return;
+        }
+        java.util.List<String[]> answers = new java.util.ArrayList<String[]>();
+        for (String[] a : avatars) answers.add(new String[] {a[0], a[1], a[0].replaceAll("\\.txt$", "") + "_img", "avatar"});
+        BatchQueue q = AutoRender.start(target, ProgramParams.parse(text), this.loadParams(target), answers, true);
+        if (q == null) {
+            randomRenderSaid = "Avatar_Randomizer: Auto render left out (" + SogniSections.app(target) + " has no prompt row)";
+            this.testNote(randomRenderSaid);
+            return;
+        }
+        q.chatAuto = false;
+        q.kind = AutoRender.RANDOM_KIND;
+        q.usageStop = this.nextUsageStop;
+        this.nextUsageStop = 0;
+        q.notes.clear();
+        q.notes.add("Avatar_Randomizer's Auto render: each avatar as " + SogniSections.app(target) + "'s prompt; its Params put back after");
+        if (imageDir != null && !imageDir.trim().isEmpty()) {
+            q.outDirs.clear();
+            for (int i = 0; i < q.runs.size(); i++) q.outDirs.add(imageDir.trim());
+        }
+        randomRenderSaid = "Avatar_Randomizer: rendering " + q.runs.size() + " avatar" + (q.runs.size() == 1 ? "" : "s") + " with " + SogniSections.app(target) + " (pictures named Random_Avatar_<date>_<n>_img)";
+        this.testNote(randomRenderSaid);
+        this.batchNext(q);
+    }
+
+    /** A picture's thumbnail as JPEG (at most `max` pixels on its long side), or null (Avatar db's thumbnails). */
+    static byte[] thumbJpeg(String path) {
+        try {
+            java.awt.image.BufferedImage in = javax.imageio.ImageIO.read(new File(path));
+            if (in == null) return null;
+            int max = 256, w = in.getWidth(), h = in.getHeight();
+            double k = Math.min(1.0, max / (double) Math.max(w, h));
+            int tw = Math.max(1, (int) Math.round(w * k)), th = Math.max(1, (int) Math.round(h * k));
+            java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(tw, th, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = out.createGraphics();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(in, 0, 0, tw, th, null);
+            g.dispose();
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(out, "jpg", b);
+            return b.toByteArray();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
 
     void startAutoRender(String target, java.util.List<String[]> answers) {
         if (BatchQueue.current() != null) {

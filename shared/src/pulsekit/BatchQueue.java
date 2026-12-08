@@ -470,6 +470,16 @@ public final class BatchQueue {
         named.put(n, this.savedAt.containsKey(n) ? this.savedAt.get(n) : at);
       }
       String label = this.next <= this.labels.size() ? this.labels.get(this.next - 1) : null;
+      // Avatar_Randomizer's Avatar db: the avatar's first picture's thumbnail into its entry.
+      if (good && label != null && files != null && AvatarDb.WAITING.containsKey(label)) {
+        for (String f : files) {
+          String n = new File(f).getName();
+          if (!n.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(png|jpe?g|webp)$")) continue;
+          String said = AvatarDb.pictureMade(label, f, named.get(n));
+          if (said != null) this.log.addAfter(said);
+          break;
+        }
+      }
       String trace = good && label != null ? BatchLog.trace(label, files) : null;
       if (trace != null) {
         // The answer (as it is renamed with the pictures) and its source picture, where they are.

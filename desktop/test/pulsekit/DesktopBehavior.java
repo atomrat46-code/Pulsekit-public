@@ -63,6 +63,8 @@ public final class DesktopBehavior {
       // Save prompt (General settings: Ask where to save) is off, as before it was made, but in the scenarios that test it.
       PromptSave.load(PromptDb.dir());
       PromptSave.setAsk(false);
+      // Retry failed runs is not asked but in the scenarios about it (a failed run would wait on the question).
+      PyJav.askRetry = false;
       Method m = DesktopBehavior.class.getDeclaredMethod(args[0]);
       m.invoke(t);
     } catch (Throwable e) {
@@ -14273,6 +14275,33 @@ public final class DesktopBehavior {
     String t = out.toString();
     boolean ok = t.contains("buttons: \u25c0 Text Go to\n") && t.contains("text: Text preview: " + bg + "\n") && t.contains("picture button: " + bgi + "\n");
     if (!ok) throw new AssertionError(t);
+  }
+
+  /** Avatar_Randomizer on the desktop as on the phone: its avatars into the Avatar db; Auto render after the run (its render program not found: said). */
+  void s305_randomizer_after_run() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    out.append("db folder: ").append(AvatarDb.dir != null && AvatarDb.dir.getPath().endsWith("avatar-db")).append(" thumbs: ").append(AvatarDb.thumbMaker != null).append('\n');
+    java.util.List<PythonRun.FileOut> files = new java.util.ArrayList<PythonRun.FileOut>();
+    files.add(new PythonRun.FileOut("Random_Avatar_261208_1.txt", "**Randomized character**\n*   **Hair:** Red curls.\n".getBytes(StandardCharsets.UTF_8)));
+    files.add(new PythonRun.FileOut("Random_Avatar_261208_2.txt", "**Randomized character**\n*   **Eyes:** Green eyes.\n".getBytes(StandardCharsets.UTF_8)));
+    final PythonRun.Result r = new PythonRun.Result("Succeeded: 2 avatars made", files, 0);
+    final java.util.List<String> argv = java.util.Arrays.asList("--to_avatar_db", "--auto_render", "--render_program", "NoSuchRenderer");
+    edt(() -> app.pyJav.afterRandomizer(argv, r, "Succeeded: 2 avatars made", false));
+    idle();
+    out.append("db: ").append(PyJav.avatarDbSaid).append('\n');
+    int found = 0;
+    for (AvatarDb.Entry e : AvatarDb.all()) if (e.name.startsWith("Random_Avatar_261208_") && "random_avatar".equals(e.type)) found++;
+    out.append("entries: ").append(found).append(" waiting: ").append(AvatarDb.WAITING.containsKey("Random_Avatar_261208_1.txt")).append('\n');
+    out.append("render: ").append(PyJav.randomRenderSaid).append('\n');
+    // A thumbnail made by the desktop's own maker.
+    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(600, 800, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    File pic = new File(new File(System.getProperty("user.home")), "Random_Avatar_261208_1_img.png");
+    javax.imageio.ImageIO.write(img, "png", pic);
+    out.append("picture: ").append(AvatarDb.pictureMade("Random_Avatar_261208_1.txt", pic.getAbsolutePath(), null)).append('\n');
+    String t = out.toString();
+    if (!t.contains("db folder: true thumbs: true\n") || !t.contains("db: Avatar db: 2 avatars added to the Avatar editor's database (their pictures' thumbnails as they are rendered)\n")
+        || !t.contains("entries: 2 waiting: true\n") || !t.contains("render: Avatar_Randomizer: Auto render left out (NoSuchRenderer.java not found)\n")
+        || !t.contains("picture: Avatar db: Random_Avatar_261208_1's picture added\n")) throw new AssertionError(t);
   }
 
   /** The Media browser's + (Add folder): the folder made in the folder open (choosing a folder too) and listed. */
