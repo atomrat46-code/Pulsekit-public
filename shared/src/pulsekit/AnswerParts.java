@@ -670,7 +670,7 @@ public final class AnswerParts {
   /** As above; `keepOthers`: the other people's sentences kept (Create actions takes them). */
   static String partWith(String text, boolean avatar, boolean keepOthers) {
     if (text == null) return "";
-    text = lines(text);
+    text = vehiclesSplit(lines(text));
     // An answer of plain paragraphs (no headings, no fields): her sentences sorted into the avatar's sections, as a Subject
     // section's are; the place's and the light's into a Background section.
     if (!hasHeadings(text)) {
@@ -695,7 +695,7 @@ public final class AnswerParts {
     // A Subject section's prose (not its fields): its sentences sorted into sections of their own (Pose, Clothing...), for the avatar.
     boolean subject = false;
     // A section about someone else ("The Attendant", "Second Figure", "The Man"): not hers (kept for Create actions' text).
-    boolean otherSection = false;
+    boolean otherSection = false, vehicleSection = false;
     java.util.Map<String, StringBuilder> sorted = new java.util.LinkedHashMap<String, StringBuilder>();
     // An Action and Positioning section: only its sentences about the person (what they do, how they are placed, what they hold), not the camera's or the room's.
     boolean personOnly = false;
@@ -708,9 +708,11 @@ public final class AnswerParts {
         flush(sorted, out);
         String words = " " + h.group(1).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
         otherSection = (avatar || INTIMATE_HEADING.matcher(h.group(1)).find()) && otherHeading(h.group(1));
+        // A car's section (its driver taken out by vehiclesSplit): the background's only, not the avatar's or the action's.
+        vehicleSection = avatar && vehicleHeading(h.group(1));
         // ("The Male Subject and Interaction": his, not her Subject's sentences to sort.)
         subject = avatar && words.contains(" subject ") && !otherSection;
-        if (otherSection && !keepOthers) {
+        if (otherSection && !keepOthers || vehicleSection) {
           heading = null;
           headingKind = 0;
           fieldKind = 0;
@@ -738,7 +740,7 @@ public final class AnswerParts {
         fieldKind = headingKind;
         continue;
       }
-      if (otherSection && !keepOthers) continue;
+      if (otherSection && !keepOthers || vehicleSection) continue;
       Matcher f = FIELD.matcher(line);
       if (f.matches()) {
         int k = kind(f.group(1));
@@ -991,7 +993,107 @@ public final class AnswerParts {
       + "|face|faces|cheeks?|cheekbones?|nose|forehead|temples?|eyes?|lips|mouth|skin|hair|chin|jawline|shadows?|silhouette|muscles?|muscular|muscle\\s+definition|abs|physique|torso|body|bodies|blonde?|brunette|redhead|auburn|ginger)\\b");
   /** A background sentence about a person: PERSON's words, shadows alone not one ("soft light with long shadows" is the place's). */
   static boolean aboutPerson(String sentence) {
-    return PERSON.matcher(sentence.replaceAll("(?i)\\bshadows?\\b", "")).find();
+    String t = sentence.replaceAll("(?i)\\bshadows?\\b", "");
+    // (A silhouette of trees, a skyline or a mountain is the place's: "giving them a clean, vertical silhouette".)
+    if (SILHOUETTE_OF_PLACE.matcher(t).find()) t = t.replaceAll("(?i)\\bsilhouett(?:e|es|ed)\\b", "");
+    return PERSON.matcher(t).find();
+  }
+
+  /** Things of a place that can be a silhouette ("palm trees ... a vertical silhouette", "the skyline's silhouette"). */
+  static final Pattern SILHOUETTE_OF_PLACE = Pattern.compile("(?i)\\b(?:trees?|palms?|fronds|trunks?|branches|forest|mountains?|hills?|peaks?|ridges?|cliffs?|rocks?|buildings?|skyline|towers?|spires?|rooftops?|city|castle|church|bridge|cranes?|masts?|ships?|boats?|fences?|poles?)\\b");
+
+  /** A heading about a vehicle ("The Foreground (The Vehicle)", "The Car", "Motorcycle"), not her ("The Woman on the Motorcycle" is hers). */
+  static final Pattern VEHICLE_HEADING = Pattern.compile("(?i)\\b(?:vehicles?|cars?|automobiles?|convertibles?|trucks?|pickups?|jeeps?|vans?|buses|bus|motorcycles?|motorbikes?|scooters?|bicycles?|bikes?|boats?|yachts?|ships?|trains?|trams?|tractors?|carriages?|sleds?|sleighs?|limousines?|taxis?|cockpit|dashboard)\\b");
+  static boolean vehicleHeading(String name) {
+    return VEHICLE_HEADING.matcher(name).find() && !HER_HEADING.matcher(name).find() && !OTHER_HEADING.matcher(name).find();
+  }
+  /** The people in a vehicle. */
+  static final Pattern RIDER = Pattern.compile("(?i)\\b(?:drivers?|driver['\u2019]s|passengers?|passenger['\u2019]s|riders?|occupants?)\\b(?![\\s-]+(?:side|door|doors|window|windows|seat|seats|mirror|footwell|area|compartment))");
+  /** The seat she is in ("the driver's seat"): the action's "She sits in the driver's seat." */
+  static final Pattern SEAT_SPOT = Pattern.compile("(?i)\\b(?:the\\s+)?((?:driver['\u2019]s|passenger(?:['\u2019]s)?|front|back|rear)\\s+seat)\\b");
+  /** Driving or riding: what she does there. */
+  static final Pattern DRIVING = Pattern.compile("(?i)\\b(?:driver['\u2019]s\\s+seat|passenger(?:['\u2019]s)?\\s+seat|(?:front|back|rear)\\s+seat|steering\\s+wheel|behind\\s+the\\s+wheel|at\\s+the\\s+wheel|handlebars?|driv(?:e|es|ing)|rid(?:e|es|ing)|steer(?:s|ing)?|saddle)\\b");
+  /** Where she is in it ("is visible in the driver's seat"), cut from her look. */
+  static final Pattern SEAT_PLACE = Pattern.compile("(?i),?\\s+(?:is\\s+|are\\s+)?(?:(?:clearly\\s+|partially\\s+)?visible\\s+|seen\\s+|sitting\\s+|seated\\s+|sits\\s+)?(?:in|at|behind|on)\\s+the\\s+(?:driver['\u2019]s|passenger(?:['\u2019]s)?|front|back|rear)\\s+seat\\b");
+  /** "Through the windshield, a woman...": how she is seen, cut. */
+  static final Pattern SEEN_THROUGH = Pattern.compile("(?i)^\\W*(?:through|inside|in|behind|beyond)\\s+the\\s+(?:[\\w-]+\\s+)?(?:windshield|windscreen|window|glass|car|vehicle|cab|cabin|cockpit)\\s*,\\s*");
+
+  /**
+   * A vehicle's section: its sentences about the driver or a passenger taken out of it, her look into a Subject section
+   * and her driving (the driver's seat, the steering wheel) into an Action section after it; the car's own stay (the background's).
+   */
+  static String vehiclesSplit(String text) {
+    if (text == null || !VEHICLE_HEADING.matcher(text).find()) return text;
+    StringBuilder out = new StringBuilder(), look = new StringBuilder(), act = new StringBuilder();
+    Pattern label = Pattern.compile("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
+    Pattern both = Pattern.compile("(?i)^(\\W*(?:she|he|they|the\\s+(?:woman|man|driver|passenger))\\s+(?:is|are)\\s+.+?)(?:,\\s*|\\s+)and\\s+(?:is|are)\\s+(.+)$");
+    boolean in = false;
+    String[] all = text.split("\n", -1);
+    for (int i = 0; i < all.length; i++) {
+      String line = all[i];
+      Matcher hm = HEADING.matcher(line);
+      if (hm.matches()) {
+        riders(out, look, act);
+        in = vehicleHeading(hm.group(1));
+        out.append(line).append('\n');
+        continue;
+      }
+      if (!in || line.trim().isEmpty()) {
+        out.append(line).append(i < all.length - 1 ? "\n" : "");
+        continue;
+      }
+      Matcher lm = label.matcher(line);
+      String head = lm.matches() ? lm.group(1) : line.substring(0, line.length() - line.replaceAll("^\\s*(?:[*\\-+]\\s+)?", "").length());
+      String body = lm.matches() ? lm.group(2) : line.substring(head.length());
+      StringBuilder kept = new StringBuilder();
+      Matcher sm = SENTENCE.matcher(body);
+      while (sm.find()) {
+        String sentence = sm.group().trim();
+        if (sentence.isEmpty()) continue;
+        if (!SCENE_PERSON.matcher(sentence).find() && !RIDER.matcher(sentence).find()) {
+          kept.append(kept.length() == 0 ? "" : " ").append(sentence);
+          continue;
+        }
+        // "She is wearing a white top and is holding the steering wheel": her look and her driving apart.
+        List<String> pieces = new ArrayList<String>();
+        Matcher b = both.matcher(sentence.replaceAll("[.!?]+$", ""));
+        if (b.matches() && DRIVING.matcher(b.group(1)).find() != DRIVING.matcher(b.group(2)).find()) {
+          pieces.add(b.group(1).trim() + ".");
+          pieces.add(b.group(1).replaceFirst("(?i)^(\\W*\\w+(?:\\s+(?:woman|man|driver|passenger))?\\s+(?:is|are)\\s+).*$", "$1") + b.group(2).trim() + ".");
+        } else pieces.add(sentence);
+        for (String p : pieces) {
+          String seen = SEEN_THROUGH.matcher(p).replaceFirst("");
+          seen = seen.isEmpty() ? seen : Character.toUpperCase(seen.charAt(0)) + seen.substring(1);
+          if (DRIVING.matcher(p).find()) {
+            // "A woman ... is visible in the driver's seat": "She sits in the driver's seat." (her look goes to the Subject).
+            Matcher seat = SEAT_SPOT.matcher(p);
+            String only = DRIVING.matcher(SEAT_PLACE.matcher(p).replaceAll("")).find() ? null : seat.find() ? seat.group(1) : null;
+            String who = Pattern.compile("(?i)\\b(?:he|his|him|man)\\b").matcher(p).find() && !HER.matcher(p).find() ? "He" : "She";
+            String said = only != null ? who + " sits in the " + only.toLowerCase(Locale.ROOT) + "." : seen;
+            act.append(act.length() == 0 ? "" : " ").append(said);
+          }
+          // Her look, without where she sits: "A woman with long brown hair."
+          String her = SEAT_PLACE.matcher(seen).replaceAll("").replaceAll("\\s+(?:is|are)\\s+(?:clearly\\s+|partially\\s+)?(?:visible|seen)\\s*(?=[.!?]?$)", "").replaceAll("\\s+([.,;])", "$1");
+          String section = sentenceSection(DRIVING.matcher(her).replaceAll(""));
+          if (section != null && !section.equals("Pose") && !section.equals("Action") && !(DRIVING.matcher(her).find() && act.indexOf(seen) >= 0 && section == null))
+            look.append(look.length() == 0 ? "" : " ").append(her.matches(".*[.!?]$") ? her : her + ".");
+        }
+      }
+      if (kept.length() > 0) out.append(head).append(kept).append('\n');
+    }
+    riders(out, look, act);
+    return out.toString();
+  }
+
+  /** The riders taken out of a vehicle's section: after it, as Subject (her look) and Action (her driving). */
+  private static void riders(StringBuilder out, StringBuilder look, StringBuilder act) {
+    if (look.length() == 0 && act.length() == 0) return;
+    while (out.length() > 1 && out.charAt(out.length() - 1) == '\n' && out.charAt(out.length() - 2) == '\n') out.setLength(out.length() - 1);
+    if (look.length() > 0) out.append("\n**Subject**\n").append(look).append('\n');
+    if (act.length() > 0) out.append("\n**Action**\n").append(act).append('\n');
+    out.append('\n');
+    look.setLength(0);
+    act.setLength(0);
   }
 
   /**
