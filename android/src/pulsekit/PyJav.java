@@ -428,6 +428,49 @@ final class PyJav {
      * PyJav starts with the program run last (Recent's first) and its parameters, not run, unless a
      * program was opened already (a file given to the app).
      */
+    /** The file PyJav's last Output, hint and status line are kept in (pkSaveOutput). */
+    static final String LAST_OUTPUT = "pyjav-last-output.txt";
+    static final String SEP = "\n\u0000\n";
+    /** What was put back last (the tests). */
+    static volatile String restoredSaid;
+
+    /** PyJav's Output (its last 100000 characters), the hint below the program buttons and the top status line, kept with the program and the time. */
+    void pkSaveOutput() {
+        if (this.pkPyLog == null || app.pyName == null) return;
+        String out = String.valueOf(this.pkPyLog.getText());
+        if (out.isEmpty() || out.equals("Output appears here.")) return;
+        if (out.length() > 100000) out = out.substring(out.length() - 100000);
+        String top = app.now == null ? "" : String.valueOf(app.now.getText());
+        String body = app.pyName + "\n" + System.currentTimeMillis() + SEP + (this.pkHintFull == null ? "" : this.pkHintFull) + SEP + top + SEP + out;
+        try {
+            java.nio.file.Files.write(new java.io.File(app.getFilesDir(), LAST_OUTPUT).toPath(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            // not kept
+        }
+    }
+
+    /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
+    void pkRestoreOutput() {
+        if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
+        String shown = String.valueOf(this.pkPyLog.getText());
+        if (!shown.isEmpty() && !shown.equals("Output appears here.")) return;
+        java.io.File f = new java.io.File(app.getFilesDir(), LAST_OUTPUT);
+        if (!f.isFile()) return;
+        try {
+            String[] part = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split(SEP, 4);
+            if (part.length < 4) return;
+            String[] head = part[0].split("\n");
+            if (head.length < 2 || !head[0].equals(app.pyName)) return;
+            String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(Long.parseLong(head[1].trim())));
+            restoredSaid = "(Kept from " + when + ", when Pulsekit was left)";
+            if (this.pkPyHint != null && !part[1].isEmpty()) this.pkPyHint.setText(part[1]);
+            if (!part[2].isEmpty()) app.setNow(part[2]);
+            this.pkPyLog.setText(part[3] + "\n" + restoredSaid);
+        } catch (Exception ignored) {
+            // nothing put back
+        }
+    }
+
     void pkOpenLastProgram() {
         if (!"drum_midi.py".equals(app.pyName)) return;
         this.pkPyRecentItems = pulsekit.PyJavRecent.load(app.getFilesDir());
@@ -466,7 +509,11 @@ final class PyJav {
         this.pkPyRecent.setOnItemSelectedListener(pulsekit.PyJavUi.recent(app));
         this.pkRefreshRecent(0);
         // The program run last (Recent's first) is open when PyJav starts, once the pane is built.
-        app.pyPane.post(this::pkOpenLastProgram);
+        app.pyPane.post(() -> {
+            this.pkOpenLastProgram();
+            // What Output and the status lines said when Pulsekit was left (Android made the window again meanwhile).
+            this.pkRestoreOutput();
+        });
         // The hint keeps its full text for filling in a program's args (pkHintText); it shows it
         // without the "Extra args:" line, which the Arguments box below shows itself.
         this.pkPyHint = new android.widget.TextView(app) {
@@ -2395,6 +2442,7 @@ final class PyJav {
                         + " (kept: " + pulsekit.PendingAnswers.RESUME + " in " + pulsekit.SogniSections.app(program) + "'s Params)");
                 } finally {
                     TextOffer.stage = null;
+                    app.runOnUiThread(this::pkSaveOutput);
                     try {
                         RunKeeper.stop(app);
                     } catch (Throwable ignored) {
@@ -4304,6 +4352,7 @@ final class PyJav {
                 said.accept("Could not save the answers: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
             } finally {
                 TextOffer.stage = null;
+                app.runOnUiThread(this::pkSaveOutput);
                 try {
                     RunKeeper.stop(app);
                 } catch (Throwable ignored) {

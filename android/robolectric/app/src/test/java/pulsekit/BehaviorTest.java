@@ -17528,6 +17528,40 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** PyJav's Output, hint and top status line kept when Pulsekit is left, put back when it shows the same program again with an empty Output. */
+  @Test
+  public void s370_output_kept_when_left() throws Exception {
+    StringBuilder out = new StringBuilder();
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "CompareHits.java");
+    TextView log = (TextView) get("pkPyLog");
+    log.setText("A quiet beach at dawn.\nFiles: 3 of 3 processed");
+    app.pyJav.pkHintFull = "Answers saved: 3";
+    app.setNow("CompareHits: done");
+    app.pyJav.pkSaveOutput();
+    log.setText("");
+    app.pyJav.pkPyHint.setText("");
+    app.setNow(null);
+    app.pyJav.pkRestoreOutput();
+    String back = log.getText().toString();
+    out.append("back: ").append(back.startsWith("A quiet beach at dawn.\nFiles: 3 of 3 processed\n(Kept from ")).append(back.endsWith("when Pulsekit was left)"))
+      .append(' ').append(app.pyJav.pkPyHint.getText()).append(" | ").append(app.now.getText()).append('\n');
+    // Not over a shown Output, and not for another program.
+    log.setText("New run");
+    app.pyJav.pkRestoreOutput();
+    out.append("shown: ").append(log.getText()).append('\n');
+    String was = app.pyName;
+    log.setText("");
+    app.pyName = "SogniChat.java";
+    app.pyJav.pkRestoreOutput();
+    out.append("other: [").append(log.getText()).append("]\n");
+    app.pyName = was;
+    new java.io.File(app.getFilesDir(), PyJav.LAST_OUTPUT).delete();
+    String r = out.toString();
+    if (!r.equals("back: truetrue Answers saved: 3 | CompareHits: done\nshown: New run\nother: []\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Thumbs in a chain: once on all the pictures (--list), its thumbnails into its folder and a playlist, the original pictures to the next step. */
   @Test
   public void s369_thumbs_chain_step() throws Exception {
