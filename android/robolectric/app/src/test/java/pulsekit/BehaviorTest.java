@@ -17528,6 +17528,93 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Avatar section names: other names of one part are one section ("Attire" and "Outfit" are Clothing, "Eyewear" Glasses). */
+  @Test
+  public void s378_section_names_merged() throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (String n : new String[] {"Attire", "**Outfit:**", "Jewellery", "Eyewear", "Complexion", "Hairstyle", "Hat", "Eye Color", "Brows"}) out.append(RandomTraits.key(n)).append(';');
+    String r = out.toString();
+    if (!r.equals("Clothing;Clothing;Jewelry;Glasses;Skin;Hair;Headwear;Eye color;Eyebrows;")) throw new AssertionError(r);
+  }
+
+  /** Avatar Randomizer's sources: a place's text gives no avatar (not the whole room as one), nor does an avatar it made before. */
+  @Test
+  public void s377_avatar_sources() throws Exception {
+    String room = "**Overall Scene:** An interior room, likely a hallway. The lighting is soft. **Foreground (Left Side):** *   **Nightstand:** On the lower left, there is a dark wood nightstand. *   **Lamp:** A table lamp with a white shade.";
+    String made = "**Randomized character** *   **Hair:** Red hair. *   **Eyes:** Green eyes.";
+    String her = "**Appearance** She has long red hair and green eyes. **Clothing** She is wearing a blue dress.";
+    StringBuilder out = new StringBuilder();
+    out.append("room: [").append(AvatarGroups.avatarText(room).trim()).append("]\n");
+    out.append("made: [").append(AvatarGroups.avatarText(made).trim()).append("]\n");
+    String a = AvatarGroups.avatarText(her);
+    out.append("her: ").append(a.contains("red hair")).append(a.contains("blue dress")).append('\n');
+    String r = out.toString();
+    if (!r.equals("room: []\nmade: []\nher: truetrue\n")) throw new AssertionError(r + a);
+  }
+
+  /** Program Section Collections opens with the program picked last there (none yet: the first one with groups). */
+  @Test
+  public void s376_collections_last_program() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<String> apps = java.util.Arrays.asList("SogniChat", "SogniPadd", "SogniPedit");
+    java.util.List<Integer> groups = java.util.Arrays.asList(0, 261, 3);
+    out.append("start: ").append(ProgramCollectionsScreen.startAt(apps, groups, null)).append(' ').append(ProgramCollectionsScreen.startAt(apps, groups, "SogniPedit"))
+        .append(' ').append(ProgramCollectionsScreen.startAt(apps, groups, "Gone")).append('\n');
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", "Prompt: A red kite.\n");
+    vault.groupSogniSection(sec.id, "Red s376");
+    PyJavRecent.remember(app.getFilesDir(), "SogniPadd.java", "", ((ProgramMenus) get("programMenus")).bundledSource("SogniPadd.java"), null);
+    app.getSharedPreferences("pulsekit", 0).edit().putString(ProgramCollectionsScreen.LAST_PROGRAM, "SogniPadd").apply();
+    ProgramCollectionsScreen.show(app);
+    idle();
+    android.widget.Spinner pick = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+    out.append("shown: ").append(String.valueOf(pick.getSelectedItem()).replaceAll(" \\(\\d+\\)$", "")).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    vault.deleteSogniSection(sec.id);
+    app.getSharedPreferences("pulsekit", 0).edit().remove(ProgramCollectionsScreen.LAST_PROGRAM).apply();
+    String r = out.toString();
+    if (!r.equals("start: 1 2 1\nshown: SogniPadd\n")) throw new AssertionError(r);
+  }
+
+  /** Extract all: All groups in one zip (a folder for each group inside), for a computer's Avatar_Randomizer (Groups zip). */
+  @Test
+  public void s375_extract_one_zip() throws Exception {
+    StringBuilder out = new StringBuilder();
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    String[][] rows = {{"Red", "Prompt: A red kite.\n"}, {"Red", "Prompt: A red boat.\n"}, {"Blue", "Prompt: A blue sky.\n"}, {null, "Prompt: No group.\n"}};
+    for (String[] r : rows) {
+      PromptVault.SogniSection sec = vault.addSogniSection("SogniPadd", r[1]);
+      if (r[0] != null) vault.groupSogniSection(sec.id, r[0]);
+      Thread.sleep(3);
+    }
+    ProgramCollectionsScreen.extractAll(app, "SogniPadd");
+    idle();
+    View ev = ProgramCollectionsScreen.extractWin.getWindow().getDecorView();
+    out.append("choices: ").append(((TextView) ev.findViewWithTag("extract-each")).getText()).append(" | ").append(((TextView) ev.findViewWithTag("extract-one")).getText()).append('\n');
+    ((android.widget.RadioButton) ev.findViewWithTag("extract-one")).setChecked(true);
+    ((android.widget.EditText) ev.findViewWithTag("extract-name")).setText("groups-s375");
+    ev.findViewWithTag("extract-go").performClick();
+    ProgramCollectionsScreen.extractThread.join(20000);
+    idle();
+    String said = ((TextView) ev.findViewWithTag("extract-status")).getText().toString();
+    out.append("status: ").append(said.replaceAll(", \\d+ KB.*$", "")).append('\n');
+    ProgramCollectionsScreen.extractWin.dismiss();
+    // The zip: a folder for each group (the section with no group not in it).
+    java.util.List<String> names = new java.util.ArrayList<String>();
+    byte[] z = SectionCollection.zip(java.util.Arrays.asList(vault.sogniSections("SogniPadd").stream().filter(x -> x.group != null && !x.group.trim().isEmpty()).toArray(PromptVault.SogniSection[]::new)));
+    java.util.zip.ZipInputStream zi = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(z));
+    for (java.util.zip.ZipEntry e = zi.getNextEntry(); e != null; e = zi.getNextEntry()) names.add(e.getName().replaceAll("/.*$", "/"));
+    java.util.Collections.sort(names);
+    out.append("folders: ").append(names).append('\n');
+    out.append("kept: ").append(ProgramCollectionsScreen.oneZip).append('\n');
+    ProgramCollectionsScreen.oneZip = false;
+    String r = out.toString();
+    if (!r.equals("choices: A zip for each group | All groups in one zip (a folder for each group inside)\nstatus: Done: 2 groups (3 sections) in one zip\nfolders: [Blue/, Red/, Red/]\nkept: true\n")) throw new AssertionError(r);
+  }
+
   /** LoRA_Trainer (a computer only): its Params on the Dataset, Training and Setup tabs. */
   @Test
   public void s374_lora_trainer_params() throws Exception {

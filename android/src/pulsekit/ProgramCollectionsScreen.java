@@ -67,6 +67,16 @@ final class ProgramCollectionsScreen {
         showNow(app);
     }
 
+    /** The program picked last in this window (opened with it next time). */
+    static final String LAST_PROGRAM = "collectionsProgram";
+
+    /** Where the window opens: `last` when it is listed, else the first program with groups, else the first. */
+    static int startAt(java.util.List<String> apps, java.util.List<Integer> groups, String last) {
+        if (last != null && apps.indexOf(last) >= 0) return apps.indexOf(last);
+        for (int i = 0; i < apps.size() && i < groups.size(); i++) if (groups.get(i) > 0) return i;
+        return 0;
+    }
+
     static void showNow(final MainActivity app) {
         java.util.List<String> apps = new java.util.ArrayList<String>();
         for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
@@ -85,6 +95,7 @@ final class ProgramCollectionsScreen {
         for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
         shownApps = apps;
         final java.util.List<String> labels = new java.util.ArrayList<String>();
+        final java.util.List<Integer> groupCounts = new java.util.ArrayList<Integer>();
         for (String a : apps) {
             int groups = 0;
             try {
@@ -93,6 +104,7 @@ final class ProgramCollectionsScreen {
                 // 0
             }
             labels.add(VirtualPrograms.label(a) + " (" + groups + ")");
+            groupCounts.add(groups);
         }
         LinearLayout col = app.col();
         col.setPadding(app.dp(8), app.dp(4), app.dp(8), 0);
@@ -106,6 +118,8 @@ final class ProgramCollectionsScreen {
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_item, labels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         pick.setAdapter(adapter);
+        // The program picked last here; none yet (or gone): the first one with groups.
+        pick.setSelection(startAt(apps, groupCounts, app.getSharedPreferences("pulsekit", 0).getString(LAST_PROGRAM, null)));
         col.addView(pick, new LinearLayout.LayoutParams(-1, -2));
         // Extract all groups: each group of the program picked in a zip of its own, into a folder.
         final java.util.List<String> appsE = apps;
@@ -150,6 +164,7 @@ final class ProgramCollectionsScreen {
         pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (position >= 0 && position < appsF.size()) app.getSharedPreferences("pulsekit", 0).edit().putString(LAST_PROGRAM, appsF.get(position)).apply();
                 fill[0].run();
             }
 
@@ -290,7 +305,21 @@ final class ProgramCollectionsScreen {
     static void extractAll(final MainActivity app, final String program) {
         LinearLayout col = app.col();
         col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
-        col.addView(app.text("Every group of " + program + " is put into a zip of its own (its sections, as a group's Export makes them).", 13, false));
+        col.addView(app.text("Every group of " + program + " is zipped (its sections, as a group's Export makes them).", 13, false));
+        // One zip for each group, or every group in one zip (a folder for each group inside: one file to move to a computer).
+        final android.widget.RadioGroup how = new android.widget.RadioGroup(app);
+        final android.widget.RadioButton each = new android.widget.RadioButton(app), one = new android.widget.RadioButton(app);
+        each.setText(EACH_ZIP);
+        each.setTag("extract-each");
+        each.setId(android.view.View.generateViewId());
+        one.setText(ONE_ZIP);
+        one.setTag("extract-one");
+        one.setId(android.view.View.generateViewId());
+        how.addView(each);
+        how.addView(one);
+        how.check(oneZip ? one.getId() : each.getId());
+        how.setOnCheckedChangeListener((g, id) -> oneZip = id == one.getId());
+        col.addView(how);
         final String[] folder = {""};
         final android.widget.TextView where = app.text("No folder picked: a new folder of the name below is made under Download", 12, false);
         where.setTag("extract-folder");
@@ -334,11 +363,46 @@ final class ProgramCollectionsScreen {
                     return;
                 }
                 go.setEnabled(false);
-                extractThread = new Thread(() -> extract(app, program, origin, sub, status, go), "pulsekit-extract-groups");
+                final boolean together = oneZip;
+                extractThread = new Thread(() -> {
+                    if (together) extractOne(app, program, origin, sub, status, go);
+                    else extract(app, program, origin, sub, status, go);
+                }, "pulsekit-extract-groups");
                 extractThread.start();
             });
         });
         extractWin.show();
+    }
+
+    static final String EACH_ZIP = "A zip for each group", ONE_ZIP = "All groups in one zip (a folder for each group inside)";
+    /** Extract all's choice: every group in one zip (kept for the next time). */
+    static volatile boolean oneZip;
+
+    /** Every group of `program` in one zip, a folder for each (Import and desktop Avatar_Randomizer's Groups zip read it). */
+    static void extractOne(final MainActivity app, String program, String[] origin, String sub, final android.widget.TextView status, final android.widget.Button go) {
+        final java.util.function.Consumer<String> say = line -> {
+            extractSaid = line;
+            app.runOnUiThread(() -> status.setText(line));
+        };
+        try {
+            java.util.List<PromptVault.SogniSection> all = PromptVault.open(app.getFilesDir()).sogniSections(program);
+            java.util.List<PromptVault.SogniSection> grouped = new java.util.ArrayList<PromptVault.SogniSection>();
+            for (PromptVault.SogniSection s : all) if (s.group != null && !s.group.trim().isEmpty()) grouped.add(s);
+            if (grouped.isEmpty()) {
+                say.accept(program + " has no groups");
+                return;
+            }
+            int groups = SogniSections.groupNames(all).size();
+            say.accept("Zipping " + groups + " groups (" + grouped.size() + " sections)\u2026");
+            byte[] z = SectionCollection.zip(grouped);
+            String file = program.replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-all-groups-sections.zip";
+            String at = MediaBrowser.saveInto(app, origin, sub, file, "application/zip", z);
+            say.accept("Done: " + groups + " groups (" + grouped.size() + " sections) in one zip, " + (z.length / 1024) + " KB" + (at == null ? "" : ": " + at));
+        } catch (Exception ex) {
+            say.accept("Stopped: " + ex.getMessage());
+        } finally {
+            app.runOnUiThread(() -> go.setEnabled(true));
+        }
     }
 
     static void extract(final MainActivity app, String program, String[] origin, String sub, final android.widget.TextView status, final android.widget.Button go) {

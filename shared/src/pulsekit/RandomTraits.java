@@ -24,10 +24,18 @@ public final class RandomTraits {
   static final Pattern FIELD = Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?\\s*(.*)$");
 
   /** A property's name as shown: "eye color" and "Eye Color:" are one ("Eye color"). */
+  /** Names for one section ("Attire", "Outfit": Clothing): their texts in one list, the name the most common one's. */
+  public static final String[][] SAME_NAME = {{"Clothing", "attire", "outfit", "clothes", "clothing", "garment", "garments", "wardrobe", "apparel", "dress", "top", "shirt", "blouse"},
+      {"Jewelry", "jewelry", "jewellery"}, {"Earrings", "earring", "earrings"}, {"Necklace", "necklace", "necklaces"}, {"Glasses", "glasses", "eyeglasses", "eyewear", "spectacles"},
+      {"Lips", "lip", "lips"}, {"Eyebrows", "eyebrow", "eyebrows", "brows"}, {"Eyelashes", "eyelash", "eyelashes", "lashes"}, {"Hair", "hair", "hairstyle", "hair style", "hairdo"},
+      {"Skin", "skin", "complexion", "skin tone"}, {"Makeup", "makeup", "make-up", "make up"}, {"Headwear", "headwear", "hat", "hats", "headpiece"}};
+
+  /** A property's name as shown, its other names one ("eye color" and "Eye Color:" are "Eye color"; "Attire" is Clothing). */
   public static String key(String label) {
     String k = label == null ? "" : label.replaceAll("[:*]+", " ").replaceAll("\\s+", " ").trim();
     if (k.isEmpty()) return k;
     k = k.toLowerCase(Locale.ROOT);
+    for (String[] g : SAME_NAME) for (int i = 1; i < g.length; i++) if (g[i].equals(k)) return g[0];
     return Character.toUpperCase(k.charAt(0)) + k.substring(1);
   }
 

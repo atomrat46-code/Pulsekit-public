@@ -1778,6 +1778,11 @@ public final class ProgramParams {
       p.dir = true;
       p.label = "Or a folder of avatar text files (instead of the groups)";
       p.hint = "empty: the groups";
+    } else if (t.equals("--text_zip")) {
+      p.tab = INPUT;
+      p.ext = "zip";
+      p.label = "Or a zip of groups (Program Section Collections' Extract all, All groups in one zip): Groups and Groups left out pick among its folders";
+      p.hint = "empty: the groups";
     } else if (t.equals("--sections")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Avatar sections used: each from a text that has it, picked at random";

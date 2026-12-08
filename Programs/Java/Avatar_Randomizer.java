@@ -19,12 +19,14 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
  *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
+ *   --text_zip <file>    a zip of groups instead (Program Section Collections' Extract all, "All groups in one zip"):
+ *                         a folder for each group; --groups and --exclude_groups pick among them.
  *   --sections <names>    the properties used, separated by ";" (empty: every one the texts have, each as often as they have it);
  *                         "!name": that one left out completely.
  *   --count N             how many avatars are made (default 10).
@@ -57,7 +59,7 @@ import java.util.regex.Pattern;
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -132,10 +134,18 @@ public final class Avatar_Randomizer {
   static final Pattern HEADING = Pattern.compile("^\\s*(?:[*\\-+]\\s+)?\\*\\*([^*]+?):?\\*\\*:?\\s*$");
   static final Pattern FIELD = Pattern.compile("^\\s*[*\\-+]\\s+\\*\\*([^*]+?):?\\*\\*:?\\s*(.*)$");
 
+  /** Names for one section ("Attire", "Outfit": Clothing): their texts in one list, the name the most common one's. */
+  static final String[][] SAME_NAME = {{"Clothing", "attire", "outfit", "clothes", "clothing", "garment", "garments", "wardrobe", "apparel", "dress", "top", "shirt", "blouse"},
+      {"Jewelry", "jewelry", "jewellery"}, {"Earrings", "earring", "earrings"}, {"Necklace", "necklace", "necklaces"}, {"Glasses", "glasses", "eyeglasses", "eyewear", "spectacles"},
+      {"Lips", "lip", "lips"}, {"Eyebrows", "eyebrow", "eyebrows", "brows"}, {"Eyelashes", "eyelash", "eyelashes", "lashes"}, {"Hair", "hair", "hairstyle", "hair style", "hairdo"},
+      {"Skin", "skin", "complexion", "skin tone"}, {"Makeup", "makeup", "make-up", "make up"}, {"Headwear", "headwear", "hat", "hats", "headpiece"}};
+
+  /** A property's name as shown, its other names one ("eye color" and "Eye Color:" are "Eye color"; "Attire" is Clothing). */
   static String key(String label) {
     String k = label == null ? "" : label.replaceAll("[:*]+", " ").replaceAll("\\s+", " ").trim();
     if (k.isEmpty()) return k;
     k = k.toLowerCase(Locale.ROOT);
+    for (String[] g : SAME_NAME) for (int i = 1; i < g.length; i++) if (g[i].equals(k)) return g[0];
     return Character.toUpperCase(k.charAt(0)) + k.substring(1);
   }
 
@@ -146,6 +156,11 @@ public final class Avatar_Randomizer {
     t = t.replaceAll("(?<=[.!?\"\u201d)])[ \\t]+(\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:?))", "\n$1");
     // A heading with its text after it on the line: the heading a line of its own.
     t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n]{1,80}?(?::\\*\\*|\\*\\*:))[ \\t]+(?=\\S)", "$1\n");
+    // "**Clothing** **Clothing and Accessories:** *   She...": headings one after another, each a line of its own.
+    t = t.replaceAll("(\\*\\*[^*\\n]{1,60}\\*\\*:?)[ \\t]+(?=\\*\\*[^*\\n]{1,60}(?::\\*\\*|\\*\\*))", "$1\n");
+    t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n]{1,60}(?::\\*\\*|\\*\\*:?))[ \\t]+(?=[*\\-+][ \\t]+\\S)", "$1\n");
+    // "**Hair** She has...": a heading with no colon and its text on the line too: the heading a line of its own.
+    t = t.replaceAll("(?m)^(\\s*\\*\\*[^*\\n:]{1,60}\\*\\*)[ \\t]+(?=[A-Z\"\u201c(])", "$1\n");
     return t;
   }
 
@@ -181,7 +196,19 @@ public final class Avatar_Randomizer {
 
   /** Words that name the same part ("top" is clothing): a part written once. */
   static final String[][] SAME = {{"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
-      {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant"}, {"face", "facial", "complexion"}, {"hair", "hairstyle"}};
+      {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant", "accessories", "accessory"}, {"face", "facial"},
+      {"skin", "complexion"}, {"hair", "hairstyle"}, {"eyebrows", "eyebrow", "brows"}, {"eyelashes", "eyelash", "lashes"}, {"lips", "lip"}, {"glasses", "eyeglasses", "eyewear"}};
+
+  /** A small part's words in a text: a section of it left out when the avatar's text has them already (Eyes that say her eyebrows: no Eyebrows). */
+  static final String[][] MENTIONED = {{"eyebrows", "\\b(?:eyebrows?|brows)\\b"}, {"eyelashes", "\\b(?:eyelash(?:es)?|lashes)\\b"}, {"lips", "\\b(?:lips?|lipstick)\\b"},
+      {"jewelry", "\\b(?:earrings?|necklaces?|bracelets?|pendants?|chokers?|jewell?ery)\\b"}, {"glasses", "\\b(?:glasses|eyeglasses|spectacles|sunglasses)\\b"},
+      {"makeup", "\\b(?:makeup|make-up|eyeliner|mascara|eyeshadow|lipstick)\\b"}, {"nose", "\\bnose\\b"}, {"ears", "\\bears?\\b"}};
+
+  /** Whether a section's small part is in the avatar's text already. */
+  static boolean mentioned(Set<String> parts, CharSequence written) {
+    for (String[] m : MENTIONED) if (parts.contains(m[0]) && Pattern.compile("(?i)" + m[1]).matcher(written).find()) return true;
+    return false;
+  }
   static final Set<String> FILLER = new HashSet<String>(java.util.Arrays.asList("and", "of", "the", "her", "details", "features", "detail", "other", "overall", "head"));
 
   static Set<String> parts(String property) {
@@ -263,7 +290,8 @@ public final class Avatar_Randomizer {
       Set<String> ps = parts(k);
       boolean twice = false;
       for (String p : ps) twice |= written.contains(p) || from == null && anchoredParts.contains(p);
-      if (twice) continue;
+      // (A small part the avatar's text tells already: "Eyes" with her eyebrows, no Eyebrows; Accessories' earrings, no Jewelry.)
+      if (twice || from == null && n > 0 && mentioned(ps, sb)) continue;
       if (from == null) {
         int room = maxChars <= 0 ? Integer.MAX_VALUE : maxChars - reserved - sb.length() - ("*   **" + k + ":** \n").length();
         List<Integer> fit = new ArrayList<Integer>();
@@ -359,6 +387,7 @@ public final class Avatar_Randomizer {
     if (exclude.trim().isEmpty()) exclude = "Chat nassut; Uudet; Random; Random avatars";
     if (exclude.trim().equalsIgnoreCase("none")) exclude = "";
     String inputDir = arg(a, "--text_dir", "").trim();
+    String textZip = arg(a, "--text_zip", "").trim();
     boolean untilStop = has(a, "--until_stop"), noGroup = has(a, "--no_group");
     int count = 10;
     try {
@@ -401,7 +430,102 @@ public final class Avatar_Randomizer {
     Class<?> pk = groups();
     List<String> raw = new ArrayList<String>();
     String source;
-    if (inputDir.length() > 0) {
+    if (textZip.length() > 0) {
+      File zf = new File(localPath(textZip));
+      if (!zf.isFile()) {
+        System.out.println("Failed: " + textZip + " is not a file");
+        return 2;
+      }
+      // In Pulsekit: a whole answer's avatar part (its background and the photo's words out), Auto-exclude's sentences out.
+      Method clean = null;
+      if (pk != null) {
+        try {
+          clean = pk.getMethod("avatarText", String.class);
+        } catch (Exception ex) {
+          try {
+            clean = pk.getMethod("clean", String.class);
+          } catch (Exception ex2) {
+            clean = null;
+          }
+        }
+      }
+      // (One answer is in many groups, "Almond eyes" and "20-30": read once, by its text.)
+      Set<String> answers = new HashSet<String>();
+      int twice = 0, made0 = 0;
+      List<String> bodies = new ArrayList<String>();
+      Set<String> only = new HashSet<String>(), without = new HashSet<String>();
+      for (String g : list(include)) only.add(g.toLowerCase(Locale.ROOT));
+      for (String g : list(exclude)) without.add(g.toLowerCase(Locale.ROOT));
+      Set<String> groupsRead = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+      java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zf));
+      try {
+        for (java.util.zip.ZipEntry e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+          String name = e.getName();
+          if (e.isDirectory() || !name.toLowerCase(Locale.ROOT).endsWith(".txt")) continue;
+          int slash = name.lastIndexOf('/');
+          String group = slash > 0 ? name.substring(name.lastIndexOf('/', slash - 1) + 1, slash) : "";
+          String low = group.toLowerCase(Locale.ROOT);
+          if (!only.isEmpty() && !only.contains(low) || only.isEmpty() && without.contains(low)) continue;
+          java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+          byte[] buf = new byte[8192];
+          for (int r; (r = z.read(buf)) > 0; ) b.write(buf, 0, r);
+          groupsRead.add(group.isEmpty() ? "(no group)" : group);
+          String body = new String(b.toByteArray(), StandardCharsets.UTF_8);
+          if (!answers.add(body.replaceAll("\\s+", " ").trim())) {
+            twice++;
+            continue;
+          }
+          // (An avatar this program made, in another group too: not a source again.)
+          if (body.trim().startsWith("**" + TITLE + "**")) {
+            made0++;
+            continue;
+          }
+          bodies.add(unflatten(body));
+        }
+      } finally {
+        z.close();
+      }
+      // Each text's avatar part (a few ms each: thousands of answers), on every processor at once, in the zip's order.
+      final Method cleaner = clean;
+      final String[] made = new String[bodies.size()];
+      final List<String> src = bodies;
+      int threads = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+      java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+      final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+      final Exception[] failed = new Exception[1];
+      List<java.util.concurrent.Future<?>> jobs = new ArrayList<java.util.concurrent.Future<?>>();
+      for (int w = 0; w < threads; w++) jobs.add(pool.submit(new Runnable() {
+        public void run() {
+          for (int i; (i = next.getAndIncrement()) < src.size(); ) {
+            if (Thread.currentThread().isInterrupted()) return;
+            try {
+              made[i] = cleaner == null ? src.get(i) : String.valueOf(cleaner.invoke(null, src.get(i)));
+            } catch (Exception ex) {
+              failed[0] = ex;
+              made[i] = src.get(i);
+            }
+          }
+        }
+      }));
+      try {
+        for (java.util.concurrent.Future<?> j : jobs) j.get();
+      } catch (InterruptedException ex) {
+        pool.shutdownNow();
+        System.out.println("Failed: stopped while reading the zip");
+        return 1;
+      } finally {
+        pool.shutdown();
+      }
+      int noAvatar = 0;
+      for (String t : made) {
+        if (t == null || t.trim().isEmpty()) noAvatar++;
+        else raw.add(t);
+      }
+      if (twice > 0) System.out.println("The same answer in several groups: " + twice + " read once only");
+      if (made0 > 0) System.out.println("Avatars made by Avatar_Randomizer before: " + made0 + " left out (not sources again)");
+      if (noAvatar > 0) System.out.println("No avatar in " + noAvatar + " text" + (noAvatar == 1 ? "" : "s") + " (a place, a background or lighting only)");
+      source = zf.getName() + "'s " + groupsRead.size() + " group" + (groupsRead.size() == 1 ? "" : "s") + (list(include).isEmpty() ? (list(exclude).isEmpty() ? "" : ", without " + list(exclude)) : " " + list(include));
+    } else if (inputDir.length() > 0) {
       File d = new File(localPath(inputDir));
       File[] fs = d.isDirectory() ? d.listFiles() : null;
       if (fs == null) {
@@ -486,11 +610,18 @@ public final class Avatar_Randomizer {
       } else wantedKeys.add(key(w));
     }
     List<String> chosen = new ArrayList<String>();
+    // None picked: a section only a few texts have ("Right", "Window": a place's, in an answer with her in it too) left out.
+    int rare = Math.max(3, texts.size() / 1000), rareOut = 0;
     for (String k : order) {
       if (excludedKeys.contains(k)) continue;
+      if (wantedKeys.isEmpty() && counts.get(k) < rare) {
+        rareOut++;
+        continue;
+      }
       // None picked: every section the texts have (each in as often as they have it); else those picked.
       if (wantedKeys.isEmpty() || wantedKeys.contains(k)) chosen.add(k);
     }
+    if (rareOut > 0) System.out.println("Rare sections: " + rareOut + " in fewer than " + rare + " texts each left out (tick one in Config to use it)");
     if (COHERENT) System.out.println("Character model: each section's text picked to fit the avatar's others (texts sharing their words more likely)");
     if (VARIETY) System.out.println("Variety: a section's text used already in this run less likely");
     if (!avoid.isEmpty()) System.out.println("Avoid " + avoid + ": " + avoided + " section text" + (avoided == 1 ? "" : "s") + " left out");
