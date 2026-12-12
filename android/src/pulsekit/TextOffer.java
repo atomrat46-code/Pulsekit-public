@@ -259,7 +259,7 @@ final class TextOffer {
                         java.util.List<String> words = new java.util.ArrayList<String>();
                         for (String[] fw : found) words.add(fw[0]);
                         // No word of the list in it: named under Unmatched files (it needs a word or a rule).
-                        if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1]});
+                        if (words.isEmpty()) unmatched.add(new String[] {made[0], made[1], piece.trim().length() > 0 ? piece : text});
                         // ... and into the program's Unsorted group, to sort by hand later (the same text there: not again);
                         // a scenery (no one in it) into Unsorted backgrounds, its background text.
                         final String unsortedGroup = scene ? UNSORTED_BG : UNSORTED;
@@ -424,6 +424,8 @@ final class TextOffer {
                 // (Hidden lines: where each named file is, so a tap on its name opens it.)
                 for (String[] u : unmatched) if (u[1] != null) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
                 for (String[] u : noAvatar) if (u[1] != null) wl.append(BatchLog.FILE_MARK).append(u[0]).append('\t').append(u[1]).append('\n');
+                // (Not written, Do not render: its text kept hidden in the log instead, a tap on its name shows it.)
+                for (String[] u : unmatched) if (u[1] == null && u.length > 2) wl.append(BatchLog.textLine(u[0], u[2]));
                 Logs.put(Logs.WORDS, "Word list " + WordLists.shown(WordLists.inUse) + ": SogniChat's answers", wl.toString());
             }
             if (WordLists.inUse != null && wordCounts.isEmpty() && groupAvatar) {

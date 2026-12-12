@@ -422,6 +422,16 @@ public final class ProgramParams {
       if (at >= 0) out.add(at, sg);
       else out.add(sg);
     }
+    // SogniChat_Chain's answers as they are (the Batch tab): no Auto-exclude, no word list groups (faster).
+    if (chat && !has(out, Chains.CHAT_RAW)) {
+      Param cr = new Param();
+      cr.token = Chains.CHAT_RAW;
+      cr.flag = true;
+      cr.takesValue = false;
+      cr.optional = true;
+      cr.label = Chains.CHAT_RAW_LABEL;
+      out.add(cr);
+    }
     // Group by word list, right after Send to group (the Batch tab): the File > Word lists' names to pick from.
     if (chat && !has(out, WordLists.TOKEN)) {
       Param wl = new Param();
@@ -564,6 +574,25 @@ public final class ProgramParams {
       am.choices = new String[] {"SogniPadd's own (its Model)", "Dark Beast Krea 2", "Krea 2 Turbo", "MOSS-Image", "Qwen Image"};
       am.choiceValues = new String[] {"", "dark-beast-krea2", "krea-2-turbo", "moss-image", "qwen-2512"};
       out.add(am);
+    }
+    // SogniPedit's Randomize outfit and Outfit groups (Pulsekit's): a random outfit added to the prompt, from a program's group names.
+    if (pic && !has(out, RandomOutfit.TOKEN)) {
+      Param ro = new Param();
+      ro.token = RandomOutfit.TOKEN;
+      ro.flag = true;
+      ro.takesValue = false;
+      ro.optional = true;
+      ro.label = RandomOutfit.LABEL;
+      out.add(ro);
+      Param og = new Param();
+      og.token = RandomOutfit.GROUPS;
+      og.flag = true;
+      og.takesValue = true;
+      og.optional = true;
+      og.typed = true;
+      og.label = RandomOutfit.GROUPS_LABEL;
+      og.hint = RandomOutfit.GROUPS_HINT;
+      out.add(og);
     }
     // Persona (Sogni_RTV, SogniPedit): an Avatars subcollection's pictures as references, its avatar text before the prompt (Pulsekit's).
     if ((rtv || pic) && !has(out, Persona.TOKEN)) {
@@ -1307,7 +1336,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, AutoRender.NR_RANDOM, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE, SogniUsage.STOP_PARAM).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, AutoRender.NR_RANDOM, Chains.CHAT_RAW, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE, SogniUsage.STOP_PARAM).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR) || t.equals(AnswerParts.BACKGROUNDS_ONLY)) return AnswerParts.BG_TAB;

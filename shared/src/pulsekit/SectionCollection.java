@@ -39,6 +39,52 @@ public final class SectionCollection {
     public final List<PromptVault.SogniSection> sections = new ArrayList<PromptVault.SogniSection>();
   }
 
+  /** A search's pattern: the words (* and ? as wildcards) anywhere, case aside; null when empty. */
+  public static java.util.regex.Pattern searchPattern(String term) {
+    String t = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
+    if (t.isEmpty()) return null;
+    return java.util.regex.Pattern.compile(".*" + java.util.regex.Pattern.quote(t).replace("*", "\\E.*\\Q").replace("?", "\\E.\\Q") + ".*", java.util.regex.Pattern.DOTALL);
+  }
+
+  /**
+   * Search: the groups whose name matches (all their sections) and the groups with sections whose text, name or note
+   * matches (only those sections); `bySection` gets the names of the latter.
+   */
+  public static List<Group> search(List<Group> groups, String term, java.util.Set<String> bySection) {
+    java.util.regex.Pattern p = searchPattern(term);
+    if (p == null) return groups;
+    List<Group> out = new ArrayList<Group>();
+    for (Group g : groups) {
+      if (p.matcher(g.name.toLowerCase(java.util.Locale.ROOT)).matches()) {
+        out.add(g);
+        continue;
+      }
+      Group hit = new Group();
+      hit.name = g.name;
+      hit.note = g.note;
+      for (PromptVault.SogniSection sec : g.sections) if (sectionMatches(p, sec)) hit.sections.add(sec);
+      if (!hit.sections.isEmpty()) {
+        out.add(hit);
+        if (bySection != null) bySection.add(g.name.toLowerCase(java.util.Locale.ROOT));
+      }
+    }
+    return out;
+  }
+
+  /** The sections whose text, name or note matches the search. */
+  public static List<PromptVault.SogniSection> search(List<PromptVault.SogniSection> secs, String term) {
+    java.util.regex.Pattern p = searchPattern(term);
+    if (p == null) return secs;
+    List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
+    for (PromptVault.SogniSection sec : secs) if (sectionMatches(p, sec)) out.add(sec);
+    return out;
+  }
+
+  static boolean sectionMatches(java.util.regex.Pattern p, PromptVault.SogniSection sec) {
+    String hay = ((sec.name == null ? "" : sec.name) + "\n" + (sec.note == null ? "" : sec.note) + "\n" + (sec.text == null ? "" : sec.text)).toLowerCase(java.util.Locale.ROOT);
+    return p.matcher(hay).matches();
+  }
+
   /** The program's groups, A to Z, with their sections. */
   public static List<Group> groups(PromptVault vault, String app) {
     List<Group> out = new ArrayList<Group>();

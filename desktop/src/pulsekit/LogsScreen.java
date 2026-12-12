@@ -581,8 +581,12 @@ final class LogsScreen {
             if (at == null) return;
             // Batches: the hidden lines (where its files are) left out; a click on a file's name opens its preview.
             String all = Logs.text(at);
-            shownFiles = BatchLog.TYPE.equals(at.type) ? BatchLog.files(all) : java.util.Collections.<String, String>emptyMap();
-            text.setText(BatchLog.TYPE.equals(at.type) ? BatchLog.shown(all) : all);
+            // (Another log with files named, Words and groups: its names open too; a text with no file, its text kept in the log.)
+            shownFiles = BatchLog.files(all);
+            shownTexts = BatchLog.texts(all);
+            shownEntry = at;
+            shownAll = all;
+            text.setText(BatchLog.shown(all));
             shownText = text.getText();
             text.setCaretPosition(0);
         });
@@ -590,9 +594,21 @@ final class LogsScreen {
         text.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent ev) {
-                if (ev.getButton() != java.awt.event.MouseEvent.BUTTON1 || shownFiles.isEmpty()) return;
+                if (ev.getButton() != java.awt.event.MouseEvent.BUTTON1 || shownFiles.isEmpty() && shownTexts.isEmpty()) return;
                 @SuppressWarnings("deprecation") int at = text.viewToModel(ev.getPoint());
                 String all = text.getText();
+                for (java.util.Map.Entry<String, String> k : shownTexts.entrySet()) {
+                    if (shownFiles.containsKey(k.getKey())) continue;
+                    for (int i = BatchLog.nameAt(all, k.getKey(), 0); i >= 0; i = BatchLog.nameAt(all, k.getKey(), i + k.getKey().length())) {
+                        if (at >= i && at <= i + k.getKey().length()) {
+                            // (Not written as a file: Save puts it in Downloads.)
+                            File home = new File(System.getProperty("user.home"));
+                            File dl = new File(home, "Downloads");
+                            textEditor(app, k.getKey(), new File(dl.isDirectory() ? dl : home, k.getKey()), k.getValue());
+                            return;
+                        }
+                    }
+                }
                 for (java.util.Map.Entry<String, String> f : shownFiles.entrySet()) {
                     for (int i = BatchLog.nameAt(all, f.getKey(), 0); i >= 0; i = BatchLog.nameAt(all, f.getKey(), i + f.getKey().length())) {
                         if (at >= i && at <= i + f.getKey().length()) {
@@ -727,13 +743,30 @@ final class LogsScreen {
             if (at != null) recoverAnswers(app, dialog, at);
         });
         row2.add(recover);
+        // Extract: a SogniChat run's answers' sections (Avatar, Action, Background) from its log, the rest left out.
+        JButton extract = new JButton(LogExtract.EXTRACT);
+        extract.setName("logs-extract");
+        extract.setToolTipText("A SogniChat run's answers' sections (Avatar, Action, Background) from its log, into one file or a file each");
+        extract.addActionListener(e -> {
+            if (shownEntry != null) extractAsk(app, dialog, shownEntry, shownAll);
+        });
+        row2.add(extract);
         row2.add(find);
+        // ▲ ▼: the entry's text a page up or down.
+        JButton pageUp = new JButton("\u25b2");
+        pageUp.setName("logs-page-up");
+        JButton pageDown = new JButton("\u25bc");
+        pageDown.setName("logs-page-down");
+        row2.add(pageUp);
+        row2.add(pageDown);
         north.add(row1);
         north.add(row2);
         JScrollPane left = new JScrollPane(list);
         left.setPreferredSize(new Dimension(420, 480));
         JScrollPane right = new JScrollPane(text);
         right.setPreferredSize(new Dimension(620, 480));
+        pageUp.addActionListener(e -> page(right, -1));
+        pageDown.addActionListener(e -> page(right, 1));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
         south.add(copy);
@@ -751,6 +784,93 @@ final class LogsScreen {
         dialog.pack();
         dialog.setLocationRelativeTo(app);
         dialog.setVisible(true);
+    }
+
+    /** The entry shown: its texts with no file (@text lines), the entry and its whole text (Extract). */
+    static java.util.Map<String, String> shownTexts = java.util.Collections.emptyMap();
+    static Logs.Entry shownEntry;
+    static String shownAll;
+
+    /** The text moved a page up (-1) or down. */
+    static void page(JScrollPane pane, int way) {
+        javax.swing.JScrollBar bar = pane.getVerticalScrollBar();
+        int step = Math.max(40, pane.getViewport().getExtentSize().height - 40);
+        bar.setValue(Math.max(0, Math.min(bar.getMaximum(), bar.getValue() + way * step)));
+    }
+
+    /** What Extract said last; the scenarios' answers (kinds {avatar, action, background}, one file) and folder. */
+    static volatile String extractSaid = "";
+    static boolean[] extractKinds;
+    static Boolean extractOne;
+    static File extractDir;
+
+    /** Extract: which sections (All, Avatar, Action, Background), then one file or a file each, into a folder picked. */
+    static void extractAsk(Pulsekit app, java.awt.Component parent, Logs.Entry e, String all) {
+        if (!LogExtract.has(all)) {
+            extractSaid = "No SogniChat answers in this entry";
+            javax.swing.JOptionPane.showMessageDialog(parent, extractSaid);
+            return;
+        }
+        boolean[] k = extractKinds;
+        boolean one;
+        if (k == null) {
+            final javax.swing.JCheckBox[] boxes = new javax.swing.JCheckBox[LogExtract.KINDS.length];
+            JPanel p = new JPanel();
+            p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
+            p.add(new JLabel("The answers' sections to extract (the rest of the log is left out):"));
+            for (int i = 0; i < boxes.length; i++) {
+                boxes[i] = new javax.swing.JCheckBox(LogExtract.KINDS[i], true);
+                p.add(boxes[i]);
+            }
+            boxes[0].addActionListener(ev -> {
+                for (int i = 1; i < boxes.length; i++) boxes[i].setSelected(boxes[0].isSelected());
+            });
+            for (int i = 1; i < boxes.length; i++) boxes[i].addActionListener(ev -> boxes[0].setSelected(boxes[1].isSelected() && boxes[2].isSelected() && boxes[3].isSelected()));
+            javax.swing.JRadioButton oneB = new javax.swing.JRadioButton("Into one file", true), each = new javax.swing.JRadioButton("Into separate files (a folder)");
+            javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
+            g.add(oneB);
+            g.add(each);
+            p.add(oneB);
+            p.add(each);
+            if (javax.swing.JOptionPane.showConfirmDialog(parent, p, LogExtract.EXTRACT + ": " + e.title, javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE)
+                != javax.swing.JOptionPane.OK_OPTION) return;
+            k = new boolean[] {boxes[1].isSelected(), boxes[2].isSelected(), boxes[3].isSelected()};
+            one = oneB.isSelected();
+        } else one = extractOne == null || extractOne;
+        if (!k[0] && !k[1] && !k[2]) {
+            extractSaid = "Nothing to extract: tick a kind of section";
+            javax.swing.JOptionPane.showMessageDialog(parent, extractSaid);
+            return;
+        }
+        File dir = extractDir;
+        if (dir == null) {
+            JFileChooser fc = new JFileChooser();
+            fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            fc.setDialogTitle(LogExtract.EXTRACT + ": the folder to write into");
+            if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
+            dir = fc.getSelectedFile();
+        }
+        try {
+            java.util.List<String[]> pieces = LogExtract.pieces(all, k[0], k[1], k[2], TextReady.setting(PromptDb.dir(), "SogniChat.java"));
+            String base = ("log-" + e.title).replaceAll("[\\\\/:*?\"<>|]+", "_").replaceAll("\\s+", "_");
+            if (base.length() > 60) base = base.substring(0, 60);
+            base += "-" + LogExtract.said(k[0], k[1], k[2]);
+            if (pieces.isEmpty()) extractSaid = "No such sections in the log's answers";
+            else if (one) {
+                File f = new File(dir, base + ".txt");
+                java.nio.file.Files.write(f.toPath(), LogExtract.bytes(LogExtract.oneFile(pieces)));
+                extractSaid = "Extracted " + pieces.size() + " sections into one file: " + f.getPath();
+            } else {
+                File sub = new File(dir, base);
+                sub.mkdirs();
+                for (String[] pc : pieces) java.nio.file.Files.write(new File(sub, pc[0]).toPath(), LogExtract.bytes(pc[1]));
+                extractSaid = "Extracted " + pieces.size() + " sections into separate files: " + sub.getPath();
+            }
+        } catch (Exception ex) {
+            extractSaid = "Could not extract: " + ex.getMessage();
+        }
+        app.setNow(extractSaid);
+        if (extractKinds == null) javax.swing.JOptionPane.showMessageDialog(parent, extractSaid);
     }
 
     /** Delete asks first (the tests do not). */

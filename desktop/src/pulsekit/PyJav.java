@@ -859,6 +859,15 @@ final class PyJav {
         }
         // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
         AnswerParts.take(name, runArgs);
+        // SogniPedit's Randomize outfit: a random outfit into its prompt, new for each run.
+        String outfit = RandomOutfit.take(name, runArgs, g -> {
+            try {
+                return RandomOutfit.groupNames(PromptDb.vault(), g);
+            } catch (Exception ex) {
+                return new java.util.ArrayList<String>();
+            }
+        });
+        if (outfit != null) this.testNote(outfit);
         if (inBatchQ != null && groupPattern.length() > 0) {
             if (inBatchQ.group == null) inBatchQ.group = BatchGroup.resolve(PromptDb.dir(), groupPattern);
             java.util.List<String> groupFilled = BatchGroup.withGroup(ProgramParams.parse(this.programText()), runArgs, inBatchQ.group);
@@ -1340,7 +1349,7 @@ final class PyJav {
                     // SogniChat_Chain: the run's answer (its chat file's, cleaned with Auto-exclude) kept for the next step.
                     if (result.code == 0 && batch.chatPics != null && result.files != null && batch.next >= 1)
                         for (PythonRun.FileOut f : result.files) if (f != null && f.name != null && f.name.toLowerCase().endsWith(".txt") && f.bytes != null) {
-                            String ans = Chains.answerOf(f.bytes);
+                            String ans = Chains.answerOf(f.bytes, batch.chatRaw);
                             if (!ans.isEmpty()) {
                                 batch.chatAnswers.put(batch.next - 1, ans);
                                 break;
@@ -3851,6 +3860,24 @@ final class PyJav {
                     withAnswers.add(p);
                 }
             }
+            // Group by word list (SogniChat's): the answers into the Send to program's groups of their words.
+            if (!q.chatRaw && q.chatWordList != null && !q.chatWordList.isEmpty() && !q.chatAnswers.isEmpty()) {
+                java.util.List<String[]> named = new java.util.ArrayList<String[]>();
+                for (java.util.Map.Entry<Integer, String> a : q.chatAnswers.entrySet()) {
+                    if (a.getKey() >= q.chatPics.size() || q.chatPics.get(a.getKey()).isEmpty()) continue;
+                    named.add(new String[] {new File(q.chatPics.get(a.getKey()).get(0)).getName().replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + ".txt", a.getValue()});
+                }
+                String to = SogniSections.app(q.chatSendTo == null || q.chatSendTo.isEmpty() ? "SogniPadd.java" : q.chatSendTo.endsWith(".java") ? q.chatSendTo : q.chatSendTo + ".java");
+                try {
+                    chainGroupSaid = Chains.groupAnswers(PromptDb.vault(), to, q.chatWordList, named);
+                } catch (Exception ex) {
+                    chainGroupSaid = "SogniChat_Chain: could not put the answers into the groups (" + ex.getMessage() + ")";
+                }
+                if (chainGroupSaid != null) {
+                    this.testNote(chainGroupSaid);
+                    if (log != null) log.addAfter(chainGroupSaid);
+                }
+            }
             if (c != null && next < c.steps.size() && !withAnswers.isEmpty()) SwingUtilities.invokeLater(() -> {
                 this.stepAnswers = answers;
                 this.startChainStep(c, next, withAnswers, log);
@@ -3890,12 +3917,30 @@ final class PyJav {
             return;
         }
         // SogniChat_Chain before it: each picture's answer, its prompt here (taken once).
-        final java.util.Map<String, String> answerOf = this.stepAnswers;
+        java.util.Map<String, String> answerOf = this.stepAnswers;
         this.stepAnswers = null;
         String target = c.steps.get(step);
         if (Chains.CHAT_STEP.equals(target)) {
             this.startChatChainStep(c, step, pics, log);
             return;
+        }
+        // SogniPedit_Random_Chain: SogniPedit on each picture (and its _alt twin), each with a random outfit for its prompt.
+        if (RandomOutfit.STEP.equals(target)) {
+            java.util.List<String> names;
+            try {
+                names = RandomOutfit.groupNames(PromptDb.vault(), ChatFolder.arg(JavaRun.split(this.loadParams("SogniPedit.java") == null ? "" : this.loadParams("SogniPedit.java")), RandomOutfit.GROUPS));
+            } catch (Exception ex) {
+                names = new java.util.ArrayList<String>();
+            }
+            String lead = ChainingWindow.prompt(c.name, step);
+            answerOf = new java.util.LinkedHashMap<String, String>();
+            java.util.Random r = new java.util.Random();
+            for (java.util.List<String> g : Chains.pairs(pics)) {
+                String p = RandomOutfit.withLead(lead, RandomOutfit.prompt(names, r, true));
+                for (String f : g) answerOf.put(new File(f).getName(), p);
+            }
+            randomOutfitSaid = answerOf.isEmpty() ? null : answerOf.values().iterator().next();
+            target = "SogniPedit.java";
         }
         String program = programTextOf(target);
         // Avatar_Thumbs: once on all the pictures, the same pictures to the next step.
@@ -3952,6 +3997,8 @@ final class PyJav {
 
     /** SogniChat_Chain's answers for the next step, by its pictures' names (taken by startChainStep). */
     java.util.Map<String, String> stepAnswers;
+    /** What SogniChat_Chain's word list groups said last; SogniPedit_Random_Chain's first prompt last (the scenarios). */
+    static volatile String chainGroupSaid, randomOutfitSaid;
 
     /** A step that passes its pictures on (Avatar_Thumbs): its program once on a list of all of them; the next step gets the same pictures. */
     void startPassStep(Chains.Chain c, int step, java.util.List<String> pics, BatchLog.Entry log, String target, String program) {
@@ -4007,6 +4054,10 @@ final class PyJav {
         BatchQueue q = BatchQueue.files("SogniChat.java", ProgramParams.parse(chat), params, labels, labels, null);
         if (q == null) return;
         q.chatPics = groups;
+        // SogniChat's Params: its answers as they are, or cleaned and into the Send to program's groups of the word list's words.
+        q.chatRaw = saved.contains(Chains.CHAT_RAW);
+        q.chatWordList = ChatFolder.arg(saved, WordLists.TOKEN);
+        q.chatSendTo = ChatFolder.arg(saved, "--send_program");
         q.kind = "chain: " + c.name;
         q.chainName = c.name;
         q.chainStep = step;

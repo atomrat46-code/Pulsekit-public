@@ -1225,8 +1225,8 @@ public final class PyJavParams {
         t.setTextSize(15);
         t.setAlpha(isOn ? 1f : 0.5f);
         t.setTag("words-item:" + it[0]);
-        // Edit (an added one): a tap.
-        if (mine) t.setOnClickListener(v -> {
+        // Edit: a tap (a built-in word edited: taken out of the list, the new one added in its place, on or off as it was).
+        t.setOnClickListener(v -> {
           final EditText e = new EditText(app);
           e.setSingleLine(true);
           e.setText(it[0]);
@@ -1235,9 +1235,16 @@ public final class PyJavParams {
               .setPositiveButton("OK", (d, w) -> {
                 String now = e.getText().toString().trim();
                 if (now.isEmpty()) return;
-                java.util.List<String> in = it[1].equals("+") ? added : off;
-                int at = in.indexOf(it[0]);
-                if (at >= 0) in.set(at, now);
+                if (now.equals(it[0])) return;
+                if (mine) {
+                  java.util.List<String> in = it[1].equals("+") ? added : off;
+                  int at = in.indexOf(it[0]);
+                  if (at >= 0) in.set(at, now);
+                } else {
+                  if (!deleted.contains(it[0])) deleted.add(it[0]);
+                  if (!removed.contains(it[0])) removed.add(it[0]);
+                  if (!added.contains(now) && !off.contains(now)) (isOn ? added : off).add(0, now);
+                }
                 fill[0].run();
               })
               .setNegativeButton("Cancel", null).show();

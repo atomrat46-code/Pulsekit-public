@@ -84,8 +84,25 @@ public final class SectionCollectionWindow {
     leftTop.add(importDirButton);
     JPanel rightTop = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
     rightTop.add(addSection);
+    // Search: the groups whose name has the words, and the groups with sections that have them (only those shown).
+    final javax.swing.JTextField term = new javax.swing.JTextField(14);
+    term.setName("sc-search-term");
+    term.setToolTipText("A group or section with these words (* and ? as wildcards)");
+    JButton go = new JButton("\uD83D\uDD0D");
+    go.setName("sc-search");
+    go.addActionListener(e -> {
+      this.searchTerm = term.getText().trim();
+      this.refresh();
+    });
+    term.addActionListener(e -> go.doClick());
+    JPanel find = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    find.add(term);
+    find.add(go);
+    JPanel tops = new JPanel(new BorderLayout());
+    tops.add(leftTop, BorderLayout.NORTH);
+    tops.add(find, BorderLayout.SOUTH);
     JPanel leftSide = new JPanel(new BorderLayout());
-    leftSide.add(leftTop, BorderLayout.NORTH);
+    leftSide.add(tops, BorderLayout.NORTH);
     JPanel leftHold = new JPanel(new BorderLayout());
     leftHold.add(this.left, BorderLayout.NORTH);
     leftSide.add(new JScrollPane(leftHold), BorderLayout.CENTER);
@@ -487,6 +504,10 @@ public final class SectionCollectionWindow {
   List<String> lastLoras, lastGroups;
 
   /** Both sides drawn again from the library. */
+  /** The search typed ("" none), and the groups it found by their sections (shown open). */
+  String searchTerm = "";
+  final java.util.Set<String> searchOpen = new java.util.HashSet<String>();
+
   void refresh() {
     this.left.removeAll();
     this.right.removeAll();
@@ -500,7 +521,17 @@ public final class SectionCollectionWindow {
       this.left.revalidate();
       return;
     }
-    if (groups.isEmpty()) this.left.add(new JLabel(SectionCollection.NO_GROUPS));
+    this.searchOpen.clear();
+    if (!this.searchTerm.isEmpty()) {
+      groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
+      loose = SectionCollection.search(loose, this.searchTerm);
+      int secs = 0;
+      for (SectionCollection.Group g : groups) secs += g.sections.size();
+      JLabel found = new JLabel("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; " + loose.size() + " in no group");
+      found.setName("sc-search-said");
+      this.left.add(found);
+    }
+    if (groups.isEmpty()) this.left.add(new JLabel(this.searchTerm.isEmpty() ? SectionCollection.NO_GROUPS : "No group found"));
     for (SectionCollection.Group g : groups) this.left.add(this.groupRow(g));
     if (loose.isEmpty()) this.right.add(new JLabel(SectionCollection.NO_SECTIONS));
     for (PromptVault.SogniSection s : loose) this.right.add(this.sectionBox(s));
@@ -538,7 +569,7 @@ public final class SectionCollectionWindow {
     });
     name.setToolTipText(g.note.isEmpty() ? SectionCollection.DROP_TIP : g.note);
     head.add(name);
-    final boolean isOpen = this.open.contains(g.name.toLowerCase(java.util.Locale.ROOT));
+    final boolean isOpen = this.open.contains(g.name.toLowerCase(java.util.Locale.ROOT)) != this.searchOpen.contains(g.name.toLowerCase(java.util.Locale.ROOT));
     if (!g.sections.isEmpty()) {
       JButton plus = new JButton(isOpen ? SectionCollection.SHUT : SectionCollection.OPEN);
       plus.setName("sc-open:" + g.name);

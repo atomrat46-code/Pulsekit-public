@@ -219,6 +219,35 @@ public final class BatchLog {
 
   /** A hidden line naming a file and where it is ("@file Testi_5.png<TAB>Download/Batches/Testi_5.png"). */
   public static final String FILE_MARK = "@file ";
+  /** A hidden line with a named text that has no file ("@text Testi_5.txt<TAB>its text, \\n for its lines"): a tap on the name shows it. */
+  public static final String TEXT_MARK = "@text ";
+
+  /** The hidden line for a text with no file. */
+  public static String textLine(String name, String text) {
+    return TEXT_MARK + name + '\t' + (text == null ? "" : text).replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n").replace("\t", " ") + '\n';
+  }
+
+  /** The texts an entry's @text lines hold, by name. */
+  public static java.util.Map<String, String> texts(String text) {
+    java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+    if (text == null || text.indexOf(TEXT_MARK) < 0) return out;
+    for (String line : text.split("\n")) {
+      if (!line.startsWith(TEXT_MARK)) continue;
+      int tab = line.indexOf('\t');
+      if (tab <= TEXT_MARK.length()) continue;
+      String v = line.substring(tab + 1);
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < v.length(); i++) {
+        char c = v.charAt(i);
+        if (c == '\\' && i + 1 < v.length()) {
+          char n = v.charAt(++i);
+          sb.append(n == 'n' ? '\n' : n);
+        } else sb.append(c);
+      }
+      out.put(line.substring(TEXT_MARK.length(), tab), sb.toString());
+    }
+    return out;
+  }
   static final String NUMBER_FILE = "batch-number.txt";
 
   /** The next batch's number (kept in the logs folder: Batch 1, 2, 3... across starts). */
@@ -242,9 +271,9 @@ public final class BatchLog {
 
   /** An entry's text as File > Logs shows it (without its hidden @file lines). */
   public static String shown(String text) {
-    if (text == null || text.indexOf(FILE_MARK) < 0) return text;
+    if (text == null || text.indexOf(FILE_MARK) < 0 && text.indexOf(TEXT_MARK) < 0) return text;
     StringBuilder sb = new StringBuilder();
-    for (String line : text.split("\n", -1)) if (!line.startsWith(FILE_MARK)) sb.append(line).append('\n');
+    for (String line : text.split("\n", -1)) if (!line.startsWith(FILE_MARK) && !line.startsWith(TEXT_MARK)) sb.append(line).append('\n');
     return sb.toString().replaceAll("\n+$", "\n");
   }
 

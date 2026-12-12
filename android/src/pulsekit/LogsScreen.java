@@ -2049,6 +2049,92 @@ final class LogsScreen {
         }
     }
 
+    static AlertDialog extractDialog;
+    /** What Extract said last (the tests). */
+    static volatile String extractSaid = "";
+
+    /** Extract: which sections (All, Avatar, Action, Background), then one file or a file each; written into Download. */
+    static void extractAsk(final MainActivity app, final String text, final Logs.Entry e) {
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        box.addView(app.text("The answers' sections to extract (the rest of the log is left out):", 13, false));
+        final android.widget.CheckBox[] kinds = new android.widget.CheckBox[LogExtract.KINDS.length];
+        for (int i = 0; i < kinds.length; i++) {
+            kinds[i] = new android.widget.CheckBox(app);
+            kinds[i].setText(LogExtract.KINDS[i]);
+            kinds[i].setTag("extract-kind:" + LogExtract.KINDS[i]);
+            box.addView(kinds[i]);
+        }
+        kinds[0].setChecked(true);
+        for (int i = 1; i < kinds.length; i++) kinds[i].setChecked(true);
+        // All: the three on or off together; one of them off: All off.
+        kinds[0].setOnClickListener(v -> {
+            for (int i = 1; i < kinds.length; i++) kinds[i].setChecked(kinds[0].isChecked());
+        });
+        for (int i = 1; i < kinds.length; i++) kinds[i].setOnCheckedChangeListener((b, on) -> kinds[0].setChecked(kinds[1].isChecked() && kinds[2].isChecked() && kinds[3].isChecked()));
+        final android.widget.RadioGroup how = new android.widget.RadioGroup(app);
+        android.widget.RadioButton one = new android.widget.RadioButton(app);
+        one.setText("Into one file");
+        one.setId(1);
+        one.setTag("extract-one-file");
+        android.widget.RadioButton each = new android.widget.RadioButton(app);
+        each.setText("Into separate files (a folder in Download)");
+        each.setId(2);
+        each.setTag("extract-separate");
+        how.addView(one);
+        how.addView(each);
+        how.check(1);
+        box.addView(how);
+        extractDialog = new AlertDialog.Builder(app).setTitle(LogExtract.EXTRACT + ": " + e.title).setView(box)
+            .setPositiveButton(LogExtract.EXTRACT, (d, w) -> extract(app, text, e, kinds[1].isChecked(), kinds[2].isChecked(), kinds[3].isChecked(), how.getCheckedRadioButtonId() == 1))
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    static void extract(final MainActivity app, final String text, final Logs.Entry e, final boolean avatar, final boolean action, final boolean background, final boolean oneFile) {
+        if (!avatar && !action && !background) {
+            extractSaid = "Nothing to extract: tick a kind of section";
+            app.setNow(extractSaid);
+            return;
+        }
+        new Thread(() -> {
+            String s;
+            try {
+                java.util.List<String[]> pieces = LogExtract.pieces(text, avatar, action, background, TextReady.setting(app.getFilesDir(), "SogniChat.java"));
+                String base = ("log-" + e.title).replaceAll("[\\\\/:*?\"<>|]+", "_").replaceAll("\\s+", "_");
+                if (base.length() > 60) base = base.substring(0, 60);
+                base += "-" + LogExtract.said(avatar, action, background);
+                if (pieces.isEmpty()) s = "No such sections in the log's answers";
+                else {
+                    final String b = base;
+                    final java.util.List<String> at = new java.util.ArrayList<String>();
+                    final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+                    app.runOnUiThread(() -> {
+                        try {
+                            if (oneFile) at.add(ArtJava.publish(app, b + ".txt", LogExtract.bytes(LogExtract.oneFile(pieces)), null));
+                            else for (String[] p : pieces) at.add(ArtJava.publish(app, p[0], LogExtract.bytes(p[1]), b));
+                        } catch (Exception ignored) {
+                            // said below
+                        }
+                        done.countDown();
+                    });
+                    done.await(60, java.util.concurrent.TimeUnit.SECONDS);
+                    int ok = 0;
+                    for (String a : at) if (a != null) ok++;
+                    s = ok == 0 ? "Could not write the sections" : oneFile ? "Extracted " + pieces.size() + " sections into one file: " + at.get(0)
+                        : "Extracted " + ok + " sections into separate files: Download/" + b;
+                }
+            } catch (Exception ex) {
+                s = "Could not extract: " + ex.getMessage();
+            }
+            extractSaid = s;
+            final String m = s;
+            app.runOnUiThread(() -> {
+                app.setNow(m);
+                android.widget.Toast.makeText(app, m, 1).show();
+            });
+        }, "pulsekit-log-extract").start();
+    }
+
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
         openEntry = e;
         openDeleted = deleted;
@@ -2056,15 +2142,30 @@ final class LogsScreen {
         // Batches: the hidden lines (where its files are) left out, and the files' names open their previews.
         final boolean batch = BatchLog.TYPE.equals(e.type);
         // (Another log with files named, Words and groups: its names open their previews too.)
-        final boolean named = batch || text.startsWith(BatchLog.FILE_MARK) || text.contains("\n" + BatchLog.FILE_MARK);
+        final boolean named = batch || text.startsWith(BatchLog.FILE_MARK) || text.contains("\n" + BatchLog.FILE_MARK) || text.contains("\n" + BatchLog.TEXT_MARK);
         final String shown = named ? BatchLog.shown(text) : text;
         TextView body = app.text(shown, 11, false);
         body.setTag("logs-text");
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
         final java.util.Map<String, String> files = named ? BatchLog.files(text) : new java.util.HashMap<String, String>();
         openFiles = files;
-        if (!files.isEmpty() || batch && shown.contains(ChatFolder.EMPTY_MARK)) {
+        // Texts with no file (an unmatched answer not written): their names show the text kept in the log.
+        final java.util.Map<String, String> kept = named ? BatchLog.texts(text) : new java.util.HashMap<String, String>();
+        if (!files.isEmpty() || !kept.isEmpty() || batch && shown.contains(ChatFolder.EMPTY_MARK)) {
             android.text.SpannableString s = new android.text.SpannableString(shown);
+            for (final java.util.Map.Entry<String, String> k : kept.entrySet()) {
+                if (files.containsKey(k.getKey())) continue;
+                for (int at = BatchLog.nameAt(shown, k.getKey(), 0); at >= 0; at = BatchLog.nameAt(shown, k.getKey(), at + k.getKey().length())) {
+                    s.setSpan(new android.text.style.ClickableSpan() {
+                        @Override
+                        public void onClick(android.view.View v) {
+                            previewed = null;
+                            previewedAt = null;
+                            show(app, k.getKey(), k.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                    }, at, at + k.getKey().length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
             // An answer empty once processed (a refusal): its name in red.
             for (int at = shown.indexOf(ChatFolder.EMPTY_MARK); at >= 0; at = shown.indexOf(ChatFolder.EMPTY_MARK, at + 1)) {
                 int from = at;
@@ -2155,6 +2256,12 @@ final class LogsScreen {
             recover.setTag("logs-recover-answers");
             second.add(recover);
         }
+        // Extract: the answers' sections in the log (Avatar, Action, Background), the rest of the log left out.
+        if (LogExtract.has(text)) {
+            TextView ex = app.outline(LogExtract.EXTRACT, false, v -> extractAsk(app, text, e));
+            ex.setTag("logs-extract");
+            second.add(ex);
+        }
         if (batch) {
             TextView zip = app.outline(BatchZip.ZIP, false, v -> BatchZip.ask(app, java.util.Collections.singletonList(e), BatchZip.nameOf(e)));
             zip.setTag("logs-zip");
@@ -2179,16 +2286,35 @@ final class LogsScreen {
         }
         col.addView(row2);
         col.addView(body);
-        ScrollView scroll = new ScrollView(app);
+        final ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         scrolled[0] = scroll;
+        // ▲ and ▼: the text moved a page up or down (a long log by hand took many swipes), at the window's bottom right.
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(app);
+        frame.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        LinearLayout pages = app.col();
+        TextView up = app.outline("\u25b2", false, v -> scroll.smoothScrollBy(0, -Math.max(app.dp(100), scroll.getHeight() - app.dp(40))));
+        up.setTag("logs-page-up");
+        TextView down = app.outline("\u25bc", false, v -> scroll.smoothScrollBy(0, Math.max(app.dp(100), scroll.getHeight() - app.dp(40))));
+        down.setTag("logs-page-down");
+        for (TextView b : new TextView[] {up, down}) {
+            b.setAlpha(0.85f);
+            b.setGravity(android.view.Gravity.CENTER);
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(app.dp(44), app.dp(44));
+            pl.topMargin = app.dp(6);
+            pages.addView(b, pl);
+        }
+        android.widget.FrameLayout.LayoutParams fl = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        fl.rightMargin = app.dp(10);
+        fl.bottomMargin = app.dp(8);
+        frame.addView(pages, fl);
         if (refreshY > 0) {
             final int y = refreshY;
             scroll.post(() -> scroll.scrollTo(0, y));
         }
         refreshY = 0;
         if (entry != null && entry.isShowing()) entry.dismiss();
-        entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(scroll)
+        entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(frame)
             .setPositiveButton("Copy", (d, w) -> {
                 android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                 clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", shown));

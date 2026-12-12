@@ -14277,6 +14277,36 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Logs on the desktop: a SogniChat run's Extract (one file), a Words and groups log's name with no file opening its text; a group search. */
+  void s309_logs_tools() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    String answer = "**Subject**\n*   **Hair:** Long red hair.\n\n**Pose and Action**\nShe is sitting on a bench, reading a book.\n\n**Background**\n*   **Setting:** A quiet autumn park.\n";
+    String log = "Program: SogniChat.java\nArguments: --prompt Describe\nFolder Pics: 1 files\n=== File 1 of 1: a.png ===\nModel qwen\nPrompt: Describe it.\n\n" + answer
+        + "\nTokens: 1 in, 2 out\nWrote answer-a.txt\nSucceeded: answer-a.txt\n";
+    java.io.File lf = Logs.put(Logs.RUNS, "SogniChat s309", log);
+    Logs.Entry le = null;
+    for (Logs.Entry x : Logs.entries(Logs.RUNS)) if (x.file.equals(lf)) le = x;
+    final File dir = new File(new File(System.getProperty("user.home")), "extracted309");
+    dir.mkdirs();
+    LogsScreen.extractKinds = new boolean[] {true, false, true};
+    LogsScreen.extractOne = Boolean.TRUE;
+    LogsScreen.extractDir = dir;
+    final Logs.Entry fe = le;
+    edt(() -> LogsScreen.extractAsk(app, frame, fe, log));
+    out.append("extract: ").append(LogsScreen.extractSaid.replaceAll(": .*$", "")).append(' ').append(dir.list().length).append('\n');
+    LogsScreen.extractKinds = null;
+    LogsScreen.extractOne = null;
+    LogsScreen.extractDir = null;
+    // The group search.
+    PromptVault v = PromptDb.vault();
+    v.groupSogniSection(v.addSogniSection("SogniPadd", "Prompt: A lighthouse.\n").id, "Coast");
+    v.groupSogniSection(v.addSogniSection("SogniPadd", "Prompt: A red kite.\n").id, "Kites");
+    java.util.Set<String> opened = new java.util.HashSet<String>();
+    out.append("search: ").append(SectionCollection.search(SectionCollection.groups(v, "SogniPadd"), "light*", opened).size()).append(' ').append(opened).append('\n');
+    String t = out.toString();
+    if (!t.contains("extract: Extracted 2 sections into one file 1\n") || !t.contains("search: 1 [coast]\n")) throw new AssertionError(t);
+  }
+
   /** The Background and Action tables on the desktop: File > Background editor / Action editor, a search, Extract (a zip), Delete. */
   void s308_part_tables() throws Exception {
     final Pulsekit app = (Pulsekit) frame;

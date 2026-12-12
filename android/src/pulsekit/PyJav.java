@@ -1742,6 +1742,15 @@ final class PyJav {
         }
         // SogniChat's Avatars tab: kept for its answers (Pulsekit's).
         pulsekit.AnswerParts.take(name, argv);
+        // SogniPedit's Randomize outfit: a random outfit into its prompt, new for each run.
+        String outfit = pulsekit.RandomOutfit.take(name, argv, g -> {
+            try {
+                return pulsekit.RandomOutfit.groupNames(pulsekit.PromptVault.open(app.getFilesDir()), g);
+            } catch (Exception ex) {
+                return new java.util.ArrayList<String>();
+            }
+        });
+        if (outfit != null) this.pkAddLogLine(outfit);
         if (inBatchQ != null && groupPattern.length() > 0) {
             if (inBatchQ.group == null) inBatchQ.group = pulsekit.BatchGroup.resolve(app.getFilesDir(), groupPattern);
             java.util.List<String> groupFilled = pulsekit.BatchGroup.withGroup(pulsekit.ProgramParams.parse(PyJavParams.programTextOf(app, name)), argv, inBatchQ.group);
@@ -2610,7 +2619,7 @@ final class PyJav {
             // SogniChat_Chain: the run's answer (its chat file's, cleaned with Auto-exclude) kept for the next step.
             if (ok && batch.chatPics != null && made != null && made.files != null && batch.next >= 1)
                 for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.toLowerCase().endsWith(".txt")) {
-                    String a = pulsekit.Chains.answerOf(f.bytes);
+                    String a = pulsekit.Chains.answerOf(f.bytes, batch.chatRaw);
                     if (!a.isEmpty()) {
                         batch.chatAnswers.put(batch.next - 1, a);
                         break;
@@ -3605,6 +3614,29 @@ final class PyJav {
                     withAnswers.add(p);
                 }
             }
+            // Group by word list (SogniChat's): the answers into the Send to program's groups of their words, off the screen's thread.
+            if (!q.chatRaw && q.chatWordList != null && !q.chatWordList.isEmpty() && !q.chatAnswers.isEmpty()) {
+                final java.util.List<String[]> named = new java.util.ArrayList<String[]>();
+                for (java.util.Map.Entry<Integer, String> a : q.chatAnswers.entrySet()) {
+                    if (a.getKey() >= q.chatPics.size() || q.chatPics.get(a.getKey()).isEmpty()) continue;
+                    named.add(new String[] {new java.io.File(q.chatPics.get(a.getKey()).get(0)).getName().replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + ".txt", a.getValue()});
+                }
+                final String list = q.chatWordList, to = pulsekit.SogniSections.app(q.chatSendTo == null || q.chatSendTo.isEmpty() ? "SogniPadd.java" : q.chatSendTo.endsWith(".java") ? q.chatSendTo : q.chatSendTo + ".java");
+                new Thread(() -> {
+                    String said;
+                    try {
+                        said = pulsekit.Chains.groupAnswers(pulsekit.PromptVault.open(app.getFilesDir()), to, list, named);
+                    } catch (Exception ex) {
+                        said = "SogniChat_Chain: could not put the answers into the groups (" + ex.getMessage() + ")";
+                    }
+                    chainGroupSaid = said;
+                    final String m = said;
+                    if (m != null) app.runOnUiThread(() -> {
+                        this.pkAddLogLine(m);
+                        if (log != null) log.addAfter(m);
+                    });
+                }, "pulsekit-chain-groups").start();
+            }
             if (c != null && next < c.steps.size() && !withAnswers.isEmpty()) app.handler.post(() -> {
                 this.pkStepAnswers = answers;
                 this.pkStartChainStep(c, next, withAnswers, log);
@@ -3681,12 +3713,44 @@ final class PyJav {
             return;
         }
         // SogniChat_Chain before it: each picture's answer, its prompt here (taken once).
-        final java.util.Map<String, String> answerOf = this.pkStepAnswers;
+        java.util.Map<String, String> answerOf = this.pkStepAnswers;
         this.pkStepAnswers = null;
         String target = c.steps.get(step);
         if (pulsekit.Chains.CHAT_STEP.equals(target)) {
             this.pkStartChatChainStep(c, step, pics, log, stopAt);
             return;
+        }
+        // SogniPedit_Random_Chain: SogniPedit on each picture (and its _alt twin), each with a random outfit for its prompt.
+        if (pulsekit.RandomOutfit.STEP.equals(target)) {
+            java.util.Map<String, String> random = this.pkRandomPrompts;
+            this.pkRandomPrompts = null;
+            if (random == null) {
+                final String lead = ChainingScreen.configured(app, c.name, step) ? app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(ChainingScreen.stepKey(c.name, step) + "-prompt", "") : "";
+                final String groupsOf = pulsekit.ChatFolder.arg(pulsekit.JavaRun.split(PyJavParams.load(app, "SogniPedit.java") == null ? "" : PyJavParams.load(app, "SogniPedit.java")), pulsekit.RandomOutfit.GROUPS);
+                new Thread(() -> {
+                    java.util.List<String> names;
+                    try {
+                        names = pulsekit.RandomOutfit.groupNames(pulsekit.PromptVault.open(app.getFilesDir()), groupsOf);
+                    } catch (Exception ex) {
+                        names = new java.util.ArrayList<String>();
+                    }
+                    java.util.Map<String, String> made = new java.util.LinkedHashMap<String, String>();
+                    java.util.Random r = new java.util.Random();
+                    // (A picture and its _alt twin: one outfit.)
+                    for (java.util.List<String> g : pulsekit.Chains.pairs(pics)) {
+                        String p = pulsekit.RandomOutfit.withLead(lead, pulsekit.RandomOutfit.prompt(names, r, true));
+                        for (String f : g) made.put(new java.io.File(f).getName(), p);
+                    }
+                    app.runOnUiThread(() -> {
+                        this.pkRandomPrompts = made;
+                        this.pkStartChainStep(c, step, pics, log, stopAt);
+                    });
+                }, "pulsekit-random-outfit").start();
+                return;
+            }
+            answerOf = random;
+            target = "SogniPedit.java";
+            randomOutfitSaid = random.isEmpty() ? null : random.values().iterator().next();
         }
         String program = this.pkSourceOf(target);
         // Avatar_Thumbs: once on all the pictures, the same pictures to the next step.
@@ -3786,6 +3850,13 @@ final class PyJav {
         this.pkBatchNext(q);
     }
 
+    /** SogniPedit_Random_Chain's first prompt last (the tests). */
+    static volatile String randomOutfitSaid;
+    /** What SogniChat_Chain's word list groups said last (the tests). */
+    static volatile String chainGroupSaid;
+    /** SogniPedit_Random_Chain's prompts, made off the screen's thread, by picture name (taken by pkStartChainStep). */
+    java.util.Map<String, String> pkRandomPrompts;
+
     /** SogniChat_Chain's answers for the next step, by its pictures' names (taken by pkStartChainStep). */
     java.util.Map<String, String> pkStepAnswers;
 
@@ -3818,6 +3889,10 @@ final class PyJav {
         pulsekit.BatchQueue q = pulsekit.BatchQueue.files("SogniChat.java", pulsekit.ProgramParams.parse(chat), params, labels, labels, null);
         if (q == null) return;
         q.chatPics = groups;
+        // SogniChat's Params: its answers as they are, or cleaned and into the Send to program's groups of the word list's words.
+        q.chatRaw = saved.contains(pulsekit.Chains.CHAT_RAW);
+        q.chatWordList = pulsekit.ChatFolder.arg(saved, pulsekit.WordLists.TOKEN);
+        q.chatSendTo = pulsekit.ChatFolder.arg(saved, "--send_program");
         q.kind = "chain: " + c.name;
         q.chainName = c.name;
         q.chainStep = step;

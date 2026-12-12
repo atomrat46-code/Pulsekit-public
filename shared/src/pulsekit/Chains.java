@@ -177,6 +177,7 @@ public final class Chains {
   public static void strip(List<String> argv) {
     if (argv == null) return;
     while (argv.remove(LIST)) {}
+    while (argv.remove(CHAT_RAW)) {}
     DownloadMove.takeValue(argv, NAME);
   }
 
@@ -188,6 +189,12 @@ public final class Chains {
    * only, SogniPadd: one run for each answer).
    */
   public static final String CHAT_STEP = "SogniChat_Chain.java";
+  /**
+   * SogniChat's Params (the Batch tab): SogniChat_Chain's answers as they are (faster). Unticked, each answer is cleaned with
+   * the Auto-exclude list and, with Group by word list set, also goes into the Send to program's groups of its words.
+   */
+  public static final String CHAT_RAW = "--chain_answers_raw";
+  public static final String CHAT_RAW_LABEL = "SogniChat_Chain: answers as they are (faster): no Auto-exclude list, no word list groups (unticked: each answer cleaned and, with Group by word list, into the Send to program's groups of its words)";
 
   /**
    * A step that makes something of its pictures and passes the same pictures on (Avatar_Thumbs: thumbnails and their
@@ -240,11 +247,39 @@ public final class Chains {
 
   /** A SogniChat chat file's answer (after "=== Sogni ==="), cleaned with the Auto-exclude list; "" when there is none. */
   public static String answerOf(byte[] chat) {
+    return answerOf(chat, false);
+  }
+
+  /** As above; `raw`: as it is (SogniChat_Chain's answers as they are). */
+  public static String answerOf(byte[] chat, boolean raw) {
     if (chat == null) return "";
+    if (raw) {
+      String t = new String(chat, java.nio.charset.StandardCharsets.UTF_8);
+      int at = t.lastIndexOf("=== Sogni ===");
+      return at < 0 ? "" : t.substring(at + "=== Sogni ===".length()).trim();
+    }
     String t = new String(chat, java.nio.charset.StandardCharsets.UTF_8);
     int at = t.lastIndexOf("=== Sogni ===");
     String answer = at < 0 ? "" : t.substring(at + "=== Sogni ===".length()).trim();
     return answer.isEmpty() ? "" : TextReady.autoExclude(answer).trim();
+  }
+
+  /**
+   * SogniChat_Chain's answers ({name, text}) into `app`'s groups of the words of `list` (each answer's avatar section, as
+   * Folder import's scan), written as a Words and groups log; what it did, or null when there is no list.
+   */
+  public static String groupAnswers(PromptVault vault, String app, String list, List<String[]> answers) throws Exception {
+    if (list == null || list.isEmpty() || answers.isEmpty()) return null;
+    final java.util.Iterator<String[]> it = answers.iterator();
+    vault.holdSaves();
+    WordLists.Scan s;
+    try {
+      s = WordLists.scan(list, () -> it.hasNext() ? it.next() : null, vault, app, null, null);
+    } finally {
+      vault.releaseSaves();
+    }
+    WordLists.log(list, "SogniChat_Chain's answers", app, s);
+    return "SogniChat_Chain: " + s.matched + " of " + s.files + " answers into " + app + "'s groups of " + WordLists.shown(list) + " (" + s.added + " added, " + s.there + " there already)";
   }
 
   /** `params` with `prompt` as its prompt (the program's --prompt row; as it is when it has none). */
