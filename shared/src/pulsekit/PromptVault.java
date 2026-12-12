@@ -80,6 +80,8 @@ public final class PromptVault {
     public String group = "";
     /** Section Collection's Edit name: its name and description ("" when it has none). */
     public String name = "", note = "";
+    /** Its entries' key's fingerprint (findSogniSection), and the text it was made of (a changed text: made again). */
+    transient String keyFp, keyOf;
   }
 
   /** A group of a Sogni program's sections (Section Collection's Add new): kept even while it has no sections. */
@@ -308,6 +310,13 @@ public final class PromptVault {
       ensure("video");
     } finally {
       end();
+    }
+    // The sections' keys made now, off the screen's thread (Params' star compares with every section).
+    if (sogniSections.size() > 2000) {
+      Thread warm = new Thread(this::warmKeys, "pulsekit-section-keys");
+      warm.setDaemon(true);
+      warm.setPriority(Thread.MIN_PRIORITY);
+      warm.start();
     }
   }
 
@@ -1634,11 +1643,19 @@ public final class PromptVault {
         int nsec = data.readInt();
         // (A section kept twice under one id, a reload's doubling: once.)
         java.util.Set<Long> seen = new java.util.HashSet<Long>();
+        // (One answer is in many groups: its text kept once, every section of it sharing it.)
+        java.util.Map<String, String> same = new java.util.HashMap<String, String>();
         for (int i = 0; i < nsec; i++) {
           SogniSection sec = new SogniSection();
           sec.id = data.readLong();
           sec.app = readUtf(data);
-          sec.text = readUtf(data);
+          String read = readUtf(data);
+          String had = same.get(read);
+          if (had == null) same.put(read, had = read);
+          sec.text = had;
+          String app = same.get(sec.app);
+          if (app == null) same.put(sec.app, app = sec.app);
+          sec.app = app;
           sec.created = data.readLong();
           if (seen.add(sec.id)) sogniSections.add(sec);
           else droppedSections++;
@@ -1710,10 +1727,29 @@ public final class PromptVault {
 
   /** The program's section with the same entries (SogniSections.same), or null. */
   public synchronized SogniSection findSogniSection(String app, String text) {
-    // (The wanted key made once; each section's kept from the last time.)
-    String want = SogniSections.key(text);
-    for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && want.equals(SogniSections.key(sec.text))) return sec;
+    // (Each section's key kept with it as a short fingerprint, made once: tens of thousands of sections, every star shown.)
+    String want = TextReady.fingerprint(SogniSections.keyNow(text));
+    for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && want.equals(keyFp(sec))) return sec;
     return null;
+  }
+
+  /** A section's key's fingerprint, made once (again only when its text changed). */
+  static String keyFp(SogniSection sec) {
+    String t = sec.text;
+    if (sec.keyFp == null || sec.keyOf != t) {
+      sec.keyFp = TextReady.fingerprint(SogniSections.keyNow(t));
+      sec.keyOf = t;
+    }
+    return sec.keyFp;
+  }
+
+  /** The sections' keys made ahead, off the screen's thread (the first star shown then waits for none). */
+  public void warmKeys() {
+    final List<SogniSection> all;
+    synchronized (this) {
+      all = new ArrayList<SogniSection>(sogniSections);
+    }
+    for (SogniSection sec : all) keyFp(sec);
   }
 
   /** The entries kept as the program's new section; null when the same is saved already. */

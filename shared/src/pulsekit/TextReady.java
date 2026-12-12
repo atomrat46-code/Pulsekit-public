@@ -630,7 +630,7 @@ public final class TextReady {
   }
 
   /** A text's fingerprint: its length and two hashes (equal texts, equal fingerprints; different ones practically never equal). */
-  static String fingerprint(String t) {
+  public static String fingerprint(String t) {
     long h = 0xcbf29ce484222325L;
     for (int i = 0; i < t.length(); i++) {
       h ^= t.charAt(i);

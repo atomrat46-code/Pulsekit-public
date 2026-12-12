@@ -1763,6 +1763,10 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Program whose groups the avatar texts come from";
       p.hint = "SogniPadd (default)";
+    } else if (t.equals("--pool")) {
+      p.tab = INPUT;
+      p.label = "Answers drawn from: at most this many of the groups' answers, picked at random (a big program's every answer took minutes to read)";
+      p.hint = "2000 (default); 0: all";
     } else if (t.equals("--groups")) {
       p.tab = INPUT;
       p.pickGroups = true;

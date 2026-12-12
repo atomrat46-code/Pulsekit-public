@@ -245,6 +245,11 @@ public final class SogniSections {
     }
   };
 
+  /** As key(), not kept in the cache (findSogniSection keeps its fingerprint with the section instead). */
+  public static String keyNow(String text) {
+    return normal(read(text == null ? "" : text)).toString();
+  }
+
   /** A section's entries as one string (order and spacing aside): two sections with the same key hold the same entries. */
   public static String key(String text) {
     String t = text == null ? "" : text;
