@@ -62,6 +62,26 @@ final class SectionCollectionScreen {
     android.widget.Button importDir = button(SectionCollection.IMPORT, "sc-import");
     importDir.setOnClickListener(v -> this.importFolder());
     leftSide.addView(importDir, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    // Search: the groups whose name has the words, and the groups with sections that have them (only those shown).
+    LinearLayout find = new LinearLayout(activity);
+    find.setOrientation(LinearLayout.HORIZONTAL);
+    final EditText term = new EditText(activity);
+    term.setHint("Group or section");
+    term.setSingleLine(true);
+    term.setTag("sc-search-term");
+    term.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+    find.addView(term, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    android.widget.Button go = button("\uD83D\uDD0D", "sc-search");
+    go.setOnClickListener(v -> {
+      this.searchTerm = term.getText().toString().trim();
+      this.refresh();
+    });
+    term.setOnEditorActionListener((v, id, ev) -> {
+      go.performClick();
+      return true;
+    });
+    find.addView(go, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    leftSide.addView(find, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     this.left = new LinearLayout(activity);
     this.left.setOrientation(LinearLayout.VERTICAL);
     ScrollView ls = new ScrollView(activity);
@@ -415,7 +435,19 @@ final class SectionCollectionScreen {
       this.left.addView(t);
       return;
     }
-    if (groups.isEmpty()) this.left.addView(note(SectionCollection.NO_GROUPS));
+    // A search: the groups and sections found, the groups found by their sections open.
+    this.searchOpen.clear();
+    if (!this.searchTerm.isEmpty()) {
+      groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
+      loose = SectionCollection.search(loose, this.searchTerm);
+      int secs = 0;
+      for (SectionCollection.Group g : groups) secs += g.sections.size();
+      TextView found = note("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; "
+          + loose.size() + " in no group (🔍 with nothing typed: all)");
+      found.setTag("sc-search-said");
+      this.left.addView(found);
+    }
+    if (groups.isEmpty()) this.left.addView(note(this.searchTerm.isEmpty() ? SectionCollection.NO_GROUPS : "No group found"));
     for (SectionCollection.Group g : groups) this.left.addView(this.groupRow(g));
     if (loose.isEmpty()) this.right.addView(note(SectionCollection.NO_SECTIONS));
     // (A page at a time: thousands of text boxes at once kept the screen busy until Android closed Pulsekit.)
@@ -433,6 +465,9 @@ final class SectionCollectionScreen {
 
   /** How many sections an open group shows, and the loose ones, a page at a time (more with Show more). */
   static final int GROUP_PAGE = 100, LOOSE_PAGE = 50;
+  /** The search typed ("" none), and the groups it found by their sections (shown open; their + shuts them). */
+  String searchTerm = "";
+  final java.util.Set<String> searchOpen = new java.util.HashSet<String>();
   final java.util.Map<String, Integer> groupShown = new java.util.HashMap<String, Integer>();
   int looseShown = LOOSE_PAGE;
 
@@ -469,7 +504,7 @@ final class SectionCollectionScreen {
     android.widget.Button more = this.small("\u22ee", "sc-group-menu:" + g.name);
     more.setOnClickListener(v -> this.groupMenu(v, g));
     head.addView(more);
-    final boolean isOpen = this.open.contains(g.name.toLowerCase(java.util.Locale.ROOT));
+    final boolean isOpen = this.open.contains(g.name.toLowerCase(java.util.Locale.ROOT)) != this.searchOpen.contains(g.name.toLowerCase(java.util.Locale.ROOT));
     if (!g.sections.isEmpty()) {
       android.widget.Button plus = button(isOpen ? SectionCollection.SHUT : SectionCollection.OPEN, "sc-open:" + g.name);
       plus.setOnClickListener(v -> {

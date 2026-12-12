@@ -17557,6 +17557,99 @@ public class BehaviorTest {
   }
 
   /**
+   * Logs: a SogniChat run's Extract (its answers' Avatar, Action, Background sections, one file), ▲ ▼; an unmatched text with no
+   * file named in a Words and groups log opens its text; a built-in exclude word edited; a program's groups searched.
+   */
+  @Test
+  public void s385_logs_tools() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    new java.io.File(app.getFilesDir(), "text-ready.txt").delete();
+    String answer = "**Subject**\n*   **Hair:** Long red hair.\n\n**Pose and Action**\nShe is sitting on a bench, reading a book.\n\n**Background**\n*   **Setting:** A quiet autumn park.\n";
+    String log = "Program: SogniChat.java\nArguments: --prompt Describe\nFolder Pics: 1 files\n=== File 1 of 1: a.png ===\nModel qwen\nPrompt: Describe it.\nSogni answered in 4 s\n\n" + answer
+        + "\nTokens: 1 in, 2 out\nWrote answer-a.txt\nSucceeded: answer-a.txt\n";
+    java.util.List<String[]> pieces = LogExtract.pieces(log, true, true, true, null);
+    StringBuilder names = new StringBuilder();
+    for (String[] pc : pieces) names.append(pc[0]).append(' ');
+    out.append("pieces: ").append(names.toString().trim()).append(' ').append(pieces.get(0)[1].contains("red hair")).append(pieces.get(0)[1].contains("reading")).append(pieces.get(1)[1].contains("reading"))
+        .append(pieces.get(2)[1].contains("autumn park")).append('\n');
+    out.append("only bg: ").append(LogExtract.pieces(log, false, false, true, null).size()).append(' ').append(LogExtract.said(true, true, true)).append(' ').append(LogExtract.said(true, false, true)).append('\n');
+    java.io.File lf = Logs.put(Logs.RUNS, "SogniChat s385", log);
+    Logs.Entry le = null;
+    for (Logs.Entry x : Logs.entries(Logs.RUNS)) if (x.file.equals(lf)) le = x;
+    LogsScreen.open(app, le, () -> {});
+    idle();
+    View ev = LogsScreen.entry.getWindow().getDecorView();
+    out.append("buttons: ").append(ev.findViewWithTag("logs-extract") != null).append(ev.findViewWithTag("logs-page-up") != null).append(ev.findViewWithTag("logs-page-down") != null).append('\n');
+    ev.findViewWithTag("logs-extract").performClick();
+    idle();
+    View xv = LogsScreen.extractDialog.getWindow().getDecorView();
+    ((android.widget.CheckBox) xv.findViewWithTag("extract-kind:Action")).setChecked(false);
+    out.append("all off: ").append(((android.widget.CheckBox) xv.findViewWithTag("extract-kind:All")).isChecked()).append('\n');
+    LogsScreen.extractSaid = "";
+    LogsScreen.extractDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int i = 0; i < 100 && LogsScreen.extractSaid.isEmpty(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("extract: ").append(LogsScreen.extractSaid.replaceAll(": [^:]*$", "")).append('\n');
+    LogsScreen.entry.dismiss();
+    lf.delete();
+    // A Words and groups log: a name with no file, its text kept hidden.
+    java.io.File wf = Logs.put(Logs.WORDS, "Word list s385", "Unmatched files (1):\nTesti_9.txt\n" + BatchLog.textLine("Testi_9.txt", "**Hair**\nShe has \\ green hair."));
+    Logs.Entry we = null;
+    for (Logs.Entry x : Logs.entries(Logs.WORDS)) if (x.file.equals(wf)) we = x;
+    LogsScreen.open(app, we, () -> {});
+    idle();
+    TextView body = (TextView) LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-text");
+    android.text.Spanned sp = (android.text.Spanned) body.getText();
+    android.text.style.ClickableSpan[] cs = sp.getSpans(0, sp.length(), android.text.style.ClickableSpan.class);
+    out.append("words log: ").append(body.getText().toString().contains("@text")).append(' ').append(cs.length).append(' ');
+    cs[0].onClick(body);
+    idle();
+    String shown = ((android.widget.EditText) LogsScreen.textPreview.getWindow().getDecorView().findViewWithTag("logs-text-preview")).getText().toString();
+    out.append(shown.equals("**Hair**\nShe has \\ green hair.")).append('\n');
+    LogsScreen.textPreview.dismiss();
+    LogsScreen.entry.dismiss();
+    wf.delete();
+    // A built-in exclude word edited: out of the list, the new one in (added).
+    String builtIn = TextReady.builtInWords().get(0);
+    PyJavParams.wordListEditor(app);
+    idle();
+    View wv = PyJavParams.wordEditor.getWindow().getDecorView();
+    wv.findViewWithTag("words-item:" + builtIn).performClick();
+    idle();
+    ((android.widget.EditText) PyJavParams.wordEdit.getWindow().getDecorView().findViewWithTag("words-edit-field")).setText(builtIn + "zq");
+    PyJavParams.wordEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("edited: ").append(wv.findViewWithTag("words-item:" + builtIn) == null).append(' ').append(((TextView) wv.findViewWithTag("words-item:" + builtIn + "zq")).getText().toString().contains("(added)")).append('\n');
+    PyJavParams.wordEditor.dismiss();
+    // Search a program's groups: by a group's name, by a section's text.
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : v.sogniSections("SogniS385")) v.deleteSogniSection(old.id);
+    String[][] rows = {{"Red hair", "Prompt: A woman with red hair.\n"}, {"Beach", "Prompt: A sandy beach with a lighthouse.\n"}, {"Beach", "Prompt: A pier at dusk.\n"}};
+    for (String[] r : rows) v.groupSogniSection(v.addSogniSection("SogniS385", r[1], true).id, r[0]);
+    java.util.Set<String> opened = new java.util.HashSet<String>();
+    java.util.List<SectionCollection.Group> byName = SectionCollection.search(SectionCollection.groups(v, "SogniS385"), "beach", opened);
+    out.append("search name: ").append(byName.size()).append(' ').append(byName.get(0).sections.size()).append(' ').append(opened).append('\n');
+    opened.clear();
+    java.util.List<SectionCollection.Group> byText = SectionCollection.search(SectionCollection.groups(v, "SogniS385"), "light*house", opened);
+    out.append("search text: ").append(byText.size()).append(' ').append(byText.get(0).name).append(' ').append(byText.get(0).sections.size()).append(' ').append(opened).append('\n');
+    SectionCollectionScreen sc = SectionCollectionScreen.embedded(app, "SogniS385");
+    ((android.widget.EditText) sc.root.findViewWithTag("sc-search-term")).setText("pier");
+    sc.root.findViewWithTag("sc-search").performClick();
+    out.append("screen: ").append(((TextView) sc.root.findViewWithTag("sc-search-said")).getText()).append(' ').append(sc.root.findViewWithTag("sc-group:Red hair") == null).append('\n');
+    for (PromptVault.SogniSection old : v.sogniSections("SogniS385")) v.deleteSogniSection(old.id);
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("pieces: answer-a_Avatar.txt answer-a_Action.txt answer-a_Background.txt truefalsetruetrue\n") && r.contains("only bg: 1 all avatar-background\n")
+        && r.contains("buttons: truetruetrue\n") && r.contains("all off: false\n") && r.contains("extract: Extracted 2 sections into one file\n")
+        && r.contains("words log: false 1 true\n") && r.contains("edited: true true\n") && r.contains("search name: 1 2 []\n") && r.contains("search text: 1 Beach 1 [beach]\n")
+        && r.contains("screen: Search \"pier\": 1 group, 1 sections in them; 0 in no group (🔍 with nothing typed: all) true\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /**
    * SogniChat's Process backgrounds only and Process actions: the answers' background and action texts into the database's
    * Background and Action tables (nothing else written); the Avatar editor's File menu opens them, a search, an edit, Extract, Delete.
    */

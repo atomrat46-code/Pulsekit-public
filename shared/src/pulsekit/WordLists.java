@@ -335,6 +335,8 @@ public final class WordLists {
     public final List<String> noAvatarFiles = new ArrayList<String>();
     /** A name's address (Folder import: where the file is), for the log's names to open. */
     public final java.util.Map<String, String> where = new java.util.LinkedHashMap<String, String>();
+    /** An unmatched text with no file (a group's section): its text, for the log's name to show it. */
+    public final java.util.Map<String, String> texts = new java.util.LinkedHashMap<String, String>();
     public final java.util.Map<String, int[]> perGroup = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);
 
     /** Unmatched files and Without an avatar section, each file named on a line of its own. */
@@ -416,6 +418,7 @@ public final class WordLists {
       if (groups.isEmpty()) {
         s.lines.add(name + ": no word of " + list + (whole ? " (no avatar section; the whole text)" : ""));
         s.unmatched.add(name);
+        if (!s.where.containsKey(name)) s.texts.put(name, text);
       }
       if (done != null) done.accept(name);
     }
@@ -429,6 +432,7 @@ public final class WordLists {
     sb.append(s.namesSaid());
     // (Hidden lines: where each named file is, so a tap on its name opens it.)
     for (java.util.Map.Entry<String, String> f : s.where.entrySet()) sb.append(BatchLog.FILE_MARK).append(f.getKey()).append('\t').append(f.getValue()).append('\n');
+    for (java.util.Map.Entry<String, String> t : s.texts.entrySet()) sb.append(BatchLog.textLine(t.getKey(), t.getValue()));
     Logs.put(Logs.WORDS, "Word list " + list + ": " + from, sb.toString());
   }
 
