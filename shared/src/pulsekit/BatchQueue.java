@@ -374,6 +374,9 @@ public final class BatchQueue {
 
   /** A step that passes its pictures on (Avatar_Thumbs): the pictures the next step gets, not what it made. */
   public List<String> passPics;
+  /** SogniChat_Chain's step: its answers as they are (no Auto-exclude, no groups); the word list and program its answers go into the groups of. */
+  public boolean chatRaw;
+  public String chatWordList, chatSendTo;
   /** SogniChat_Chain's step: each run's pictures (one or two), and its answer once made (by the run's index). */
   public List<List<String>> chatPics;
   public final java.util.Map<Integer, String> chatAnswers = new java.util.TreeMap<Integer, String>();

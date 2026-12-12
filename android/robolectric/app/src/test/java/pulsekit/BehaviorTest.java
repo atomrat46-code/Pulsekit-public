@@ -17557,6 +17557,61 @@ public class BehaviorTest {
   }
 
   /**
+   * Group 4: Randomize outfit (SogniPedit's checkbox, the SogniPedit_Random_Chain step): a random outfit from a program's
+   * group names; SogniChat_Chain's answers as they are or cleaned, and into the Send to program's groups of a word list.
+   */
+  @Test
+  public void s386_random_outfit_and_chat_chain() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    java.util.List<String>[] sorted = RandomOutfit.sort(java.util.Arrays.asList("Red hair", "Leather jacket", "Pearl necklace", "Handbag", "Coffee cup", "Blonde", "Unsorted"));
+    out.append("sort: ").append(java.util.Arrays.toString(sorted)).append('\n');
+    String p = RandomOutfit.prompt(java.util.Arrays.asList("Leather jacket", "Jeans"), new java.util.Random(7), true);
+    out.append("prompt: ").append(p.startsWith("She is wearing ")).append(p.endsWith(".")).append(p.contains("hair")).append('\n');
+    // SogniPedit's run: the outfit after its prompt, the switches gone; another program: only taken off.
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "Make it sunny.", RandomOutfit.TOKEN, RandomOutfit.GROUPS, "SogniS386"));
+    final String[] asked = {null};
+    String said = RandomOutfit.take("SogniPedit.java", argv, g -> {
+      asked[0] = g;
+      return java.util.Arrays.asList("Silk blouse");
+    });
+    out.append("take: ").append(argv.size()).append(' ').append(argv.get(1).startsWith("Make it sunny. She is wearing ")).append(' ').append(asked[0]).append(' ').append(said != null).append('\n');
+    java.util.List<String> other = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x", RandomOutfit.TOKEN));
+    out.append("other: ").append(RandomOutfit.take("SogniPadd.java", other, null)).append(' ').append(other).append('\n');
+    out.append("lead: ").append(RandomOutfit.withLead("", "She is wearing a hat.").startsWith(RandomOutfit.KEEP)).append('\n');
+    // Params: SogniPedit's two rows, SogniChat's answers-as-they-are.
+    boolean pr = false, pg = false, cr = false;
+    for (ProgramParams.Param x : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPedit.java"))) {
+      pr |= RandomOutfit.TOKEN.equals(x.token);
+      pg |= RandomOutfit.GROUPS.equals(x.token);
+    }
+    for (ProgramParams.Param x : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) cr |= Chains.CHAT_RAW.equals(x.token);
+    out.append("params: ").append(pr).append(pg).append(cr).append('\n');
+    java.util.List<String> choices = ChainingScreen.choices(app);
+    out.append("step: ").append(choices.contains(RandomOutfit.STEP)).append(' ').append(choices.indexOf(RandomOutfit.STEP) == choices.indexOf("SogniPedit.java") + 1 || !choices.contains("SogniPedit.java")).append('\n');
+    // SogniChat_Chain: raw or cleaned; into the groups of a word list.
+    byte[] chat = "SogniChat conversation\n\n=== You ===\nDescribe\n\n=== Sogni ===\n**Clothing**\n*   **Top:** A black leather jacket.\n".getBytes("UTF-8");
+    out.append("raw: ").append(Chains.answerOf(chat, true).startsWith("**Clothing**")).append('\n');
+    WordLists.save("S386", "jacket\nskirt\n");
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : v.sogniSections("SogniS386")) v.deleteSogniSection(old.id);
+    java.util.List<String[]> named = new java.util.ArrayList<String[]>();
+    named.add(new String[] {"a.txt", Chains.answerOf(chat, false)});
+    named.add(new String[] {"b.txt", "**Clothing**\n*   **Top:** A white blouse.\n"});
+    out.append("groups: ").append(Chains.groupAnswers(v, "SogniS386", "S386", named)).append(' ').append(SogniSections.groupNames(v.sogniSections("SogniS386"))).append('\n');
+    out.append("no list: ").append(Chains.groupAnswers(v, "SogniS386", "", named)).append('\n');
+    for (PromptVault.SogniSection old : v.sogniSections("SogniS386")) v.deleteSogniSection(old.id);
+    WordLists.delete("S386");
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("sort: [[Leather jacket], [Pearl necklace], [Handbag], [Coffee cup]]\n") && r.contains("prompt: truetruefalse\n")
+        && r.contains("take: 2 true SogniS386 true\n") && r.contains("other: null [--prompt, x]\n") && r.contains("lead: true\n") && r.contains("params: truetruetrue\n")
+        && r.contains("step: true true\n") && r.contains("raw: true\n") && r.contains("groups: SogniChat_Chain: 1 of 2 answers into SogniS386's groups of S386 (1 added, 0 there already) [jacket]\n")
+        && r.contains("no list: null\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /**
    * Logs: a SogniChat run's Extract (its answers' Avatar, Action, Background sections, one file), ▲ ▼; an unmatched text with no
    * file named in a Words and groups log opens its text; a built-in exclude word edited; a program's groups searched.
    */

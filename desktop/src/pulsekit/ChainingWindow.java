@@ -210,6 +210,9 @@ final class ChainingWindow {
         for (String p : AppSettings.programs(java.util.Arrays.asList(ProgramFiles.list("Java")))) if (p.endsWith(".java") && !out.contains(p)) out.add(p);
         int at = out.indexOf("SogniChat.java");
         if (!out.contains(Chains.CHAT_STEP)) out.add(at < 0 ? out.size() : at + 1, Chains.CHAT_STEP);
+        // SogniPedit_Random_Chain: SogniPedit with a random outfit for each picture, after SogniPedit.
+        int pe = out.indexOf("SogniPedit.java");
+        if (!out.contains(RandomOutfit.STEP)) out.add(pe < 0 ? out.size() : pe + 1, RandomOutfit.STEP);
         return out;
     }
 }
