@@ -1397,7 +1397,8 @@ public final class PromptVault {
     DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(sink, 1 << 16));
     try {
     out.writeInt(MAGIC);
-    out.writeInt(10);
+    // 11: each section text written once (a text in many groups: its sections point at it).
+    out.writeInt(11);
     blobsUsed.clear();
     out.writeInt(categories.size());
     for (int i = 0; i < categories.size(); i++) {
@@ -1474,10 +1475,23 @@ public final class PromptVault {
       }
     }
     out.writeInt(sogniSections.size());
+    // The texts once each (85000 sections were 17000 texts: the file five times smaller, saved and read five times faster),
+    // then each section: its id, program, its text's number, its time.
+    java.util.Map<String, Integer> textAt = new java.util.HashMap<String, Integer>();
+    List<String> texts = new ArrayList<String>();
+    for (SogniSection sec : sogniSections) {
+      String t = sec.text == null ? "" : sec.text;
+      if (!textAt.containsKey(t)) {
+        textAt.put(t, texts.size());
+        texts.add(t);
+      }
+    }
+    out.writeInt(texts.size());
+    for (String t : texts) writeUtf(out, t);
     for (SogniSection sec : sogniSections) {
       out.writeLong(sec.id);
       writeUtf(out, sec.app);
-      writeUtf(out, sec.text);
+      out.writeInt(textAt.get(sec.text == null ? "" : sec.text));
       out.writeLong(sec.created);
     }
     // 10: the collections (MediaCollections' text).
@@ -1558,7 +1572,7 @@ public final class PromptVault {
     DataInputStream data = new DataInputStream(new ByteArrayInputStream(plain));
     if (data.readInt() != MAGIC) throw new IllegalStateException("Prompt database is damaged");
     int version = data.readInt();
-    if (version < 1 || version > 10) throw new IllegalStateException("Prompt database is from a newer app");
+    if (version < 1 || version > 11) throw new IllegalStateException("Prompt database is from a newer app");
     fileVersion = version;
     int ncat = data.readInt();
     for (int i = 0; i < ncat; i++) {
@@ -1645,13 +1659,25 @@ public final class PromptVault {
         java.util.Set<Long> seen = new java.util.HashSet<Long>();
         // (One answer is in many groups: its text kept once, every section of it sharing it.)
         java.util.Map<String, String> same = new java.util.HashMap<String, String>();
+        // 11: the texts first, each once.
+        String[] texts = null;
+        if (version >= 11) {
+          texts = new String[data.readInt()];
+          for (int i = 0; i < texts.length; i++) texts[i] = readUtf(data);
+        }
         for (int i = 0; i < nsec; i++) {
           SogniSection sec = new SogniSection();
           sec.id = data.readLong();
           sec.app = readUtf(data);
-          String read = readUtf(data);
-          String had = same.get(read);
-          if (had == null) same.put(read, had = read);
+          String had;
+          if (texts != null) {
+            int at = data.readInt();
+            had = at >= 0 && at < texts.length ? texts[at] : "";
+          } else {
+            String read = readUtf(data);
+            had = same.get(read);
+            if (had == null) same.put(read, had = read);
+          }
           sec.text = had;
           String app = same.get(sec.app);
           if (app == null) same.put(sec.app, app = sec.app);

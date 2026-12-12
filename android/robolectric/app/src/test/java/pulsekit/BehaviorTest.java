@@ -17556,6 +17556,33 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /** Sections' texts written once each (one answer in many groups): saved and read back the same, their sections sharing one text. */
+  @Test
+  public void s383_section_texts_once() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : v.sogniSections("SogniS383")) v.deleteSogniSection(old.id);
+    String text = "Prompt: A woman with long red hair.\n";
+    PromptVault.SogniSection a = v.addSogniSection("SogniS383", text, true);
+    v.groupSogniSection(a.id, "Red hair");
+    PromptVault.SogniSection b = v.addSogniSection("SogniS383", text, true);
+    v.groupSogniSection(b.id, "Adult");
+    PromptVault.SogniSection c = v.addSogniSection("SogniS383", "Prompt: A blue sky.\n", true);
+    v.groupSogniSection(c.id, "Sky");
+    java.lang.reflect.Method reload = PromptVault.class.getDeclaredMethod("reload");
+    reload.setAccessible(true);
+    reload.invoke(v);
+    java.util.List<PromptVault.SogniSection> back = v.sogniSections("SogniS383");
+    StringBuilder out = new StringBuilder("count: ").append(back.size()).append('\n');
+    java.util.Map<String, PromptVault.SogniSection> by = new java.util.HashMap<String, PromptVault.SogniSection>();
+    for (PromptVault.SogniSection x : back) by.put(x.group, x);
+    out.append("texts: ").append(by.get("Red hair").text.equals(text)).append(by.get("Adult").text.equals(text)).append(by.get("Sky").text.contains("blue sky")).append('\n');
+    out.append("shared: ").append(by.get("Red hair").text == by.get("Adult").text).append('\n');
+    for (PromptVault.SogniSection x : back) v.deleteSogniSection(x.id);
+    String r = out.toString();
+    if (!r.equals("count: 3\ntexts: truetruetrue\nshared: true\n")) throw new AssertionError(r);
+  }
+
   /** A batch log left "running" by a stopped Pulsekit is marked unfinished (once a process); the Prompts page opens the database only when shown. */
   @Test
   public void s382_unfinished_and_lazy_prompts() throws Exception {
