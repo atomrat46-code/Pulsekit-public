@@ -1487,6 +1487,10 @@ final class PyJav {
         // (its run never came back: Android stopped Pulsekit, or the run did not start); it is ended.
         boolean byBatch = this.pkFromBatch;
         this.pkFromBatch = false;
+        if (pulsekit.Chains.chainOnly(app.pyName)) {
+            android.widget.Toast.makeText(app, app.pyName.replace(".java", "") + " " + pulsekit.Chains.CHAIN_ONLY, 1).show();
+            return;
+        }
         if (!byBatch) this.pkEndStaleBatch(null);
         if (this.pkMustWait(app.pyName, true)) return;
         // Params' Usage warning (Avatar_Randomizer's Stop at usage) near, reached or over: asked before the run.
@@ -3725,8 +3729,15 @@ final class PyJav {
             java.util.Map<String, String> random = this.pkRandomPrompts;
             this.pkRandomPrompts = null;
             if (random == null) {
-                final String lead = ChainingScreen.configured(app, c.name, step) ? app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(ChainingScreen.stepKey(c.name, step) + "-prompt", "") : "";
-                final String groupsOf = pulsekit.ChatFolder.arg(pulsekit.JavaRun.split(PyJavParams.load(app, "SogniPedit.java") == null ? "" : PyJavParams.load(app, "SogniPedit.java")), pulsekit.RandomOutfit.GROUPS);
+                // SogniPedit_Random_Chain's own Params: its prompt, outfit groups and colours.
+                final String rText = PyJavParams.load(app, pulsekit.RandomOutfit.STEP);
+                final java.util.List<String> rOwn = pulsekit.JavaRun.split(rText == null ? "" : rText);
+                final String stepLead = ChainingScreen.configured(app, c.name, step) ? app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(ChainingScreen.stepKey(c.name, step) + "-prompt", "") : "";
+                final String lead = stepLead != null && !stepLead.trim().isEmpty() ? stepLead : pulsekit.ChatFolder.arg(rOwn, "--prompt");
+                final boolean colors = !rOwn.contains("--no_colors");
+                final String ownGroups = pulsekit.ChatFolder.arg(rOwn, "--outfit_groups");
+                final String groupsOf = ownGroups != null && !ownGroups.trim().isEmpty() ? ownGroups
+                    : pulsekit.ChatFolder.arg(pulsekit.JavaRun.split(PyJavParams.load(app, "SogniPedit.java") == null ? "" : PyJavParams.load(app, "SogniPedit.java")), pulsekit.RandomOutfit.GROUPS);
                 new Thread(() -> {
                     java.util.List<String> names;
                     try {
@@ -3738,7 +3749,7 @@ final class PyJav {
                     java.util.Random r = new java.util.Random();
                     // (A picture and its _alt twin: one outfit.)
                     for (java.util.List<String> g : pulsekit.Chains.pairs(pics)) {
-                        String p = pulsekit.RandomOutfit.withLead(lead, pulsekit.RandomOutfit.prompt(names, r, true));
+                        String p = pulsekit.RandomOutfit.withLead(lead, pulsekit.RandomOutfit.prompt(names, r, colors));
                         for (String f : g) made.put(new java.io.File(f).getName(), p);
                     }
                     app.runOnUiThread(() -> {
@@ -3875,8 +3886,12 @@ final class PyJav {
         String key = ChainingScreen.stepKey(c.name, step);
         String stepPrompt = ChainingScreen.configured(app, c.name, step) ? app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(key + "-prompt", "") : "";
         java.util.List<String> saved = pulsekit.JavaRun.split(PyJavParams.load(app, "SogniChat.java") == null ? "" : PyJavParams.load(app, "SogniChat.java"));
-        String prompt = stepPrompt != null && !stepPrompt.trim().isEmpty() ? stepPrompt : pulsekit.ChatFolder.arg(saved, "--prompt");
-        String model = pulsekit.ChatFolder.arg(saved, "--model");
+        // SogniChat_Chain's own Params (its prompt, model, Exclude words, groups); empty ones: SogniChat's.
+        String ownText = PyJavParams.load(app, pulsekit.Chains.CHAT_STEP);
+        java.util.List<String> own = pulsekit.JavaRun.split(ownText == null ? "" : ownText);
+        String ownPrompt = pulsekit.ChatFolder.arg(own, "--prompt"), ownModel = pulsekit.ChatFolder.arg(own, "--model");
+        String prompt = stepPrompt != null && !stepPrompt.trim().isEmpty() ? stepPrompt : ownPrompt != null && !ownPrompt.trim().isEmpty() ? ownPrompt : pulsekit.ChatFolder.arg(saved, "--prompt");
+        String model = ownModel != null && !ownModel.trim().isEmpty() ? ownModel : pulsekit.ChatFolder.arg(saved, "--model");
         boolean noFilter = saved.contains("--no_filter");
         java.util.List<java.util.List<String>> groups = pulsekit.Chains.pairs(pics);
         java.util.List<String> params = new java.util.ArrayList<String>(), labels = new java.util.ArrayList<String>();
@@ -3890,9 +3905,10 @@ final class PyJav {
         if (q == null) return;
         q.chatPics = groups;
         // SogniChat's Params: its answers as they are, or cleaned and into the Send to program's groups of the word list's words.
-        q.chatRaw = saved.contains(pulsekit.Chains.CHAT_RAW);
-        q.chatWordList = pulsekit.ChatFolder.arg(saved, pulsekit.WordLists.TOKEN);
-        q.chatSendTo = pulsekit.ChatFolder.arg(saved, "--send_program");
+        // (Exclude words: ticked unless its Params were saved without it.)
+        q.chatRaw = ownText != null && !own.contains("--exclude_words");
+        q.chatWordList = own.contains("--to_groups") ? pulsekit.ChatFolder.arg(own, "--word_list") : null;
+        q.chatSendTo = pulsekit.ChatFolder.arg(own, "--to_program");
         q.kind = "chain: " + c.name;
         q.chainName = c.name;
         q.chainStep = step;

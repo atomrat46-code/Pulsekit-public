@@ -684,6 +684,10 @@ final class PyJav {
         final String listed = app.programMenus.listedSourceToRun();
         final String src = listed != null ? listed : app.pyEditor.getText();
         final String name = app.pyName == null || app.pyName.isEmpty() ? "drum_midi.py" : app.pyName;
+        if (Chains.chainOnly(name)) {
+            if (app.pyLog != null) app.pyLog.setText(name.replace(".java", "") + " " + Chains.CHAIN_ONLY);
+            return;
+        }
         // A playlist: PlayList.java plays it.
         if (name.toLowerCase().endsWith(".pls")) {
             this.runPls(name, src);
@@ -4017,17 +4021,24 @@ final class PyJav {
         }
         // SogniPedit_Random_Chain: SogniPedit on each picture (and its _alt twin), each with a random outfit for its prompt.
         if (RandomOutfit.STEP.equals(target)) {
+            // SogniPedit_Random_Chain's own Params: its prompt, outfit groups and colours.
+            String rText = this.loadParams(RandomOutfit.STEP);
+            java.util.List<String> rOwn = JavaRun.split(rText == null ? "" : rText);
+            String ownGroups = ChatFolder.arg(rOwn, "--outfit_groups");
+            boolean colors = !rOwn.contains("--no_colors");
             java.util.List<String> names;
             try {
-                names = RandomOutfit.groupNames(PromptDb.vault(), ChatFolder.arg(JavaRun.split(this.loadParams("SogniPedit.java") == null ? "" : this.loadParams("SogniPedit.java")), RandomOutfit.GROUPS));
+                names = RandomOutfit.groupNames(PromptDb.vault(), ownGroups != null && !ownGroups.trim().isEmpty() ? ownGroups
+                    : ChatFolder.arg(JavaRun.split(this.loadParams("SogniPedit.java") == null ? "" : this.loadParams("SogniPedit.java")), RandomOutfit.GROUPS));
             } catch (Exception ex) {
                 names = new java.util.ArrayList<String>();
             }
             String lead = ChainingWindow.prompt(c.name, step);
+            if (lead == null || lead.trim().isEmpty()) lead = ChatFolder.arg(rOwn, "--prompt");
             answerOf = new java.util.LinkedHashMap<String, String>();
             java.util.Random r = new java.util.Random();
             for (java.util.List<String> g : Chains.pairs(pics)) {
-                String p = RandomOutfit.withLead(lead, RandomOutfit.prompt(names, r, true));
+                String p = RandomOutfit.withLead(lead, RandomOutfit.prompt(names, r, colors));
                 for (String f : g) answerOf.put(new File(f).getName(), p);
             }
             randomOutfitSaid = answerOf.isEmpty() ? null : answerOf.values().iterator().next();
@@ -4131,8 +4142,12 @@ final class PyJav {
         }
         String stepPrompt = ChainingWindow.prompt(c.name, step);
         java.util.List<String> saved = JavaRun.split(this.loadParams("SogniChat.java") == null ? "" : this.loadParams("SogniChat.java"));
-        String prompt = stepPrompt != null && !stepPrompt.trim().isEmpty() ? stepPrompt : ChatFolder.arg(saved, "--prompt");
-        String model = ChatFolder.arg(saved, "--model");
+        // SogniChat_Chain's own Params (its prompt, model, Exclude words, groups); empty ones: SogniChat's.
+        String ownText = this.loadParams(Chains.CHAT_STEP);
+        java.util.List<String> own = JavaRun.split(ownText == null ? "" : ownText);
+        String ownPrompt = ChatFolder.arg(own, "--prompt"), ownModel = ChatFolder.arg(own, "--model");
+        String prompt = stepPrompt != null && !stepPrompt.trim().isEmpty() ? stepPrompt : ownPrompt != null && !ownPrompt.trim().isEmpty() ? ownPrompt : ChatFolder.arg(saved, "--prompt");
+        String model = ownModel != null && !ownModel.trim().isEmpty() ? ownModel : ChatFolder.arg(saved, "--model");
         boolean noFilter = saved.contains("--no_filter");
         java.util.List<java.util.List<String>> groups = Chains.pairs(pics);
         java.util.List<String> params = new java.util.ArrayList<String>(), labels = new java.util.ArrayList<String>();
@@ -4146,9 +4161,10 @@ final class PyJav {
         if (q == null) return;
         q.chatPics = groups;
         // SogniChat's Params: its answers as they are, or cleaned and into the Send to program's groups of the word list's words.
-        q.chatRaw = saved.contains(Chains.CHAT_RAW);
-        q.chatWordList = ChatFolder.arg(saved, WordLists.TOKEN);
-        q.chatSendTo = ChatFolder.arg(saved, "--send_program");
+        // (Exclude words: ticked unless its Params were saved without it.)
+        q.chatRaw = ownText != null && !own.contains("--exclude_words");
+        q.chatWordList = own.contains("--to_groups") ? ChatFolder.arg(own, "--word_list") : null;
+        q.chatSendTo = ChatFolder.arg(own, "--to_program");
         q.kind = "chain: " + c.name;
         q.chainName = c.name;
         q.chainStep = step;

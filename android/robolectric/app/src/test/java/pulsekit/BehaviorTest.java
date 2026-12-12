@@ -17608,9 +17608,19 @@ public class BehaviorTest {
       pr |= RandomOutfit.TOKEN.equals(x.token);
       pg |= RandomOutfit.GROUPS.equals(x.token);
     }
-    for (ProgramParams.Param x : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) cr |= Chains.CHAT_RAW.equals(x.token);
-    out.append("params: ").append(pr).append(pg).append(cr).append('\n');
+    // SogniChat_Chain's own Params: Exclude word list (on by default) and Write to groups; Chain_answers_raw gone.
+    boolean ce = false, cg = false, gone = true;
+    for (ProgramParams.Param x : ProgramParams.parse(PyJavParams.programTextOf(app, Chains.CHAT_STEP))) {
+      ce |= "--exclude_words".equals(x.token) && x.defaultOn;
+      cg |= "--to_groups".equals(x.token);
+    }
+    for (ProgramParams.Param x : ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"))) gone &= !Chains.CHAT_RAW.equals(x.token);
+    cr = ce && cg && gone;
+    boolean rc = false;
+    for (ProgramParams.Param x : ProgramParams.parse(PyJavParams.programTextOf(app, RandomOutfit.STEP))) rc |= "--no_colors".equals(x.token);
+    out.append("params: ").append(pr).append(pg).append(cr).append(rc).append('\n');
     java.util.List<String> choices = ChainingScreen.choices(app);
+    out.append("chain only: ").append(Chains.chainOnly(Chains.CHAT_STEP)).append(' ').append(Chains.chainOnly(RandomOutfit.STEP)).append(' ').append(Chains.chainOnly("SogniChat.java")).append('\n');
     out.append("step: ").append(choices.contains(RandomOutfit.STEP)).append(' ').append(choices.indexOf(RandomOutfit.STEP) == choices.indexOf("SogniPedit.java") + 1 || !choices.contains("SogniPedit.java")).append('\n');
     // SogniChat_Chain: raw or cleaned; into the groups of a word list.
     byte[] chat = "SogniChat conversation\n\n=== You ===\nDescribe\n\n=== Sogni ===\n**Clothing**\n*   **Top:** A black leather jacket.\n".getBytes("UTF-8");
@@ -17628,7 +17638,7 @@ public class BehaviorTest {
     String r = out.toString();
     System.out.println(r);
     boolean ok = r.contains("sort: [[Leather jacket], [Pearl necklace], [Handbag], [Coffee cup]]\n") && r.contains("prompt: truetruefalse\n")
-        && r.contains("take: 2 true SogniS386 true\n") && r.contains("other: null [--prompt, x]\n") && r.contains("lead: true\n") && r.contains("params: truetruetrue\n")
+        && r.contains("take: 2 true SogniS386 true\n") && r.contains("other: null [--prompt, x]\n") && r.contains("lead: true\n") && r.contains("params: truetruetruetrue\n") && r.contains("chain only: true true false\n")
         && r.contains("step: true true\n") && r.contains("raw: true\n") && r.contains("groups: SogniChat_Chain: 1 of 2 answers into SogniS386's groups of S386 (1 added, 0 there already) [jacket]\n")
         && r.contains("no list: null\n");
     if (!ok) throw new AssertionError(r);

@@ -189,6 +189,13 @@ public final class Chains {
    * only, SogniPadd: one run for each answer).
    */
   public static final String CHAT_STEP = "SogniChat_Chain.java";
+
+  /** SogniChat_Chain and SogniPedit_Random_Chain hold only a chain step's Params: they never run alone. */
+  public static boolean chainOnly(String name) {
+    return CHAT_STEP.equals(name) || "SogniPedit_Random_Chain.java".equals(name);
+  }
+
+  public static final String CHAIN_ONLY = "runs only as a chain step (Utils > Chaining); set its options in Params.";
   /**
    * SogniChat's Params (the Batch tab): SogniChat_Chain's answers as they are (faster). Unticked, each answer is cleaned with
    * the Auto-exclude list and, with Group by word list set, also goes into the Send to program's groups of its words.
