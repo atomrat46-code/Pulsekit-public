@@ -2225,12 +2225,20 @@ public final class PyJavParams {
     final android.widget.Button star = clipButton(activity, SogniSections.STAR_OFF, "params-star");
     final android.widget.Button group = clipButton(activity, SogniSections.GROUP_BUTTON, "params-group");
     // Its mark once the rows are filled (they are made after the label).
+    // (Looked up off the screen's thread: the first look at tens of thousands of sections made each one's key, the screen
+    // waiting for it until Android said Pulsekit was not responding.)
     star.post(() -> {
-      try {
-        star.setText(SogniSections.starNow(PromptVault.open(activity.getFilesDir()), app, sectionFields(ps, fields)));
-      } catch (Exception ignored) {
-        // ☆
-      }
+      final java.util.Map<String, String> now = sectionFields(ps, fields);
+      new Thread(() -> {
+        String mark;
+        try {
+          mark = SogniSections.starNow(PromptVault.open(activity.getFilesDir()), app, now);
+        } catch (Exception ignored) {
+          mark = SogniSections.STAR_OFF;
+        }
+        final String m = mark;
+        activity.runOnUiThread(() -> star.setText(m));
+      }, "pulsekit-star").start();
     });
     star.setOnClickListener(v -> {
       java.util.Map<String, String> now = sectionFields(ps, fields);
@@ -2238,14 +2246,28 @@ public final class PyJavParams {
         sectionSay(activity, "Nothing to mark: the prompt and the other rows are empty");
         return;
       }
-      try {
-        PromptVault.SogniSection sec = SogniSections.sectionOf(PromptVault.open(activity.getFilesDir()), app, now);
-        markSection(activity, sec, !sec.favourite, sec.fin);
-        star.setText(SogniSections.star(sec));
-        sectionSay(activity, sectionSaid);
-      } catch (Exception ex) {
-        sectionSay(activity, "Could not save the section: " + ex.getMessage());
-      }
+      star.setEnabled(false);
+      new Thread(() -> {
+        PromptVault.SogniSection found = null;
+        String bad = null;
+        try {
+          found = SogniSections.sectionOf(PromptVault.open(activity.getFilesDir()), app, now);
+        } catch (Exception ex) {
+          bad = ex.getMessage();
+        }
+        final PromptVault.SogniSection sec = found;
+        final String err = bad;
+        activity.runOnUiThread(() -> {
+          star.setEnabled(true);
+          if (sec == null) {
+            sectionSay(activity, "Could not save the section: " + err);
+            return;
+          }
+          markSection(activity, sec, !sec.favourite, sec.fin);
+          star.setText(SogniSections.star(sec));
+          sectionSay(activity, sectionSaid);
+        });
+      }, "pulsekit-star-mark").start();
     });
     group.setOnClickListener(v -> {
       java.util.Map<String, String> now = sectionFields(ps, fields);
@@ -2253,16 +2275,36 @@ public final class PyJavParams {
         sectionSay(activity, "Nothing to put in a group: the prompt and the other rows are empty");
         return;
       }
-      final PromptVault.SogniSection sec;
-      final List<String> names;
-      try {
-        PromptVault vault = PromptVault.open(activity.getFilesDir());
-        sec = SogniSections.sectionOf(vault, app, now);
-        names = SogniSections.groupNames(vault.sogniSections(app));
-      } catch (Exception ex) {
-        sectionSay(activity, "Could not save the section: " + ex.getMessage());
-        return;
-      }
+      group.setEnabled(false);
+      new Thread(() -> {
+        PromptVault.SogniSection found = null;
+        List<String> got = null;
+        String bad = null;
+        try {
+          PromptVault vault = PromptVault.open(activity.getFilesDir());
+          found = SogniSections.sectionOf(vault, app, now);
+          got = SogniSections.groupNames(vault.sogniSections(app));
+        } catch (Exception ex) {
+          bad = ex.getMessage();
+        }
+        final PromptVault.SogniSection sec0 = found;
+        final List<String> names0 = got;
+        final String err = bad;
+        activity.runOnUiThread(() -> {
+          group.setEnabled(true);
+          if (sec0 == null) sectionSay(activity, "Could not save the section: " + err);
+          else groupPick(activity, sec0, names0);
+        });
+      }, "pulsekit-group-mark").start();
+    });
+    lastStar = star;
+    lastGroupButton = group;
+    return java.util.Arrays.<View>asList(star, group);
+  }
+
+  /** G's list: the program's groups, New group, Ungroup; the section put into the one picked. */
+  static void groupPick(final Activity activity, final PromptVault.SogniSection sec, final List<String> names) {
+    {
       final List<String> rows = new ArrayList<String>(names);
       rows.remove(sec.group == null ? "" : sec.group);
       rows.add(SogniSections.NEW_GROUP);
@@ -2293,10 +2335,7 @@ public final class PyJavParams {
               }).setNegativeButton("Cancel", null).show();
         }
       }).setNegativeButton("Cancel", null).show();
-    });
-    lastStar = star;
-    lastGroupButton = group;
-    return java.util.Arrays.<View>asList(star, group);
+    }
   }
 
   /** A section added to a group by name ("" takes it out). */

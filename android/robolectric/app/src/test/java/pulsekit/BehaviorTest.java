@@ -14655,19 +14655,37 @@ public class BehaviorTest {
     write("s249_params_clip", out.toString());
     // The prompt's ★: the entries kept as a favourite section; again, not a favourite. G: in a new group.
     TextView starB = (TextView) dv.findViewWithTag("params-star");
+    // (The ★ is looked up off the screen's thread: waited for.)
+    for (int i = 0; i < 100 && starB != null && "\u2606".equals(String.valueOf(starB.getText())) && i < 10; i++) {
+      Thread.sleep(20);
+      idle();
+    }
     String starBefore = starB == null ? "-" : String.valueOf(starB.getText());
     if (starB != null) starB.performClick();
     idle();
+    for (int i = 0; i < 200 && starB != null && !starB.isEnabled(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
     PromptVault.SogniSection favS = PromptVault.open(app.getFilesDir()).findSogniSection("SogniPedit",
         SogniSections.text(PyJavParams.sectionFields(PyJavParams.shownParams, PyJavParams.shownFields)));
     String starAfter = (starB == null ? "-" : String.valueOf(starB.getText())) + " favourite " + (favS != null && favS.favourite);
     if (starB != null) starB.performClick();
     idle();
+    for (int i = 0; i < 200 && starB != null && !starB.isEnabled(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
     favS = PromptVault.open(app.getFilesDir()).findSogniSection("SogniPedit", SogniSections.text(PyJavParams.sectionFields(PyJavParams.shownParams, PyJavParams.shownFields)));
     String starAgain = (starB == null ? "-" : String.valueOf(starB.getText())) + " favourite " + (favS != null && favS.favourite);
     View groupB = dv.findViewWithTag("params-group");
+    AlertDialog pickWas = PyJavParams.lastRowGroupPick;
     if (groupB != null) groupB.performClick();
     idle();
+    for (int i = 0; i < 200 && PyJavParams.lastRowGroupPick == pickWas; i++) {
+      Thread.sleep(20);
+      idle();
+    }
     AlertDialog pickG = PyJavParams.lastRowGroupPick;
     if (pickG != null) {
       android.widget.ListView lv = pickG.getListView();
