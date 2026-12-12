@@ -18060,7 +18060,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
