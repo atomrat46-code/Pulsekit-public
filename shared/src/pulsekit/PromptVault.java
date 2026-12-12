@@ -80,6 +80,8 @@ public final class PromptVault {
     public String group = "";
     /** Section Collection's Edit name: its name and description ("" when it has none). */
     public String name = "", note = "";
+    /** Its entries' key's fingerprint (findSogniSection), and the text it was made of (a changed text: made again). */
+    transient String keyFp, keyOf;
   }
 
   /** A group of a Sogni program's sections (Section Collection's Add new): kept even while it has no sections. */
@@ -252,6 +254,8 @@ public final class PromptVault {
   private final List<LibraryFile> library = new ArrayList<LibraryFile>();
   private final List<SogniSection> sogniSections = new ArrayList<SogniSection>();
   private final List<SectionGroup> sectionGroups = new ArrayList<SectionGroup>();
+  /** The Background and Action tables (SogniChat's Process backgrounds only and Process actions): their texts, apart from the groups. */
+  private final List<PartRow> partRows = new ArrayList<PartRow>();
   /** The collections (MediaCollections: containers and their links), as their text. */
   private String collections = "";
   private long nextId = 1;
@@ -308,6 +312,13 @@ public final class PromptVault {
       ensure("video");
     } finally {
       end();
+    }
+    // The sections' keys made now, off the screen's thread (Params' star compares with every section).
+    if (sogniSections.size() > 2000) {
+      Thread warm = new Thread(this::warmKeys, "pulsekit-section-keys");
+      warm.setDaemon(true);
+      warm.setPriority(Thread.MIN_PRIORITY);
+      warm.start();
     }
   }
 
@@ -371,6 +382,7 @@ public final class PromptVault {
     // (The sections and groups too: kept, each reload added the file's sections again, the library doubling.)
     sogniSections.clear();
     sectionGroups.clear();
+    partRows.clear();
     collections = "";
     nextId = 1;
     stamp = 0;
@@ -1388,7 +1400,8 @@ public final class PromptVault {
     DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(sink, 1 << 16));
     try {
     out.writeInt(MAGIC);
-    out.writeInt(10);
+    // 11: each section text written once (a text in many groups: its sections point at it).
+    out.writeInt(11);
     blobsUsed.clear();
     out.writeInt(categories.size());
     for (int i = 0; i < categories.size(); i++) {
@@ -1465,10 +1478,23 @@ public final class PromptVault {
       }
     }
     out.writeInt(sogniSections.size());
+    // The texts once each (85000 sections were 17000 texts: the file five times smaller, saved and read five times faster),
+    // then each section: its id, program, its text's number, its time.
+    java.util.Map<String, Integer> textAt = new java.util.HashMap<String, Integer>();
+    List<String> texts = new ArrayList<String>();
+    for (SogniSection sec : sogniSections) {
+      String t = sec.text == null ? "" : sec.text;
+      if (!textAt.containsKey(t)) {
+        textAt.put(t, texts.size());
+        texts.add(t);
+      }
+    }
+    out.writeInt(texts.size());
+    for (String t : texts) writeUtf(out, t);
     for (SogniSection sec : sogniSections) {
       out.writeLong(sec.id);
       writeUtf(out, sec.app);
-      writeUtf(out, sec.text);
+      out.writeInt(textAt.get(sec.text == null ? "" : sec.text));
       out.writeLong(sec.created);
     }
     // 10: the collections (MediaCollections' text).
@@ -1498,6 +1524,15 @@ public final class PromptVault {
       writeUtf(out, g.app);
       writeUtf(out, g.name);
       writeUtf(out, g.note == null ? "" : g.note);
+    }
+    // After them, the Background and Action tables (an older library has none; an older app reads past them).
+    out.writeInt(partRows.size());
+    for (PartRow r : partRows) {
+      out.writeLong(r.id);
+      out.writeInt(r.kind);
+      writeUtf(out, r.source == null ? "" : r.source);
+      writeUtf(out, r.text == null ? "" : r.text);
+      out.writeLong(r.created);
     }
     } catch (Exception ex) {
       try {
@@ -1549,7 +1584,7 @@ public final class PromptVault {
     DataInputStream data = new DataInputStream(new ByteArrayInputStream(plain));
     if (data.readInt() != MAGIC) throw new IllegalStateException("Prompt database is damaged");
     int version = data.readInt();
-    if (version < 1 || version > 10) throw new IllegalStateException("Prompt database is from a newer app");
+    if (version < 1 || version > 11) throw new IllegalStateException("Prompt database is from a newer app");
     fileVersion = version;
     int ncat = data.readInt();
     for (int i = 0; i < ncat; i++) {
@@ -1634,11 +1669,31 @@ public final class PromptVault {
         int nsec = data.readInt();
         // (A section kept twice under one id, a reload's doubling: once.)
         java.util.Set<Long> seen = new java.util.HashSet<Long>();
+        // (One answer is in many groups: its text kept once, every section of it sharing it.)
+        java.util.Map<String, String> same = new java.util.HashMap<String, String>();
+        // 11: the texts first, each once.
+        String[] texts = null;
+        if (version >= 11) {
+          texts = new String[data.readInt()];
+          for (int i = 0; i < texts.length; i++) texts[i] = readUtf(data);
+        }
         for (int i = 0; i < nsec; i++) {
           SogniSection sec = new SogniSection();
           sec.id = data.readLong();
           sec.app = readUtf(data);
-          sec.text = readUtf(data);
+          String had;
+          if (texts != null) {
+            int at = data.readInt();
+            had = at >= 0 && at < texts.length ? texts[at] : "";
+          } else {
+            String read = readUtf(data);
+            had = same.get(read);
+            if (had == null) same.put(read, had = read);
+          }
+          sec.text = had;
+          String app = same.get(sec.app);
+          if (app == null) same.put(sec.app, app = sec.app);
+          sec.app = app;
           sec.created = data.readLong();
           if (seen.add(sec.id)) sogniSections.add(sec);
           else droppedSections++;
@@ -1687,8 +1742,99 @@ public final class PromptVault {
             if (keptGroup(g.app, g.name) == null) sectionGroups.add(g);
           }
         }
+        if (data.available() >= 4) {
+          int nparts = data.readInt();
+          java.util.Set<Long> seenParts = new java.util.HashSet<Long>();
+          for (int i = 0; i < nparts && data.available() >= 12; i++) {
+            PartRow r = new PartRow();
+            r.id = data.readLong();
+            r.kind = data.readInt();
+            r.source = readUtf(data);
+            r.text = readUtf(data);
+            r.created = data.readLong();
+            if (seenParts.add(r.id)) partRows.add(r);
+          }
+        }
       }
     }
+  }
+
+  // ------------------------------------------------------------ Background and Action tables
+
+  /** The Background table's kind (PartRow.kind). */
+  public static final int BACKGROUND_PART = 1;
+  /** The Action table's kind. */
+  public static final int ACTION_PART = 2;
+
+  /** A row of the Background or Action table: its text, the answer it came from, when it was added. */
+  public static final class PartRow {
+    public long id;
+    public int kind;
+    public String source = "", text = "";
+    public long created;
+    /** Its text's fingerprint (spaces as one), made once. */
+    transient String fp;
+  }
+
+  private static String partFp(PartRow r) {
+    if (r.fp == null) r.fp = TextReady.fingerprint((r.text == null ? "" : r.text).trim().replaceAll("\\s+", " "));
+    return r.fp;
+  }
+
+  /** The table's rows (BACKGROUND_PART or ACTION_PART), newest first. */
+  public synchronized List<PartRow> parts(int kind) {
+    List<PartRow> out = new ArrayList<PartRow>();
+    for (int i = partRows.size() - 1; i >= 0; i--) if (partRows.get(i).kind == kind) out.add(partRows.get(i));
+    return out;
+  }
+
+  /** How many rows the table has. */
+  public synchronized int partCount(int kind) {
+    int n = 0;
+    for (PartRow r : partRows) if (r.kind == kind) n++;
+    return n;
+  }
+
+  /** The text into the table, from the answer `source`; null when empty or the table has the same text already. */
+  public synchronized PartRow addPart(int kind, String source, String text) throws Exception {
+    String t = text == null ? "" : text.trim();
+    if (t.isEmpty()) return null;
+    String fp = TextReady.fingerprint(t.replaceAll("\\s+", " "));
+    for (PartRow r : partRows) if (r.kind == kind && fp.equals(partFp(r))) return null;
+    PartRow r = new PartRow();
+    r.id = nextId++;
+    r.kind = kind;
+    r.source = source == null ? "" : source;
+    r.text = t;
+    r.created = System.currentTimeMillis();
+    partRows.add(r);
+    save();
+    return r;
+  }
+
+  /** The row's text changed; false when it is gone. */
+  public synchronized boolean updatePart(long id, String text) throws Exception {
+    for (PartRow r : partRows) {
+      if (r.id != id) continue;
+      r.text = text == null ? "" : text.trim();
+      r.fp = null;
+      save();
+      return true;
+    }
+    return false;
+  }
+
+  /** The rows deleted; how many went. */
+  public synchronized int removeParts(java.util.Collection<Long> ids) throws Exception {
+    int n = 0;
+    for (java.util.Iterator<PartRow> it = partRows.iterator(); it.hasNext();) {
+      if (ids.contains(it.next().id)) {
+        it.remove();
+        n++;
+      }
+    }
+    if (n > 0) save();
+    return n;
   }
 
   // ------------------------------------------------------------ Sogni sections (Params > Save, Browse sections)
@@ -1710,10 +1856,29 @@ public final class PromptVault {
 
   /** The program's section with the same entries (SogniSections.same), or null. */
   public synchronized SogniSection findSogniSection(String app, String text) {
-    // (The wanted key made once; each section's kept from the last time.)
-    String want = SogniSections.key(text);
-    for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && want.equals(SogniSections.key(sec.text))) return sec;
+    // (Each section's key kept with it as a short fingerprint, made once: tens of thousands of sections, every star shown.)
+    String want = TextReady.fingerprint(SogniSections.keyNow(text));
+    for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && want.equals(keyFp(sec))) return sec;
     return null;
+  }
+
+  /** A section's key's fingerprint, made once (again only when its text changed). */
+  static String keyFp(SogniSection sec) {
+    String t = sec.text;
+    if (sec.keyFp == null || sec.keyOf != t) {
+      sec.keyFp = TextReady.fingerprint(SogniSections.keyNow(t));
+      sec.keyOf = t;
+    }
+    return sec.keyFp;
+  }
+
+  /** The sections' keys made ahead, off the screen's thread (the first star shown then waits for none). */
+  public void warmKeys() {
+    final List<SogniSection> all;
+    synchronized (this) {
+      all = new ArrayList<SogniSection>(sogniSections);
+    }
+    for (SogniSection sec : all) keyFp(sec);
   }
 
   /** The entries kept as the program's new section; null when the same is saved already. */

@@ -2308,6 +2308,7 @@ public class BehaviorTest {
     out.append("picked file: ").append(picked.getName()).append(", ").append(picked.length()).append(" bytes\n");
     // Prompts page: Result files, beside Ref files, shows the stored results (the clip) as Ref files shows references.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     TextView resultsButton = findText(pane, "Result files");
     out.append("prompts page: Ref files ").append(findText(pane, "Ref files") != null).append(", Result files ").append(resultsButton != null).append('\n');
     resultsButton.performClick();
@@ -2621,6 +2622,7 @@ public class BehaviorTest {
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     StringBuilder out = new StringBuilder();
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.io.File dir = new java.io.File(app.getCacheDir(), "picked");
     dir.mkdirs();
     java.io.File wav = new java.io.File(dir, "loop.wav");
@@ -3351,6 +3353,7 @@ public class BehaviorTest {
     long alpha = vault.addCategory("Alpha");
     long beta = vault.addCategory("Beta");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.util.function.Consumer<String> addSub = (String name) -> {
       pane.findViewWithTag("add-subcategory").performClick();
@@ -4066,6 +4069,7 @@ public class BehaviorTest {
     idle();
     // The Prompts page's galleries: the three tabs, the one shown lit; a tap opens the other.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Field refsOpen = PromptSheet.class.getDeclaredField("refsOpen");
     java.lang.reflect.Field resultsOpen = PromptSheet.class.getDeclaredField("resultsOpen");
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
@@ -4300,6 +4304,7 @@ public class BehaviorTest {
     idle();
     // The Ref files gallery: Add to group in a card's menu, and G.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Field refsOpen = PromptSheet.class.getDeclaredField("refsOpen");
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
     refsOpen.setAccessible(true);
@@ -4386,6 +4391,7 @@ public class BehaviorTest {
     FileFilter.reset();
     // Prompts page: Prompt files opens with its 40 prompt files; F there too.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     pane.findViewWithTag("prompts-prompt-files").performClick();
     for (int i = 0; i < 10; i++) {
@@ -4442,6 +4448,7 @@ public class BehaviorTest {
     vault.addVersion(p, "Sunset", "", "a sunset", "", "sky.png", png.toByteArray(), "", null, "sunset.png", png.toByteArray(), "", "");
     vault.addPromptFile("sunset.prompt", "A sunset over the sea\n".getBytes(StandardCharsets.UTF_8), "Sunset v1");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     pane.findViewWithTag("prompts-prompt-files").performClick();
     idle();
@@ -4661,6 +4668,7 @@ public class BehaviorTest {
     boolean countOk = FileGroups.pickRow("Trip", vault).startsWith("Trip (1)");
     // The Ref files gallery: ★ Favourite files with a thumbnail.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Field refsOpen = PromptSheet.class.getDeclaredField("refsOpen");
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
     refsOpen.setAccessible(true);
@@ -4729,6 +4737,7 @@ public class BehaviorTest {
     out.append("renamed: ").append(FileGroups.names()).append('\n');
     // The Ref files gallery: the card's long press.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Field refsOpen = PromptSheet.class.getDeclaredField("refsOpen");
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
     refsOpen.setAccessible(true);
@@ -4881,6 +4890,7 @@ public class BehaviorTest {
     long pi = vault.addPrompt(image, "Face");
     vault.addVersion(pi, "Face", "", "A face", "", "face.png", new byte[] {(byte) 0x89, 'P', 'N', 'G', 5}, "", null, "", null, "ai", "");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     findText(pane, "Ref files").performClick();
     idle();
@@ -4980,6 +4990,7 @@ public class BehaviorTest {
     out.append("Clips / Day made under ").append(vault.category(vault.category(day).parentId).name).append('\n');
     // The Prompts page's tree.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     findText(pane, "Video").performClick();
     idle();
@@ -5680,6 +5691,7 @@ public class BehaviorTest {
     long id = vault.addPrompt(cat, "Sky");
     long v1 = vault.addVersion(id, "Sky", "", "Blue sky", "", "sky.png", png.toByteArray(), "", null, "", null, "ai", "");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Field pid = PromptSheet.class.getDeclaredField("promptId");
     java.lang.reflect.Method load = PromptSheet.class.getDeclaredMethod("loadVersion", android.app.Activity.class, long.class);
@@ -6107,6 +6119,7 @@ public class BehaviorTest {
     shared.set(null, null);
     out.append("library on disk: ").append(PromptVault.storedSize(app.getFilesDir()) / (1024 * 1024)).append(" MB, in memory ").append(PromptVault.ready(app.getFilesDir()) != null).append('\n');
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     out.append("at once: ").append(findText(pane, "Opening the encrypted database…") != null ? "Opening the encrypted database…" : "?")
         .append(", Ref files button ").append(findText(pane, "Ref files") != null).append('\n');
     idle();
@@ -6168,6 +6181,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method open = PromptSheet.class.getDeclaredMethod("openPreview", android.app.Activity.class, String.class, byte[].class, int.class);
     open.setAccessible(true);
@@ -6216,6 +6230,7 @@ public class BehaviorTest {
     DbImport.store(app, "chat.txt", chat.getBytes(StandardCharsets.UTF_8), true);
     DbImport.store(app, "notes.txt", "Kick on 1.\n".getBytes(StandardCharsets.UTF_8), true);
     PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method thumb = PromptSheet.class.getDeclaredMethod("thumbMenu", android.app.Activity.class, long.class, int.class, String.class);
     thumb.setAccessible(true);
@@ -6263,6 +6278,7 @@ public class BehaviorTest {
     PromptVault vault = PromptVault.open(app.getFilesDir());
     long id = vault.addPrompt(vault.categories().get(0).id, "Portrait");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method open = PromptSheet.class.getDeclaredMethod("openPrompt", android.app.Activity.class, long.class);
     open.setAccessible(true);
@@ -6346,6 +6362,7 @@ public class BehaviorTest {
     String[][] files = {{"notes.txt", "300"}, {"walk.mp4", "900"}, {"beat.wav", "100"}, {"sunset.png", "500"}, {"groove.mid", "700"}};
     for (String[] f : files) DbImport.store(app, f[0], new byte[Integer.parseInt(f[1])], false);
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     findText(pane, "Ref files").performClick();
     idle();
@@ -6459,6 +6476,7 @@ public class BehaviorTest {
     DbImport.store(app, "notes.txt", "Kick on 1.\n".getBytes(StandardCharsets.UTF_8), true);
     DbImport.store(app, "hit.wav", AudioIo.encodeWav(new short[100], 22050), true);
     PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method thumb = PromptSheet.class.getDeclaredMethod("thumbMenu", android.app.Activity.class, long.class, int.class, String.class);
     thumb.setAccessible(true);
@@ -6605,6 +6623,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(ds -> new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(3500, 0));
     java.lang.reflect.Method open = PromptSheet.class.getDeclaredMethod("openPreview", android.app.Activity.class, String.class, byte[].class, int.class);
@@ -7875,6 +7894,7 @@ public class BehaviorTest {
     DbImport.store(app, "picture", png.toByteArray(), true);
     DbImport.store(app, "notes.txt", "Kick on 1.\n".getBytes(StandardCharsets.UTF_8), true);
     PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method thumb = PromptSheet.class.getDeclaredMethod("thumbMenu", android.app.Activity.class, long.class, int.class, String.class);
     thumb.setAccessible(true);
@@ -8066,6 +8086,7 @@ public class BehaviorTest {
     long v1 = vault.addVersion(id, "Portrait", "", "Soft light", "", "face.png", pic, "", null, "", null, "ai", "");
     long v2 = vault.addVersion(id, "Portrait", "", "Hard light", "", "", null, "", null, "", null, "ai", "");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Field pid = PromptSheet.class.getDeclaredField("promptId");
     java.lang.reflect.Method load = PromptSheet.class.getDeclaredMethod("loadVersion", android.app.Activity.class, long.class);
@@ -8171,6 +8192,7 @@ public class BehaviorTest {
     if (!"application/octet-stream".equals(ArtJava.mimeOf("sogni-pedit-smile.prompt"))) throw new AssertionError(out.toString());
     // Prompts page: Prompt files.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     pane.findViewWithTag("prompts-prompt-files").performClick();
     idle();
@@ -9331,6 +9353,7 @@ public class BehaviorTest {
     File dir = app.getFilesDir();
     DbImport.store(app, "walk.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'm', 'p', '4', '2'}, false);
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Field refsOpen = PromptSheet.class.getDeclaredField("refsOpen");
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
     refsOpen.setAccessible(true);
@@ -9792,6 +9815,7 @@ public class BehaviorTest {
     idle();
     GroupDialogs.last.dismiss();
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
     rebuild.setAccessible(true);
     rebuild.invoke(null, app);
@@ -10004,6 +10028,7 @@ public class BehaviorTest {
     mp3[0] = 'I'; mp3[1] = 'D'; mp3[2] = '3';
     DbImport.store(app, "track.mp3", mp3, false);
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     java.lang.reflect.Field refsOpen = PromptSheet.class.getDeclaredField("refsOpen");
     java.lang.reflect.Method rebuild = PromptSheet.class.getDeclaredMethod("rebuild", android.app.Activity.class);
     refsOpen.setAccessible(true);
@@ -10538,6 +10563,7 @@ public class BehaviorTest {
     long id = vault.addPrompt(vault.categories().get(0).id, "Sky");
     long v1 = vault.addVersion(id, "Sky", "", "Blue sky", "", "sky.png", png.toByteArray(), "", null, "", null, "ai", "");
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Field pid = PromptSheet.class.getDeclaredField("promptId");
     java.lang.reflect.Method load = PromptSheet.class.getDeclaredMethod("loadVersion", android.app.Activity.class, long.class);
@@ -13270,6 +13296,7 @@ public class BehaviorTest {
     DbImport.store(app, "still.png", png.toByteArray(), false);
     DbImport.store(app, "walk.mp4", mp4, true);
     PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method thumb = PromptSheet.class.getDeclaredMethod("thumbMenu", android.app.Activity.class, long.class, int.class, String.class);
     thumb.setAccessible(true);
@@ -13548,6 +13575,7 @@ public class BehaviorTest {
     // DB/Prompts: the video's item.
     DbImport.store(app, "clip.mp4", Files.readAllBytes(clip.toPath()), true);
     PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     java.lang.reflect.Method thumb = PromptSheet.class.getDeclaredMethod("thumbMenu", android.app.Activity.class, long.class, int.class, String.class);
     thumb.setAccessible(true);
@@ -17528,6 +17556,131 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /**
+   * SogniChat's Process backgrounds only and Process actions: the answers' background and action texts into the database's
+   * Background and Action tables (nothing else written); the Avatar editor's File menu opens them, a search, an edit, Extract, Delete.
+   */
+  @Test
+  public void s384_background_action_tables() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    new java.io.File(app.getFilesDir(), "text-ready.txt").delete();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.BACKGROUND_PART, PromptVault.ACTION_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : v.parts(kind)) ids.add(r.id);
+      v.removeParts(ids);
+    }
+    // The options: taken off the run; backgrounds only writes nothing else.
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "Describe", AnswerParts.BACKGROUNDS_ONLY, AnswerParts.PROCESS_ACTIONS,
+        AnswerParts.CREATE_AVATARS, TextReady.SEND_GROUP_ON, "--output_dir", "answers384"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("take: ").append(AnswerParts.backgroundsOnly).append(AnswerParts.processActions).append(AutoRender.noRender).append(AnswerParts.avatarsOn).append(TextReady.sendGroupOn)
+        .append(' ').append(argv.contains(AnswerParts.BACKGROUNDS_ONLY) || argv.contains(AnswerParts.PROCESS_ACTIONS)).append('\n');
+    String answer = "**Subject**\n*   **Hair:** Long red hair.\n\n**Pose and Action**\nShe is sitting on a bench, reading a book.\n\n**Background**\n*   **Setting:** A quiet autumn park with golden trees.\n";
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    for (String n : new String[] {"chat-p1.txt", "chat-p2.txt"})
+      made.add(new JavaRun.FileOut(n, ("SogniChat conversation\n\n=== You ===\nDescribe\n\n=== Sogni ===\n" + answer).getBytes("UTF-8")));
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", made, 0), null);
+    out.append("saved: ").append(n).append(" | ").append(TextOffer.said).append('\n');
+    java.util.List<PromptVault.PartRow> bgs = v.parts(PromptVault.BACKGROUND_PART), acs = v.parts(PromptVault.ACTION_PART);
+    out.append("tables: ").append(bgs.size()).append(' ').append(acs.size()).append(' ').append(bgs.get(0).text.contains("autumn park")).append(bgs.get(0).text.contains("red hair"))
+        .append(acs.get(0).text.contains("reading a book")).append('\n');
+    // Kept across a reload; an edit; the same text not added twice.
+    java.lang.reflect.Method reload = PromptVault.class.getDeclaredMethod("reload");
+    reload.setAccessible(true);
+    reload.invoke(v);
+    out.append("reload: ").append(v.partCount(PromptVault.BACKGROUND_PART)).append(v.partCount(PromptVault.ACTION_PART))
+        .append(v.addPart(PromptVault.ACTION_PART, "x", "  " + acs.get(0).text + " ") == null).append('\n');
+    // Word lists: an Actions list looks in the action text.
+    out.append("lists: ").append(WordLists.matchParts(null, "a", "b", "c", "d").size()).append(' ').append(java.util.Arrays.asList(WordLists.PARTS).contains(WordLists.ACTION)).append('\n');
+    // The Avatar editor's File menu: Background editor, Action editor.
+    AvatarEditorScreen.show(app, null);
+    idle();
+    AvatarEditorScreen.last.getWindow().getDecorView().findViewWithTag("avatar-editor-file").performClick();
+    idle();
+    android.view.Menu menu = AvatarEditorScreen.fileMenu.getMenu();
+    out.append("menu: ").append(menu.getItem(0).getTitle()).append(", ").append(menu.getItem(1).getTitle()).append('\n');
+    AvatarEditorScreen.fileMenu.dismiss();
+    AvatarEditorScreen.last.dismiss();
+    PartTableScreen.show(app, PromptVault.BACKGROUND_PART);
+    for (int i = 0; i < 50 && (PartTableScreen.last == null || !PartTableScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    View pv = PartTableScreen.last.getWindow().getDecorView();
+    out.append("editor: ").append(((TextView) pv.findViewWithTag("part-table-count")).getText()).append(" | ").append(((TextView) pv.findViewWithTag("part-table-row:0")).getText().toString().contains("autumn park")).append('\n');
+    // A search with no match: none listed.
+    PartTableScreen.last.dismiss();
+    PartTableScreen.show(app, PromptVault.BACKGROUND_PART, "beach*");
+    for (int i = 0; i < 50 && (PartTableScreen.last == null || !PartTableScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    pv = PartTableScreen.last.getWindow().getDecorView();
+    out.append("search: ").append(((TextView) pv.findViewWithTag("part-table-count")).getText()).append(' ').append(pv.findViewWithTag("part-table-row:0") == null).append('\n');
+    out.append("zip: ").append(PartTables.zipName(PromptVault.BACKGROUND_PART)).append(' ');
+    java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(PartTables.zip(bgs)));
+    java.util.zip.ZipEntry ze = zin.getNextEntry();
+    out.append(ze.getName().startsWith("Background_")).append('\n');
+    PartTableScreen.last.dismiss();
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    for (PromptVault.PartRow r : v.parts(PromptVault.BACKGROUND_PART)) ids.add(r.id);
+    for (PromptVault.PartRow r : v.parts(PromptVault.ACTION_PART)) ids.add(r.id);
+    out.append("deleted: ").append(v.removeParts(ids)).append('\n');
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>());
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already)\n")
+        && r.contains("tables: 1 1 truefalsetrue\n") && r.contains("reload: 11true\n") && r.contains("lists: 0 true\n")
+        && r.contains("menu: Background editor, Action editor\n") && r.contains("editor: 1 of 1 | true\n") && r.contains("search: 0 of 1 true\n")
+        && r.contains("zip: background-table.zip true\n") && r.contains("deleted: 2\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
+  /** Sections' texts written once each (one answer in many groups): saved and read back the same, their sections sharing one text. */
+  @Test
+  public void s383_section_texts_once() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : v.sogniSections("SogniS383")) v.deleteSogniSection(old.id);
+    String text = "Prompt: A woman with long red hair.\n";
+    PromptVault.SogniSection a = v.addSogniSection("SogniS383", text, true);
+    v.groupSogniSection(a.id, "Red hair");
+    PromptVault.SogniSection b = v.addSogniSection("SogniS383", text, true);
+    v.groupSogniSection(b.id, "Adult");
+    PromptVault.SogniSection c = v.addSogniSection("SogniS383", "Prompt: A blue sky.\n", true);
+    v.groupSogniSection(c.id, "Sky");
+    java.lang.reflect.Method reload = PromptVault.class.getDeclaredMethod("reload");
+    reload.setAccessible(true);
+    reload.invoke(v);
+    java.util.List<PromptVault.SogniSection> back = v.sogniSections("SogniS383");
+    StringBuilder out = new StringBuilder("count: ").append(back.size()).append('\n');
+    java.util.Map<String, PromptVault.SogniSection> by = new java.util.HashMap<String, PromptVault.SogniSection>();
+    for (PromptVault.SogniSection x : back) by.put(x.group, x);
+    out.append("texts: ").append(by.get("Red hair").text.equals(text)).append(by.get("Adult").text.equals(text)).append(by.get("Sky").text.contains("blue sky")).append('\n');
+    out.append("shared: ").append(by.get("Red hair").text == by.get("Adult").text).append('\n');
+    for (PromptVault.SogniSection x : back) v.deleteSogniSection(x.id);
+    String r = out.toString();
+    if (!r.equals("count: 3\ntexts: truetruetrue\nshared: true\n")) throw new AssertionError(r);
+  }
+
+  /** A batch log left "running" by a stopped Pulsekit is marked unfinished (once a process); the Prompts page opens the database only when shown. */
+  @Test
+  public void s382_unfinished_and_lazy_prompts() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.io.File f = Logs.put(BatchLog.TYPE, "Batch 477: SogniChat: input folder", "Batch 477 11122026 06:57:48\nState: running\nRuns: 85 (8 done)\n");
+    java.lang.reflect.Field marked = BatchLog.class.getDeclaredField("unfinishedMarked");
+    marked.setAccessible(true);
+    marked.setBoolean(null, false);
+    out.append("marked: ").append(BatchLog.markUnfinished()).append(' ').append(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").contains("State: " + BatchLog.UNFINISHED)).append('\n');
+    out.append("again: ").append(BatchLog.markUnfinished()).append('\n');
+    f.delete();
+    out.append("prompts asked: ").append(PromptSheet.asked || PromptVault.ready(app.getFilesDir()) != null).append('\n');
+    String r = out.toString();
+    if (!r.startsWith("marked: 1 true\nagain: 0\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Avatar db: each avatar a random avatar entry; its rendered picture's thumbnail added, linked to the picture, kept when the picture is gone. */
   @Test
   public void s381_randomizer_avatar_db() throws Exception {
@@ -19121,7 +19274,7 @@ public class BehaviorTest {
     android.widget.Spinner part = (android.widget.Spinner) ev.findViewWithTag("wordlist-part");
     String shown = ((android.widget.EditText) ev.findViewWithTag("wordlist-words")).getText().toString();
     out.append("editor: ").append(part.getSelectedItem()).append(' ').append(shown.contains("@")).append(' ');
-    part.setSelection(2);
+    part.setSelection(3);
     WordListsScreen.editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append(WordLists.part("Setting")).append('\n');
@@ -19130,7 +19283,7 @@ public class BehaviorTest {
     boolean ok = r.contains("replace: true true true [**Subject** *   **Hair:** Long blonde hair, wavy.]\n")
         && r.contains("older: 2 SogniPadd: 2 older versions deleted from 1 group | [earrings version 2, other answer]\n")
         && r.contains("parts: background avatar [Beach:background] [Bow, Crown]\n")
-        && r.contains("scan: [Beach] true false\n") && r.contains("editor: the background section false whole\n");
+        && r.contains("scan: [Beach] true false\n") && r.contains("editor: Backgrounds (the background section) false whole\n");
     if (!ok) throw new AssertionError(r);
   }
 
@@ -21624,7 +21777,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --auto_render_randoms --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --process_backgrounds_only --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --process_actions --random_avatar --auto_render_randoms --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")
@@ -22311,6 +22464,7 @@ public class BehaviorTest {
     FileSort.reversed = false;
     app.getSharedPreferences(PromptSheet.SORT_PREFS, 0).edit().clear().apply();
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     pane.findViewWithTag("prompts-prompt-files").performClick();
     idle();
@@ -22673,6 +22827,7 @@ public class BehaviorTest {
     out.append("codes ").append(codes).append(" | row above the picture ").append(above).append(" (").append(labels).append(") | run args: ").append(kept).append(" | never saved: ").append(never).append('\n');
     // The Prompts page's tabs.
     android.widget.LinearLayout pane = PromptSheet.create(app);
+    PromptSheet.shown(app);
     idle();
     boolean onPrompts = pane.findViewWithTag("prompts-prompt-files") != null && findTextIn(pane, "Ref files") == null;
     pane.findViewWithTag("prompts-tab:" + PromptsTabs.ENTRIES).performClick();

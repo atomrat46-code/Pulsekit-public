@@ -341,6 +341,11 @@ public final class PyJavParams {
             if (tk.equals("--subfolders")) deep = on;
             if (tk.equals(ChatFolder.STRICT)) strict = on;
           }
+          // (The row switched off: no folder used, nothing counted: counting a big folder for nothing took memory and time.)
+          if (checks[index] != null && !checks[index].isChecked()) {
+            counts.setText("");
+            return;
+          }
           countFiles(activity, name, values[index], counts, deep, strict);
         };
         if (counts != null) {

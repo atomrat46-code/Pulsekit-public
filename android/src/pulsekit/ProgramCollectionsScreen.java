@@ -394,10 +394,25 @@ final class ProgramCollectionsScreen {
             }
             int groups = SogniSections.groupNames(all).size();
             say.accept("Zipping " + groups + " groups (" + grouped.size() + " sections)\u2026");
-            byte[] z = SectionCollection.zip(grouped);
             String file = program.replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-all-groups-sections.zip";
-            String at = MediaBrowser.saveInto(app, origin, sub, file, "application/zip", z);
-            say.accept("Done: " + groups + " groups (" + grouped.size() + " sections) in one zip, " + (z.length / 1024) + " KB" + (at == null ? "" : ": " + at));
+            // (Written straight into the file: a big program's zip, 146 MB, did not fit in memory as one array.)
+            final long[] size = {0};
+            String at = MediaBrowser.saveInto(app, origin, sub, file, "application/zip", out -> {
+                java.io.OutputStream counted = new java.io.FilterOutputStream(out) {
+                    @Override
+                    public void write(byte[] b, int off, int len) throws java.io.IOException {
+                        out.write(b, off, len);
+                        size[0] += len;
+                    }
+
+                    @Override
+                    public void close() throws java.io.IOException {
+                        out.flush();
+                    }
+                };
+                SectionCollection.zipTo(grouped, counted);
+            });
+            say.accept("Done: " + groups + " groups (" + grouped.size() + " sections) in one zip, " + (size[0] / 1024) + " KB" + (at == null ? "" : ": " + at));
         } catch (Exception ex) {
             say.accept("Stopped: " + ex.getMessage());
         } finally {

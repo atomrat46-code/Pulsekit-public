@@ -24,7 +24,7 @@ final class WordListsScreen {
         java.util.List<String> names = WordLists.names();
         if (names.isEmpty()) col.addView(app.text("No word lists yet.", 14, false));
         for (final String n : names) {
-            TextView b = app.outline(n + "  (" + WordLists.words(n).size() + ")", false, v -> {
+            TextView b = app.outline(n + "  (" + WordLists.words(n).size() + ") \u00b7 " + WordLists.category(n), false, v -> {
                 if (last != null) last.dismiss();
                 edit(app, n);
             });
@@ -579,8 +579,8 @@ final class WordListsScreen {
         title.setTag("wordlist-name");
         title.setText(name == null ? "" : name);
         col.addView(title, new LinearLayout.LayoutParams(-1, -2));
-        // Where the words are looked for: the avatar section, the background section (places, light) or the whole answer.
-        col.addView(app.text("Look for the words in", 12, false));
+        // Main category: where the words are looked for: the avatar section, the background section (places, light), the action text or the whole answer.
+        col.addView(app.text(WordLists.CATEGORY + ": the part its words are looked for in", 12, false));
         final java.util.List<String> partLabels = java.util.Arrays.asList(WordLists.PART_LABELS);
         final android.widget.Spinner part = spinner(app, partLabels, "wordlist-part");
         part.setSelection(java.util.Arrays.asList(WordLists.PARTS).indexOf(name == null ? WordLists.AVATAR : WordLists.part(name)));

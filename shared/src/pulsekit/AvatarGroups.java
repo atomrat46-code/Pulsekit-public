@@ -57,16 +57,48 @@ public final class AvatarGroups {
    * answer once (it is in many groups), its avatar part when it is a whole answer, its lines put back.
    */
   public static List<String> texts(String program, String include, String exclude) throws Exception {
+    return texts(program, include, exclude, "0");
+  }
+
+  /**
+   * As above, at most `max` texts (a number; 0: all), drawn at random from the groups' answers: each answer's avatar part takes
+   * a few milliseconds, and tens of thousands of them took minutes before the first avatar (a few thousand are plenty to mix).
+   * What it does is said as it goes (the run's output).
+   */
+  public static List<String> texts(String program, String include, String exclude, String max) throws Exception {
+    int limit = 0;
+    try {
+      limit = Integer.parseInt(max.trim());
+    } catch (Exception ignored) {
+      // all
+    }
     java.util.Set<String> in = names(include), out = names(exclude);
     Map<String, int[]> seen = new LinkedHashMap<String, int[]>();
     List<String> texts = new ArrayList<String>();
     java.util.Set<String> answers = new java.util.HashSet<String>();
+    // The groups' answers, each once (one answer is in many groups: by its name, else by its text).
+    List<PromptVault.SogniSection> pool = new ArrayList<PromptVault.SogniSection>();
     for (PromptVault.SogniSection s : open().sogniSections(SogniSections.app(program))) {
       String g = s.group == null ? "" : s.group.trim().toLowerCase(Locale.ROOT);
       if (g.isEmpty() || out.contains(g) || !in.isEmpty() && !in.contains(g)) continue;
-      // (One answer in many groups: once, by its name, else by its text.)
       String key = s.name != null && !s.name.trim().isEmpty() ? "n:" + s.name.trim().toLowerCase(Locale.ROOT) : "t:" + TextReady.plainOf(s);
-      if (!answers.add(key)) continue;
+      if (answers.add(key)) pool.add(s);
+    }
+    System.out.println("Groups read: " + pool.size() + " different answers");
+    // At most `limit` of them, at random (the order shuffled: avatars mix answers from the whole pool).
+    java.util.Collections.shuffle(pool);
+    if (limit > 0 && pool.size() > limit) {
+      System.out.println("Taking " + limit + " of them at random (Answers drawn from); making their avatar texts\u2026");
+      pool = new ArrayList<PromptVault.SogniSection>(pool.subList(0, limit));
+    } else System.out.println("Making their avatar texts\u2026");
+    int done = 0;
+    long said = System.currentTimeMillis();
+    for (PromptVault.SogniSection s : pool) {
+      if (Thread.currentThread().isInterrupted()) break;
+      if (++done % 200 == 0 && System.currentTimeMillis() - said > 3000) {
+        said = System.currentTimeMillis();
+        System.out.println("Avatar texts: " + done + " of " + pool.size());
+      }
       String t = avatarOf(SectionCollection.formOf(s).prompt);
       if (t.trim().isEmpty()) continue;
       texts.add(t);

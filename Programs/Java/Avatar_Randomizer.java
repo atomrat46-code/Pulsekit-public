@@ -19,9 +19,11 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
+ *   --pool N              at most N of the groups' answers drawn from, picked at random (default 2000; 0: all): a big
+ *                         program's tens of thousands took minutes to read before the first avatar.
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
  *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
@@ -61,7 +63,7 @@ import java.util.regex.Pattern;
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--use_additional_text] [--additional_text <text>] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -250,6 +252,8 @@ public final class Avatar_Randomizer {
     for (String k : chosen) if (having.get(k) != null) most = Math.max(most, having.get(k).size());
     // The character's words so far (Character model: the next section's text that shares them more likely).
     Set<String> soFar = new HashSet<String>();
+    // The texts this avatar has sections of so far.
+    Set<Integer> here = new HashSet<Integer>();
     // General parameters: for each, a section whose text has it, decided first (the others then fit with it).
     Map<String, Integer> anchored = new LinkedHashMap<String, Integer>();
     Set<String> anchoredParts = new HashSet<String>();
@@ -282,6 +286,7 @@ public final class Avatar_Randomizer {
       reserved += t.length() + keys.get(j).length() + 12;
       soFar.addAll(words(t));
     }
+    here.addAll(anchored.values());
     for (String k : chosen) {
       List<Integer> have = having.get(k);
       if (have == null || have.isEmpty()) continue;
@@ -302,11 +307,14 @@ public final class Avatar_Randomizer {
           String t = texts.get(i).get(k);
           if (t.length() > room) continue;
           fit.add(i);
-          w.add(weight(k, t, soFar));
+          // (A text this avatar has a section of already: its other sections share its words most, so the character model
+          // would rebuild that one answer, the same face each time. Much less likely instead: the avatar mixes answers.)
+          w.add(weight(k, t, soFar) * (here.contains(i) ? 0.1 : 1));
         }
         if (!fit.isEmpty()) from = fit.get(pick(w, random));
       }
       if (from == null) continue;
+      here.add(from);
       String line = texts.get(from).get(k);
       if (used != null) used.add(from);
       written.addAll(ps);
@@ -552,7 +560,12 @@ public final class Avatar_Randomizer {
       }
       source = fs.length + " files of " + d.getName();
     } else if (pk != null) {
-      raw = call(pk, "texts", from, include, exclude);
+      String pool = arg(a, "--pool", "2000").trim();
+      try {
+        raw = call(pk, "texts", from, include, exclude, pool.isEmpty() ? "2000" : pool);
+      } catch (NoSuchMethodException old) {
+        raw = call(pk, "texts", from, include, exclude);
+      }
       source = from + "'s groups" + (list(include).isEmpty() ? "" : " " + list(include)) + (list(exclude).isEmpty() ? "" : ", without " + list(exclude));
     } else {
       System.out.println("Failed: outside Pulsekit give --text_dir (a folder of avatar text files)");

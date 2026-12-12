@@ -384,6 +384,8 @@ public class MainActivity extends UiKit {
         // Runs a stopped app left unfinished are not pending any more.
         int left = PendingOps.start(this.getFilesDir());
         if (left > 0) this.setNow(left + " database " + (left == 1 ? "operation" : "operations") + " did not finish when Pulsekit last stopped");
+        // Batch logs a stopped Pulsekit left "running": marked unfinished (once a process, off the screen's thread).
+        if (BatchQueue.current() == null) new Thread(BatchLog::markUnfinished, "pulsekit-unfinished").start();
         // What went wrong last time: a crash, or Android closing Pulsekit while a program ran.
         this.lastStop = CrashLog.showLast(this);
     }
@@ -1740,6 +1742,8 @@ public class MainActivity extends UiKit {
         if (this.promptsPane != null) {
             this.promptsPane.setVisibility(pr ? 0 : 8);
             if (pr) this.promptsPane.bringToFront();
+            // The prompt database opened only now, the first time the page is shown.
+            if (pr) PromptSheet.shown(this);
         }
         if (this.composerPage.pane != null) {
             this.composerPage.pane.setVisibility(composer ? 0 : 8);

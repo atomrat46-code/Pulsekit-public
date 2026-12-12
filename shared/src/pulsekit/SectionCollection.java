@@ -568,7 +568,13 @@ public final class SectionCollection {
   /** Export: the sections (each group's in a folder of its name, the rest in "(no group)") as text files in one zip. */
   public static byte[] zip(List<PromptVault.SogniSection> secs) throws java.io.IOException {
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-    java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes);
+    zipTo(secs, bytes);
+    return bytes.toByteArray();
+  }
+
+  /** As zip(), written straight into `to` (a program's every group: not held in memory as one big array). `to` is closed. */
+  public static void zipTo(List<PromptVault.SogniSection> secs, java.io.OutputStream to) throws java.io.IOException {
+    java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(to, 65536));
     java.util.Set<String> names = new java.util.HashSet<String>();
     // (A group in one folder whatever the case of its name: "Brown hair" and an older "brown hair" are one group.)
     java.util.Map<String, String> spelled = new java.util.HashMap<String, String>();
@@ -587,7 +593,6 @@ public final class SectionCollection {
       z.closeEntry();
     }
     z.close();
-    return bytes.toByteArray();
   }
 
   /** Import: a zip's text files as the program's sections, each into the group of its folder (none: no group); the same text there already: not again. {added, there}. */

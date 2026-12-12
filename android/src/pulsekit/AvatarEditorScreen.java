@@ -32,6 +32,8 @@ final class AvatarEditorScreen {
     static final java.util.Map<String, EditText> TEXTS = new java.util.HashMap<String, EditText>();
     static final java.util.Map<String, ImageView> THUMBS = new java.util.HashMap<String, ImageView>();
     static CheckBox withBackground, withAutosend;
+    /** The File menu shown last (the tests). */
+    static android.widget.PopupMenu fileMenu;
 
     static void init(MainActivity app) {
         if (AvatarDb.dir == null) AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
@@ -72,7 +74,21 @@ final class AvatarEditorScreen {
             entry.favourite = !entry.favourite;
             star.setText(entry.favourite ? "★" : "☆");
         });
-        for (TextView b : new TextView[] {search, saved, star}) {
+        // File: the Background and Action tables (SogniChat's Process backgrounds only and Process actions), in editors of their own.
+        final TextView file = app.outline("File \u25be", false, null);
+        file.setTag("avatar-editor-file");
+        file.setOnClickListener(v -> {
+            android.widget.PopupMenu menu = new android.widget.PopupMenu(app, file);
+            menu.getMenu().add(0, PromptVault.BACKGROUND_PART, 0, PartTables.title(PromptVault.BACKGROUND_PART));
+            menu.getMenu().add(0, PromptVault.ACTION_PART, 1, PartTables.title(PromptVault.ACTION_PART));
+            menu.setOnMenuItemClickListener(item -> {
+                PartTableScreen.show(app, item.getItemId());
+                return true;
+            });
+            fileMenu = menu;
+            menu.show();
+        });
+        for (TextView b : new TextView[] {file, search, saved, star}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = app.dp(6);
             top.addView(b, lp);
