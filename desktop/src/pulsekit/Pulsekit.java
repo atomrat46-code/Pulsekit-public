@@ -732,6 +732,10 @@ public final class Pulsekit extends UiKit {
             JMenuItem downloads = new JMenuItem("Downloads");
             downloads.addActionListener(e -> DownloadsScreen.show(this));
             // The logs written while General settings > Logging on is ticked.
+            // Batch files: the batch running (its runs, Cancel) and the last one over (as the phone's).
+            JMenuItem batchFiles = new JMenuItem(BatchFilesWindow.TITLE);
+            batchFiles.setName("file-batch-files");
+            batchFiles.addActionListener(e -> BatchFilesWindow.show(this));
             JMenuItem logs = new JMenuItem("Logs");
             logs.setName("file-logs");
             logs.addActionListener(e -> LogsScreen.show(this));
@@ -767,6 +771,7 @@ public final class Pulsekit extends UiKit {
             menu.add(saveCodeAs);
             menu.add(downloads);
             menu.add(logs);
+            menu.add(batchFiles);
             // (General settings, Database settings and Back up / restore: under ⚙; Background and Action editors: the Avatar editor's File menu.)
             menu.add(collections);
             menu.add(help);

@@ -211,7 +211,86 @@ final class AvatarEditorWindow {
       if (base[0] == null) base[0] = t.getText();
       LogsScreen.entitySelector(last, base[0], off, t);
     }));
+    // Cut into model: a section of the text into the Model collection (a subcollection of its name), as the phone's.
+    tools.add(button(AnswerParts.CUT_INTO_MODEL, "avatar-editor-cut:" + kind, () -> cutIntoModel(app, (entry.name.isEmpty() ? title : entry.name) + "_" + title + ".txt", t.getText(), null)));
+    // Add to avatars: the section's picture into the Avatars collection (its root or a subcollection).
+    tools.add(button("Add to avatars", "avatar-editor-add-avatars:" + kind, () -> {
+      String o = entry.orig.get(kind);
+      if (o == null || !new File(o).isFile()) {
+        say(app, "No picture for the " + kind + " yet: Render or Picture\u2026 first");
+        return;
+      }
+      addToAvatars(app, new File(o), null);
+    }));
     col.add(tools);
+  }
+
+  /** Cut into model: the section picked (`section`: the scenarios') kept as a file and linked into Model › <section>. */
+  static void cutIntoModel(Pulsekit app, String name, String text, String section) {
+    List<String[]> secs = AnswerParts.sections(text);
+    if (secs.isEmpty()) {
+      say(app, "No sections (bold headings) in this text to cut");
+      return;
+    }
+    String[] names = new String[secs.size()];
+    for (int i = 0; i < names.length; i++) names[i] = secs.get(i)[0];
+    Object got = section != null ? section : JOptionPane.showInputDialog(last, "The section goes into the " + AnswerParts.MODEL + " collection, into a subcollection of its name.",
+        AnswerParts.CUT_INTO_MODEL, JOptionPane.QUESTION_MESSAGE, null, names, names[0]);
+    if (got == null) return;
+    String body = null;
+    for (String[] sec : secs) if (sec[0].equals(got)) body = sec[1];
+    if (body == null) return;
+    if (!CollectionsWindow.load()) {
+      say(app, "Could not open the DB");
+      return;
+    }
+    MediaCollections.Collection model = MediaCollections.named(AnswerParts.MODEL);
+    if (model == null) model = MediaCollections.add(AnswerParts.MODEL);
+    MediaCollections.Container k = MediaCollections.kid(model.top, String.valueOf(got));
+    String stem = name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "").replaceAll("-avatar$", "");
+    String fileName = (stem + " - " + k.name + ".txt").replaceAll("[\\\\/:*?\"<>|]", "_");
+    File dir = new File(new File(home(), "model"), k.name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+    dir.mkdirs();
+    File f = new File(dir, fileName);
+    try {
+      java.nio.file.Files.write(f.toPath(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ex) {
+      say(app, "Could not write " + fileName + ": " + ex.getMessage());
+      return;
+    }
+    boolean added = MediaCollections.addEntry(k, MediaCollections.KIND_FILE, f.getAbsolutePath(), fileName, f.length());
+    CollectionsWindow.save(app);
+    say(app, fileName + (added ? " added to " : " is in ") + MediaCollections.path(model, k) + (added ? "" : " already"));
+  }
+
+  /** Add to avatars: the picture into the Avatars collection, its root or a subcollection (`sub`: the scenarios'; "" the root). */
+  static void addToAvatars(Pulsekit app, File pic, String sub) {
+    if (!CollectionsWindow.load()) {
+      say(app, "Could not open the DB");
+      return;
+    }
+    MediaCollections.Collection have = MediaCollections.named("Avatars");
+    MediaCollections.Collection c = have != null ? have : MediaCollections.add("Avatars");
+    String where = sub;
+    if (where == null) {
+      List<String> rows = new ArrayList<String>();
+      rows.add("Avatars (root)");
+      List<MediaCollections.Container> subs = MediaCollections.containers(c);
+      subs.remove(c.top);
+      for (MediaCollections.Container k : subs) rows.add(k.name);
+      rows.add("New subcollection\u2026");
+      Object got = JOptionPane.showInputDialog(last, "Add " + pic.getName() + " to Avatars", "Add to avatars", JOptionPane.QUESTION_MESSAGE, null, rows.toArray(), rows.get(0));
+      if (got == null) return;
+      if (got.equals("Avatars (root)")) where = "";
+      else if (got.equals("New subcollection\u2026")) {
+        where = JOptionPane.showInputDialog(last, "New subcollection in Avatars");
+        if (where == null || where.trim().isEmpty()) return;
+      } else where = String.valueOf(got);
+    }
+    MediaCollections.Container k = where.trim().isEmpty() ? c.top : MediaCollections.kid(c.top, where.trim());
+    boolean added = MediaCollections.addEntry(k, MediaCollections.KIND_FILE, pic.getAbsolutePath(), pic.getName(), pic.length());
+    CollectionsWindow.save(app);
+    say(app, pic.getName() + (added ? " added to " : " is in ") + MediaCollections.path(c, k) + (added ? "" : " already"));
   }
 
   static void pick(Pulsekit app, AvatarDb.Entry e, String kind) {

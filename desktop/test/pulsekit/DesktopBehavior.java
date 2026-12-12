@@ -1798,7 +1798,7 @@ public final class DesktopBehavior {
         "--prompt \"Describe it\" --file \"" + wide.getAbsolutePath() + "\"",
         "--prompt \"Animate it\" --file \"" + wide.getAbsolutePath() + "\" --unlimited",
         "--prompt \"Describe it\" --file \"" + sideways.getAbsolutePath() + "\"",
-        "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --output_dir \"" + answersDir.getAbsolutePath() + "\" --send_program SogniPadd --send_group Imports",
+        "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --output_dir \"" + answersDir.getAbsolutePath() + "\" --send_program SogniPadd " + TextReady.SEND_GROUP_ON + " --send_group Imports",
         // Skip already processed: only the file Max files left out last time; then nothing new.
         "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --skip_done",
         "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --skip_done",
@@ -7686,6 +7686,12 @@ public final class DesktopBehavior {
       for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof JDialog && w.isShowing() && "General settings".equals(((JDialog) w).getTitle())) gs = (JDialog) w;
     }
     final JDialog d = gs;
+    // (The tab is off by default, as on the phone: ticked first, so the click below unticks it.)
+    edt(() -> {
+      AppSettings.setShowPromptsTab(true);
+      ((javax.swing.JCheckBox) component(d, "settings-show-prompts-tab")).setSelected(true);
+      app.refreshTabs();
+    });
     edt(() -> ((javax.swing.AbstractButton) component(d, "settings-show-prompts-tab")).doClick());
     boolean tabGone = !component(app, "tab:prompts").isVisible();
     edt(() -> ((javax.swing.AbstractButton) component(d, "settings-show-prompts-tab")).doClick());
@@ -14278,6 +14284,25 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** File > Batch files (nothing running: said so), the Avatar editor's Cut into model and Add to avatars. */
+  void s311_batch_files_and_model() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    answers.add("(keep)");
+    edt(() -> BatchFilesWindow.show(app));
+    idle();
+    out.append("batch files: ").append(texts(BatchFilesWindow.last.getContentPane()).toString().contains("No batches running, pending or cancelled.")).append('\n');
+    edt(() -> BatchFilesWindow.last.dispose());
+    edt(() -> AvatarEditorWindow.cutIntoModel(app, "Anna_Avatar.txt", "**Hair**\nShe has red hair.\n\n**Eyes**\nGreen eyes.\n", "Eyes"));
+    out.append("cut: ").append(AvatarEditorWindow.said).append('\n');
+    File pic = new File(new File(System.getProperty("user.home")), "anna.png");
+    javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", pic);
+    edt(() -> AvatarEditorWindow.addToAvatars(app, pic, "Anna"));
+    out.append("avatars: ").append(AvatarEditorWindow.said).append('\n');
+    String t = out.toString();
+    if (!t.contains("batch files: true\n") || !t.contains("cut: Anna_Avatar - Eyes.txt added to Model \u203a Eyes\n") && !t.contains("cut: Anna_Avatar - Eyes.txt added to ")
+        || !t.contains("avatars: anna.png added to ")) throw new AssertionError(t);
+  }
+
   /**
    * Desktop as the phone: Utils (Word lists, Program Section Collections, Chaining, Avatar editor, Auto-exclude list, Plugin
    * Browser) and ⚙ (General settings with the Sogni API key, Database settings, Drum Midi Settings, Back up / restore); the
@@ -16559,7 +16584,7 @@ public final class DesktopBehavior {
         && all.contains("paste, No: other words") && all.contains("paste, Yes: a red kite over green hills (Pasted into the prompt)")
         && all.contains("send, No: SogniPadd not saved") && all.contains("send, Yes: Sent the prompt into SogniPadd's Params")
         && padd != null && padd.contains("--prompt \"a red kite over green hills\"") && all.contains("LoRAs to SogniChat: SogniChat.java takes no LoRAs")
-        && loraTargets.equals(java.util.Arrays.asList("SogniPadd.java", "SogniTextVideo.java", "SogniVideo.java"))
+        && loraTargets.equals(java.util.Arrays.asList("SogniPadd.java", "SogniTextVideo.java", "SogniVideo.java", "Sogni_RTV.java"))
         && all.contains("export: Exported the SogniPedit section into exported section.txt") && file.contains("Prompt: a red kite over green hills\n") && file.contains("Loras: kite-style:0.7\n")
         && all.contains("export all: Exported the 2 SogniPedit sections into all sections.txt\nApp: SogniPedit\nPrompt: second kite\nLoras: kite-style:0.5\n----\nPrompt: first kite\n")
         && all.contains("export this: Exported the SogniPedit section into this entry.txt")
