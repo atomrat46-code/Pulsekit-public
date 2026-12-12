@@ -288,7 +288,12 @@ public final class Pulsekit extends UiKit {
     public static void main(String[] stringArray) {
         SwingUtilities.invokeLater(() -> {
             Looks.apply();
-            new Pulsekit().setVisible(true);
+            Pulsekit p = new Pulsekit();
+            p.setVisible(true);
+            // A batch kept when Pulsekit closed: offered once it is up (as the phone does).
+            javax.swing.Timer t = new javax.swing.Timer(1500, e -> p.pyJav.offerResume());
+            t.setRepeats(false);
+            t.start();
         });
     }
 
