@@ -1080,17 +1080,35 @@ public final class ArtJava {
       android.net.Uri treeUri = android.net.Uri.parse(tree);
       android.net.Uri dir = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri,
           android.provider.DocumentsContract.getTreeDocumentId(treeUri));
-      if (sub != null) {
-        for (String part : sub.split("/")) {
-          if (part.isEmpty()) continue;
-          android.net.Uri child = childDir(ctx, treeUri, dir, part);
-          if (child == null) child = android.provider.DocumentsContract.createDocument(ctx.getContentResolver(), dir, android.provider.DocumentsContract.Document.MIME_TYPE_DIR, part);
-          if (child == null) return null;
-          dir = child;
-          label = label + "/" + part;
+      android.net.Uri top = dir;
+      String topLabel = label;
+      android.net.Uri file = null;
+      // (Twice at most: a folder found before and kept may be gone since, then it is looked for again.)
+      for (int attempt = 0; attempt < 2 && file == null; attempt++) {
+        dir = top;
+        label = topLabel;
+        if (sub != null) {
+          for (String part : sub.split("/")) {
+            if (part.isEmpty()) continue;
+            // The folder found once kept (each file's save listed the whole folder again: thousands of answers, minutes of CPU).
+            String key = treeUri + "|" + android.provider.DocumentsContract.getDocumentId(dir) + "|" + part;
+            android.net.Uri child = attempt == 0 ? DIRS.get(key) : null;
+            if (child == null) child = childDir(ctx, treeUri, dir, part);
+            if (child == null) child = android.provider.DocumentsContract.createDocument(ctx.getContentResolver(), dir, android.provider.DocumentsContract.Document.MIME_TYPE_DIR, part);
+            if (child == null) return null;
+            DIRS.put(key, child);
+            dir = child;
+            label = label + "/" + part;
+          }
         }
+        try {
+          file = android.provider.DocumentsContract.createDocument(ctx.getContentResolver(), dir, mimeOf(safe), safe);
+        } catch (Exception gone) {
+          file = null;
+        }
+        if (file == null && sub == null) break;
+        if (file == null) DIRS.clear();
       }
-      android.net.Uri file = android.provider.DocumentsContract.createDocument(ctx.getContentResolver(), dir, mimeOf(safe), safe);
       if (file == null) return null;
       java.io.OutputStream os = ctx.getContentResolver().openOutputStream(file);
       if (os == null) return null;
@@ -1107,6 +1125,9 @@ public final class ArtJava {
       return null;
     }
   }
+
+  /** The folders found in picked folders ({tree|parent|name} → the folder), so a run's files do not list the folder again each. */
+  static final java.util.Map<String, android.net.Uri> DIRS = new java.util.concurrent.ConcurrentHashMap<String, android.net.Uri>();
 
   /** The folder `name` in `dir` (a document tree's folder), or null. */
   static android.net.Uri childDir(Context ctx, android.net.Uri treeUri, android.net.Uri dir, String name) {
