@@ -1987,12 +1987,16 @@ public class BehaviorTest {
     return sb.toString();
   }
 
-  /** Drum Midi Settings' Sogni API key file: kept privately, shown masked, passed to SogniMusic as --key_file. */
+  /** General settings' Sogni API key file (it was Drum Midi Settings'): kept privately, shown masked, passed to SogniMusic as --key_file. */
   @Test
   public void s50_sogni_key_setting() throws Exception {
     StringBuilder out = new StringBuilder();
     DrumMidiSettingsPage page = (DrumMidiSettingsPage) get("drumMidiSettings");
-    TextView status = (TextView) root().findViewWithTag("sogni-key-status");
+    // (General settings' Sogni has it now.)
+    GeneralSettings.show(app);
+    idle();
+    View gs = GeneralSettings.last.getWindow().getDecorView();
+    TextView status = (TextView) gs.findViewWithTag("sogni-key-status");
     out.append("before: ").append(status.getText()).append('\n');
     File bad = new File(app.getCacheDir(), "notes.txt");
     Files.write(bad.toPath(), "hello".getBytes(StandardCharsets.UTF_8));
@@ -2008,8 +2012,9 @@ public class BehaviorTest {
     out.append("findKey: ").append("abcd1234efgh5678".equals(SogniApi.findKey(null))).append('\n');
     java.util.List<String> argv = JavaRun.argvFor("Usage: java SogniMusic [--key_file credentials.txt]", 120, "house", 4, 0, "--prompt x");
     out.append("argv: ").append(String.join(" ", argv).replace(app.getFilesDir().getAbsolutePath(), "<files>")).append('\n');
-    root().findViewWithTag("sogni-key-clear").performClick();
+    gs.findViewWithTag("sogni-key-clear").performClick();
     idle();
+    GeneralSettings.last.dismiss();
     out.append("cleared: ").append(status.getText()).append(", argv ").append(JavaRun.argvFor("[--key_file x.txt]", 120, "house", 4, 0, "")).append('\n');
     write("s50_sogni_key_setting", out.toString());
   }

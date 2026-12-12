@@ -1798,7 +1798,7 @@ public final class DesktopBehavior {
         "--prompt \"Describe it\" --file \"" + wide.getAbsolutePath() + "\"",
         "--prompt \"Animate it\" --file \"" + wide.getAbsolutePath() + "\" --unlimited",
         "--prompt \"Describe it\" --file \"" + sideways.getAbsolutePath() + "\"",
-        "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --output_dir \"" + answersDir.getAbsolutePath() + "\" --send_program SogniPadd --send_group Imports",
+        "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --output_dir \"" + answersDir.getAbsolutePath() + "\" --send_program SogniPadd " + TextReady.SEND_GROUP_ON + " --send_group Imports",
         // Skip already processed: only the file Max files left out last time; then nothing new.
         "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --skip_done",
         "chat-%f --prompt \"Describe it\" --input_dir \"" + chatDir.getAbsolutePath() + "\" --max_files 3 --skip_done",
@@ -2125,11 +2125,12 @@ public final class DesktopBehavior {
   void s35_sogni_key_setting() throws Exception {
     File home = new File(System.getProperty("user.home"));
     DrumMidiSettingsPage page = (DrumMidiSettingsPage) get("drumMidiSettings");
-    out.append("before: ").append(page.keyStatus.getText()).append('\n');
+    // (The key's line is General settings' Sogni now: its status as that line shows it.)
+    out.append("before: ").append(ApiKeys.status()).append('\n');
     File key = new File(home, "creds.txt");
     Files.write(key.toPath(), "abcd1234efgh5678\n".getBytes(StandardCharsets.UTF_8));
     edt(() -> page.takeKey(key));
-    out.append("after: ").append(page.keyStatus.getText()).append('\n');
+    out.append("after: ").append(ApiKeys.status()).append('\n');
     out.append("path: ").append(ApiKeys.path().replace(home.getAbsolutePath(), "~")).append('\n');
     out.append("argv: ").append(String.join(" ", JavaRun.argvFor("[--key_file credentials.txt]", 120, "house", 4, 0, "")).replace(home.getAbsolutePath(), "~")).append('\n');
     out.append("own --key_file wins: ").append(JavaRun.argvFor("[--key_file credentials.txt]", 120, "house", 4, 0, "--key_file other.txt")).append('\n');
@@ -7685,6 +7686,12 @@ public final class DesktopBehavior {
       for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof JDialog && w.isShowing() && "General settings".equals(((JDialog) w).getTitle())) gs = (JDialog) w;
     }
     final JDialog d = gs;
+    // (The tab is off by default, as on the phone: ticked first, so the click below unticks it.)
+    edt(() -> {
+      AppSettings.setShowPromptsTab(true);
+      ((javax.swing.JCheckBox) component(d, "settings-show-prompts-tab")).setSelected(true);
+      app.refreshTabs();
+    });
     edt(() -> ((javax.swing.AbstractButton) component(d, "settings-show-prompts-tab")).doClick());
     boolean tabGone = !component(app, "tab:prompts").isVisible();
     edt(() -> ((javax.swing.AbstractButton) component(d, "settings-show-prompts-tab")).doClick());
@@ -14273,8 +14280,92 @@ public final class DesktopBehavior {
     if (LogsScreen.textDialog != null) edt(() -> LogsScreen.textDialog.dispose());
     LogsScreen.modal = true;
     String t = out.toString();
-    boolean ok = t.contains("buttons: \u25c0 Text Go to\n") && t.contains("text: Text preview: " + bg + "\n") && t.contains("picture button: " + bgi + "\n");
+    boolean ok = t.contains("buttons: \u25c0 Text Img and Txt to Avatar editor Go to\n") && t.contains("text: Text preview: " + bg + "\n") && t.contains("picture button: " + bgi + "\n");
     if (!ok) throw new AssertionError(t);
+  }
+
+  /** File > Batch files (nothing running: said so), the Avatar editor's Cut into model and Add to avatars. */
+  void s311_batch_files_and_model() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    answers.add("(keep)");
+    edt(() -> BatchFilesWindow.show(app));
+    idle();
+    out.append("batch files: ").append(texts(BatchFilesWindow.last.getContentPane()).toString().contains("No batches running, pending or cancelled.")).append('\n');
+    edt(() -> BatchFilesWindow.last.dispose());
+    edt(() -> AvatarEditorWindow.cutIntoModel(app, "Anna_Avatar.txt", "**Hair**\nShe has red hair.\n\n**Eyes**\nGreen eyes.\n", "Eyes"));
+    out.append("cut: ").append(AvatarEditorWindow.said).append('\n');
+    File pic = new File(new File(System.getProperty("user.home")), "anna.png");
+    javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", pic);
+    edt(() -> AvatarEditorWindow.addToAvatars(app, pic, "Anna"));
+    out.append("avatars: ").append(AvatarEditorWindow.said).append('\n');
+    String t = out.toString();
+    if (!t.contains("batch files: true\n") || !t.contains("cut: Anna_Avatar - Eyes.txt added to Model \u203a Eyes\n") && !t.contains("cut: Anna_Avatar - Eyes.txt added to ")
+        || !t.contains("avatars: anna.png added to ")) throw new AssertionError(t);
+  }
+
+  /**
+   * Desktop as the phone: Utils (Word lists, Program Section Collections, Chaining, Avatar editor, Auto-exclude list, Plugin
+   * Browser) and ⚙ (General settings with the Sogni API key, Database settings, Drum Midi Settings, Back up / restore); the
+   * Word lists window, the Auto-exclude list's edits, the Avatar editor's File menu and Save.
+   */
+  void s310_desktop_menus() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    out.append("tabs: ").append(component(frame, "utils-menu") != null).append(component(frame, "settings-menu") != null).append(component(frame, "program-plugins") == null).append('\n');
+    // Word lists: a list saved with its Main category, listed.
+    WordLists.save("S310", WordLists.withPart("jacket\nskirt\n", WordLists.ACTION));
+    answers.add("(keep)");
+    edt(() -> WordListsWindow.show(app));
+    idle();
+    @SuppressWarnings("unchecked")
+    javax.swing.JList<String> wl = (javax.swing.JList<String>) component(WordListsWindow.last, "wordlists-list");
+    StringBuilder rows = new StringBuilder();
+    for (int i = 0; i < wl.getModel().getSize(); i++) rows.append(wl.getModel().getElementAt(i)).append('|');
+    out.append("word lists: ").append(rows.toString().contains("S310  (2) \u00b7 Actions")).append(' ').append(rows).append('\n');
+    answers.add("(keep)");
+    edt(() -> WordListsWindow.edit(app, "S310"));
+    idle();
+    out.append("editor: ").append(((javax.swing.JComboBox<?>) component(WordListsWindow.editor, "wordlist-part")).getSelectedItem()).append('\n');
+    edt(() -> WordListsWindow.editor.dispose());
+    edt(() -> WordListsWindow.last.dispose());
+    WordLists.delete("S310");
+    // Auto-exclude list: a word added and saved (its edits file), a built-in one edited.
+    answers.add("(keep)");
+    edt(() -> AutoExcludeWindow.show(app));
+    idle();
+    edt(() -> {
+      ((javax.swing.JTextField) component(AutoExcludeWindow.last, "words-new")).setText("zzq310");
+      ((javax.swing.JButton) component(AutoExcludeWindow.last, "words-add")).doClick();
+      ((javax.swing.JButton) component(AutoExcludeWindow.last, "words-save")).doClick();
+    });
+    out.append("exclude: ").append(AutoExcludeWindow.said.startsWith("Word list saved")).append(TextReady.ADDED_WORDS.contains("zzq310"))
+        .append(new File(AutoExcludeWindow.dir(), AutoExcludeWindow.EDITS).isFile()).append('\n');
+    edt(() -> AutoExcludeWindow.last.dispose());
+    // General settings: the Sogni API key.
+    edt(() -> GeneralSettings.show(app));
+    idle();
+    // (A modal window: the scenarios' answer closed it; its key line was made.)
+    out.append("key: ").append(GeneralSettings.keyStatus != null && GeneralSettings.keyStatus.getText().equals(ApiKeys.status())).append('\n');
+    for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof JDialog && w.isShowing() && w != frame) edt(() -> w.dispose());
+    // The Avatar editor: its File menu, a profile saved.
+    answers.add("(keep)");
+    edt(() -> AvatarEditorWindow.show(app, null));
+    idle();
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-file")).doClick());
+    idle();
+    out.append("avatar file menu: ").append(((javax.swing.JMenuItem) AvatarEditorWindow.fileMenu.getComponent(0)).getText()).append(", ")
+        .append(((javax.swing.JMenuItem) AvatarEditorWindow.fileMenu.getComponent(1)).getText()).append('\n');
+    edt(() -> AvatarEditorWindow.fileMenu.setVisible(false));
+    edt(() -> {
+      AvatarEditorWindow.nameField.setText("S310 profile");
+      AvatarEditorWindow.TEXTS.get("avatar").setText("**Hair**\nShe has red hair.");
+      ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-save")).doClick();
+    });
+    out.append("avatar save: ").append(AvatarEditorWindow.said.startsWith("Saved S310 profile")).append('\n');
+    edt(() -> AvatarEditorWindow.last.dispose());
+    String t = out.toString();
+    if (!t.contains("tabs: truetruetrue\n") || !t.contains("word lists: true ") || !t.contains("editor: Actions (the action text: what she does, her pose)\n")
+        || !t.contains("exclude: truetruetrue\n") || !t.contains("key: true\n") || !t.contains("avatar file menu: Background editor, Action editor\n") || !t.contains("avatar save: true\n"))
+      throw new AssertionError(t);
   }
 
   /** Logs on the desktop: a SogniChat run's Extract (one file), a Words and groups log's name with no file opening its text; a group search. */
@@ -14349,7 +14440,7 @@ public final class DesktopBehavior {
       v.groupSogniSection(sec.id, r[0]);
       Thread.sleep(3);
     }
-    out.append("button: ").append(component(frame, "program-sections") != null).append('\n');
+    out.append("button: ").append(component(frame, "utils-menu") != null && component(frame, "program-sections") == null).append('\n');
     SectionCollectionWindow.sure = Boolean.TRUE;
     SectionCollectionWindow.extractOne = Boolean.TRUE;
     final File dir = new File(new File(System.getProperty("user.home")), "extracted");
@@ -14378,7 +14469,7 @@ public final class DesktopBehavior {
   /** Chaining on the desktop: the window (Add new chain, Add chain program, order) and a chain's step (one not on the desktop yet: passed over, said). */
   void s306_chaining() throws Exception {
     final Pulsekit app = (Pulsekit) frame;
-    out.append("button: ").append(component(frame, "program-chaining") != null).append('\n');
+    out.append("button: ").append(component(frame, "utils-menu") != null && component(frame, "program-chaining") == null).append('\n');
     ChainingWindow.newName = "Portraits";
     ChainingWindow.newAbout = "Faces";
     edt(() -> ChainingWindow.show(app, null));
@@ -15334,8 +15425,8 @@ public final class DesktopBehavior {
     idle();
     inspectNext = hook[0];
     answers.add("(keep)");
-    // PyJav's programs row: Plugins.
-    edt(() -> ((javax.swing.JButton) component(frame, "program-plugins")).doClick());
+    // Utils > Plugin Browser (it was PyJav's Plugins button).
+    edt(() -> PluginBrowser.show((Pulsekit) frame));
     for (int i = 0; i < 100 && (browser[0] == null || !browser[0].isShowing()); i++) Thread.sleep(100);
     idle();
     final JDialog d = browser[0];
@@ -16493,7 +16584,7 @@ public final class DesktopBehavior {
         && all.contains("paste, No: other words") && all.contains("paste, Yes: a red kite over green hills (Pasted into the prompt)")
         && all.contains("send, No: SogniPadd not saved") && all.contains("send, Yes: Sent the prompt into SogniPadd's Params")
         && padd != null && padd.contains("--prompt \"a red kite over green hills\"") && all.contains("LoRAs to SogniChat: SogniChat.java takes no LoRAs")
-        && loraTargets.equals(java.util.Arrays.asList("SogniPadd.java", "SogniTextVideo.java", "SogniVideo.java"))
+        && loraTargets.equals(java.util.Arrays.asList("SogniPadd.java", "SogniTextVideo.java", "SogniVideo.java", "Sogni_RTV.java"))
         && all.contains("export: Exported the SogniPedit section into exported section.txt") && file.contains("Prompt: a red kite over green hills\n") && file.contains("Loras: kite-style:0.7\n")
         && all.contains("export all: Exported the 2 SogniPedit sections into all sections.txt\nApp: SogniPedit\nPrompt: second kite\nLoras: kite-style:0.5\n----\nPrompt: first kite\n")
         && all.contains("export this: Exported the SogniPedit section into this entry.txt")

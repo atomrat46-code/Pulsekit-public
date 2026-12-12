@@ -24,7 +24,7 @@ final class WordListsScreen {
         java.util.List<String> names = WordLists.names();
         if (names.isEmpty()) col.addView(app.text("No word lists yet.", 14, false));
         for (final String n : names) {
-            TextView b = app.outline(n + "  (" + WordLists.words(n).size() + ") \u00b7 " + WordLists.category(n), false, v -> {
+            TextView b = app.outline(n + "  (" + WordLists.count(n) + ") \u00b7 " + WordLists.category(n), false, v -> {
                 if (last != null) last.dismiss();
                 edit(app, n);
             });
@@ -649,7 +649,7 @@ final class WordListsScreen {
             // Renamed: the old name's file goes.
             if (name != null && !name.equals(n)) WordLists.delete(name);
             boolean ok = WordLists.save(n, WordLists.withPart(words.getText().toString(), WordLists.PARTS[Math.max(0, part.getSelectedItemPosition())]));
-            app.setNow(ok ? "Word list " + n + " saved (" + WordLists.words(n).size() + " words)" : "Word list " + n + " could not be saved");
+            app.setNow(ok ? "Word list " + n + " saved (" + WordLists.count(n) + " words)" : "Word list " + n + " could not be saved");
             android.widget.Toast.makeText(app, ok ? "Saved" : "Could not be saved", 0).show();
             if (ok) {
                 editor.dismiss();

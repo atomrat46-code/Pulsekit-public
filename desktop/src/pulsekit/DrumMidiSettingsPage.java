@@ -210,6 +210,7 @@ final class DrumMidiSettingsPage {
             app.setNow(ex.getMessage() == null ? "Could not read that file" : ex.getMessage());
         }
         if (this.keyStatus != null) this.keyStatus.setText(ApiKeys.status());
+        if (GeneralSettings.keyStatus != null) GeneralSettings.keyStatus.setText(ApiKeys.status());
     }
 
     /** File > Drum Midi Settings: how a MIDI drum track becomes a file set on import. */
@@ -234,6 +235,10 @@ final class DrumMidiSettingsPage {
         AvatarDb.thumbMaker = PyJav::thumbJpeg;
         // Chains (the phone's are in its own sogni folder), and the pictures a chain's steps keep.
         Chains.dir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "sogni");
+        // Auto-exclude's edits (Utils > Auto-exclude list): read at the start, as the phone reads them.
+        AutoExcludeWindow.load();
+        // Word lists (Utils > Word lists, SogniChat's Group by word list), as the phone keeps them.
+        WordLists.dir = new File(new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "sogni"), "wordlists");
         BatchQueue.keepDir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "chain-pictures");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo), read with VLC.
         FirstFrames.grab = f -> VlcPlayer.available() ? VideoFrames.frame(f.getPath(), 0, 0) : null;
@@ -322,7 +327,7 @@ final class DrumMidiSettingsPage {
             fdRadios[i] = r;
             col.add(r);
         }
-        this.addKeyGroup(col);
+        // (Sogni API key file: in General settings' Sogni.)
         this.addFolderGroup(col);
         JCheckBox gen = this.drumMidiCheck(col, "Save MidiDrumGen output file into DB",
             "When MidiDrumGen finishes, its MIDI goes into the prompt library (Music, prompt MidiDrumGen) as a result file, "
