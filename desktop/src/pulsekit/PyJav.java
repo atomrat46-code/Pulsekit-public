@@ -1367,6 +1367,16 @@ final class PyJav {
                         batch.savedAt.put(f.getName(), f.getAbsolutePath());
                     }
                     batch.done(verdict, paths);
+                    // No connection to Sogni: the batch pauses, kept from this run on (Pulsekit offers to go on when it starts next).
+                    if (result.code != 0 && !batch.joining && !batch.silent && BatchSave.offline(verdict + "\n" + (result.log == null ? "" : result.log))) {
+                        BatchSave.save(PromptDb.dir(), batch, Math.max(0, batch.next - 1));
+                        batch.kept = true;
+                        batch.stopping = true;
+                        batch.ended("paused: no connection to Sogni (kept: Pulsekit offers to go on when it starts next)");
+                        this.testNote("Batch paused: no connection to Sogni. Kept: " + (batch.runs.size() - Math.max(0, batch.next - 1)) + " runs left; File > Batch files resumes it (or Pulsekit offers to when it starts next)");
+                        this.batchOver(batch);
+                        return;
+                    }
                     this.batchNext(batch);
                 } else if (BatchQueue.start(name, argv, verdict, result.log) != null) {
                     this.batchNext(BatchQueue.current());
@@ -3070,6 +3080,9 @@ final class PyJav {
         java.util.List<String> args;
         if (q.hasNext()) {
             program = q.program;
+            // Kept on disk from this run on (as the phone's): Pulsekit closing, or no connection, loses nothing (Batch files, Resume).
+            // (Not while failed runs are retried: the runs after one of them succeeded already.)
+            if (!q.retrying && !q.silent) BatchSave.save(PromptDb.dir(), q, q.next);
             args = q.nextArgs();
             this.testNote(q.progress());
         } else if (q.joinNext()) {
@@ -3228,7 +3241,14 @@ final class PyJav {
         // Runs failed: asked once whether to retry them before what comes after.
         if (this.askRetryFailed(q)) return;
         // Its batch log: finished or stopped.
-        q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
+        if (!q.kept) q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
+        // Over (done or stopped): nothing to go on with, unless it was kept (paused).
+        if (!q.kept) BatchSave.clear(PromptDb.dir());
+        // Stop batch: what was left kept as a cancelled job (Batch files' Resume, Params' Resume).
+        if (q.stopping && !q.kept && !q.discard && !q.silent && !q.joining && !q.retrying) {
+            File job = BatchSave.stash(PromptDb.dir(), q, q.next, BatchSave.CANCELLED, AutoRender.takeWaiting());
+            if (job != null) this.testNote("Stop batch: what was left kept in File > Batch files, to resume later");
+        }
         if (this.pyBatchStop != null) this.pyBatchStop.setVisible(false);
         this.testNote(q.summary());
         // Its pictures through the chain picked (a chain's step: its next step).
@@ -3264,6 +3284,65 @@ final class PyJav {
                 JOptionPane.showMessageDialog(app, new javax.swing.JScrollPane(text), SogniSections.RUN + " \u00b7 " + SogniSections.app(q.program), JOptionPane.PLAIN_MESSAGE);
             }
         }
+    }
+
+    /** What Resume did last (the scenarios); whether the kept batch was offered this start. */
+    static volatile String resumeSaid = "";
+    static boolean resumeOffered;
+    /** The scenarios: the start's question answered (0 Go on, 1 Later, 2 Discard). */
+    static Integer resumeAnswer;
+
+    /** A batch kept when Pulsekit closed (or paused offline): Go on, Later (asked next start) or Discard (as the phone's). */
+    void offerResume() {
+        if (resumeOffered) return;
+        resumeOffered = true;
+        // Batch logs left "running" by a Pulsekit that closed: marked unfinished.
+        try {
+            BatchLog.markUnfinished();
+        } catch (Throwable ignored) {
+            // as they are
+        }
+        final BatchSave.Kept k = BatchSave.load(PromptDb.dir());
+        if (k == null || BatchQueue.current() != null) return;
+        String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(k.saved));
+        Object[] opts = {"Go on", "Later", "Discard"};
+        int ans = resumeAnswer != null ? resumeAnswer : JOptionPane.showOptionDialog(app, k.said() + "\nKept " + when + ". Go on with it now?", "Unfinished batch",
+            JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+        if (ans == 0) this.resume(k);
+        else if (ans == 2) {
+            BatchSave.clear(PromptDb.dir());
+            app.setNow("The kept batch was discarded");
+        }
+    }
+
+    /** A kept batch or job gone on with: its runs left, as a batch again (Batch files' Resume, the start's Go on). */
+    void resume(BatchSave.Kept k) {
+        if (BatchQueue.current() != null) {
+            resumeSaid = "A batch is running: the kept one waits";
+            app.setNow(resumeSaid);
+            return;
+        }
+        String text = programTextOf(k.program);
+        // A stopped job's file goes (the batch keeps its place again before each run; stopped again, it is kept again).
+        if (k.file != null && !k.file.getName().equals(BatchSave.FILE)) BatchSave.remove(k);
+        int pics = BatchSave.sendAgain(k);
+        if (k.runs.isEmpty()) {
+            resumeSaid = "Going on with the kept job: " + k.said();
+            this.testNote(resumeSaid);
+            if (pics > 0) this.testNote("Its " + pics + (pics == 1 ? " picture" : " pictures") + " to send on (Autosend image) are not sent on by the desktop yet");
+            else if (!k.chain.isEmpty()) {
+                java.util.List<Chain.Item> items = new java.util.ArrayList<Chain.Item>();
+                for (String[] c : k.chain) items.add(new Chain.Item(c[0], c[1], c[2].isEmpty() ? null : c[2]));
+                this.startChain(k.program, items);
+            }
+            return;
+        }
+        BatchQueue q = BatchSave.resume(k, text == null ? new java.util.ArrayList<ProgramParams.Param>() : ProgramParams.parse(text));
+        app.showView("py");
+        app.programMenus.selectListedProgram("Java", k.program);
+        resumeSaid = "Going on with the kept batch: " + k.said();
+        this.testNote(resumeSaid);
+        this.batchNext(q);
     }
 
     javax.swing.JComponent pyScriptStop;
@@ -6433,6 +6512,23 @@ final class PyJav {
         JPanel box = new JPanel(new BorderLayout(0, 8));
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        // Resume: a batch of this program stopped or left unfinished (Batch files keeps it) gone on with from here (as the phone's).
+        final BatchSave.Kept job = BatchQueue.current() == null ? BatchSave.jobOf(PromptDb.dir(), program) : null;
+        if (job != null) {
+            JButton resumeJob = new JButton("\u25b6 Resume batch \u00b7 " + job.said() + " (" + job.state + " "
+                + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(job.saved)) + ")");
+            resumeJob.setName("params-resume");
+            resumeJob.setForeground(java.awt.Color.WHITE);
+            resumeJob.setBackground(new java.awt.Color(0x2E7D32));
+            resumeJob.setOpaque(true);
+            resumeJob.setAlignmentX(0.0f);
+            resumeJob.addActionListener(e -> {
+                java.awt.Window w = SwingUtilities.getWindowAncestor(resumeJob);
+                if (w != null) w.dispose();
+                this.resume(job);
+            });
+            top.add(resumeJob);
+        }
         if (vst) {
             // vst_render: Save session and the saved sessions at the left, the resets at the right.
             JPanel bar = new JPanel(new BorderLayout(12, 0));

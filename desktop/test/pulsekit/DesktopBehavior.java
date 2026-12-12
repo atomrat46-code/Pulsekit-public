@@ -14284,6 +14284,42 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** Desktop batch resume: a stopped batch kept as a cancelled job, listed in Batch files with its runs, resumed (its runs run), gone from the list. */
+  void s312_batch_resume() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    File home = new File(System.getProperty("user.home"));
+    call("showView", "py");
+    String text = PyJav.programTextOf("MidiDrumGen.java");
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(text);
+    java.util.List<String> params = java.util.Arrays.asList("--count 1 --seed 5 --styles rock --outdir res1", "--count 1 --seed 6 --styles funk --outdir res2");
+    BatchQueue q = BatchQueue.files("MidiDrumGen.java", ps, params, java.util.Arrays.asList("run 1", "run 2"), java.util.Arrays.asList("r1", "r2"), null);
+    BatchQueue.stop();
+    File job = BatchSave.stash(PromptDb.dir(), q, 0, BatchSave.CANCELLED, new java.util.ArrayList<Object[]>());
+    out.append("kept: ").append(job != null).append(' ').append(BatchSave.jobs(PromptDb.dir()).size()).append('\n');
+    answers.add("(keep)");
+    edt(() -> BatchFilesWindow.show(app));
+    idle();
+    StringBuilder rows = new StringBuilder();
+    for (java.awt.Component c : allComponents(BatchFilesWindow.last.getContentPane())) if (c instanceof javax.swing.AbstractButton) rows.append(((javax.swing.AbstractButton) c).getText()).append('|');
+    out.append("listed: ").append(rows.toString().contains("Cancelled \u00b7 MidiDrumGen") && rows.toString().contains("r2")).append(' ').append(component(BatchFilesWindow.last, "batch-files-resume") != null).append('\n');
+    // Its job ticked, Resume.
+    BatchFilesWindow.sure = Boolean.TRUE;
+    edt(() -> {
+      for (java.awt.Component c : allComponents(BatchFilesWindow.last.getContentPane()))
+        if (c instanceof javax.swing.JCheckBox && c.getName() != null && c.getName().startsWith("bf-job:") && !"bf-job:running".equals(c.getName())) ((javax.swing.JCheckBox) c).setSelected(true);
+      ((javax.swing.JButton) component(BatchFilesWindow.last, "batch-files-resume")).doClick();
+    });
+    BatchFilesWindow.sure = null;
+    out.append("resumed: ").append(PyJav.resumeSaid.startsWith("Going on with the kept batch")).append('\n');
+    for (int i = 0; i < 600 && BatchQueue.current() != null; i++) Thread.sleep(50);
+    Thread.sleep(500);
+    boolean made = false;
+    for (String d : new String[] {"Downloads", ".pulsekit"}) made |= new File(new File(home, d), "res2").isDirectory();
+    out.append("ran: ").append(made).append(" | left: ").append(BatchSave.jobs(PromptDb.dir()).size()).append(' ').append(BatchSave.load(PromptDb.dir()) == null).append('\n');
+    String t = out.toString();
+    if (!t.contains("kept: true 1\n") || !t.contains("listed: true true\n") || !t.contains("resumed: true\n") || !t.contains("ran: true | left: 0 true\n")) throw new AssertionError(t);
+  }
+
   /** File > Batch files (nothing running: said so), the Avatar editor's Cut into model and Add to avatars. */
   void s311_batch_files_and_model() throws Exception {
     final Pulsekit app = (Pulsekit) frame;
@@ -18115,6 +18151,15 @@ public final class DesktopBehavior {
       }
     }
     return null;
+  }
+
+  private static List<java.awt.Component> allComponents(Container root) {
+    List<java.awt.Component> out = new ArrayList<java.awt.Component>();
+    for (java.awt.Component c : root.getComponents()) {
+      out.add(c);
+      if (c instanceof Container) out.addAll(allComponents((Container) c));
+    }
+    return out;
   }
 
   private static List<String> texts(Container root) {

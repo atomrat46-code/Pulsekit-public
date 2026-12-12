@@ -1879,6 +1879,9 @@ public final class ProgramParams {
     } else if (t.equals("--character_model")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Character model: the sections picked to fit together (a section's text sharing more words with the avatar's others more likely: a vintage dress with victory rolls)";
+    } else if (t.equals("--mixed_faces")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Mixed faces: the face's sections (face, eyes, nose, lips, hair, skin) from different answers too. Unticked: each avatar's face, hair and skin from one answer, a different one for each avatar (mixed, the render model filled in the same face for many)";
     } else if (t.equals("--variety")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Variety: a section's text used already in this run less likely (fewer look-alike avatars)";

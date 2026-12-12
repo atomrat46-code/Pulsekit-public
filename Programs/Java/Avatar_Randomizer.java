@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--seed N]
  *
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --pool N              at most N of the groups' answers drawn from, picked at random (default 2000; 0: all): a big
@@ -57,13 +57,15 @@ import java.util.regex.Pattern;
  *   --avoid <terms>       section texts with any of these (separated by ";") never used.
  *   --character_model     the sections picked to fit together: a section's text that shares more words with what the
  *                         avatar has already (a vintage dress with victory rolls) more likely, drawn from every text.
+ *   --mixed_faces         the face's sections (face, eyes, nose, lips, hair, skin) from different answers too; without it, each avatar's
+ *                         face from one answer, a different one for each avatar (mixed, the render model filled in the same face).
  *   --variety             a section's text used already in this run less likely: fewer look-alike avatars.
  *   --seed N              the same avatars again with the same texts.
  */
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -287,9 +289,31 @@ public final class Avatar_Randomizer {
       soFar.addAll(words(t));
     }
     here.addAll(anchored.values());
+    // One face: her face's sections all from one answer (a different one each avatar), the others mixed.
+    int face = ONE_FACE ? faceSource(texts, chosen, random) : -1;
+    if (face >= 0) {
+      here.add(face);
+      soFar.addAll(words(String.valueOf(texts.get(face).values())));
+    }
     for (String k : chosen) {
       List<Integer> have = having.get(k);
       if (have == null || have.isEmpty()) continue;
+      if (face >= 0 && isFace(k) && !anchored.containsKey(k)) {
+        // (Its face's answer has it: from there, always; it has not: none, no other answer's face mixed in.)
+        String line = texts.get(face).get(k);
+        if (line == null) continue;
+        Set<String> ps = parts(k);
+        boolean twice = false;
+        for (String p : ps) twice |= written.contains(p);
+        if (twice || maxChars > 0 && reserved + sb.length() + line.length() + k.length() + 12 > maxChars) continue;
+        if (used != null) used.add(face);
+        written.addAll(ps);
+        String u = k + "\n" + line;
+        USES.put(u, USES.containsKey(u) ? USES.get(u) + 1 : 1);
+        sb.append("*   **").append(k).append(":** ").append(line).append('\n');
+        n++;
+        continue;
+      }
       Integer from = anchored.get(k);
       if (from != null) reserved -= texts.get(from).get(k).length() + k.length() + 12;
       // (As often as the texts have it, against the most common section picked: texts name a part in many ways, so that one is in all.)
@@ -333,6 +357,55 @@ public final class Avatar_Randomizer {
   static final List<String> WANT = new ArrayList<String>();
   /** --character_model, --variety. */
   static boolean COHERENT, VARIETY;
+  /**
+   * One face (unless --mixed_faces): each avatar's face, hair, skin and look from one answer, a different one for each avatar
+   * of the run. Mixed from many answers, a face had a detail or two (eyes from one, a nose from another) and the render model
+   * filled in the rest with its own face: the same two faces in every avatar.
+   */
+  static boolean ONE_FACE = true;
+  static final Set<Integer> FACES = new HashSet<Integer>();
+  static final Set<String> FACE_WORDS = new HashSet<String>(java.util.Arrays.asList("face", "facial", "features", "eyes", "eye", "nose", "lips", "lip", "mouth",
+      "eyebrows", "eyebrow", "brows", "skin", "complexion", "hair", "hairstyle", "appearance", "cheeks", "cheek", "chin", "jaw", "jawline", "forehead",
+      "freckles", "age", "ethnicity", "head", "teeth", "makeup"));
+  /** The texts' face section counts (made once for a run's texts). */
+  static int[] FACE_N;
+  static List<Map<String, String>> FACE_OF;
+
+  /** Whether a section tells who she is: her face, hair, skin or look ("Eyes and eyewear", "Facial features and makeup"). */
+  static boolean isFace(String k) {
+    for (String w : k.toLowerCase(Locale.ROOT).split("[^a-z]+")) if (FACE_WORDS.contains(w)) return true;
+    return false;
+  }
+
+  /** This avatar's face: an answer with the most face sections among those not used for a face yet in this run, at random. */
+  static int faceSource(List<Map<String, String>> texts, List<String> chosen, Random random) {
+    if (FACE_OF != texts) {
+      FACE_OF = texts;
+      FACE_N = new int[texts.size()];
+      for (int i = 0; i < texts.size(); i++) for (String k : texts.get(i).keySet()) if (isFace(k)) FACE_N[i]++;
+      FACES.clear();
+    }
+    Set<String> ok = new HashSet<String>(chosen);
+    List<Integer> c = new ArrayList<Integer>();
+    List<Double> w = new ArrayList<Double>();
+    for (int pass = 0; pass < 2 && c.isEmpty(); pass++) {
+      // (Every answer with a face used once already: used again.)
+      if (pass == 1) FACES.clear();
+      for (int i = 0; i < texts.size(); i++) {
+        if (FACE_N[i] < 2 || FACES.contains(i)) continue;
+        int n = 0;
+        for (String k : texts.get(i).keySet()) if (isFace(k) && ok.contains(k)) n++;
+        if (n < 2) continue;
+        c.add(i);
+        // (A fuller face more likely: four of its sections over two.)
+        w.add((double) n * n);
+      }
+    }
+    if (c.isEmpty()) return -1;
+    int at = c.get(pick(w, random));
+    FACES.add(at);
+    return at;
+  }
   /** How often a section's text was used in this run (--variety). */
   static final Map<String, Integer> USES = new HashMap<String, Integer>();
   static final Set<String> COMMON_WORDS = new HashSet<String>(java.util.Arrays.asList("with", "that", "this", "which", "from", "into", "onto", "over", "under", "their", "there", "they",
@@ -577,6 +650,8 @@ public final class Avatar_Randomizer {
     List<String> avoid = list(arg(a, "--avoid", ""));
     COHERENT = has(a, "--character_model");
     VARIETY = has(a, "--variety");
+    ONE_FACE = !has(a, "--mixed_faces");
+    FACE_OF = null;
     USES.clear();
     List<Map<String, String>> texts = new ArrayList<Map<String, String>>();
     int avoided = 0;
@@ -639,6 +714,8 @@ public final class Avatar_Randomizer {
     if (rareOut > 0) System.out.println("Rare sections: " + rareOut + " in fewer than " + rare + " texts each left out (tick one in Config to use it)");
     if (COHERENT) System.out.println("Character model: each section's text picked to fit the avatar's others (texts sharing their words more likely)");
     if (VARIETY) System.out.println("Variety: a section's text used already in this run less likely");
+    System.out.println(ONE_FACE ? "One face: each avatar's face, hair and skin from one answer, a different one for each avatar (Mixed faces: from many)"
+        : "Mixed faces: the face's sections from different answers too");
     if (!avoid.isEmpty()) System.out.println("Avoid " + avoid + ": " + avoided + " section text" + (avoided == 1 ? "" : "s") + " left out");
     // General parameters: those no section text has, said and dropped.
     for (java.util.Iterator<String> it = WANT.iterator(); it.hasNext(); ) {
