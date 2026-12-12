@@ -34,6 +34,9 @@ public final class SectionCollection {
   public static final String DROP_TIP = "Drag a section onto a group to put it there (its menu: Move into group)";
 
   /** A group as the left side shows it: its name, description and sections (the newest first). */
+  /** File > Utils' Program Section Collections (each program's groups and sections). */
+  public static final String PROGRAM_COLLECTIONS = "Program Section Collections";
+
   public static final class Group {
     public String name = "", note = "";
     public final List<PromptVault.SogniSection> sections = new ArrayList<PromptVault.SogniSection>();

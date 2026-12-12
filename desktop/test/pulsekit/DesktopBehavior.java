@@ -14277,6 +14277,71 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /**
+   * Desktop as the phone: Utils (Word lists, Program Section Collections, Chaining, Avatar editor, Auto-exclude list, Plugin
+   * Browser) and ⚙ (General settings with the Sogni API key, Database settings, Drum Midi Settings, Back up / restore); the
+   * Word lists window, the Auto-exclude list's edits, the Avatar editor's File menu and Save.
+   */
+  void s310_desktop_menus() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    out.append("tabs: ").append(component(frame, "utils-menu") != null).append(component(frame, "settings-menu") != null).append(component(frame, "program-plugins") == null).append('\n');
+    // Word lists: a list saved with its Main category, listed.
+    WordLists.save("S310", WordLists.withPart("jacket\nskirt\n", WordLists.ACTION));
+    answers.add("(keep)");
+    edt(() -> WordListsWindow.show(app));
+    idle();
+    @SuppressWarnings("unchecked")
+    javax.swing.JList<String> wl = (javax.swing.JList<String>) component(WordListsWindow.last, "wordlists-list");
+    StringBuilder rows = new StringBuilder();
+    for (int i = 0; i < wl.getModel().getSize(); i++) rows.append(wl.getModel().getElementAt(i)).append('|');
+    out.append("word lists: ").append(rows.toString().contains("S310  (2) \u00b7 Actions")).append(' ').append(rows).append('\n');
+    answers.add("(keep)");
+    edt(() -> WordListsWindow.edit(app, "S310"));
+    idle();
+    out.append("editor: ").append(((javax.swing.JComboBox<?>) component(WordListsWindow.editor, "wordlist-part")).getSelectedItem()).append('\n');
+    edt(() -> WordListsWindow.editor.dispose());
+    edt(() -> WordListsWindow.last.dispose());
+    WordLists.delete("S310");
+    // Auto-exclude list: a word added and saved (its edits file), a built-in one edited.
+    answers.add("(keep)");
+    edt(() -> AutoExcludeWindow.show(app));
+    idle();
+    edt(() -> {
+      ((javax.swing.JTextField) component(AutoExcludeWindow.last, "words-new")).setText("zzq310");
+      ((javax.swing.JButton) component(AutoExcludeWindow.last, "words-add")).doClick();
+      ((javax.swing.JButton) component(AutoExcludeWindow.last, "words-save")).doClick();
+    });
+    out.append("exclude: ").append(AutoExcludeWindow.said.startsWith("Word list saved")).append(TextReady.ADDED_WORDS.contains("zzq310"))
+        .append(new File(AutoExcludeWindow.dir(), AutoExcludeWindow.EDITS).isFile()).append('\n');
+    edt(() -> AutoExcludeWindow.last.dispose());
+    // General settings: the Sogni API key.
+    edt(() -> GeneralSettings.show(app));
+    idle();
+    // (A modal window: the scenarios' answer closed it; its key line was made.)
+    out.append("key: ").append(GeneralSettings.keyStatus != null && GeneralSettings.keyStatus.getText().equals(ApiKeys.status())).append('\n');
+    for (java.awt.Window w : java.awt.Window.getWindows()) if (w instanceof JDialog && w.isShowing() && w != frame) edt(() -> w.dispose());
+    // The Avatar editor: its File menu, a profile saved.
+    answers.add("(keep)");
+    edt(() -> AvatarEditorWindow.show(app, null));
+    idle();
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-file")).doClick());
+    idle();
+    out.append("avatar file menu: ").append(((javax.swing.JMenuItem) AvatarEditorWindow.fileMenu.getComponent(0)).getText()).append(", ")
+        .append(((javax.swing.JMenuItem) AvatarEditorWindow.fileMenu.getComponent(1)).getText()).append('\n');
+    edt(() -> AvatarEditorWindow.fileMenu.setVisible(false));
+    edt(() -> {
+      AvatarEditorWindow.nameField.setText("S310 profile");
+      AvatarEditorWindow.TEXTS.get("avatar").setText("**Hair**\nShe has red hair.");
+      ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-save")).doClick();
+    });
+    out.append("avatar save: ").append(AvatarEditorWindow.said.startsWith("Saved S310 profile")).append('\n');
+    edt(() -> AvatarEditorWindow.last.dispose());
+    String t = out.toString();
+    if (!t.contains("tabs: truetruetrue\n") || !t.contains("word lists: true ") || !t.contains("editor: Actions (the action text: what she does, her pose)\n")
+        || !t.contains("exclude: truetruetrue\n") || !t.contains("key: true\n") || !t.contains("avatar file menu: Background editor, Action editor\n") || !t.contains("avatar save: true\n"))
+      throw new AssertionError(t);
+  }
+
   /** Logs on the desktop: a SogniChat run's Extract (one file), a Words and groups log's name with no file opening its text; a group search. */
   void s309_logs_tools() throws Exception {
     final Pulsekit app = (Pulsekit) frame;
@@ -14349,7 +14414,7 @@ public final class DesktopBehavior {
       v.groupSogniSection(sec.id, r[0]);
       Thread.sleep(3);
     }
-    out.append("button: ").append(component(frame, "program-sections") != null).append('\n');
+    out.append("button: ").append(component(frame, "utils-menu") != null && component(frame, "program-sections") == null).append('\n');
     SectionCollectionWindow.sure = Boolean.TRUE;
     SectionCollectionWindow.extractOne = Boolean.TRUE;
     final File dir = new File(new File(System.getProperty("user.home")), "extracted");
@@ -14378,7 +14443,7 @@ public final class DesktopBehavior {
   /** Chaining on the desktop: the window (Add new chain, Add chain program, order) and a chain's step (one not on the desktop yet: passed over, said). */
   void s306_chaining() throws Exception {
     final Pulsekit app = (Pulsekit) frame;
-    out.append("button: ").append(component(frame, "program-chaining") != null).append('\n');
+    out.append("button: ").append(component(frame, "utils-menu") != null && component(frame, "program-chaining") == null).append('\n');
     ChainingWindow.newName = "Portraits";
     ChainingWindow.newAbout = "Faces";
     edt(() -> ChainingWindow.show(app, null));
@@ -15334,8 +15399,8 @@ public final class DesktopBehavior {
     idle();
     inspectNext = hook[0];
     answers.add("(keep)");
-    // PyJav's programs row: Plugins.
-    edt(() -> ((javax.swing.JButton) component(frame, "program-plugins")).doClick());
+    // Utils > Plugin Browser (it was PyJav's Plugins button).
+    edt(() -> PluginBrowser.show((Pulsekit) frame));
     for (int i = 0; i < 100 && (browser[0] == null || !browser[0].isShowing()); i++) Thread.sleep(100);
     idle();
     final JDialog d = browser[0];

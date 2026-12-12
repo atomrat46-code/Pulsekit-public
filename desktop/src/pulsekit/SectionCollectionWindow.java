@@ -241,7 +241,10 @@ public final class SectionCollectionWindow {
       if (grouped.isEmpty()) toolSaid = this.app + " has no groups";
       else if (one) {
         File to = new File(dir, this.app.replaceAll("[\\\\/:*?\"<>|\\s]+", "_") + "-all-groups-sections.zip");
-        java.nio.file.Files.write(to.toPath(), SectionCollection.zip(grouped));
+        // (Written straight into the file, as the phone's: a big program's zip is not held in memory as one array.)
+        try (java.io.OutputStream zo = new java.io.BufferedOutputStream(new java.io.FileOutputStream(to), 1 << 16)) {
+          SectionCollection.zipTo(grouped, zo);
+        }
         toolSaid = "Done: " + groups + " groups (" + grouped.size() + " sections) in one zip, " + (to.length() / 1024) + " KB: " + to.getPath();
       } else {
         java.util.Map<String, List<PromptVault.SogniSection>> by = new java.util.LinkedHashMap<String, List<PromptVault.SogniSection>>();
@@ -324,7 +327,7 @@ public final class SectionCollectionWindow {
       apps.remove(last);
       apps.add(0, last);
     }
-    Object got = answer != null ? answer : JOptionPane.showInputDialog(owner, "Program", SectionCollection.TITLE, JOptionPane.QUESTION_MESSAGE, null, apps.toArray(), apps.get(0));
+    Object got = answer != null ? answer : JOptionPane.showInputDialog(owner, "Program", SectionCollection.PROGRAM_COLLECTIONS, JOptionPane.QUESTION_MESSAGE, null, apps.toArray(), apps.get(0));
     if (got == null) return;
     try {
       lastProgramFile().getParentFile().mkdirs();

@@ -93,7 +93,7 @@ final class DrumMidiSettingsPage {
             "Off: silent bars are dropped and the song closes up around them.",
             MidiImportSettings.keepSilent, on -> MidiImportSettings.keepSilent = on));
         body.addView(this.fillernDefaultGroup());
-        body.addView(this.keyGroup());
+        // (Sogni API key file: in General settings' Sogni.)
         body.addView(this.folderGroup());
         View gen = this.check("Save MidiDrumGen output file into DB",
             "When MidiDrumGen finishes, its MIDI goes into the prompt library (Music, prompt MidiDrumGen) as a result file, "
@@ -305,6 +305,7 @@ final class DrumMidiSettingsPage {
             app.setNow(ex.getMessage() == null ? "Could not read that file" : ex.getMessage());
         }
         if (this.keyStatus != null) this.keyStatus.setText(ApiKeys.status());
+        if (GeneralSettings.keyStatus != null) GeneralSettings.keyStatus.setText(ApiKeys.status());
     }
 
     /** Merge up to N hits, with − and + buttons. */

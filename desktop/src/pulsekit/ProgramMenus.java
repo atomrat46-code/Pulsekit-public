@@ -48,21 +48,7 @@ final class ProgramMenus {
             this.programButtons[i] = self[0];
             row.add(self[0]);
         }
-        // The Plugin Browser: plugins and kits of every type, their folders, favourites, categories, groups and tags.
-        JButton plugins = app.action("Plugins", ELEV, FG, () -> PluginBrowser.show(app));
-        plugins.setName("program-plugins");
-        plugins.setToolTipText("Plugin Browser: VST3, VST2, AU, LV2, CLAP plugins and SF2, SFZ kits");
-        row.add(plugins);
-        // Chaining: the chains a batch's pictures go through (as the phone's Utils > Chaining).
-        JButton chaining = app.action(Chains.TITLE, ELEV, FG, () -> ChainingWindow.show(app, null));
-        chaining.setName("program-chaining");
-        chaining.setToolTipText("Chaining: programs a batch's pictures go through, one after another");
-        row.add(chaining);
-        // Sections: a program's section collection (the one used last first), with Extract all, Keep newest, Rem. all dupl.
-        JButton sections = app.action("Sections", ELEV, FG, () -> SectionCollectionWindow.pickAndShow(app, null));
-        sections.setName("program-sections");
-        sections.setToolTipText("Program Section Collections: a program's groups and sections");
-        row.add(sections);
+        // (Plugins, Chaining and Program Section Collections: under Utils, as on the phone.)
         return row;
     }
 

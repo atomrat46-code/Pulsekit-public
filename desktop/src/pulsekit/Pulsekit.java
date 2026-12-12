@@ -379,7 +379,7 @@ public final class Pulsekit extends UiKit {
         JPanel jPanel6 = new JPanel(new BorderLayout(0, 8));
         jPanel6.setOpaque(false);
         // Drum Tracks: Pattern, Fillern and Fills as its subtabs (buttons under the page's header).
-        JPanel jPanel7 = new JPanel(new GridLayout(1, 6, 6, 4));
+        JPanel jPanel7 = new JPanel(new GridLayout(1, 10, 6, 4));
         jPanel7.setOpaque(false);
         this.addTab(jPanel7, DRUM_TRACKS, "Drum Tracks");
         this.addTab(jPanel7, "pads", "Pads");
@@ -389,6 +389,8 @@ public final class Pulsekit extends UiKit {
         this.addTab(jPanel7, "prompts", "DB/Prompts");
         this.addFileTab(jPanel7);
         this.addMediaTab(jPanel7);
+        this.addUtilsTab(jPanel7);
+        this.addSettingsTab(jPanel7);
         // The Drum Tracks page: its header, as PyJav has, and Pattern, Fillern and Fills below it.
         this.drumSubtabs = new JPanel();
         this.drumSubtabs.setLayout(new BoxLayout(this.drumSubtabs, 1));
@@ -765,18 +767,80 @@ public final class Pulsekit extends UiKit {
             menu.add(saveCodeAs);
             menu.add(downloads);
             menu.add(logs);
-            menu.add(bgTable);
-            menu.add(acTable);
-            menu.add(backup);
+            // (General settings, Database settings and Back up / restore: under ⚙; Background and Action editors: the Avatar editor's File menu.)
             menu.add(collections);
-            menu.add(general);
-            menu.add(dbSettings);
             menu.add(help);
             // Exit: the editors' unsaved edits asked about first (ExitCheck).
             JMenuItem exit = new JMenuItem(ExitCheck.EXIT);
             exit.setName("file-exit");
             exit.addActionListener(e -> ExitScreen.show(this));
             menu.add(exit);
+            MenuCancel.add(menu);
+            menu.show(jButton, 0, jButton.getHeight());
+        });
+        jPanel.add(jButton);
+        this.tabs.add(jButton);
+    }
+
+    /** Utils: Word lists, Program Section Collections, Chaining, Avatar editor, Auto-exclude list, Plugin Browser (as the phone's). */
+    void addUtilsTab(JPanel jPanel) {
+        JButton jButton = new JButton("Utils");
+        this.flatten(jButton);
+        jButton.setFont(new Font("SansSerif", 1, 13));
+        jButton.putClientProperty("tab", "utils");
+        jButton.setName("utils-menu");
+        jButton.addActionListener(actionEvent -> {
+            JPopupMenu menu = new JPopupMenu();
+            JMenuItem words = new JMenuItem(WordLists.TITLE);
+            words.setName("file-wordlists");
+            words.addActionListener(e -> WordListsWindow.show(this));
+            JMenuItem collections = new JMenuItem(SectionCollection.PROGRAM_COLLECTIONS);
+            collections.setName("file-program-collections");
+            collections.addActionListener(e -> SectionCollectionWindow.pickAndShow(this, null));
+            JMenuItem chaining = new JMenuItem(Chains.TITLE);
+            chaining.setName("utils-chaining");
+            chaining.addActionListener(e -> ChainingWindow.show(this, null));
+            JMenuItem avatars = new JMenuItem(AvatarDb.TITLE);
+            avatars.setName("utils-avatar-editor");
+            avatars.addActionListener(e -> AvatarEditorWindow.show(this, null));
+            // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts).
+            JMenuItem exclude = new JMenuItem(TextReady.AUTO_WORDS_MENU);
+            exclude.setName("utils-auto-exclude");
+            exclude.addActionListener(e -> AutoExcludeWindow.show(this));
+            JMenuItem plugins = new JMenuItem("Plugin Browser");
+            plugins.setName("utils-plugin-browser");
+            plugins.addActionListener(e -> PluginBrowser.show(this));
+            for (JMenuItem m : new JMenuItem[] {words, collections, chaining, avatars, exclude, plugins}) menu.add(m);
+            MenuCancel.add(menu);
+            menu.show(jButton, 0, jButton.getHeight());
+        });
+        jPanel.add(jButton);
+        this.tabs.add(jButton);
+    }
+
+    /** ⚙: General settings, Database settings, Drum Midi Settings, Back up / restore (as the phone's). */
+    void addSettingsTab(JPanel jPanel) {
+        JButton jButton = new JButton("\u2699");
+        this.flatten(jButton);
+        jButton.setFont(new Font("SansSerif", 1, 15));
+        jButton.putClientProperty("tab", "settings");
+        jButton.setName("settings-menu");
+        jButton.setToolTipText("Settings");
+        jButton.addActionListener(actionEvent -> {
+            JPopupMenu menu = new JPopupMenu();
+            JMenuItem general = new JMenuItem("General settings");
+            general.setName("file-general-settings");
+            general.addActionListener(e -> GeneralSettings.show(this));
+            JMenuItem db = new JMenuItem(DbSlots.TITLE);
+            db.setName("file-db-settings");
+            db.addActionListener(e -> DbSettings.show(this));
+            JMenuItem midi = new JMenuItem("Drum Midi Settings");
+            midi.setName("media-midi-settings");
+            midi.addActionListener(e -> this.showView("midisettings"));
+            JMenuItem backup = new JMenuItem(AppBackup.BACKUP + " / restore");
+            backup.setName("file-backup");
+            backup.addActionListener(e -> BackupScreen.show(this));
+            for (JMenuItem m : new JMenuItem[] {general, db, midi, backup}) menu.add(m);
             MenuCancel.add(menu);
             menu.show(jButton, 0, jButton.getHeight());
         });
@@ -819,7 +883,12 @@ public final class Pulsekit extends UiKit {
             menu.add(sound);
             menu.add(playlists);
             menu.add(compare);
-            menu.add(midi);
+            // DB/Prompts: the prompt library's page (as the phone's Media menu has it).
+            JMenuItem prompts = new JMenuItem("DB/Prompts");
+            prompts.setName("media-prompts");
+            prompts.addActionListener(e -> this.showView("prompts"));
+            menu.add(prompts);
+            // (Drum Midi Settings: under ⚙.)
             MenuCancel.add(menu);
             menu.show(jButton, 0, jButton.getHeight());
         });

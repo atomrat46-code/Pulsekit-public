@@ -15,6 +15,8 @@ import android.widget.TextView;
 final class GeneralSettings {
     /** The dialog shown last, for the tests. */
     static AlertDialog last;
+    /** The Sogni API key's status line (null when the window is not up): the key picker's answer updates it. */
+    static TextView keyStatus;
 
     private GeneralSettings() {}
 
@@ -73,6 +75,36 @@ final class GeneralSettings {
             + "are listed, the image and video tools are not.", 12, false);
         sogniNote.setPadding(0, app.dp(4), 0, 0);
         col.addView(sogniNote);
+        // Sogni API key file (it was in Drum Midi Settings): kept privately, given to the programs that take --key_file.
+        TextView keyHead = app.text("Sogni API key file", 14, true);
+        keyHead.setPadding(0, app.dp(10), 0, 0);
+        col.addView(keyHead);
+        TextView keyNote = app.text("A text file with SOGNI_API_KEY=<your key> (or the key alone). Pulsekit keeps a private copy and "
+            + "gives it to every program that takes --key_file, such as SogniMusic.", 12, false);
+        col.addView(keyNote);
+        keyStatus = app.text(ApiKeys.status(), 14, false);
+        keyStatus.setTag("sogni-key-status");
+        keyStatus.setPadding(0, app.dp(6), 0, app.dp(6));
+        col.addView(keyStatus);
+        LinearLayout keyRow = app.row();
+        TextView chooseKey = app.outline("Choose file", false, v -> {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            app.startActivityForResult(intent, DrumMidiSettingsPage.PICK_KEY);
+        });
+        chooseKey.setTag("sogni-key-choose");
+        TextView clearKey = app.outline("Clear", false, v -> {
+            ApiKeys.clear();
+            keyStatus.setText(ApiKeys.status());
+            app.setNow("Sogni key cleared");
+        });
+        clearKey.setTag("sogni-key-clear");
+        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-2, -2);
+        kl.rightMargin = app.dp(8);
+        keyRow.addView(chooseKey, kl);
+        keyRow.addView(clearKey);
+        col.addView(keyRow);
         // File types: a type unticked is left out of the thumbnails (its letter too) and of the playlists shown.
         col.addView(headline(app, "File types"));
         for (int i = 0; i < AppSettings.TYPE_LETTERS.length; i++) {

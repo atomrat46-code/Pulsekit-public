@@ -46,6 +46,13 @@ public final class WordLists {
   }
 
   /** The list's words (blank lines and repeats left out); empty when there is no such list. */
+  /** How many words the list has (its Main category's line not counted). */
+  public static int count(String name) {
+    int n = 0;
+    for (String w : words(name)) if (!w.startsWith(PART_MARK)) n++;
+    return n;
+  }
+
   public static List<String> words(String name) {
     List<String> out = new ArrayList<String>();
     if (name == null || name.trim().isEmpty() || dir == null) return out;

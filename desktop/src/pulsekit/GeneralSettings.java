@@ -23,6 +23,9 @@ final class GeneralSettings {
     /** Python for scripts' first choice: the one found first, as before. */
     static final String AUTO_PYTHON = "Automatic (python3, python or py, found first)";
 
+    /** The Sogni API key's status line (null when the window is not up). */
+    static javax.swing.JLabel keyStatus;
+
     static void show(final Pulsekit app) {
         final JDialog dialog = new JDialog(app, "General settings", true);
         // The window's X closes it as Close does: what it plays stops (hidden, it went on playing).
@@ -87,6 +90,33 @@ final class GeneralSettings {
         more.add(music);
         more.add(note("Unticked, no Sogni program is in PyJav's list (Select program). Only music tools and chat: SogniMusic and\n"
             + "SogniChat are listed, the image and video tools are not."));
+        // Sogni API key file (it was in Drum Midi Settings): kept privately, given to the programs that take --key_file.
+        more.add(headline("Sogni API key file"));
+        more.add(note("A text file with SOGNI_API_KEY=<your key> (or the key alone). Pulsekit keeps a private copy and\n"
+            + "gives it to every program that takes --key_file, such as SogniMusic."));
+        keyStatus = new javax.swing.JLabel(ApiKeys.status());
+        keyStatus.setName("sogni-key-status");
+        keyStatus.setAlignmentX(0f);
+        more.add(keyStatus);
+        javax.swing.JPanel keyRow = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 2));
+        keyRow.setAlignmentX(0f);
+        javax.swing.JButton chooseKey = new javax.swing.JButton("Choose file");
+        chooseKey.setName("sogni-key-choose");
+        chooseKey.addActionListener(e -> {
+            javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+            if (chooser.showOpenDialog(app) != javax.swing.JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) return;
+            app.drumMidiSettings.takeKey(chooser.getSelectedFile());
+        });
+        javax.swing.JButton clearKey = new javax.swing.JButton("Clear");
+        clearKey.setName("sogni-key-clear");
+        clearKey.addActionListener(e -> {
+            ApiKeys.clear();
+            keyStatus.setText(ApiKeys.status());
+            app.setNow("Sogni key cleared");
+        });
+        keyRow.add(chooseKey);
+        keyRow.add(clearKey);
+        more.add(keyRow);
         more.add(headline("File types"));
         for (int i = 0; i < AppSettings.TYPE_LETTERS.length; i++) {
             final String letter = AppSettings.TYPE_LETTERS[i];

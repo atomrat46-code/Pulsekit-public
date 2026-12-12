@@ -106,10 +106,34 @@ final class LogsScreen {
         if (around[1] != null) out.add(new Object[] {NEXT, (Runnable) () -> preview(app, around[1], new File(shownFiles.get(around[1])))});
         final String text = LogTools.mate(name, true, LogTools.matesOf(shownText, shownFiles), inputs);
         if (text != null) out.add(new Object[] {TEXT, (Runnable) () -> preview(app, text, new File(shownFiles.get(text)))});
+        // Img and Txt to Avatar editor: the picture and the text it was made from as one profile (as the phone's Text menu has it).
+        if (text != null && MediaDir.kind(name) == MediaDir.PICTURE) out.add(new Object[] {IMG_TXT, (Runnable) () -> imgTxtToEditor(app, name, text)});
         // Go to: only when the log has another picture to go to.
         if (around[0] != null || around[1] != null) out.add(new Object[] {LogTools.GO_TO, (Runnable) () -> askGoTo(app, null, false)});
         lastPictureButtons = out;
         return out;
+    }
+
+    static final String IMG_TXT = "Img and Txt to Avatar editor";
+
+    /** Img and Txt to Avatar editor: the text's avatar and background parts, the picture its avatar's thumbnail (linked to it). */
+    static void imgTxtToEditor(Pulsekit app, String picName, String textName) {
+        String textAt = shownFiles.get(textName), picAt = shownFiles.get(picName);
+        String text;
+        try {
+            text = new String(java.nio.file.Files.readAllBytes(new File(textAt).toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception ex) {
+            app.setNow(textName + ": not read (" + textAt + ")");
+            return;
+        }
+        AvatarDb.Entry e = new AvatarDb.Entry();
+        e.name = textName.replaceAll("(?i)\\.txt$", "").replaceFirst("^answer_", "");
+        String av = AnswerParts.part(text, true);
+        e.text.put("avatar", av.trim().isEmpty() ? text.trim() : av);
+        String bg = AnswerParts.part(text, false);
+        if (!bg.trim().isEmpty()) e.text.put("background", bg);
+        if (picAt != null) e.orig.put("avatar", picAt);
+        AvatarEditorWindow.show(app, e);
     }
 
     /** The picture buttons made last (the tests). */

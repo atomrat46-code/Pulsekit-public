@@ -1269,6 +1269,8 @@ final class PyJav {
                     this.setInputFile(frame);
                     this.openParams();
                 }
+                // The Avatar editor's Render: its picture taken as the section's (a thumbnail kept).
+                else if (inBatch && batch.silent && "render".equals(batch.kind) && result.code == 0 && AvatarEditorWindow.rendered(savedPictures)) this.offerPictures(savedPictures);
                 // Pictures it made (SogniChat's tool results) are shown.
                 else if ((!inBatch || batch.silent) && !savedPictures.isEmpty() && result.code == 0) this.offerPictures(savedPictures);
                 // A video it made (SogniVideo's clip, a SogniChat tool result) is offered for playing.
@@ -1413,6 +1415,16 @@ final class PyJav {
                 b.addActionListener(e -> this.saveReady(saveFrom, item));
                 saves.add(b);
             }
+            // Add to PL (a playlist picked, or a new one) and Add to thumbs PL (a thumbnail of it, its original kept with it), as the phone's.
+            final File plFrom = f;
+            JButton toPl = new JButton(PictureLists.ADD_PL);
+            toPl.setName("picture-playlist:" + f.getName());
+            toPl.addActionListener(e -> PictureLists.addPicture(app, plFrom));
+            JButton toThumbs = new JButton(PictureLists.ADD_THUMBS_PL);
+            toThumbs.setName("picture-thumbs-playlist:" + f.getName());
+            toThumbs.addActionListener(e -> PictureLists.addThumb(app, plFrom));
+            saves.add(toPl);
+            saves.add(toThumbs);
             col.add(saves);
             if (hidden) {
                 final File pic = f;
