@@ -17,6 +17,30 @@ public final class BatchLog {
   private BatchLog() {}
 
   public static final String TYPE = "Batches";
+  /** A batch log left "running" by a Pulsekit that was stopped (Android ended it for memory): said so on its State line. */
+  public static final String UNFINISHED = "unfinished (Pulsekit stopped before it was over)";
+  private static boolean unfinishedMarked;
+
+  /**
+   * Once a process: the batch logs still "running" (no batch can be running yet in a process just started) marked unfinished.
+   * How many were.
+   */
+  public static synchronized int markUnfinished() {
+    if (unfinishedMarked) return 0;
+    unfinishedMarked = true;
+    int n = 0;
+    for (Logs.Entry e : Logs.entries(TYPE)) {
+      try {
+        String t = new String(java.nio.file.Files.readAllBytes(e.file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        if (!t.contains("\nState: " + RUNNING + "\n")) continue;
+        java.nio.file.Files.write(e.file.toPath(), t.replace("\nState: " + RUNNING + "\n", "\nState: " + UNFINISHED + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        n++;
+      } catch (Exception ignored) {
+        // left as it is
+      }
+    }
+    return n;
+  }
   /** The line above a block after the runs (SogniChat's avatars and backgrounds). */
   public static final String SEPARATOR = "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500";
   public static final String RUNNING = "running", DONE = "done", FAILED = "failed", WAITING = "waiting", NOT_RUN = "not run";

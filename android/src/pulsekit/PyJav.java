@@ -513,6 +513,8 @@ final class PyJav {
             this.pkOpenLastProgram();
             // What Output and the status lines said when Pulsekit was left (Android made the window again meanwhile).
             this.pkRestoreOutput();
+            // Back while the program runs (Pulsekit left and come back): its code stays hidden until the run is over.
+            if (app.pyName != null && PK_RUNNING.containsKey(app.pyName)) this.pkCodeShown(false);
         });
         // The hint keeps its full text for filling in a program's args (pkHintText); it shows it
         // without the "Extra args:" line, which the Arguments box below shows itself.

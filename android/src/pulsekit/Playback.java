@@ -569,8 +569,8 @@ final class Playback {
             }
         }
         this.fillMissingVoices();
+        // (The status line says it; no pop-up: the kit is loaded again each time Pulsekit comes back.)
         app.setNow("SoundFont \u00b7 " + n + " drums");
-        Toast.makeText((Context)app, (CharSequence)("SoundFont \u00b7 " + n + " drums"), (int)0).show();
     }
 
     Engine.DrumSet activeDrumSet() {

@@ -78,7 +78,8 @@ final class TextOffer {
         String given = ChatFolder.arg(argv, "--output_dir");
         // Send to program and group: each answer also a section there; the group is %g.
         String[] preset = TextReady.preset(argv);
-        try {
+        // (The database opened only when the answers go to a group: saving the answers alone needs none of it.)
+        if (preset != null && TextReady.sendGroupOn) try {
             preset = TextReady.resolved(PromptVault.open(app.getFilesDir()), preset);
         } catch (Exception ignored) {
             // as given

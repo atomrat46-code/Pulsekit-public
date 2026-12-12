@@ -50,13 +50,26 @@ final class BatchFilesScreen {
         BatchQueue q = BatchQueue.current();
         java.util.List<BatchSave.Kept> jobs = BatchSave.jobs(app.getFilesDir());
         if (q != null) running(app, col, q, ticks);
+        // A program running many files in one run (SogniChat's input folder): no batch of runs, but running all the same.
+        boolean going = false;
+        for (java.util.Map.Entry<String, Object[]> r : PyJav.PK_RUNNING.entrySet()) {
+            Object live = r.getValue() == null || r.getValue().length == 0 ? null : r.getValue()[0];
+            if (!(live instanceof JavaRun.Live)) continue;
+            if (q != null && q.program.equals(r.getKey())) continue;
+            String news = JavaRun.news(((JavaRun.Live) live).text());
+            TextView t = app.text(RUNNING_NOW + SogniSections.app(r.getKey()) + (news == null ? "" : " \u00b7 " + news), 14, true);
+            t.setTag("bf-program-running:" + r.getKey());
+            t.setPadding(0, app.dp(4), 0, app.dp(8));
+            col.addView(t);
+            going = true;
+        }
         for (BatchSave.Kept k : jobs) {
             // The running batch's own place (FILE) is the batch above.
             if (q != null && k.file != null && k.file.getName().equals(BatchSave.FILE)) continue;
             kept(app, col, k, ticks);
         }
         if (ticks.isEmpty()) {
-            col.addView(app.text("No batches running, pending or cancelled.", 14, false));
+            col.addView(app.text(going ? "No other batches running, pending or cancelled." : "No batches running, pending or cancelled.", 14, false));
             // The last one that is over, when there is one (File > Logs has its runs).
             String over = null;
             try {
@@ -95,6 +108,9 @@ final class BatchFilesScreen {
     }
 
     /** A job's heading row: its tick (the whole job), what it is. */
+    /** A program's run going on (a folder run): this before its name and how it goes. */
+    static final String RUNNING_NOW = "Running now: ";
+
     static void heading(MainActivity app, LinearLayout col, String tag, String title, String info, BatchSave.Kept job, java.util.List<Tick> ticks) {
         CheckBox box = new CheckBox(app);
         box.setTag(tag);

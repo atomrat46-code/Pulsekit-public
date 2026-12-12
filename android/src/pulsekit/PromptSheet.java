@@ -100,11 +100,30 @@ public final class PromptSheet {
 
   private PromptSheet() {}
 
+  /** Whether the page has asked for the database yet (it is opened when the Prompts page is first shown, not at start). */
+  static boolean asked;
+
   public static LinearLayout create(Activity activity) {
     host = new LinearLayout(activity);
     host.setOrientation(LinearLayout.VERTICAL);
     host.setBackgroundColor(Color.parseColor("#0A0B0C"));
     host.setClickable(true);
+    // (Not opened at start: a big database held all its texts in memory for nothing while SogniChat ran.)
+    asked = false;
+    if (PromptVault.ready(activity.getFilesDir()) != null) return openNow(activity);
+    vault = null;
+    opening = false;
+    return host;
+  }
+
+  /** The Prompts page shown: the database opened (in the background when it is big), once. */
+  public static void shown(Activity activity) {
+    if (asked || host == null) return;
+    openNow(activity);
+  }
+
+  static LinearLayout openNow(Activity activity) {
+    asked = true;
     java.io.File file = new java.io.File(activity.getFilesDir(), "prompts.vault");
     if (PromptVault.ready(activity.getFilesDir()) != null || !file.isFile() || PromptVault.storedSize(activity.getFilesDir()) < OPEN_IN_BACKGROUND) {
       try {
