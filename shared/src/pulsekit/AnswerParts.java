@@ -114,6 +114,14 @@ public final class AnswerParts {
   public static final String RENDER_RANDOMS = "--auto_render_randoms";
   public static final String RENDER_RANDOMS_LABEL = "Auto render random avatars (with Random avatar and Auto render): each Random_Avatar file rendered in the extra round too; its pictures named Random_Avatar_img<its number>";
   public static volatile boolean renderRandomsOn;
+  /** Process backgrounds only (the bg tab): the answers' background texts into the database's Background table, nothing else done with them. */
+  public static final String BACKGROUNDS_ONLY = "--process_backgrounds_only";
+  public static final String BACKGROUNDS_ONLY_LABEL = "Process backgrounds only: each answer's background text goes into the Background table (Avatar editor > File > Background editor) and nothing else is done with the answers: no files, groups or renders";
+  /** Process actions (the Avatar tab): the answers' action texts into the database's Action table, as they are. */
+  public static final String PROCESS_ACTIONS = "--process_actions";
+  public static final String PROCESS_ACTIONS_LABEL = "Process actions: each answer's action text (what she does, her pose, the other people) goes into the Action table as it is (Avatar editor > File > Action editor)";
+  public static volatile boolean backgroundsOnly, processActions;
+
   /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
   public static volatile boolean keepNudity;
 
@@ -197,6 +205,21 @@ public final class AnswerParts {
     Chains.strip(argv);
     AutoRender.autosendImage = as;
     backgroundsOn = b;
+    boolean bo = false;
+    while (argv.remove(BACKGROUNDS_ONLY)) bo = true;
+    backgroundsOnly = bo;
+    boolean pa = false;
+    while (argv.remove(PROCESS_ACTIONS)) pa = true;
+    processActions = pa;
+    // Process backgrounds only: no answer, avatar, action or random files, no groups, no renders.
+    if (bo) {
+      AutoRender.noRender = true;
+      AutoRender.autosendImage = false;
+      AutoRender.writeAnswer = AutoRender.writeAvatar = AutoRender.writeBackground = AutoRender.writeAction = AutoRender.writeRandom = false;
+      TextReady.sendGroupOn = false;
+      WordLists.inUse = null;
+      avatarsOn = backgroundsOn = actionsOn = false;
+    }
     renderAvatarsOn = r && a && !AutoRender.noRender;
     boolean rr = false;
     while (argv.remove(RENDER_RANDOMS)) rr = true;

@@ -254,6 +254,8 @@ public final class PromptVault {
   private final List<LibraryFile> library = new ArrayList<LibraryFile>();
   private final List<SogniSection> sogniSections = new ArrayList<SogniSection>();
   private final List<SectionGroup> sectionGroups = new ArrayList<SectionGroup>();
+  /** The Background and Action tables (SogniChat's Process backgrounds only and Process actions): their texts, apart from the groups. */
+  private final List<PartRow> partRows = new ArrayList<PartRow>();
   /** The collections (MediaCollections: containers and their links), as their text. */
   private String collections = "";
   private long nextId = 1;
@@ -380,6 +382,7 @@ public final class PromptVault {
     // (The sections and groups too: kept, each reload added the file's sections again, the library doubling.)
     sogniSections.clear();
     sectionGroups.clear();
+    partRows.clear();
     collections = "";
     nextId = 1;
     stamp = 0;
@@ -1522,6 +1525,15 @@ public final class PromptVault {
       writeUtf(out, g.name);
       writeUtf(out, g.note == null ? "" : g.note);
     }
+    // After them, the Background and Action tables (an older library has none; an older app reads past them).
+    out.writeInt(partRows.size());
+    for (PartRow r : partRows) {
+      out.writeLong(r.id);
+      out.writeInt(r.kind);
+      writeUtf(out, r.source == null ? "" : r.source);
+      writeUtf(out, r.text == null ? "" : r.text);
+      out.writeLong(r.created);
+    }
     } catch (Exception ex) {
       try {
         out.close();
@@ -1730,8 +1742,99 @@ public final class PromptVault {
             if (keptGroup(g.app, g.name) == null) sectionGroups.add(g);
           }
         }
+        if (data.available() >= 4) {
+          int nparts = data.readInt();
+          java.util.Set<Long> seenParts = new java.util.HashSet<Long>();
+          for (int i = 0; i < nparts && data.available() >= 12; i++) {
+            PartRow r = new PartRow();
+            r.id = data.readLong();
+            r.kind = data.readInt();
+            r.source = readUtf(data);
+            r.text = readUtf(data);
+            r.created = data.readLong();
+            if (seenParts.add(r.id)) partRows.add(r);
+          }
+        }
       }
     }
+  }
+
+  // ------------------------------------------------------------ Background and Action tables
+
+  /** The Background table's kind (PartRow.kind). */
+  public static final int BACKGROUND_PART = 1;
+  /** The Action table's kind. */
+  public static final int ACTION_PART = 2;
+
+  /** A row of the Background or Action table: its text, the answer it came from, when it was added. */
+  public static final class PartRow {
+    public long id;
+    public int kind;
+    public String source = "", text = "";
+    public long created;
+    /** Its text's fingerprint (spaces as one), made once. */
+    transient String fp;
+  }
+
+  private static String partFp(PartRow r) {
+    if (r.fp == null) r.fp = TextReady.fingerprint((r.text == null ? "" : r.text).trim().replaceAll("\\s+", " "));
+    return r.fp;
+  }
+
+  /** The table's rows (BACKGROUND_PART or ACTION_PART), newest first. */
+  public synchronized List<PartRow> parts(int kind) {
+    List<PartRow> out = new ArrayList<PartRow>();
+    for (int i = partRows.size() - 1; i >= 0; i--) if (partRows.get(i).kind == kind) out.add(partRows.get(i));
+    return out;
+  }
+
+  /** How many rows the table has. */
+  public synchronized int partCount(int kind) {
+    int n = 0;
+    for (PartRow r : partRows) if (r.kind == kind) n++;
+    return n;
+  }
+
+  /** The text into the table, from the answer `source`; null when empty or the table has the same text already. */
+  public synchronized PartRow addPart(int kind, String source, String text) throws Exception {
+    String t = text == null ? "" : text.trim();
+    if (t.isEmpty()) return null;
+    String fp = TextReady.fingerprint(t.replaceAll("\\s+", " "));
+    for (PartRow r : partRows) if (r.kind == kind && fp.equals(partFp(r))) return null;
+    PartRow r = new PartRow();
+    r.id = nextId++;
+    r.kind = kind;
+    r.source = source == null ? "" : source;
+    r.text = t;
+    r.created = System.currentTimeMillis();
+    partRows.add(r);
+    save();
+    return r;
+  }
+
+  /** The row's text changed; false when it is gone. */
+  public synchronized boolean updatePart(long id, String text) throws Exception {
+    for (PartRow r : partRows) {
+      if (r.id != id) continue;
+      r.text = text == null ? "" : text.trim();
+      r.fp = null;
+      save();
+      return true;
+    }
+    return false;
+  }
+
+  /** The rows deleted; how many went. */
+  public synchronized int removeParts(java.util.Collection<Long> ids) throws Exception {
+    int n = 0;
+    for (java.util.Iterator<PartRow> it = partRows.iterator(); it.hasNext();) {
+      if (ids.contains(it.next().id)) {
+        it.remove();
+        n++;
+      }
+    }
+    if (n > 0) save();
+    return n;
   }
 
   // ------------------------------------------------------------ Sogni sections (Params > Save, Browse sections)

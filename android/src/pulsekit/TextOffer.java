@@ -137,6 +137,19 @@ final class TextOffer {
         String randomTo = null;
         LogsScreen.loadRandomOff(app);
         String partsNote = "";
+        // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
+        final boolean toTables = AnswerParts.backgroundsOnly || AnswerParts.processActions;
+        PromptVault tableVault = wordVault;
+        if (toTables && tableVault == null) {
+            try {
+                tableVault = PromptVault.open(app.getFilesDir());
+                tableVault.holdSaves();
+            } catch (Exception ex) {
+                tableVault = null;
+                if (log != null) log.accept("Background and Action tables: the database could not be opened (" + ex.getMessage() + ")");
+            }
+        }
+        final int[] tabled = new int[4];
         try {
         int k = 0;
         for (JavaRun.FileOut f : answers) {
@@ -177,6 +190,23 @@ final class TextOffer {
                 collected++;
                 for (java.util.Map.Entry<String, String> sv : new java.util.ArrayList<java.util.Map.Entry<String, String>>(ArtJava.SAVED.entrySet())) {
                     if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
+                }
+            }
+            if (toTables && tableVault != null) {
+                String source = ChatFolder.cutName(f.name, given != null || named, group).replaceAll("^.*/", "");
+                try {
+                    if (AnswerParts.backgroundsOnly) {
+                        stage = "answer " + k + " of " + answers.size() + ": its background into the Background table";
+                        String bg = AnswerParts.part(text, false);
+                        if (!bg.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.BACKGROUND_PART, source, bg) != null ? 0 : 1]++;
+                    }
+                    if (AnswerParts.processActions) {
+                        stage = "answer " + k + " of " + answers.size() + ": its action into the Action table";
+                        String ac = AnswerParts.actionPart(text);
+                        if (!ac.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.ACTION_PART, source, ac) != null ? 2 : 3]++;
+                    }
+                } catch (Exception ex) {
+                    if (log != null) log.accept("Background and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
                 }
             }
             if (writeAvatar || groupAvatar || writeBackground || writeAction || writeRandom) {
@@ -223,7 +253,9 @@ final class TextOffer {
                         String bgForList = WordLists.wantsBackground(WordLists.inUse) ? (whole ? (sceneBg != null && !sceneBg.isEmpty() ? sceneBg : text) : AnswerParts.partWith(text, false, false)) : null;
                         // A scenery (no one in it): the avatar's lists not looked through it (a landscape's red roofs are no red hair).
                         boolean scene = whole && AnswerParts.scenery(text);
-                        java.util.List<String[]> found = WordLists.matchParts(WordLists.inUse, scene ? null : piece, bgForList, text);
+                        // (Actions lists: the action text, what she does and her pose.)
+                        String acForList = WordLists.wantsAction(WordLists.inUse) && !scene ? AnswerParts.actionPart(text) : null;
+                        java.util.List<String[]> found = WordLists.matchParts(WordLists.inUse, scene ? null : piece, bgForList, text, acForList);
                         java.util.List<String> words = new java.util.ArrayList<String>();
                         for (String[] fw : found) words.add(fw[0]);
                         // No word of the list in it: named under Unmatched files (it needs a word or a rule).
@@ -400,6 +432,14 @@ final class TextOffer {
             }
         }
         } finally {
+            if (tableVault != null && tableVault != wordVault) {
+                stage = "saving the encrypted database";
+                try {
+                    tableVault.releaseSaves();
+                } catch (Exception ex) {
+                    if (log != null) log.accept("Could not save the Background and Action tables: " + ex.getMessage());
+                }
+            }
             if (wordVault != null && wordVault != vault) {
                 try {
                     wordVault.releaseSaves();
@@ -416,7 +456,11 @@ final class TextOffer {
                 }
             }
         }
-        String line = (collected > 0 && n == 0 ? "Do not render: " + collected + (collected == 1 ? " answer" : " answers") + " collected, no answer files written"
+        String tableNote = !toTables ? "" : (AnswerParts.backgroundsOnly ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
+            + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "");
+        partsNote += tableNote;
+        String line = AnswerParts.backgroundsOnly && n == 0 ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + partsNote
+            : (collected > 0 && n == 0 ? "Do not render: " + collected + (collected == 1 ? " answer" : " answers") + " collected, no answer files written"
             : n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + partsNote;
         said = line;
         if (log != null) log.accept(line);

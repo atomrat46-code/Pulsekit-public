@@ -17556,6 +17556,88 @@ public class BehaviorTest {
     if (!ok) throw new AssertionError(r);
   }
 
+  /**
+   * SogniChat's Process backgrounds only and Process actions: the answers' background and action texts into the database's
+   * Background and Action tables (nothing else written); the Avatar editor's File menu opens them, a search, an edit, Extract, Delete.
+   */
+  @Test
+  public void s384_background_action_tables() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    new java.io.File(app.getFilesDir(), "text-ready.txt").delete();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.BACKGROUND_PART, PromptVault.ACTION_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : v.parts(kind)) ids.add(r.id);
+      v.removeParts(ids);
+    }
+    // The options: taken off the run; backgrounds only writes nothing else.
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "Describe", AnswerParts.BACKGROUNDS_ONLY, AnswerParts.PROCESS_ACTIONS,
+        AnswerParts.CREATE_AVATARS, TextReady.SEND_GROUP_ON, "--output_dir", "answers384"));
+    AnswerParts.take("SogniChat.java", argv);
+    out.append("take: ").append(AnswerParts.backgroundsOnly).append(AnswerParts.processActions).append(AutoRender.noRender).append(AnswerParts.avatarsOn).append(TextReady.sendGroupOn)
+        .append(' ').append(argv.contains(AnswerParts.BACKGROUNDS_ONLY) || argv.contains(AnswerParts.PROCESS_ACTIONS)).append('\n');
+    String answer = "**Subject**\n*   **Hair:** Long red hair.\n\n**Pose and Action**\nShe is sitting on a bench, reading a book.\n\n**Background**\n*   **Setting:** A quiet autumn park with golden trees.\n";
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    for (String n : new String[] {"chat-p1.txt", "chat-p2.txt"})
+      made.add(new JavaRun.FileOut(n, ("SogniChat conversation\n\n=== You ===\nDescribe\n\n=== Sogni ===\n" + answer).getBytes("UTF-8")));
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", made, 0), null);
+    out.append("saved: ").append(n).append(" | ").append(TextOffer.said).append('\n');
+    java.util.List<PromptVault.PartRow> bgs = v.parts(PromptVault.BACKGROUND_PART), acs = v.parts(PromptVault.ACTION_PART);
+    out.append("tables: ").append(bgs.size()).append(' ').append(acs.size()).append(' ').append(bgs.get(0).text.contains("autumn park")).append(bgs.get(0).text.contains("red hair"))
+        .append(acs.get(0).text.contains("reading a book")).append('\n');
+    // Kept across a reload; an edit; the same text not added twice.
+    java.lang.reflect.Method reload = PromptVault.class.getDeclaredMethod("reload");
+    reload.setAccessible(true);
+    reload.invoke(v);
+    out.append("reload: ").append(v.partCount(PromptVault.BACKGROUND_PART)).append(v.partCount(PromptVault.ACTION_PART))
+        .append(v.addPart(PromptVault.ACTION_PART, "x", "  " + acs.get(0).text + " ") == null).append('\n');
+    // Word lists: an Actions list looks in the action text.
+    out.append("lists: ").append(WordLists.matchParts(null, "a", "b", "c", "d").size()).append(' ').append(java.util.Arrays.asList(WordLists.PARTS).contains(WordLists.ACTION)).append('\n');
+    // The Avatar editor's File menu: Background editor, Action editor.
+    AvatarEditorScreen.show(app, null);
+    idle();
+    AvatarEditorScreen.last.getWindow().getDecorView().findViewWithTag("avatar-editor-file").performClick();
+    idle();
+    android.view.Menu menu = AvatarEditorScreen.fileMenu.getMenu();
+    out.append("menu: ").append(menu.getItem(0).getTitle()).append(", ").append(menu.getItem(1).getTitle()).append('\n');
+    AvatarEditorScreen.fileMenu.dismiss();
+    AvatarEditorScreen.last.dismiss();
+    PartTableScreen.show(app, PromptVault.BACKGROUND_PART);
+    for (int i = 0; i < 50 && (PartTableScreen.last == null || !PartTableScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    View pv = PartTableScreen.last.getWindow().getDecorView();
+    out.append("editor: ").append(((TextView) pv.findViewWithTag("part-table-count")).getText()).append(" | ").append(((TextView) pv.findViewWithTag("part-table-row:0")).getText().toString().contains("autumn park")).append('\n');
+    // A search with no match: none listed.
+    PartTableScreen.last.dismiss();
+    PartTableScreen.show(app, PromptVault.BACKGROUND_PART, "beach*");
+    for (int i = 0; i < 50 && (PartTableScreen.last == null || !PartTableScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    pv = PartTableScreen.last.getWindow().getDecorView();
+    out.append("search: ").append(((TextView) pv.findViewWithTag("part-table-count")).getText()).append(' ').append(pv.findViewWithTag("part-table-row:0") == null).append('\n');
+    out.append("zip: ").append(PartTables.zipName(PromptVault.BACKGROUND_PART)).append(' ');
+    java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(PartTables.zip(bgs)));
+    java.util.zip.ZipEntry ze = zin.getNextEntry();
+    out.append(ze.getName().startsWith("Background_")).append('\n');
+    PartTableScreen.last.dismiss();
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    for (PromptVault.PartRow r : v.parts(PromptVault.BACKGROUND_PART)) ids.add(r.id);
+    for (PromptVault.PartRow r : v.parts(PromptVault.ACTION_PART)) ids.add(r.id);
+    out.append("deleted: ").append(v.removeParts(ids)).append('\n');
+    AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>());
+    String r = out.toString();
+    System.out.println(r);
+    boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already)\n")
+        && r.contains("tables: 1 1 truefalsetrue\n") && r.contains("reload: 11true\n") && r.contains("lists: 0 true\n")
+        && r.contains("menu: Background editor, Action editor\n") && r.contains("editor: 1 of 1 | true\n") && r.contains("search: 0 of 1 true\n")
+        && r.contains("zip: background-table.zip true\n") && r.contains("deleted: 2\n");
+    if (!ok) throw new AssertionError(r);
+  }
+
   /** Sections' texts written once each (one answer in many groups): saved and read back the same, their sections sharing one text. */
   @Test
   public void s383_section_texts_once() throws Exception {
@@ -19192,7 +19274,7 @@ public class BehaviorTest {
     android.widget.Spinner part = (android.widget.Spinner) ev.findViewWithTag("wordlist-part");
     String shown = ((android.widget.EditText) ev.findViewWithTag("wordlist-words")).getText().toString();
     out.append("editor: ").append(part.getSelectedItem()).append(' ').append(shown.contains("@")).append(' ');
-    part.setSelection(2);
+    part.setSelection(3);
     WordListsScreen.editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append(WordLists.part("Setting")).append('\n');
@@ -19201,7 +19283,7 @@ public class BehaviorTest {
     boolean ok = r.contains("replace: true true true [**Subject** *   **Hair:** Long blonde hair, wavy.]\n")
         && r.contains("older: 2 SogniPadd: 2 older versions deleted from 1 group | [earrings version 2, other answer]\n")
         && r.contains("parts: background avatar [Beach:background] [Bow, Crown]\n")
-        && r.contains("scan: [Beach] true false\n") && r.contains("editor: the background section false whole\n");
+        && r.contains("scan: [Beach] true false\n") && r.contains("editor: Backgrounds (the background section) false whole\n");
     if (!ok) throw new AssertionError(r);
   }
 
@@ -21695,7 +21777,7 @@ public class BehaviorTest {
     out.append("off: ").append(AnswerParts.avatarsOn).append(' ').append(Logs.entries(BatchLog.TYPE).size() == before).append('\n');
     String t = out.toString();
     System.out.println(t);
-    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --random_avatar --auto_render_randoms --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
+    boolean ok = t.contains("bg tab: true | --create_backgrounds --auto_render_backgrounds --background_ending --background_place_only --background_no_indoor --process_backgrounds_only --background_outdir --background_ending_text --interesting_words\n") && t.contains("tab: true | --create_avatars --auto_render_avatars --keep_nudity --avatar_no_loras --avatar_clean_skin --create_actions --process_actions --random_avatar --auto_render_randoms --avatar_background --avatar_outdir --avatar_model\n") && t.contains("taken: [--prompt, x] true true\n")
         && avatarName != null && avatarName.matches("Testi_43-trimmed_Avatar\\d+\\.txt") && bgName != null && bgName.matches("Testi_43-trimmed_Background\\d+\\.txt")
         && t.contains("avatar: **Facial Features**|* **Eyes:** Brown.|* **Hair:** Blonde.") && t.contains("background: **Background and Lighting**|* **Background:** A grey wall.|* **Lighting:** Soft.")
         && t.contains("log line: true\n") && t.contains("round: waiting true | avatar round true | name true | prompt true | once true\n") && t.contains("round log: true true | chat block true true\n") && t.contains("auto line avatar: true\n")

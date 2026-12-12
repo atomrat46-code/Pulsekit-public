@@ -67,16 +67,25 @@ public final class WordLists {
    * Lighting: the place and the light are not in the avatar's), or the whole answer (Framing: the camera's).
    * A line "@background" or "@whole" in the list says which; the group gets that part's text.
    */
-  public static final String PART_MARK = "@", AVATAR = "avatar", BACKGROUND = "background", WHOLE = "whole";
-  public static final String[] PARTS = {AVATAR, BACKGROUND, WHOLE};
-  public static final String[] PART_LABELS = {"the avatar section", "the background section", "the whole answer"};
+  public static final String PART_MARK = "@", AVATAR = "avatar", BACKGROUND = "background", WHOLE = "whole", ACTION = "action";
+  /** A list's main category: avatars, backgrounds, actions (or the whole answer), the part its words are looked for in. */
+  public static final String CATEGORY = "Main category";
+  public static final String[] PARTS = {AVATAR, BACKGROUND, ACTION, WHOLE};
+  public static final String[] PART_LABELS = {"Avatars (the avatar section)", "Backgrounds (the background section)", "Actions (the action text: what she does, her pose)", "The whole answer"};
+  public static final String[] CATEGORIES = {"Avatars", "Backgrounds", "Actions", "Whole answer"};
+
+  /** The list's main category in a word ("Backgrounds"). */
+  public static String category(String list) {
+    int at = java.util.Arrays.asList(PARTS).indexOf(part(list));
+    return CATEGORIES[Math.max(0, at)];
+  }
 
   public static String part(String list) {
     // (From the entries kept: a scan asks for every text.)
     for (String[] e : cached(list)) {
       if (!e[0].startsWith(PART_MARK)) continue;
       String p = e[0].substring(1);
-      if (p.equals(BACKGROUND) || p.equals(WHOLE)) return p;
+      if (p.equals(BACKGROUND) || p.equals(WHOLE) || p.equals(ACTION)) return p;
     }
     return AVATAR;
   }
@@ -103,15 +112,25 @@ public final class WordLists {
     return false;
   }
 
-  /**
-   * The groups of `list` in an answer: each list looks in its own part (`avatar`, `background`, `whole`; a part not
-   * given: that list passed over). {group, the text it was found in (the group's section)}, a group once.
-   */
+  /** Whether one of the lists looks in the action text (Actions, its main category). */
+  public static boolean wantsAction(String list) {
+    for (String n : listsOf(list)) if (ACTION.equals(part(n))) return true;
+    return false;
+  }
+
   public static List<String[]> matchParts(String list, String avatar, String background, String whole) {
+    return matchParts(list, avatar, background, whole, null);
+  }
+
+  /**
+   * The groups of `list` in an answer: each list looks in its own part (`avatar`, `background`, `whole`, `action`; a part
+   * not given: that list passed over). {group, the text it was found in (the group's section)}, a group once.
+   */
+  public static List<String[]> matchParts(String list, String avatar, String background, String whole, String action) {
     List<String[]> out = new ArrayList<String[]>();
     for (String n : listsOf(list)) {
       String p = part(n);
-      String t = BACKGROUND.equals(p) ? background : WHOLE.equals(p) ? whole : avatar;
+      String t = BACKGROUND.equals(p) ? background : WHOLE.equals(p) ? whole : ACTION.equals(p) ? action : avatar;
       if (t == null || t.trim().isEmpty()) continue;
       for (String g : matches(n, t)) {
         boolean have = false;

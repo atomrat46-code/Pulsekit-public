@@ -3482,6 +3482,18 @@ final class PyJav {
         if (held != null) held.holdSaves();
         // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
         AnswerParts.Made madeParts = new AnswerParts.Made();
+        // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
+        final boolean toTables = AnswerParts.backgroundsOnly || AnswerParts.processActions;
+        PromptVault tableVault = null;
+        if (toTables) {
+            try {
+                tableVault = PromptDb.vault();
+                if (tableVault != held) tableVault.holdSaves();
+            } catch (Exception ex) {
+                if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: the database could not be opened (" + ex.getMessage() + ")");
+            }
+        }
+        final int[] tabled = new int[4];
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3502,6 +3514,30 @@ final class PyJav {
                 } catch (Exception ignored) {
                     // not sent; the answer is saved all the same
                 }
+            }
+            if (toTables && tableVault != null) {
+                String text = TextReady.result(TextReady.text(f.bytes), set);
+                String source = ChatFolder.cutName(f.name, given != null || !this.chatRawKept, group);
+                try {
+                    if (AnswerParts.backgroundsOnly) {
+                        String bg = AnswerParts.part(text, false);
+                        if (!bg.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.BACKGROUND_PART, source, bg) != null ? 0 : 1]++;
+                    }
+                    if (AnswerParts.processActions) {
+                        String ac = AnswerParts.actionPart(text);
+                        if (!ac.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.ACTION_PART, source, ac) != null ? 2 : 3]++;
+                    }
+                } catch (Exception ex) {
+                    if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
+                }
+            }
+            // Process backgrounds only: no answer file; the raw chat the run wrote deleted (the table has what was wanted).
+            if (AnswerParts.backgroundsOnly) {
+                for (File d : new File[] {this.runOutDir, this.programFolder()}) {
+                    File raw = d == null ? null : new File(d, f.name);
+                    if (raw != null && raw.isFile()) raw.delete();
+                }
+                continue;
             }
             // With Output name the raw chat was not written: the answers keep their names (not <name>-trimmed).
             String name = ChatFolder.cutName(f.name, given != null || !this.chatRawKept, group);
@@ -3544,6 +3580,13 @@ final class PyJav {
             }
         }
         } finally {
+            if (tableVault != null && tableVault != held) {
+                try {
+                    tableVault.releaseSaves();
+                } catch (Exception ex) {
+                    if (app.pyLog != null) app.pyLog.append("\nCould not save the Background and Action tables: " + ex.getMessage());
+                }
+            }
             if (held != null) {
                 try {
                     held.releaseSaves();
@@ -3552,7 +3595,10 @@ final class PyJav {
                 }
             }
         }
-        answersSaid = ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty);
+        String tableNote = !toTables ? "" : (AnswerParts.backgroundsOnly ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
+            + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "");
+        answersSaid = AnswerParts.backgroundsOnly ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + tableNote
+            : ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + tableNote;
         if (!madeParts.isEmpty()) {
             madeParts.log(dir.getPath());
             answersSaid += "; avatars and backgrounds written: " + madeParts.count() + " (File > Logs, Batches)";

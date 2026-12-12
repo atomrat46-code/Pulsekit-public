@@ -14277,6 +14277,37 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /** The Background and Action tables on the desktop: File > Background editor / Action editor, a search, Extract (a zip), Delete. */
+  void s308_part_tables() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    PromptVault v = PromptDb.vault();
+    v.addPart(PromptVault.BACKGROUND_PART, "Testi_1.txt", "**Background**\nA quiet autumn park.");
+    v.addPart(PromptVault.BACKGROUND_PART, "Testi_2.txt", "**Background**\nA sandy beach at dawn.");
+    v.addPart(PromptVault.ACTION_PART, "Testi_1.txt", "**Action**\nShe reads a book.");
+    final File zip = new File(new File(System.getProperty("user.home")), "bg.zip");
+    PartTableWindow.zipTo = zip;
+    edt(() -> PartTableWindow.show(app, PromptVault.BACKGROUND_PART));
+    idle();
+    final javax.swing.JDialog d = PartTableWindow.last;
+    out.append("count: ").append(((javax.swing.JLabel) component(d, "part-table-count")).getText()).append('\n');
+    edt(() -> {
+      ((javax.swing.JTextField) component(d, "part-table-term")).setText("beach");
+      ((javax.swing.JButton) component(d, "part-table-search")).doClick();
+    });
+    out.append("search: ").append(((javax.swing.JLabel) component(d, "part-table-count")).getText()).append('\n');
+    edt(() -> ((javax.swing.JButton) component(d, "part-table-extract")).doClick());
+    out.append("extract: ").append(PartTableWindow.said.replace(zip.getPath(), "ZIP")).append(' ').append(zip.isFile()).append('\n');
+    edt(() -> {
+      ((javax.swing.JButton) component(d, "part-table-select-all")).doClick();
+      ((javax.swing.JButton) component(d, "part-table-delete")).doClick();
+    });
+    out.append("delete: ").append(PartTableWindow.said).append(' ').append(v.partCount(PromptVault.BACKGROUND_PART)).append(v.partCount(PromptVault.ACTION_PART)).append('\n');
+    edt(() -> d.dispose());
+    PartTableWindow.zipTo = null;
+    String t = out.toString();
+    if (!t.contains("count: 2 of 2\n") || !t.contains("search: 1 of 2\n") || !t.contains("extract: Extracted 1 row: ZIP true\n") || !t.contains("delete: Deleted 1 row 11\n")) throw new AssertionError(t);
+  }
+
   /** Program Section Collections' tools on the desktop: Sections (the program used last), Extract all (one zip), Rem. all dupl., Keep newest. */
   void s307_collection_tools() throws Exception {
     final Pulsekit app = (Pulsekit) frame;

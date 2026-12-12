@@ -741,6 +741,14 @@ public final class Pulsekit extends UiKit {
             JMenuItem collections = new JMenuItem(MediaCollections.TITLE);
             collections.setName("file-collections");
             collections.addActionListener(e -> CollectionsWindow.show(this));
+            // The Background and Action tables (SogniChat's Process backgrounds only, Process actions): the phone has them under
+            // the Avatar editor's File menu; here until the desktop has the Avatar editor.
+            JMenuItem bgTable = new JMenuItem(PartTables.title(PromptVault.BACKGROUND_PART));
+            bgTable.setName("file-background-editor");
+            bgTable.addActionListener(e -> PartTableWindow.show(this, PromptVault.BACKGROUND_PART));
+            JMenuItem acTable = new JMenuItem(PartTables.title(PromptVault.ACTION_PART));
+            acTable.setName("file-action-editor");
+            acTable.addActionListener(e -> PartTableWindow.show(this, PromptVault.ACTION_PART));
             JMenuItem general = new JMenuItem("General settings");
             general.addActionListener(e -> GeneralSettings.show(this));
             // Use encrypted DB, the DBs and their space, Send db to zip, Import db zip.
@@ -757,6 +765,8 @@ public final class Pulsekit extends UiKit {
             menu.add(saveCodeAs);
             menu.add(downloads);
             menu.add(logs);
+            menu.add(bgTable);
+            menu.add(acTable);
             menu.add(backup);
             menu.add(collections);
             menu.add(general);
