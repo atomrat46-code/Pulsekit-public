@@ -2125,11 +2125,12 @@ public final class DesktopBehavior {
   void s35_sogni_key_setting() throws Exception {
     File home = new File(System.getProperty("user.home"));
     DrumMidiSettingsPage page = (DrumMidiSettingsPage) get("drumMidiSettings");
-    out.append("before: ").append(page.keyStatus.getText()).append('\n');
+    // (The key's line is General settings' Sogni now: its status as that line shows it.)
+    out.append("before: ").append(ApiKeys.status()).append('\n');
     File key = new File(home, "creds.txt");
     Files.write(key.toPath(), "abcd1234efgh5678\n".getBytes(StandardCharsets.UTF_8));
     edt(() -> page.takeKey(key));
-    out.append("after: ").append(page.keyStatus.getText()).append('\n');
+    out.append("after: ").append(ApiKeys.status()).append('\n');
     out.append("path: ").append(ApiKeys.path().replace(home.getAbsolutePath(), "~")).append('\n');
     out.append("argv: ").append(String.join(" ", JavaRun.argvFor("[--key_file credentials.txt]", 120, "house", 4, 0, "")).replace(home.getAbsolutePath(), "~")).append('\n');
     out.append("own --key_file wins: ").append(JavaRun.argvFor("[--key_file credentials.txt]", 120, "house", 4, 0, "--key_file other.txt")).append('\n');
@@ -14273,7 +14274,7 @@ public final class DesktopBehavior {
     if (LogsScreen.textDialog != null) edt(() -> LogsScreen.textDialog.dispose());
     LogsScreen.modal = true;
     String t = out.toString();
-    boolean ok = t.contains("buttons: \u25c0 Text Go to\n") && t.contains("text: Text preview: " + bg + "\n") && t.contains("picture button: " + bgi + "\n");
+    boolean ok = t.contains("buttons: \u25c0 Text Img and Txt to Avatar editor Go to\n") && t.contains("text: Text preview: " + bg + "\n") && t.contains("picture button: " + bgi + "\n");
     if (!ok) throw new AssertionError(t);
   }
 
