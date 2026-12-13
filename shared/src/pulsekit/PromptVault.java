@@ -253,6 +253,20 @@ public final class PromptVault {
   private final List<Version> versions = new ArrayList<Version>();
   private final List<LibraryFile> library = new ArrayList<LibraryFile>();
   private final List<SogniSection> sogniSections = new ArrayList<SogniSection>();
+  /**
+   * The sections live in a file of their own beside the library (<library>.sections): read only when they are first needed,
+   * written only when they changed. False until then (an older library's sections, in the library itself: true at once).
+   */
+  private boolean sectionsLoaded;
+  /** The sections' fingerprint when last read or written (Long.MIN_VALUE: to be written). */
+  private long sectionsHash = Long.MIN_VALUE;
+  /** The sections file's time when this copy last read or wrote it. */
+  private long sectionsStamp;
+  /** The tests: sections file writes and reads so far. */
+  public static volatile int sectionWrites, sectionReads;
+  /** The sections file's name after the library's. */
+  static final String SECTIONS_EXT = ".sections";
+  private static final int SECTIONS_MAGIC = 0x504B5353;
   private final List<SectionGroup> sectionGroups = new ArrayList<SectionGroup>();
   /** The Background and Action tables (SogniChat's Process backgrounds only and Process actions): their texts, apart from the groups. */
   private final List<PartRow> partRows = new ArrayList<PartRow>();
@@ -286,7 +300,7 @@ public final class PromptVault {
     PromptVault v = shared;
     File at = fileIn(dir);
     if (v == null || !v.file.getAbsolutePath().equals(at.getAbsolutePath())) return null;
-    if (at.isFile() ? at.lastModified() != v.stamp : v.stamp != 0) return null;
+    if (v.stale(at)) return null;
     return v;
   }
 
@@ -294,13 +308,207 @@ public final class PromptVault {
   public static synchronized PromptVault open(File dir) throws Exception {
     File at = fileIn(dir);
     if (shared != null && shared.file.getAbsolutePath().equals(at.getAbsolutePath())) {
-      if (at.isFile() ? at.lastModified() != shared.stamp : shared.stamp != 0) shared.reload();
+      if (shared.stale(at)) shared.reload();
       return shared;
     }
     PromptVault vault = new PromptVault(at);
     vault.load();
     shared = vault;
     return vault;
+  }
+
+  /** Changed on disk since this copy read or wrote it: the library, or its sections file (once read). */
+  private boolean stale(File at) {
+    if (at.isFile() ? at.lastModified() != stamp : stamp != 0) return true;
+    if (!sectionsLoaded) return false;
+    File sf = sectionsFile();
+    return sf.isFile() ? sf.lastModified() != sectionsStamp : sectionsStamp != 0;
+  }
+
+  /** The sections file (<library>.sections). */
+  File sectionsFile() {
+    return new File(file.getParentFile(), file.getName() + SECTIONS_EXT);
+  }
+
+  /** The sections read from their file when not yet (none there: none); a file that cannot be read throws, nothing written over it. */
+  private synchronized void ensureSections() {
+    if (sectionsLoaded) return;
+    File sf = sectionsFile();
+    if (sf.isFile() && sf.length() > 0) {
+      begin("Opening the sections");
+      try {
+        byte[] data = sealedFile(sf);
+        if (data == null) data = unseal(readAll(sf));
+        readSections(data);
+        sectionsStamp = sf.lastModified();
+        sectionReads++;
+      } catch (RuntimeException ex) {
+        sogniSections.clear();
+        throw ex;
+      } catch (Exception ex) {
+        sogniSections.clear();
+        throw new IllegalStateException("The sections file could not be read: " + ex.getMessage(), ex);
+      } finally {
+        end();
+      }
+    }
+    sectionsLoaded = true;
+    sectionsHash = droppedSections > 0 ? Long.MIN_VALUE : sectionsHash();
+    if (sogniSections.size() > 2000) {
+      Thread warm = new Thread(this::warmKeys, "pulsekit-section-keys");
+      warm.setDaemon(true);
+      warm.setPriority(Thread.MIN_PRIORITY);
+      warm.start();
+    }
+  }
+
+  /** The sections as they are now, in one number (a save writes their file only when it changed). */
+  private long sectionsHash() {
+    long h = 1125899906842597L;
+    for (SogniSection sec : sogniSections) {
+      h = 31 * h + sec.id;
+      h = 31 * h + (sec.app == null ? 0 : sec.app.hashCode());
+      h = 31 * h + (sec.text == null ? 0 : sec.text.hashCode());
+      h = 31 * h + sec.created;
+      h = 31 * h + (sec.favourite ? 1 : 0) + (sec.fin ? 2 : 0);
+      h = 31 * h + (sec.group == null ? 0 : sec.group.hashCode());
+      h = 31 * h + (sec.name == null ? 0 : sec.name.hashCode());
+      h = 31 * h + (sec.note == null ? 0 : sec.note.hashCode());
+    }
+    return h == Long.MIN_VALUE ? h + 1 : h;
+  }
+
+  /** The sections file's content: its rows (each text once), then their marks and groups, then their names and descriptions. */
+  private void writeSections(DataOutputStream out, List<SogniSection> secs) throws Exception {
+    out.writeInt(secs.size());
+    java.util.Map<String, Integer> textAt = new java.util.HashMap<String, Integer>();
+    List<String> texts = new ArrayList<String>();
+    for (SogniSection sec : secs) {
+      String t = sec.text == null ? "" : sec.text;
+      if (!textAt.containsKey(t)) {
+        textAt.put(t, texts.size());
+        texts.add(t);
+      }
+    }
+    out.writeInt(texts.size());
+    for (String t : texts) writeUtf(out, t);
+    for (SogniSection sec : secs) {
+      out.writeLong(sec.id);
+      writeUtf(out, sec.app);
+      out.writeInt(textAt.get(sec.text == null ? "" : sec.text));
+      out.writeLong(sec.created);
+    }
+  }
+
+  private void writeSectionMarks(DataOutputStream out, List<SogniSection> secs) throws Exception {
+    int marked = 0;
+    for (SogniSection sec : secs) if (marked(sec)) marked++;
+    out.writeInt(marked);
+    for (SogniSection sec : secs) {
+      if (!marked(sec)) continue;
+      out.writeLong(sec.id);
+      out.writeInt((sec.favourite ? 1 : 0) | (sec.fin ? 2 : 0));
+      writeUtf(out, sec.group == null ? "" : sec.group);
+    }
+    int named = 0;
+    for (SogniSection sec : secs) if (!empty(sec.name) || !empty(sec.note)) named++;
+    out.writeInt(named);
+    for (SogniSection sec : secs) {
+      if (empty(sec.name) && empty(sec.note)) continue;
+      out.writeLong(sec.id);
+      writeUtf(out, sec.name == null ? "" : sec.name);
+      writeUtf(out, sec.note == null ? "" : sec.note);
+    }
+  }
+
+  /** The sections file written (as the library is: sealed in chunks, or unencrypted), then put in place of the old one. */
+  private void writeSectionsFile() throws Exception {
+    File sf = sectionsFile();
+    File tmp = new File(sf.getParentFile(), sf.getName() + ".tmp");
+    java.io.OutputStream fileOut = new java.io.BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
+    java.io.OutputStream sink;
+    try {
+      if (plain) {
+        fileOut.write(PLAIN_MAGIC);
+        sink = fileOut;
+      } else sink = new SealOut(fileOut);
+    } catch (Exception ex) {
+      fileOut.close();
+      tmp.delete();
+      throw ex;
+    }
+    DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(sink, 1 << 16));
+    try {
+      out.writeInt(SECTIONS_MAGIC);
+      out.writeInt(1);
+      writeSections(out, sogniSections);
+      writeSectionMarks(out, sogniSections);
+    } catch (Exception ex) {
+      try {
+        out.close();
+      } catch (Exception ignored) {
+        // as far as it got
+      }
+      tmp.delete();
+      throw ex;
+    }
+    out.close();
+    if (sf.exists() && !sf.delete()) throw new IllegalStateException("Could not replace the sections file");
+    if (!tmp.renameTo(sf)) throw new IllegalStateException("Could not store the sections file");
+    sectionsStamp = sf.lastModified();
+    sectionWrites++;
+  }
+
+  /** The sections file's content read into the sections. */
+  private void readSections(byte[] plainData) throws Exception {
+    DataInputStream data = new DataInputStream(new ByteArrayInputStream(plainData));
+    if (data.readInt() != SECTIONS_MAGIC) throw new IllegalStateException("The sections file is damaged");
+    int version = data.readInt();
+    if (version < 1 || version > 1) throw new IllegalStateException("The sections file is from a newer app");
+    int nsec = data.readInt();
+    String[] texts = new String[data.readInt()];
+    for (int i = 0; i < texts.length; i++) texts[i] = readUtf(data);
+    java.util.Set<Long> seen = new java.util.HashSet<Long>();
+    java.util.Map<String, String> apps = new java.util.HashMap<String, String>();
+    java.util.Map<Long, SogniSection> byId = new java.util.HashMap<Long, SogniSection>();
+    for (int i = 0; i < nsec; i++) {
+      SogniSection sec = new SogniSection();
+      sec.id = data.readLong();
+      String app = readUtf(data);
+      String had = apps.get(app);
+      if (had == null) apps.put(app, had = app);
+      sec.app = had;
+      int at = data.readInt();
+      sec.text = at >= 0 && at < texts.length ? texts[at] : "";
+      sec.created = data.readLong();
+      if (seen.add(sec.id)) {
+        sogniSections.add(sec);
+        byId.put(sec.id, sec);
+      } else droppedSections++;
+    }
+    int nmarks = data.readInt();
+    for (int i = 0; i < nmarks; i++) {
+      long id = data.readLong();
+      int m = data.readInt();
+      String group = readUtf(data);
+      SogniSection sec = byId.get(id);
+      if (sec != null) {
+        sec.favourite = (m & 1) != 0;
+        sec.fin = (m & 2) != 0;
+        sec.group = group;
+      }
+    }
+    int nnamed = data.readInt();
+    for (int i = 0; i < nnamed; i++) {
+      long id = data.readLong();
+      String name = readUtf(data);
+      String note = readUtf(data);
+      SogniSection sec = byId.get(id);
+      if (sec != null) {
+        sec.name = name;
+        sec.note = note;
+      }
+    }
   }
 
   private void load() throws Exception {
@@ -381,6 +589,10 @@ public final class PromptVault {
     library.clear();
     // (The sections and groups too: kept, each reload added the file's sections again, the library doubling.)
     sogniSections.clear();
+    sectionsLoaded = false;
+    sectionsHash = Long.MIN_VALUE;
+    sectionsStamp = 0;
+    droppedSections = 0;
     sectionGroups.clear();
     partRows.clear();
     collections = "";
@@ -1382,6 +1594,16 @@ public final class PromptVault {
 
   private void write() throws Exception {
     writes++;
+    // The sections into their own file first, when they changed (then the library without them: a stop in between leaves the
+    // library's own sections, which are read as the sections).
+    if (sectionsLoaded) {
+      long h = sectionsHash();
+      if (h != sectionsHash || (!sogniSections.isEmpty() && !sectionsFile().isFile())) {
+        writeSectionsFile();
+        sectionsHash = h;
+      }
+    }
+    final List<SogniSection> sogniSections = new ArrayList<SogniSection>();
     // Written as it goes into the file (sealed in chunks when encrypted): the whole library held once more, then encrypted
     // at once, ran the phone out of memory (a 70 MB library of sections).
     File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
@@ -1563,6 +1785,11 @@ public final class PromptVault {
     if (plain == null) plain = unseal(readAll(file));
     stamp = file.lastModified();
     readFrom(plain);
+    // An older library keeps its sections in itself: those are the sections (the next save moves them into their own file).
+    if (!sogniSections.isEmpty()) {
+      sectionsLoaded = true;
+      sectionsHash = Long.MIN_VALUE;
+    }
   }
 
   private static byte[] readAll(File f) throws Exception {
@@ -1841,6 +2068,7 @@ public final class PromptVault {
 
   /** A program's saved sections, newest first. */
   public synchronized List<SogniSection> sogniSections(String app) {
+    ensureSections();
     List<SogniSection> out = new ArrayList<SogniSection>();
     for (int i = sogniSections.size() - 1; i >= 0; i--) if (sogniSections.get(i).app.equalsIgnoreCase(app)) out.add(sogniSections.get(i));
     return out;
@@ -1848,6 +2076,7 @@ public final class PromptVault {
 
   /** The programs that have sections saved (their names as sections keep them: "SogniPedit"), A to Z. */
   public synchronized List<String> sogniSectionApps() {
+    ensureSections();
     java.util.TreeMap<String, String> by = new java.util.TreeMap<String, String>();
     for (SogniSection sec : sogniSections) by.put(sec.app.toLowerCase(java.util.Locale.ROOT), sec.app);
     for (SectionGroup g : sectionGroups) by.put(g.app.toLowerCase(java.util.Locale.ROOT), g.app);
@@ -1856,6 +2085,7 @@ public final class PromptVault {
 
   /** The program's section with the same entries (SogniSections.same), or null. */
   public synchronized SogniSection findSogniSection(String app, String text) {
+    ensureSections();
     // (Each section's key kept with it as a short fingerprint, made once: tens of thousands of sections, every star shown.)
     String want = TextReady.fingerprint(SogniSections.keyNow(text));
     for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && want.equals(keyFp(sec))) return sec;
@@ -1876,6 +2106,7 @@ public final class PromptVault {
   public void warmKeys() {
     final List<SogniSection> all;
     synchronized (this) {
+      ensureSections();
       all = new ArrayList<SogniSection>(sogniSections);
     }
     for (SogniSection sec : all) keyFp(sec);
@@ -1888,6 +2119,7 @@ public final class PromptVault {
 
   /** As above; `copy`: kept even when a section has the same entries (Edit data's Save as, under another name). */
   public synchronized SogniSection addSogniSection(String app, String text, boolean copy) throws Exception {
+    ensureSections();
     if (!copy && findSogniSection(app, text) != null) return null;
     SogniSection sec = new SogniSection();
     sec.id = nextId++;
@@ -1971,6 +2203,7 @@ public final class PromptVault {
    * were put in by name (Add to group…), which are kept from now on too (with no description).
    */
   public synchronized List<SectionGroup> sectionGroups(String app) {
+    ensureSections();
     java.util.TreeMap<String, SectionGroup> by = new java.util.TreeMap<String, SectionGroup>();
     for (SectionGroup g : sectionGroups) if (g.app.equalsIgnoreCase(app)) by.put(g.name.toLowerCase(java.util.Locale.ROOT), g);
     for (SogniSection sec : sogniSections) {
@@ -1988,6 +2221,7 @@ public final class PromptVault {
   private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
 
   private SogniSection sectionById(long id) {
+    ensureSections();
     for (int i = sogniSections.size() - 1; i >= 0; i--) if (sogniSections.get(i).id == id) return sogniSections.get(i);
     return null;
   }
@@ -2014,6 +2248,7 @@ public final class PromptVault {
 
   /** Rename: the group and its sections under the new name (with a group of that name already, they join it). */
   public synchronized void renameSectionGroup(String app, String old, String now) throws Exception {
+    ensureSections();
     String to = tidy(now);
     SectionGroup g = keptGroup(app, old);
     SectionGroup there = keptGroup(app, to);
@@ -2031,6 +2266,7 @@ public final class PromptVault {
 
   /** Delete: the group goes; its sections stay, in no group. */
   public synchronized void deleteSectionGroup(String app, String name) throws Exception {
+    ensureSections();
     SectionGroup g = keptGroup(app, name);
     if (g != null) sectionGroups.remove(g);
     for (SogniSection sec : sogniSections) if (sec.app.equalsIgnoreCase(app) && tidy(sec.group).equalsIgnoreCase(tidy(name))) sec.group = "";
@@ -2039,6 +2275,7 @@ public final class PromptVault {
 
   /** Sections deleted at once, one save (thousands one by one went through the list each time); how many went. */
   public synchronized int deleteSogniSections(java.util.Collection<Long> ids) throws Exception {
+    ensureSections();
     final java.util.Set<Long> gone = new java.util.HashSet<Long>(ids);
     int before = sogniSections.size();
     for (java.util.Iterator<SogniSection> it = sogniSections.iterator(); it.hasNext();) if (gone.contains(it.next().id)) it.remove();
@@ -2048,6 +2285,7 @@ public final class PromptVault {
   }
 
   public synchronized boolean deleteSogniSection(long id) throws Exception {
+    ensureSections();
     for (int i = 0; i < sogniSections.size(); i++) {
       if (sogniSections.get(i).id != id) continue;
       sogniSections.remove(i);
@@ -2299,7 +2537,7 @@ public final class PromptVault {
   public static boolean isDbFile(String name) {
     if (name == null) return false;
     String n = name.endsWith(".tmp") ? name.substring(0, name.length() - 4) : name;
-    return n.equals(ENCRYPTED_NAME) || n.equals(PLAIN_NAME)
+    return n.equals(ENCRYPTED_NAME) || n.equals(PLAIN_NAME) || n.equals(ENCRYPTED_NAME + SECTIONS_EXT) || n.equals(PLAIN_NAME + SECTIONS_EXT)
         || ((n.startsWith(BLOB_PREFIX) || n.startsWith(PLAIN_BLOB_PREFIX) || n.startsWith(LINKED_PREFIX)) && (n.endsWith(".dat") || name.endsWith(".tmp")));
   }
 
@@ -2323,7 +2561,9 @@ public final class PromptVault {
 
   /** No prompts and no library files (the categories made at first do not count). */
   public synchronized boolean isEmpty() {
-    return prompts.isEmpty() && library.isEmpty() && sogniSections.isEmpty();
+    // (The sections not read for this: their file there with something in it is enough.)
+    boolean noSections = sectionsLoaded ? sogniSections.isEmpty() : !(sectionsFile().isFile() && sectionsFile().length() > 0);
+    return prompts.isEmpty() && library.isEmpty() && noSections;
   }
 
   /** "3 prompts, 4 versions, 12 files". */
@@ -2418,7 +2658,7 @@ public final class PromptVault {
       KEY_HERE.remove();
     }
     File[] kids = home.listFiles();
-    if (kids != null) for (File k : kids) if (k.getName().equals(ENCRYPTED_NAME) || k.getName().startsWith(BLOB_PREFIX)) k.delete();
+    if (kids != null) for (File k : kids) if (k.getName().equals(ENCRYPTED_NAME) || k.getName().equals(ENCRYPTED_NAME + SECTIONS_EXT) || k.getName().startsWith(BLOB_PREFIX)) k.delete();
   }
 
   private String blobPrefix() {
@@ -2462,7 +2702,7 @@ public final class PromptVault {
         if (kids != null) {
           for (File k : kids) {
             String n = k.getName();
-            if (n.equals(PLAIN_NAME) || n.startsWith(PLAIN_BLOB_PREFIX)) k.delete();
+            if (n.equals(PLAIN_NAME) || n.equals(PLAIN_NAME + SECTIONS_EXT) || n.startsWith(PLAIN_BLOB_PREFIX)) k.delete();
           }
         }
       }
@@ -2479,6 +2719,11 @@ public final class PromptVault {
    */
   private static void copyInto(PromptVault from, PromptVault to, boolean copyLinked) throws Exception {
     synchronized (from) {
+      // The sections too: read from their file when not yet; `to`'s are these (written to its own sections file on save).
+      from.ensureSections();
+      to.sogniSections.clear();
+      to.sectionsLoaded = true;
+      to.sectionsHash = Long.MIN_VALUE;
       to.nextId = from.nextId;
       for (Category c : from.categories) {
         Category n = new Category();

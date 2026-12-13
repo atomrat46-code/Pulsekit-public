@@ -23784,4 +23784,47 @@ public class BehaviorTest {
     if (!res.equals(want)) throw new AssertionError(res + "\n--- want\n" + want);
   }
 
+
+  /**
+   * The sections in a file of their own (<library>.sections): written when they change, read only when first needed (a change
+   * elsewhere neither reads nor writes them); the file one of the DB's own (zips, slots, backups).
+   */
+  @Test
+  public void s389_sections_file() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    int w0 = PromptVault.sectionWrites;
+    PromptVault.SogniSection a = v.addSogniSection("SogniS389", "**Hair:** Red hair, s389.");
+    v.addSogniSection("SogniS389", "**Face:** Freckles, s389.");
+    java.io.File sf = new java.io.File(app.getFilesDir(), "prompts.vault.sections");
+    if (!sf.isFile()) sf = new java.io.File(DbSlots.home(app.getFilesDir()), "prompts.vault.sections");
+    out.append("written: ").append(PromptVault.sectionWrites - w0 == 2).append(' ').append(sf.isFile()).append(' ').append(PromptVault.isDbFile(sf.getName())).append('\n');
+    // Read again from disk: not read until the sections are asked for.
+    PromptVault.forget();
+    int r0 = PromptVault.sectionReads;
+    v = PromptVault.open(app.getFilesDir());
+    out.append("opened: ").append(PromptVault.sectionReads - r0).append(' ').append(v.isEmpty()).append('\n');
+    // A change elsewhere: the sections not read nor written.
+    int w1 = PromptVault.sectionWrites;
+    v.addSectionGroup("SogniS389", "Kept", "");
+    out.append("elsewhere: ").append(PromptVault.sectionReads - r0).append(' ').append(PromptVault.sectionWrites - w1).append('\n');
+    out.append("asked: ").append(v.sogniSections("SogniS389").size()).append(' ').append(PromptVault.sectionReads - r0).append('\n');
+    // A section's group changed: written; read back after a reload.
+    PromptVault.SogniSection back = null;
+    for (PromptVault.SogniSection x : v.sogniSections("SogniS389")) if (x.id == a.id) back = x;
+    back.group = "Kept";
+    v.addSectionGroup("SogniS389", "Kept", "note");
+    out.append("changed: ").append(PromptVault.sectionWrites - w1).append('\n');
+    PromptVault.forget();
+    v = PromptVault.open(app.getFilesDir());
+    String g = "";
+    for (PromptVault.SogniSection x : v.sogniSections("SogniS389")) if (x.id == a.id) g = x.group;
+    out.append("group kept: ").append(g).append('\n');
+    for (PromptVault.SogniSection x : v.sogniSections("SogniS389")) v.deleteSogniSection(x.id);
+    v.deleteSectionGroup("SogniS389", "Kept");
+    String r = out.toString();
+    if (!r.equals("written: true true true\nopened: 0 false\nelsewhere: 0 0\nasked: 2 1\nchanged: 1\ngroup kept: Kept\n")) throw new AssertionError(r);
+  }
+
 }

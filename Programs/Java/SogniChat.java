@@ -610,13 +610,9 @@ public final class SogniChat {
   /** The model named in an answer file's conversation (nothing was asked). */
   static final String ANSWER_FILE_MODEL = "none (answer file, not sent to Sogni)";
 
-  /** Answer headings: an avatar's, a background's, an action's (**Hair:**, **Background**, Pose and Action...). */
-  static final java.util.regex.Pattern ANSWER_HEADING = java.util.regex.Pattern.compile("(?im)^\\s*(?:[*\\-+]\\s+|#+\\s*)?\\*{0,2}(subject|the subject|avatar|hair|face|eyes|skin|body|clothing|outfit|top|bottom|footwear|accessories|makeup|expression|"
-      + "pose|pose and action|action|background|setting|lighting|environment)\\b[^*\\n]{0,40}?:?\\*{0,2}:?");
-
   /**
-   * An input folder's text file that is an answer already: a saved SogniChat conversation (its last reply), or text with at
-   * least two answer headings (an avatar, a background...). Null: an ordinary text, asked about as before.
+   * An input folder's text file (.txt, .md): a Sogni answer already, processed as it is: a saved SogniChat conversation's last
+   * reply, else its whole text. Null: not a text file (asked about as before), or empty.
    */
   static String answerText(File f) {
     String n = f.getName().toLowerCase(java.util.Locale.ROOT);
@@ -631,10 +627,8 @@ public final class SogniChat {
       String last = t.substring(t.lastIndexOf(SOGNI) + SOGNI.length()).trim();
       return last.isEmpty() ? null : last;
     }
-    java.util.regex.Matcher m = ANSWER_HEADING.matcher(t);
-    java.util.Set<String> kinds = new java.util.HashSet<String>();
-    while (m.find()) if (m.group().contains("**") || m.group().trim().startsWith("#")) kinds.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
-    return kinds.size() >= 2 ? t.trim() : null;
+    // Any other text file in an input folder is a Sogni answer already: processed, never sent again.
+    return t.trim().isEmpty() ? null : t.trim();
   }
 
   /** The files SogniChat reads in a folder (--input_dir): as Pulsekit's ChatFolder.KINDS. */
