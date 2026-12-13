@@ -388,6 +388,74 @@ public final class ChatFolder {
   public static volatile BatchLog.Entry lastLog;
   static int runSeen = -1;
 
+  // ---- A folder run Pulsekit was closed in the middle of (Android ended it): kept, to go on with ----
+
+  /** The folder run going on: its arguments, when it began and how many files; gone when the run ends. */
+  static final String LEFT_FILE = "chat-folder-left.txt";
+
+  /** A folder run left in the middle: when it began, its files, its folder as shown, its arguments. */
+  public static final class Left {
+    public long started;
+    public int files;
+    public String folder = "";
+    public final List<String> argv = new ArrayList<String>();
+  }
+
+  static void keepLeft(List<String> argv, int files) {
+    if (doneDir == null) return;
+    StringBuilder sb = new StringBuilder();
+    sb.append(System.currentTimeMillis()).append('\n').append(files).append('\n');
+    String k = key(argv);
+    sb.append(k == null ? "" : k.startsWith("content:") ? MediaDir.label(k) : new File(k).getName()).append('\n');
+    for (String a : argv) sb.append(a.replace("\\", "\\\\").replace("\n", "\\n")).append('\n');
+    try {
+      doneDir.mkdirs();
+      java.nio.file.Files.write(new File(doneDir, LEFT_FILE).toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // not kept: no Go on offered
+    }
+  }
+
+  /** The folder run Pulsekit was closed in the middle of, or null. */
+  public static Left left() {
+    File f = doneDir == null ? null : new File(doneDir, LEFT_FILE);
+    if (f == null || !f.isFile()) return null;
+    try {
+      String[] lines = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n", -1);
+      if (lines.length < 4) return null;
+      Left l = new Left();
+      l.started = Long.parseLong(lines[0].trim());
+      l.files = Integer.parseInt(lines[1].trim());
+      l.folder = lines[2];
+      for (int i = 3; i < lines.length; i++) {
+        if (i == lines.length - 1 && lines[i].isEmpty()) break;
+        StringBuilder a = new StringBuilder();
+        String t = lines[i];
+        for (int k = 0; k < t.length(); k++) {
+          char c = t.charAt(k);
+          if (c == '\\' && k + 1 < t.length()) {
+            char n = t.charAt(++k);
+            a.append(n == 'n' ? '\n' : n);
+          } else a.append(c);
+        }
+        l.argv.add(a.toString());
+      }
+      return l;
+    } catch (Exception ex) {
+      return null;
+    }
+  }
+
+  /** The left run forgotten (gone on with, or discarded). */
+  public static void forgetLeft() {
+    if (doneDir != null) new File(doneDir, LEFT_FILE).delete();
+  }
+
+  /** How many of the left run's files were answered (kept for Skip already processed as they came). */
+  public static int leftAnswered(Left l) {
+    return l == null ? 0 : done(key(l.argv)).size();
+  }
+
   /** A folder run begins (its files, as --dir_file gives them): its entry in File > Logs' Batches. */
   public static void runBegins(List<String> argv, List<String> expanded) {
     runLog = null;
@@ -410,6 +478,8 @@ public final class ChatFolder {
     String k = key(argv);
     lastSource = k != null && k.startsWith("content:") ? MediaDir.label(k) : k != null ? k : dir;
     lastLog = runLog = BatchLog.begin("SogniChat: input folder " + (dir == null ? "" : new File(dir).getName()) + " (" + names.size() + " files)", names, about);
+    // Kept until the run ends: Pulsekit closed meanwhile offers to go on with it.
+    keepLeft(argv, names.size());
     for (String n : names) runLog.file(n, SOURCE_PATH.get(n));
   }
 
@@ -465,6 +535,8 @@ public final class ChatFolder {
 
   /** The run is over: its files left marked failed (asked, no answer) or not run, and the state. */
   public static void runEnds(String log, int code) {
+    // (Over, one way or another: nothing left to go on with.)
+    forgetLeft();
     BatchLog.Entry e = runLog;
     if (e == null) return;
     runProgress(log);

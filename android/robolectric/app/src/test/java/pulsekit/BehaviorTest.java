@@ -23829,4 +23829,50 @@ public class BehaviorTest {
     if (!r.equals("written: true true true\nopened: 0 false\nelsewhere: 0 0\nasked: 2 1\nchanged: 1\ngroup kept: Kept\n")) throw new AssertionError(r);
   }
 
+
+  /**
+   * A SogniChat folder run Pulsekit was closed in (Android ended it): kept from its start, offered when PyJav opens; Go on saves
+   * the answers left in its work folder (as the run would have) and forgets it. Logs' list has ▲ and ▼ too.
+   */
+  @Test
+  public void s390_folder_run_go_on() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    ChatFolder.doneDir = app.getFilesDir();
+    java.io.File in = new java.io.File(app.getFilesDir(), "s390-in");
+    in.mkdirs();
+    java.nio.file.Files.write(new java.io.File(in, "a.png").toPath(), new byte[] {1, 2, 3});
+    java.io.File answersDir = new java.io.File(app.getFilesDir(), "s390-answers");
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "Describe", "--input_dir", in.getAbsolutePath(), "--output_dir", answersDir.getAbsolutePath()));
+    ChatFolder.keepLeft(argv, 1);
+    ChatFolder.markDone(ChatFolder.key(argv), java.util.Collections.singletonList("a.png"));
+    // The answer its work folder kept (Pulsekit closed before the run ended).
+    java.io.File work = new java.io.File(app.getCacheDir(), "pyjav-s390");
+    work.mkdirs();
+    java.nio.file.Files.write(new java.io.File(work, "a.txt").toPath(), "SogniChat conversation\nModel: x\n\n=== You ===\nDescribe\n\n=== Sogni ===\n**Hair:** Red hair.\n".getBytes("UTF-8"));
+    ChatFolder.Left left = ChatFolder.left();
+    out.append("kept: ").append(left != null && left.files == 1 && left.argv.equals(argv) && left.folder.equals("s390-in")).append(' ').append(ChatFolder.leftAnswered(left)).append('\n');
+    app.pyJav.pkOfferFolderResume();
+    idle();
+    android.widget.TextView msg = (android.widget.TextView) PyJav.pkFolderResumeAsk.findViewById(android.R.id.message);
+    out.append("asked: ").append(String.valueOf(msg.getText()).contains("1 of 1 files answered")).append('\n');
+    PyJav.pkFolderResumeAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    for (int k = 0; k < 200 && (PyJav.pkSaveAgainThread == null || PyJav.pkSaveAgainThread.isAlive()); k++) {
+      Thread.sleep(20);
+      idle();
+    }
+    idle();
+    // (On the phone the Output folder is under Download.)
+    out.append("saved: ").append(String.valueOf(TextOffer.said).startsWith("Answers saved") && String.valueOf(TextOffer.said).contains(": 1 file in ")).append(' ').append(ChatFolder.left() == null).append(' ').append(work.exists()).append('\n');
+    // Logs' list: ▲ and ▼.
+    LogsScreen.show(app);
+    idle();
+    android.view.View lv = LogsScreen.last.getWindow().getDecorView();
+    out.append("pages: ").append(lv.findViewWithTag("logs-list-page-up") != null).append(lv.findViewWithTag("logs-list-page-down") != null).append('\n');
+    LogsScreen.last.dismiss();
+    String r = out.toString();
+    if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
+  }
+
 }

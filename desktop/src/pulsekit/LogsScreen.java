@@ -783,6 +783,13 @@ final class LogsScreen {
         pageDown.setName("logs-page-down");
         row2.add(pageUp);
         row2.add(pageDown);
+        // List ▲ ▼: the list of entries (Program runs' hundreds of runs) a page up or down.
+        JButton listUp = new JButton("List \u25b2");
+        listUp.setName("logs-list-page-up");
+        JButton listDown = new JButton("List \u25bc");
+        listDown.setName("logs-list-page-down");
+        row2.add(listUp);
+        row2.add(listDown);
         north.add(row1);
         north.add(row2);
         JScrollPane left = new JScrollPane(list);
@@ -791,6 +798,8 @@ final class LogsScreen {
         right.setPreferredSize(new Dimension(620, 480));
         pageUp.addActionListener(e -> page(right, -1));
         pageDown.addActionListener(e -> page(right, 1));
+        listUp.addActionListener(e -> page(left, -1));
+        listDown.addActionListener(e -> page(left, 1));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
         south.add(copy);
