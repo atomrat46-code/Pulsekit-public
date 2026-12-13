@@ -23690,8 +23690,16 @@ public class BehaviorTest {
     out.append("missed: ").append(tail.contains("Not answered so far: 1 of the 2 files done (asked again next run: only answered files count as processed)\n\u2022 Testi_1.png: Failed: Testi_1.png is not a picture SogniChat reads")).append('\n');
     out.append("answer kept: ").append(tail.contains("File 2 of 3: Testi_2.png")).append(' ').append(tail.indexOf("Not answered") < tail.indexOf("File 2 of 3")).append('\n');
     out.append("all answered: ").append(JavaRun.notAnswered("=== File 1 of 1: a.png ===\nSucceeded: a.txt\nFile 1 done in 3 s\n") == null).append('\n');
+    // Empty files (0 bytes: a picture whose save failed) left out of the folder run, named in a note.
+    java.io.File dir = new java.io.File(app.getFilesDir(), "s387");
+    dir.mkdirs();
+    java.nio.file.Files.write(new java.io.File(dir, "%g - Testi_115.png").toPath(), new byte[0]);
+    java.nio.file.Files.write(new java.io.File(dir, "Testi_2.png").toPath(), new byte[] {1, 2, 3});
+    java.util.List<String> notes = new java.util.ArrayList<String>();
+    java.util.List<String> argv = ChatFolder.expand(new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "D", "--input_dir", dir.getAbsolutePath())), notes);
+    out.append("empty: ").append(java.util.Collections.frequency(argv, "--dir_file")).append(' ').append(String.join(" | ", notes).contains("1 empty file (0 bytes: a picture whose save failed; nothing in it to ask about) left out: %g - Testi_115.png")).append('\n');
     String r = out.toString();
-    if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\n")) throw new AssertionError(r + "\n" + tail);
+    if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
   }
 
 }

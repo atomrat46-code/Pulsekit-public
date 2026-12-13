@@ -211,6 +211,21 @@ public final class ChatFolder {
     if (!d.isDirectory()) return argv;
     // Include subfolders: their files too (on the phone a picked folder's are copied side by side already).
     List<File> all = files(d, argv.contains("--subfolders"));
+    // Empty files (0 bytes: a picture whose save failed): never answerable, left out and named.
+    List<String> empty = new ArrayList<String>();
+    for (java.util.Iterator<File> it = all.iterator(); it.hasNext();) {
+      File f = it.next();
+      if (f.isFile() && f.length() == 0) {
+        empty.add(f.getName());
+        it.remove();
+      }
+    }
+    if (!empty.isEmpty() && notes != null) {
+      StringBuilder sb = new StringBuilder("Note: " + empty.size() + " empty file" + (empty.size() == 1 ? "" : "s") + " (0 bytes: a picture whose save failed; nothing in it to ask about) left out: ");
+      for (int i = 0; i < empty.size() && i < 20; i++) sb.append(i == 0 ? "" : ", ").append(empty.get(i));
+      if (empty.size() > 20) sb.append(" and ").append(empty.size() - 20).append(" more");
+      notes.add(sb.toString());
+    }
     // Skip already processed: the files answered in earlier runs on this folder left out (before Max files).
     int skipped = 0;
     if (argv.contains("--skip_done")) {

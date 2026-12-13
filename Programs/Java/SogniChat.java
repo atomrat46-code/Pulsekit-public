@@ -732,7 +732,11 @@ public final class SogniChat {
       if (got != null) for (File f : got) {
         String n = f.getName();
         int dot = n.lastIndexOf('.');
-        if (f.isFile() && dot > 0 && !n.startsWith(".") && FOLDER_KINDS.contains(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT))) all.add(f);
+        if (f.isFile() && dot > 0 && !n.startsWith(".") && FOLDER_KINDS.contains(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT))) {
+          // (An empty file: nothing to ask about.)
+          if (f.length() == 0) System.out.println("Note: " + n + " is empty (0 bytes), left out");
+          else all.add(f);
+        }
       }
       java.util.Collections.sort(all, new java.util.Comparator<File>() {
         public int compare(File x, File y) {
