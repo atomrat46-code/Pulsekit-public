@@ -23697,9 +23697,91 @@ public class BehaviorTest {
     java.nio.file.Files.write(new java.io.File(dir, "Testi_2.png").toPath(), new byte[] {1, 2, 3});
     java.util.List<String> notes = new java.util.ArrayList<String>();
     java.util.List<String> argv = ChatFolder.expand(new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "D", "--input_dir", dir.getAbsolutePath())), notes);
-    out.append("empty: ").append(java.util.Collections.frequency(argv, "--dir_file")).append(' ').append(String.join(" | ", notes).contains("1 empty file (0 bytes: a picture whose save failed; nothing in it to ask about) left out: %g - Testi_115.png")).append('\n');
+    out.append("empty: ").append(java.util.Collections.frequency(argv, "--dir_file")).append(' ').append(String.join(" | ", notes).contains("1 empty file (0 bytes: a picture whose save failed; nothing in it to ask about) left out and counted as processed: %g - Testi_115.png"))
+        .append(' ').append(ChatFolder.done(ChatFolder.key(new java.util.ArrayList<String>(java.util.Arrays.asList("--input_dir", dir.getAbsolutePath())))).contains("%g - Testi_115.png")).append('\n');
     String r = out.toString();
-    if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
+    if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
+  }
+
+
+  /**
+   * Avatar editor links: an entry's Action and Background from their tables (From table…, Random), the link kept on save and
+   * said; Avatar_Randomizer's random action kept as a random avatar's linked Action.
+   */
+  @Test
+  public void s388_avatar_table_links() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.BACKGROUND_PART, PromptVault.ACTION_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : v.parts(kind)) ids.add(r.id);
+      v.removeParts(ids);
+    }
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    // Empty tables: said.
+    AvatarDb.Entry e = new AvatarDb.Entry();
+    e.name = "S388";
+    AvatarEditorScreen.show(app, e);
+    idle();
+    View root = AvatarEditorScreen.last.getWindow().getDecorView();
+    for (int i = 0; i < 50 && String.valueOf(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).isEmpty(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("unlinked: ").append(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).append('\n');
+    root.findViewWithTag("avatar-editor-random-table:action").performClick();
+    for (int i = 0; i < 50 && !String.valueOf(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).startsWith("No actions"); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("empty: ").append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    PromptVault.PartRow a1 = v.addPart(PromptVault.ACTION_PART, "Testi_5.txt", "She is sitting on a bench, reading a book.");
+    v.addPart(PromptVault.ACTION_PART, "Testi_6.txt", "She is dancing in the rain.");
+    PromptVault.PartRow b1 = v.addPart(PromptVault.BACKGROUND_PART, "Testi_7.txt", "A quiet autumn park with golden trees.");
+    // From Action table…: the row picked (tests: by id), its text and link.
+    AvatarEditorScreen.pickRow = a1.id;
+    root.findViewWithTag("avatar-editor-from-table:action").performClick();
+    for (int i = 0; i < 50 && !String.valueOf(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).startsWith("Linked"); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    AvatarEditorScreen.pickRow = null;
+    out.append("picked: ").append(((android.widget.EditText) root.findViewWithTag("avatar-editor-text:action")).getText()).append(" | ").append(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).append('\n');
+    // Random background: one of the table's (one row there).
+    AvatarDb.Entry bgE = new AvatarDb.Entry();
+    AvatarDb.take(bgE, "background", AvatarDb.random(v.parts(PromptVault.BACKGROUND_PART), new java.util.Random(1)));
+    out.append("random: ").append(bgE.get("background")).append(' ').append(bgE.link.get("background") == b1.id).append('\n');
+    // Saved and read back: the link kept; text edited: said; row gone: said.
+    e.link.put("background", b1.id);
+    e.text.put("background", "A quiet autumn park with golden trees.");
+    AvatarDb.Entry saved = AvatarDb.save(e.copy());
+    AvatarDb.Entry back = AvatarDb.get(saved.id);
+    out.append("kept: ").append(back.link.get("action") == a1.id).append(back.link.get("background") == b1.id).append('\n');
+    back.text.put("action", "She is reading.");
+    out.append("edited: ").append(AvatarDb.linkSaid(back, "action", v.parts(PromptVault.ACTION_PART))).append('\n');
+    out.append("gone: ").append(AvatarDb.linkSaid(back, "action", new java.util.ArrayList<PromptVault.PartRow>())).append('\n');
+    AvatarDb.delete(saved.id);
+    // Avatar_Randomizer's random action: the random avatar's Action, linked; its avatar text without it.
+    AvatarGroups.vault = () -> v;
+    AvatarGroups.actionOf("Random_Avatar_x_1.txt", "She is dancing in the rain.");
+    AvatarDb.Entry r = AvatarDb.addRandom("Random_Avatar_x_1.txt", "**Hair:** Red.\n\nShe is dancing in the rain.\n");
+    out.append("randomizer: ").append(r.get("avatar")).append(" | ").append(r.get("action")).append(' ').append(r.link.containsKey("action")).append('\n');
+    AvatarDb.WAITING.clear();
+    AvatarDb.delete(r.id);
+    AvatarEditorScreen.last.dismiss();
+    String res = out.toString();
+    System.out.println(res);
+    String want = "unlinked: Not linked to the Action table\nempty: No actions in the database yet (SogniChat's Process actions fills the Action table)\n"
+        + "picked: She is sitting on a bench, reading a book. | Linked: Action table row " + a1.id + " (Testi_5.txt)\nrandom: A quiet autumn park with golden trees. true\n"
+        + "kept: truetrue\nedited: Linked: Action table row " + a1.id + " (Testi_5.txt), its text edited here\ngone: Linked: Action table row " + a1.id + " (gone from the table; its text kept here)\n"
+        + "randomizer: **Hair:** Red. | She is dancing in the rain. true\n";
+    for (int kind : new int[] {PromptVault.BACKGROUND_PART, PromptVault.ACTION_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow x : v.parts(kind)) ids.add(x.id);
+      v.removeParts(ids);
+    }
+    if (!res.equals(want)) throw new AssertionError(res + "\n--- want\n" + want);
   }
 
 }

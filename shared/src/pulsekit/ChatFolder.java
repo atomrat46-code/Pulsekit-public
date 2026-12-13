@@ -220,8 +220,10 @@ public final class ChatFolder {
         it.remove();
       }
     }
+    // (Counted as processed: Skip already processed leaves them out from now on.)
+    if (!empty.isEmpty()) markDone(key(argv), empty);
     if (!empty.isEmpty() && notes != null) {
-      StringBuilder sb = new StringBuilder("Note: " + empty.size() + " empty file" + (empty.size() == 1 ? "" : "s") + " (0 bytes: a picture whose save failed; nothing in it to ask about) left out: ");
+      StringBuilder sb = new StringBuilder("Note: " + empty.size() + " empty file" + (empty.size() == 1 ? "" : "s") + " (0 bytes: a picture whose save failed; nothing in it to ask about) left out and counted as processed: ");
       for (int i = 0; i < empty.size() && i < 20; i++) sb.append(i == 0 ? "" : ", ").append(empty.get(i));
       if (empty.size() > 20) sb.append(" and ").append(empty.size() - 20).append(" more");
       notes.add(sb.toString());

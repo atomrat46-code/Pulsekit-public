@@ -44,6 +44,14 @@ public final class AvatarGroups {
     return out;
   }
 
+  /** Avatar_Randomizer's random action of each avatar it made (its file's name -> the action), for the Avatar db's link. */
+  public static final Map<String, String> ACTION_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** The avatar `name` got the random action `action` (Avatar_Randomizer, Add random actions). */
+  public static void actionOf(String name, String action) {
+    if (name != null && action != null) ACTION_OF.put(name, action);
+  }
+
   /** The program's groups ("name\tsections"), A to Z, any case of a name one group. */
   public static List<String> groups(String program) throws Exception {
     Map<String, int[]> count = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);

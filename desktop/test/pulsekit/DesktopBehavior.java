@@ -14326,6 +14326,34 @@ public final class DesktopBehavior {
     if (!r.contains("run: true false\nrun: true false\neach: true\n") || !r.contains("saved: true true false\n") || !r.contains("grouped: true | background table: true\n")) throw new AssertionError(r);
   }
 
+  /** Avatar editor links (desktop): the Action from the Action table (picked, Random), its link line; the empty table said. */
+  void s314_avatar_table_links() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    PromptVault v = PromptDb.vault();
+    final AvatarDb.Entry e = new AvatarDb.Entry();
+    e.name = "S314";
+    answers.add("(keep)");
+    edt(() -> AvatarEditorWindow.show(app, e));
+    idle();
+    out.append("unlinked: ").append(((JLabel) component(AvatarEditorWindow.last, "avatar-editor-link:action")).getText()).append('\n');
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-random-table:action")).doClick());
+    out.append("empty: ").append(AvatarEditorWindow.said).append('\n');
+    PromptVault.PartRow a1 = v.addPart(PromptVault.ACTION_PART, "Testi_5.txt", "She is sitting on a bench, reading a book.");
+    AvatarEditorWindow.pickRow = a1.id;
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-from-table:action")).doClick());
+    AvatarEditorWindow.pickRow = null;
+    out.append("picked: ").append(AvatarEditorWindow.TEXTS.get("action").getText()).append(" | ").append(((JLabel) component(AvatarEditorWindow.last, "avatar-editor-link:action")).getText()).append('\n');
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-random-table:action")).doClick());
+    out.append("random: ").append(e.link.get("action") == a1.id).append('\n');
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    ids.add(a1.id);
+    v.removeParts(ids);
+    String r = out.toString();
+    String want = "unlinked: Not linked to the Action table\nempty: No actions in the database yet (SogniChat's Process actions fills the Action table)\n"
+        + "picked: She is sitting on a bench, reading a book. | Linked: Action table row " + a1.id + " (Testi_5.txt)\nrandom: true\n";
+    if (!r.contains(want)) throw new AssertionError(r + "\n--- want\n" + want);
+  }
+
   /** Desktop batch resume: a stopped batch kept as a cancelled job, listed in Batch files with its runs, resumed (its runs run), gone from the list. */
   void s312_batch_resume() throws Exception {
     final Pulsekit app = (Pulsekit) frame;

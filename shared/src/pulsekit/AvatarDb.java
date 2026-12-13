@@ -30,6 +30,8 @@ public final class AvatarDb {
         orig = new java.util.LinkedHashMap<String, String>();
     /** Its autosend pictures: {thumb name, original path}. */
     public final List<String[]> autosend = new ArrayList<String[]>();
+    /** The Action and Background table rows its texts came from ("action", "background" -> the row's id). */
+    public final java.util.Map<String, Long> link = new java.util.LinkedHashMap<String, Long>();
 
     public String get(String kind) {
       String t = this.text.get(kind);
@@ -55,6 +57,7 @@ public final class AvatarDb {
       e.thumb.putAll(this.thumb);
       e.orig.putAll(this.orig);
       for (String[] a : this.autosend) e.autosend.add(a.clone());
+      e.link.putAll(this.link);
       return e;
     }
   }
@@ -98,6 +101,13 @@ public final class AvatarDb {
       else if (k.startsWith("text.")) e.text.put(k.substring(5), v);
       else if (k.startsWith("thumb.")) e.thumb.put(k.substring(6), v);
       else if (k.startsWith("orig.")) e.orig.put(k.substring(5), v);
+      else if (k.startsWith("link.")) {
+        try {
+          e.link.put(k.substring(5), Long.parseLong(v.trim()));
+        } catch (NumberFormatException ignored) {
+          // not a row
+        }
+      }
       else if (k.equals("autosend")) {
         String[] p = v.split("\u001f", -1);
         e.autosend.add(new String[] {p[0], p.length > 1 ? p[1] : ""});
@@ -116,6 +126,7 @@ public final class AvatarDb {
       for (java.util.Map.Entry<String, String> t : e.text.entrySet()) if (!t.getValue().isEmpty()) sb.append("text.").append(t.getKey()).append('\t').append(esc(t.getValue())).append('\n');
       for (java.util.Map.Entry<String, String> t : e.thumb.entrySet()) if (t.getValue() != null && !t.getValue().isEmpty()) sb.append("thumb.").append(t.getKey()).append('\t').append(esc(t.getValue())).append('\n');
       for (java.util.Map.Entry<String, String> t : e.orig.entrySet()) if (t.getValue() != null && !t.getValue().isEmpty()) sb.append("orig.").append(t.getKey()).append('\t').append(esc(t.getValue())).append('\n');
+      for (java.util.Map.Entry<String, Long> l : e.link.entrySet()) if (l.getValue() != null) sb.append("link.").append(l.getKey()).append('\t').append(l.getValue()).append('\n');
       for (String[] a : e.autosend) sb.append("autosend\t").append(esc(a[0] + "\u001f" + a[1])).append('\n');
     }
     return sb.toString();
@@ -180,7 +191,26 @@ public final class AvatarDb {
     Entry e = new Entry();
     e.name = fileName.replaceAll("(?i)\\.txt$", "");
     e.type = "random_avatar";
-    e.text.put("avatar", text == null ? "" : text.trim());
+    String avatar = text == null ? "" : text.trim();
+    // Its random action (Add random actions): the entry's Action, linked to its Action table row; the avatar text without it.
+    String action = AvatarGroups.ACTION_OF.remove(fileName);
+    if (action != null && !action.trim().isEmpty()) {
+      action = action.trim();
+      if (avatar.endsWith(action)) avatar = avatar.substring(0, avatar.length() - action.length()).trim();
+      else if (avatar.contains("\n\n" + action + "\n")) avatar = avatar.replace("\n\n" + action + "\n", "\n").trim();
+      e.text.put("action", action);
+      try {
+        for (PromptVault.PartRow r : AvatarGroups.open().parts(PromptVault.ACTION_PART)) {
+          if (r.text != null && r.text.trim().equals(action)) {
+            e.link.put("action", r.id);
+            break;
+          }
+        }
+      } catch (Exception ignored) {
+        // not linked; its text is kept
+      }
+    }
+    e.text.put("avatar", avatar);
     save(e);
     WAITING.put(fileName, e.id);
     return e;
@@ -254,6 +284,44 @@ public final class AvatarDb {
       out.add(e);
     }
     return out;
+  }
+
+  // ---- Links to the Background and Action tables ----
+
+  /** The table an entry's kind takes its text from: the Action table for "action", the Background table for "background"; -1: none. */
+  public static int tableOf(String kind) {
+    return "action".equals(kind) ? PromptVault.ACTION_PART : "background".equals(kind) ? PromptVault.BACKGROUND_PART : -1;
+  }
+
+  /** What an empty table's button says. */
+  public static String emptyTable(String kind) {
+    return "action".equals(kind) ? "No actions in the database yet (SogniChat's Process actions fills the Action table)"
+        : "No backgrounds in the database yet (SogniChat's Process backgrounds only, or Do not render's both tables, fills the Background table)";
+  }
+
+  /** The row into the entry: its text the entry's `kind` text, linked to the row. */
+  public static void take(Entry e, String kind, PromptVault.PartRow r) {
+    if (e == null || r == null) return;
+    e.text.put(kind, r.text == null ? "" : r.text.trim());
+    e.link.put(kind, r.id);
+  }
+
+  /** A row of `rows` at random (null: none). */
+  public static PromptVault.PartRow random(List<PromptVault.PartRow> rows, java.util.Random random) {
+    return rows == null || rows.isEmpty() ? null : rows.get(random.nextInt(rows.size()));
+  }
+
+  /** The entry's link, as its label says it: "Linked: Action table row 12 (Testi_5.txt)", gone, or not linked. */
+  public static String linkSaid(Entry e, String kind, List<PromptVault.PartRow> rows) {
+    Long id = e == null ? null : e.link.get(kind);
+    String table = PartTables.word(tableOf(kind)) + " table";
+    if (id == null) return "Not linked to the " + table;
+    if (rows != null) for (PromptVault.PartRow r : rows) {
+      if (r.id != id) continue;
+      boolean same = r.text != null && r.text.trim().equals(e.get(kind).trim());
+      return "Linked: " + table + " row " + id + (r.source == null || r.source.isEmpty() ? "" : " (" + r.source + ")") + (same ? "" : ", its text edited here");
+    }
+    return "Linked: " + table + " row " + id + " (gone from the table; its text kept here)";
   }
 
   /** Save as: the profile as a text of its own ("Avatar profile: name", then [Avatar], [Action], [Background]). */

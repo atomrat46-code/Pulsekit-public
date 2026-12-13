@@ -223,6 +223,121 @@ final class AvatarEditorWindow {
       addToAvatars(app, new File(o), null);
     }));
     col.add(tools);
+    // The Action: from the Action table (a row picked, or one at random), linked to its row.
+    if (AvatarDb.tableOf(kind) >= 0) tableTools(app, col, entry, kind, t);
+  }
+
+  /** Each kind's link line ("Linked: Action table row 12 (Testi_5.txt)"). */
+  static final java.util.Map<String, JLabel> LINKS = new java.util.HashMap<String, JLabel>();
+  /** Scenarios: the row From table… takes (its id) instead of asking. */
+  static volatile Long pickRow;
+
+  /** From <table> table…, Random <kind>, and the link line: the kind's text from the Background or Action table. */
+  static void tableTools(final Pulsekit app, JPanel col, final AvatarDb.Entry entry, final String kind, final JTextArea t) {
+    final int table = AvatarDb.tableOf(kind);
+    final String word = PartTables.word(table);
+    JPanel r = row();
+    r.add(button("From " + word + " table\u2026", "avatar-editor-from-table:" + kind, () -> pickFrom(app, entry, kind, t, rows(table))));
+    r.add(button("Random " + word.toLowerCase(java.util.Locale.ROOT), "avatar-editor-random-table:" + kind, () -> {
+      List<PromptVault.PartRow> rows = rows(table);
+      if (rows.isEmpty()) say(app, AvatarDb.emptyTable(kind));
+      else use(entry, kind, t, AvatarDb.random(rows, new java.util.Random()), rows);
+    }));
+    col.add(r);
+    JLabel linked = new JLabel(AvatarDb.linkSaid(entry, kind, rows(table)));
+    linked.setName("avatar-editor-link:" + kind);
+    LINKS.put(kind, linked);
+    col.add(left(linked));
+  }
+
+  static List<PromptVault.PartRow> rows(int table) {
+    try {
+      return PromptDb.vault().parts(table);
+    } catch (Exception ex) {
+      return new ArrayList<PromptVault.PartRow>();
+    }
+  }
+
+  /** The row's text into the kind's field, the entry linked to it. */
+  static void use(AvatarDb.Entry entry, String kind, JTextArea t, PromptVault.PartRow row, List<PromptVault.PartRow> rows) {
+    if (row == null) return;
+    AvatarDb.take(entry, kind, row);
+    t.setText(entry.get(kind));
+    JLabel l = LINKS.get(kind);
+    if (l != null) l.setText(AvatarDb.linkSaid(entry, kind, rows));
+  }
+
+  /** From <table> table…: a search and the rows (a double click or Take takes one). */
+  static void pickFrom(final Pulsekit app, final AvatarDb.Entry entry, final String kind, final JTextArea t, final List<PromptVault.PartRow> rows) {
+    if (rows.isEmpty()) {
+      say(app, AvatarDb.emptyTable(kind));
+      return;
+    }
+    if (pickRow != null) {
+      for (PromptVault.PartRow r : rows) if (r.id == pickRow) use(entry, kind, t, r, rows);
+      return;
+    }
+    final javax.swing.JDialog d = new javax.swing.JDialog(last, PartTables.word(AvatarDb.tableOf(kind)) + " table", true);
+    final javax.swing.JTextField search = new javax.swing.JTextField(30);
+    search.setName("avatar-editor-table-search");
+    final JLabel count = new JLabel();
+    final javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<String>();
+    final javax.swing.JList<String> list = new javax.swing.JList<String>(model);
+    list.setName("avatar-editor-table-list");
+    final List<PromptVault.PartRow> shown = new ArrayList<PromptVault.PartRow>();
+    final Runnable fill = () -> {
+      List<PromptVault.PartRow> found = PartTables.search(rows, search.getText());
+      shown.clear();
+      model.clear();
+      for (int i = 0; i < found.size() && i < PartTables.SHOWN; i++) {
+        shown.add(found.get(i));
+        model.addElement("<html>" + PartTables.said(found.get(i)).replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</html>");
+      }
+      count.setText(found.size() + " of " + rows.size() + (found.size() > PartTables.SHOWN ? " (the first " + PartTables.SHOWN + " shown: search to narrow)" : ""));
+    };
+    fill.run();
+    search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+      public void insertUpdate(javax.swing.event.DocumentEvent e) {
+        fill.run();
+      }
+
+      public void removeUpdate(javax.swing.event.DocumentEvent e) {
+        fill.run();
+      }
+
+      public void changedUpdate(javax.swing.event.DocumentEvent e) {
+        fill.run();
+      }
+    });
+    final Runnable takeIt = () -> {
+      int i = list.getSelectedIndex();
+      if (i < 0) return;
+      use(entry, kind, t, shown.get(i), rows);
+      d.dispose();
+    };
+    list.addMouseListener(new java.awt.event.MouseAdapter() {
+      @Override
+      public void mouseClicked(java.awt.event.MouseEvent ev) {
+        if (ev.getClickCount() == 2) takeIt.run();
+      }
+    });
+    JPanel p = new JPanel(new java.awt.BorderLayout(6, 6));
+    JPanel top = new JPanel(new java.awt.BorderLayout(6, 6));
+    top.add(search, java.awt.BorderLayout.NORTH);
+    top.add(count, java.awt.BorderLayout.SOUTH);
+    p.add(top, java.awt.BorderLayout.NORTH);
+    javax.swing.JScrollPane sp = new javax.swing.JScrollPane(list);
+    sp.setPreferredSize(new Dimension(560, 380));
+    p.add(sp, java.awt.BorderLayout.CENTER);
+    JPanel b = row();
+    b.add(button("Take", "avatar-editor-table-take", takeIt));
+    b.add(button("Cancel", "avatar-editor-table-cancel", d::dispose));
+    p.add(b, java.awt.BorderLayout.SOUTH);
+    p.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 8, 8, 8));
+    d.setContentPane(p);
+    d.pack();
+    d.setLocationRelativeTo(last);
+    d.setVisible(true);
   }
 
   /** Cut into model: the section picked (`section`: the scenarios') kept as a file and linked into Model › <section>. */
@@ -414,6 +529,7 @@ final class AvatarEditorWindow {
       e.text.remove("background");
       e.thumb.remove("background");
       e.orig.remove("background");
+      e.link.remove("background");
     }
     if (withAutosend != null && !withAutosend.isSelected()) e.autosend.clear();
     if (e.type == null || e.type.isEmpty()) e.type = "avatar";
@@ -446,6 +562,8 @@ final class AvatarEditorWindow {
     r.add(button("Picture…", "avatar-editor-picture:" + kind, () -> pick(app, e, kind)));
     p.add(r);
     p.add(left(new JScrollPane(t)));
+    // The background: from the Background table (a row picked, or one at random), linked to its row.
+    tableTools(app, p, e, kind, t);
     if (JOptionPane.showConfirmDialog(last, p, "Background", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) e.text.put(kind, t.getText());
   }
 

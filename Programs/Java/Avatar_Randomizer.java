@@ -815,6 +815,14 @@ public final class Avatar_Randomizer {
         } finally {
           fo.close();
         }
+        // (Its action told to Pulsekit: the Avatar db keeps it as the avatar's Action, linked to its row.)
+        if (!action.isEmpty() && pk != null) {
+          try {
+            pk.getMethod("actionOf", String.class, String.class).invoke(null, name, action);
+          } catch (Exception ignored) {
+            // an older Pulsekit: the action stays in the avatar's text only
+          }
+        }
         String said = "";
         if (toGroups) {
           Method add = pk.getMethod("add", String.class, String.class, String.class, String.class);
