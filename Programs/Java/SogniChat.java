@@ -221,6 +221,28 @@ public final class SogniChat {
     else if (out != null) out = out.replace("%f", "");
     if (out != null) out = SogniApi.fillName(out, inWork("x").getParentFile());
     if (Double.isNaN(maxTokens) || Double.isNaN(maxCost)) return 2;
+    // An input folder's text file that is an answer already (avatar, background...): not sent to Sogni, written as
+    // this file's answer as it is; Pulsekit processes it like Sogni's (Exclude word list, groups, database, renders).
+    if (nameFor != null && rejoin == null && files.size() == 1) {
+      String answer = answerText(new File(files.get(0).trim()));
+      if (answer != null) {
+        String fileName = new File(files.get(0).trim()).getName();
+        System.out.println("Answer file " + fileName + ": processed as it is, not sent to Sogni");
+        List<String[]> turns = new ArrayList<String[]>();
+        turns.add(new String[] {"user", (prompt == null || prompt.trim().isEmpty() ? "" : prompt.trim() + "\n\n") + "[Answer file: " + fileName + "]"});
+        turns.add(new String[] {"assistant", answer});
+        File saved = save(out.trim().replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + ".txt", transcript(ANSWER_FILE_MODEL, system, turns));
+        if (saved == null) {
+          System.out.println("Failed: could not save the answer of " + fileName);
+          return 1;
+        }
+        System.out.println("Wrote " + saved.getName());
+        lastMade = new ArrayList<String>();
+        lastMade.add(saved.getName());
+        System.out.println("Succeeded: " + saved.getName());
+        return 0;
+      }
+    }
     if (maxTokens < 0 || maxTokens > 32000) {
       System.out.println("Failed: --max_tokens is 1 to 32000 (leave it out for Sogni's default)");
       return 2;
@@ -549,6 +571,36 @@ public final class SogniChat {
   /** The files the last run() saved (its "Succeeded:" line), for a folder run's summary. */
   static List<String> lastMade = new ArrayList<String>();
 
+  /** The model named in an answer file's conversation (nothing was asked). */
+  static final String ANSWER_FILE_MODEL = "none (answer file, not sent to Sogni)";
+
+  /** Answer headings: an avatar's, a background's, an action's (**Hair:**, **Background**, Pose and Action...). */
+  static final java.util.regex.Pattern ANSWER_HEADING = java.util.regex.Pattern.compile("(?im)^\\s*(?:[*\\-+]\\s+|#+\\s*)?\\*{0,2}(subject|the subject|avatar|hair|face|eyes|skin|body|clothing|outfit|top|bottom|footwear|accessories|makeup|expression|"
+      + "pose|pose and action|action|background|setting|lighting|environment)\\b[^*\\n]{0,40}?:?\\*{0,2}:?");
+
+  /**
+   * An input folder's text file that is an answer already: a saved SogniChat conversation (its last reply), or text with at
+   * least two answer headings (an avatar, a background...). Null: an ordinary text, asked about as before.
+   */
+  static String answerText(File f) {
+    String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+    if (!(n.endsWith(".txt") || n.endsWith(".md")) || !f.isFile() || f.length() > 2000000) return null;
+    String t;
+    try {
+      t = new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).replace("\r", "");
+    } catch (IOException ex) {
+      return null;
+    }
+    if (t.startsWith(HEAD) && t.contains(SOGNI)) {
+      String last = t.substring(t.lastIndexOf(SOGNI) + SOGNI.length()).trim();
+      return last.isEmpty() ? null : last;
+    }
+    java.util.regex.Matcher m = ANSWER_HEADING.matcher(t);
+    java.util.Set<String> kinds = new java.util.HashSet<String>();
+    while (m.find()) if (m.group().contains("**") || m.group().trim().startsWith("#")) kinds.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+    return kinds.size() >= 2 ? t.trim() : null;
+  }
+
   /** The files SogniChat reads in a folder (--input_dir): as Pulsekit's ChatFolder.KINDS. */
   static final List<String> FOLDER_KINDS = java.util.Arrays.asList("txt", "md", "csv", "json", "log", "prompt", "mid", "midi", "png", "jpg", "jpeg", "webp",
       "gif", "mp3", "wav", "flac", "m4a", "mp4", "mov", "webm");
@@ -666,7 +718,7 @@ public final class SogniChat {
     boolean usageStopped = false;
     for (int k = 0; k < items.size(); k++) {
       // Stop at usage: Sogni's fair-use usage read before each file; at the limit or over, the rest left (the answers so far kept).
-      if (stopAt > 0) {
+      if (stopAt > 0 && answerText(new File(items.get(k)[0].trim())) == null) {
         String over = usageOver(keyFile, stopAt);
         if (over != null) {
           System.out.println();

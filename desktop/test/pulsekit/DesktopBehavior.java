@@ -14284,6 +14284,48 @@ public final class DesktopBehavior {
     if (!ok) throw new AssertionError(t);
   }
 
+  /**
+   * SogniChat's input folder with a text file that is an answer already: not sent to Sogni (no server here), processed as
+   * Sogni's answer: saved cut, into the Send to group; with Process backgrounds only, its background into the Background table.
+   */
+  void s313_answer_file_input() throws Exception {
+    File home = new File(System.getProperty("user.home"));
+    File dir = new File(home, "answer folder");
+    dir.mkdirs();
+    Files.write(new File(dir, "a-answer.txt").toPath(), ("**Subject**\n*   **Hair:** Long red hair.\n*   **Face:** Freckles.\n\n"
+        + "**Background**\n*   **Setting:** A quiet autumn park with golden trees.\n").getBytes(StandardCharsets.UTF_8));
+    File key = new File(home, "sogni key.txt");
+    Files.write(key.toPath(), "SOGNI_API_KEY=test-key\n".getBytes(StandardCharsets.UTF_8));
+    File answersDir = new File(home, "answers313");
+    call("showView", "py");
+    call("selectListedProgram", "Java", "SogniChat.java");
+    javax.swing.JTextArea log = (javax.swing.JTextArea) get("pyLog");
+    String[] runs = {
+      "chat-%f --prompt \"Describe it\" --input_dir \"" + dir.getAbsolutePath() + "\" --output_dir \"" + answersDir.getAbsolutePath() + "\" --send_program SogniPadd " + TextReady.SEND_GROUP_ON + " --send_group Answers313",
+      "chat-%f --prompt \"Describe it\" --input_dir \"" + dir.getAbsolutePath() + "\" " + AnswerParts.BACKGROUNDS_ONLY,
+    };
+    for (String extra : runs) {
+      edt(() -> log.setText(""));
+      edt(() -> ((javax.swing.text.JTextComponent) get("pyExtra")).setText(extra + " --key_file \"" + key.getAbsolutePath() + "\" --api_base http://127.0.0.1:1"));
+      edt(() -> call("runPython"));
+      for (int i = 0; i < 600 && !String.valueOf(log.getText()).contains("Answers saved") && !String.valueOf(log.getText()).contains("Process backgrounds only: 1 answer"); i++) Thread.sleep(50);
+      Thread.sleep(500);
+      String l = String.valueOf(log.getText());
+      out.append("run: ").append(l.contains("Answer file a-answer.txt: processed as it is, not sent to Sogni")).append(' ').append(l.contains("Failed")).append('\n');
+      if (extra.contains(AnswerParts.BACKGROUNDS_ONLY)) out.append("each: ").append(l.contains("Process backgrounds only: answer 1 of 1 (")).append('\n');
+    }
+    File saved = new File(answersDir, "chat-a-answer.txt");
+    String text = saved.isFile() ? new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8) : "";
+    out.append("saved: ").append(saved.isFile()).append(' ').append(text.contains("Long red hair")).append(' ').append(text.contains("===")).append('\n');
+    int grouped = 0;
+    for (PromptVault.SogniSection x : PromptDb.vault().sogniSections("SogniPadd")) if ("Answers313".equals(x.group)) grouped++;
+    boolean bg = false;
+    for (PromptVault.PartRow r : PromptDb.vault().parts(PromptVault.BACKGROUND_PART)) bg |= r.text.contains("autumn park");
+    out.append("grouped: ").append(grouped > 0).append(" | background table: ").append(bg).append('\n');
+    String r = out.toString();
+    if (!r.contains("run: true false\nrun: true false\neach: true\n") || !r.contains("saved: true true false\n") || !r.contains("grouped: true | background table: true\n")) throw new AssertionError(r);
+  }
+
   /** Desktop batch resume: a stopped batch kept as a cancelled job, listed in Batch files with its runs, resumed (its runs run), gone from the list. */
   void s312_batch_resume() throws Exception {
     final Pulsekit app = (Pulsekit) frame;
