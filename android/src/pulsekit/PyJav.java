@@ -4508,7 +4508,11 @@ final class PyJav {
     /** A SogniChat folder run Pulsekit was closed in the middle of (Android ended it): Go on, Later or Discard. */
     void pkOfferFolderResume() {
         final pulsekit.ChatFolder.Left left = pulsekit.ChatFolder.left();
-        if (left == null || PK_RUNNING.containsKey("SogniChat.java") || (pkFolderResumeAsk != null && pkFolderResumeAsk.isShowing())) return;
+        if (PK_RUNNING.containsKey("SogniChat.java") || (pkFolderResumeAsk != null && pkFolderResumeAsk.isShowing())) return;
+        if (left == null) {
+            this.pkOfferLeftAnswers();
+            return;
+        }
         final int answered = Math.min(left.files, pulsekit.ChatFolder.leftAnswered(left));
         final int rest = Math.max(0, left.files - answered);
         String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(left.started));
@@ -4524,6 +4528,35 @@ final class PyJav {
                 this.pkLeftAnswers(left.started, dirs);
                 for (java.io.File dd : dirs) pkDeleteTree(dd);
                 app.setNow("The cut-off folder run was discarded");
+            }).show();
+    }
+
+    /**
+     * Answers a SogniChat run wrote into its work folder before Pulsekit was closed, with no record of the run (one cut off
+     * before Pulsekit kept them): offered to save, with SogniChat's Params as they are now (as Recover answers does).
+     */
+    void pkOfferLeftAnswers() {
+        final java.util.List<java.io.File> dirs = new java.util.ArrayList<java.io.File>();
+        final java.util.List<pulsekit.JavaRun.FileOut> answers = this.pkLeftAnswers(0, dirs);
+        if (answers.isEmpty()) return;
+        long newest = 0;
+        for (java.io.File d : dirs) newest = Math.max(newest, d.lastModified());
+        String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(newest));
+        String msg = answers.size() + (answers.size() == 1 ? " answer" : " answers") + " from a SogniChat run cut off when Pulsekit was closed (last written " + when
+            + ") were found, not saved yet.\n\nSave them: saved and processed as the run would have (Output folder, Send to group, word lists, database), with SogniChat's Params as they are now.";
+        pkFolderResumeAsk = new android.app.AlertDialog.Builder(app).setTitle("Save the answers left?").setMessage(msg)
+            .setPositiveButton("Save them", (d, w) -> {
+                String params = PyJavParams.load(app, "SogniChat.java");
+                java.util.List<String> argv = pulsekit.JavaRun.split(params == null ? "" : params);
+                pulsekit.PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", argv, params, answers);
+                this.pkSaveAnswersAgain(pulsekit.PendingAnswers.read(app.getFilesDir(), "SogniChat.java"), () -> {
+                    for (java.io.File dd : dirs) pkDeleteTree(dd);
+                });
+            })
+            .setNeutralButton("Later", null)
+            .setNegativeButton("Discard", (d, w) -> {
+                for (java.io.File dd : dirs) pkDeleteTree(dd);
+                app.setNow("The answers left were discarded");
             }).show();
     }
 

@@ -23865,6 +23865,24 @@ public class BehaviorTest {
     idle();
     // (On the phone the Output folder is under Download.)
     out.append("saved: ").append(String.valueOf(TextOffer.said).startsWith("Answers saved") && String.valueOf(TextOffer.said).contains(": 1 file in ")).append(' ').append(ChatFolder.left() == null).append(' ').append(work.exists()).append('\n');
+    // Answers left with no record of their run (cut off before Pulsekit kept one): offered, saved with SogniChat's Params.
+    java.io.File orphan = new java.io.File(app.getCacheDir(), "pyjav-s390b");
+    orphan.mkdirs();
+    java.nio.file.Files.write(new java.io.File(orphan, "b.txt").toPath(), "SogniChat conversation\nModel: x\n\n=== You ===\nDescribe\n\n=== Sogni ===\n**Hair:** Blonde hair.\n".getBytes("UTF-8"));
+    TextOffer.said = null;
+    Thread before = PyJav.pkSaveAgainThread;
+    app.pyJav.pkOfferFolderResume();
+    idle();
+    msg = (android.widget.TextView) PyJav.pkFolderResumeAsk.findViewById(android.R.id.message);
+    out.append("orphan: ").append(String.valueOf(msg.getText()).startsWith("1 answer from a SogniChat run cut off")).append(' ');
+    PyJav.pkFolderResumeAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    for (int k = 0; k < 200 && (PyJav.pkSaveAgainThread == before || PyJav.pkSaveAgainThread.isAlive()); k++) {
+      Thread.sleep(20);
+      idle();
+    }
+    idle();
+    out.append(String.valueOf(TextOffer.said).startsWith("Answers saved")).append(' ').append(orphan.exists()).append('\n');
     // Logs' list: ▲ and ▼.
     LogsScreen.show(app);
     idle();
@@ -23872,7 +23890,7 @@ public class BehaviorTest {
     out.append("pages: ").append(lv.findViewWithTag("logs-list-page-up") != null).append(lv.findViewWithTag("logs-list-page-down") != null).append('\n');
     LogsScreen.last.dismiss();
     String r = out.toString();
-    if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
+    if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\norphan: true true false\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
   }
 
 }
