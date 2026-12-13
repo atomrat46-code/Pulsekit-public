@@ -418,18 +418,36 @@ public final class ChatFolder {
     BatchLog.Entry e = runLog;
     if (e == null || log == null || log.length() == runSeen) return;
     runSeen = log.length();
+    // (Each label's place once for the run, and the files marked done already: a long folder's log went through every
+    // label for every answered file, each second, on the screen's thread.)
+    if (runIndexOf != e) {
+      runIndexOf = e;
+      runIndex.clear();
+      runMarked.clear();
+      synchronized (e) {
+        for (int k = 0; k < e.labels.size(); k++) if (!runIndex.containsKey(e.labels.get(k))) runIndex.put(e.labels.get(k), k);
+      }
+    }
     sources(log);
     List<String> done = answered(log);
+    List<String> fresh = new ArrayList<String>();
     for (String n : done) {
-      int i = e.indexOf(n);
-      if (i >= 0 && !BatchLog.DONE.equals(e.states.get(i))) e.run(i, BatchLog.DONE, null);
+      if (!runMarked.add(n)) continue;
+      fresh.add(n);
+      Integer i = runIndex.get(n);
+      if (i != null && !BatchLog.DONE.equals(e.states.get(i))) e.run(i, BatchLog.DONE, null);
     }
     String now = answering(log);
-    int i = now == null ? -1 : e.indexOf(now);
-    if (i >= 0 && BatchLog.WAITING.equals(e.states.get(i))) e.run(i, BatchLog.RUNNING, null);
-    // Kept as they come: a run Android closes goes on from here with Skip already processed.
-    if (runKey != null) markDone(runKey, done);
+    Integer i = now == null ? null : runIndex.get(now);
+    if (i != null && BatchLog.WAITING.equals(e.states.get(i))) e.run(i, BatchLog.RUNNING, null);
+    // Kept as they come: a run Android closes goes on from here with Skip already processed (only the newly answered).
+    if (runKey != null && !fresh.isEmpty()) markDone(runKey, fresh);
   }
+
+  /** runProgress's run: its labels' places and the files it marked done. */
+  static BatchLog.Entry runIndexOf;
+  static final java.util.Map<String, Integer> runIndex = new java.util.HashMap<String, Integer>();
+  static final java.util.Set<String> runMarked = new java.util.HashSet<String>();
 
   /** The answers the log says each file got ("=== File k of n: photo12.jpg ===" then "Wrote photo12.txt") into SOURCE_OF. */
   static void sources(String log) {

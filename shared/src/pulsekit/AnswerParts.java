@@ -543,8 +543,10 @@ public final class AnswerParts {
     if (ABOUT_PICTURE.matcher(sentence).find()) return false;
     // Her pose or action as much as anything else in it ("The woman is positioned on a sofa": pose, not appearance).
     int act = 0, other = 0;
-    for (String[] s : SENTENCE_SECTIONS) {
-      Matcher m = Pattern.compile("(?i)" + s[1]).matcher(sentence);
+    for (int si = 0; si < SENTENCE_SECTIONS.length; si++) {
+      String[] s = SENTENCE_SECTIONS[si];
+      // (Each made once: made again for every sentence, a folder's answers took minutes.)
+      Matcher m = sectionPattern(si).matcher(sentence);
       int n = 0;
       while (m.find()) n++;
       if (s[0].equals("Pose") || s[0].equals("Action")) act += n;
@@ -930,6 +932,19 @@ public final class AnswerParts {
   static final Pattern SENTENCE = Pattern.compile("(?:[^.!?]|[.!?]+(?=[^\\s.!?\"'\u201d)\\]]))+(?:[.!?]+[\"'\u201d)\\]]*|$)");
   /** A Subject sentence's section, the first that fits (null: about the picture, or nothing for the avatar). */
   /** A Subject sentence's sections, by its words (the section with the most of them wins; on a tie the first here). */
+  private static volatile Pattern[] SECTION_PATTERNS;
+
+  /** SENTENCE_SECTIONS' pattern `i` ("(?i)" + its words), made once. */
+  static Pattern sectionPattern(int i) {
+    Pattern[] ps = SECTION_PATTERNS;
+    if (ps == null) {
+      ps = new Pattern[SENTENCE_SECTIONS.length];
+      for (int k = 0; k < ps.length; k++) ps[k] = Pattern.compile("(?i)" + SENTENCE_SECTIONS[k][1]);
+      SECTION_PATTERNS = ps;
+    }
+    return ps[i];
+  }
+
   static final String[][] SENTENCE_SECTIONS = {
       {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles|nails?|fingernails?|manicured?|manicure|nail\\s+polish)\\b"},
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
@@ -945,8 +960,10 @@ public final class AnswerParts {
     if (ABOUT_PICTURE.matcher(sentence).find()) return null;
     String best = null;
     int most = 0;
-    for (String[] s : SENTENCE_SECTIONS) {
-      Matcher m = Pattern.compile("(?i)" + s[1]).matcher(sentence);
+    for (int si = 0; si < SENTENCE_SECTIONS.length; si++) {
+      String[] s = SENTENCE_SECTIONS[si];
+      // (Each made once: made again for every sentence, a folder's answers took minutes.)
+      Matcher m = sectionPattern(si).matcher(sentence);
       int n = 0;
       while (m.find()) n++;
       if (n > most) {

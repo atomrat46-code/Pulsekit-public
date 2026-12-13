@@ -2181,10 +2181,12 @@ final class PyJav {
         log = result == null || result.log == null || result.log.length() == 0 ? "(no output)" : result.log;
         if (this.pkPromptReport != null && this.pkPromptReport.length() > 0 && app.pyName != null && app.pyName.toLowerCase().endsWith(".prompt") && log.indexOf("Category:") != 0) log = this.pkPromptReport + "\n" + log;
         int midis = 0;
+        // (One builder for the files' lines: a folder run's hundreds of answers, the log copied again for each, held the screen.)
+        StringBuilder logB = new StringBuilder(log);
         if (result != null && result.files != null) {
             for (int i = 0; i < result.files.size(); i++) {
                 pulsekit.JavaRun.FileOut f = (pulsekit.JavaRun.FileOut) result.files.get(i);
-                log = log + "\nfile " + f.name + " (" + f.bytes.length + " bytes)";
+                logB.append("\nfile ").append(f.name).append(" (").append(f.bytes.length).append(" bytes)");
                 String low = f.name.toLowerCase();
                 if ((low.endsWith(".mid") || low.endsWith(".midi")) && f.bytes.length >= 4 && f.bytes[0] == 'M' && f.bytes[1] == 'T' && f.bytes[2] == 'h' && f.bytes[3] == 'd') {
                     status = this.pkImportProgramMidi(f.bytes, f.name);
@@ -2192,6 +2194,7 @@ final class PyJav {
                 }
             }
         }
+        log = logB.toString();
         boolean prompt = app.pyName != null && app.pyName.toLowerCase().endsWith(".prompt");
         if (midis == 0 && !prompt && this.pkPyOutputPath != null && this.pkPyOutputPath.length() > 0 && (result == null || result.log == null || !result.log.startsWith("Executed"))) {
             try {

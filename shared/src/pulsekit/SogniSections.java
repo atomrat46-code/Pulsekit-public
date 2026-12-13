@@ -220,12 +220,14 @@ public final class SogniSections {
     return sb.toString();
   }
 
+  private static final java.util.regex.Pattern FIELD_NAME = java.util.regex.Pattern.compile("[A-Za-z][A-Za-z _-]{0,30}");
+
   /** A section's text read back: switch → value (a line a field, as text() writes them). */
   public static Map<String, String> read(String text) {
     Map<String, String> out = new LinkedHashMap<String, String>();
     for (String line : (text == null ? "" : text).split("\n")) {
       int c = line.indexOf(':');
-      if (c <= 0 || !line.substring(0, c).trim().matches("[A-Za-z][A-Za-z _-]{0,30}")) continue;
+      if (c <= 0 || !FIELD_NAME.matcher(line.substring(0, c).trim()).matches()) continue;
       out.put(ParamDefs.token(line.substring(0, c)), line.substring(c + 1).trim());
     }
     return out;

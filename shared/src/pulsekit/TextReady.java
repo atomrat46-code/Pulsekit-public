@@ -401,15 +401,54 @@ public final class TextReady {
     }
   }
 
+  /** The added words (conversions aside) as one pattern, and the deleted ones with their forms as another, made again only when the lists change. */
+  private static volatile Object[] wordsOnce;
+
+  private static Object[] wordPatterns() {
+    int key = ADDED_WORDS.hashCode() * 31 + DELETED_WORDS.hashCode();
+    Object[] w = wordsOnce;
+    if (w != null && (Integer) w[0] == key) return w;
+    List<String> added = new ArrayList<String>();
+    for (String a : ADDED_WORDS) if (!a.isEmpty() && !conversion(a)) added.add(a);
+    List<String> deleted = new ArrayList<String>();
+    for (String item : DELETED_WORDS) {
+      String d = itemWord(item);
+      if (!d.isEmpty() && !deleted.contains(d)) deleted.add(d);
+    }
+    // (Longer first: "red hair" before "red".)
+    java.util.Comparator<String> longer = (a, b) -> b.length() - a.length();
+    java.util.Collections.sort(added, longer);
+    java.util.Collections.sort(deleted, longer);
+    java.util.regex.Pattern add = null, del = null;
+    if (!added.isEmpty()) {
+      StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])(?:");
+      for (int i = 0; i < added.size(); i++) {
+        if (i > 0) sb.append('|');
+        String[] parts = added.get(i).trim().split("\\*", -1);
+        for (int k = 0; k < parts.length; k++) {
+          if (k > 0) sb.append("[\\w-]*");
+          sb.append(java.util.regex.Pattern.quote(parts[k]));
+        }
+      }
+      add = java.util.regex.Pattern.compile(sb.append(")(?![\\w-])").toString());
+    }
+    if (!deleted.isEmpty()) {
+      StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])(?:");
+      for (int i = 0; i < deleted.size(); i++) sb.append(i > 0 ? "|" : "").append(java.util.regex.Pattern.quote(deleted.get(i)));
+      del = java.util.regex.Pattern.compile(sb.append(")(?:s|es|ed|ing|y)?(?![\\w-])").toString());
+    }
+    w = new Object[] {key, add, del};
+    wordsOnce = w;
+    return w;
+  }
+
   static boolean spoils(String sentence) {
     // The Word list's own: an added word leaves the sentence out; a deleted one is taken out of it before the built-in words are looked for.
-    for (String w : ADDED_WORDS) if (!w.isEmpty() && !conversion(w) && wordPattern(w).matcher(sentence).find()) return true;
-    for (String item : DELETED_WORDS) {
-      String w = itemWord(item);
-      if (w.isEmpty()) continue;
-      // (Its forms too: "mark" takes "marks", "marked".)
-      sentence = formPattern(w).matcher(sentence).replaceAll(" ");
-    }
+    // (Each list one pattern: a word's own pattern for each of hundreds of words, for every sentence of every answer, took minutes.)
+    Object[] wp = wordPatterns();
+    if (wp[1] != null && ((java.util.regex.Pattern) wp[1]).matcher(sentence).find()) return true;
+    // (Its forms too: "mark" takes "marks", "marked".)
+    if (wp[2] != null) sentence = ((java.util.regex.Pattern) wp[2]).matcher(sentence).replaceAll(" ");
     if (SPOILERS.matcher(sentence).find()) return true;
     // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
     for (java.util.regex.Pattern[] pair : PAIRS) if (pair[0].matcher(sentence).find() && pair[1].matcher(sentence).find()) return true;
@@ -541,6 +580,8 @@ public final class TextReady {
     return emptyHeadingsOut(t.replaceAll("\n{3,}", "\n\n").trim());
   }
 
+  static final java.util.regex.Pattern STARS_ONLY = java.util.regex.Pattern.compile("[*\\s]+");
+
   /** A heading-only line ("**Background and Lighting:**") of which nothing stayed, up to the next heading of its level or above (or the end): out. */
   static String emptyHeadingsOut(String text) {
     String[] lines = text.split("\n", -1);
@@ -557,7 +598,7 @@ public final class TextReady {
         }
       }
       // (A line of stars only, "**" left over from a cut field, goes; so do a line's unmatched closing stars.)
-      if (!lines[i].trim().isEmpty() && lines[i].trim().matches("[*\\s]+")) continue;
+      if (!lines[i].trim().isEmpty() && STARS_ONLY.matcher(lines[i]).matches()) continue;
       String line = lines[i];
       if ((line.length() - line.replace("**", "").length()) / 2 % 2 == 1) line = line.replaceAll("\\s*\\*\\*\\s*$", "");
       out.append(line).append('\n');
