@@ -121,6 +121,15 @@ public final class AnswerParts {
   public static final String PROCESS_ACTIONS = "--process_actions";
   public static final String PROCESS_ACTIONS_LABEL = "Process actions: each answer's action text (what she does, her pose, the other people) goes into the Action table as it is (Avatar editor > File > Action editor)";
   public static volatile boolean backgroundsOnly, processActions;
+  /** Process backgrounds only's line for each read answer. */
+  public static String backgroundsOnlySaid(int k, int of, String source, String bg, boolean added) {
+    return "Process backgrounds only: answer " + k + " of " + of + " (" + source + "): "
+        + (bg == null || bg.trim().isEmpty() ? "no background in it" : added ? "its background added to the Background table" : "its background is in the Background table already")
+        + "; nothing else written";
+  }
+
+  /** The Background table written: Process backgrounds only, or Do not render's both tables. */
+  public static volatile boolean backgroundTable;
 
   /** Keep nudity descriptions (Avatars tab): off, the avatar text's sentences about nudity are left out. */
   public static volatile boolean keepNudity;
@@ -210,7 +219,13 @@ public final class AnswerParts {
     backgroundsOnly = bo;
     boolean pa = false;
     while (argv.remove(PROCESS_ACTIONS)) pa = true;
-    processActions = pa;
+    // Do not render's both tables: Action and Background entries written, Process backgrounds only overridden.
+    boolean nt = false;
+    while (argv.remove(AutoRender.NR_TABLES)) nt = true;
+    nt = nt && nr;
+    if (nt) backgroundsOnly = bo = false;
+    processActions = pa || nt;
+    backgroundTable = bo || nt;
     // Process backgrounds only: no answer, avatar, action or random files, no groups, no renders.
     if (bo) {
       AutoRender.noRender = true;

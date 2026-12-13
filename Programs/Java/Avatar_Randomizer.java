@@ -19,8 +19,10 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--random_actions] [--seed N]
  *
+ *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
+ *                         (SogniChat's Process actions fills it; empty: said so, avatars made without).
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --pool N              at most N of the groups' answers drawn from, picked at random (default 2000; 0: all): a big
  *                         program's tens of thousands took minutes to read before the first avatar.
@@ -769,6 +771,24 @@ public final class Avatar_Randomizer {
     }
     boolean toGroups = !noGroup && pk != null;
     if (toGroups) pk.getMethod("start").invoke(null);
+    // Add random actions: one of the Action table's texts after each avatar's sections.
+    List<String> actions = new ArrayList<String>();
+    if (has(a, "--random_actions")) {
+      if (pk == null) System.out.println("Random actions: no database here (only in Pulsekit): avatars made without actions");
+      else {
+        boolean read = true;
+        try {
+          actions = call(pk, "actions");
+        } catch (Exception ex) {
+          read = false;
+          System.out.println("Random actions: the Action table could not be read (" + ex.getMessage() + "): avatars made without actions");
+        }
+        if (!read) {
+          // said above
+        } else if (actions.isEmpty()) System.out.println("Random actions: no actions in the database yet (SogniChat's Process actions fills the Action table): avatars made without actions");
+        else System.out.println("Random actions: one of the Action table's " + actions.size() + " actions in each avatar");
+      }
+    }
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(new java.util.Date());
     int made = 0, grouped = 0, same = 0;
     boolean stopped = false;
@@ -781,9 +801,11 @@ public final class Avatar_Randomizer {
         String avatar = null;
         // (A draw with no section in it: drawn again.)
         // (The additional text's room kept: it comes last, after the random sections.)
-        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1));
+        String action = actions.isEmpty() ? "" : actions.get(random.nextInt(actions.size()));
+        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2));
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
+        if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!extra.isEmpty()) avatar = avatar + extra + "\n";
         made++;
         String name = "Random_Avatar_" + stamp + "_" + made + ".txt";

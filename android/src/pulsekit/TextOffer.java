@@ -138,7 +138,7 @@ final class TextOffer {
         LogsScreen.loadRandomOff(app);
         String partsNote = "";
         // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
-        final boolean toTables = AnswerParts.backgroundsOnly || AnswerParts.processActions;
+        final boolean toTables = AnswerParts.backgroundTable || AnswerParts.processActions;
         PromptVault tableVault = wordVault;
         if (toTables && tableVault == null) {
             try {
@@ -195,10 +195,12 @@ final class TextOffer {
             if (toTables && tableVault != null) {
                 String source = ChatFolder.cutName(f.name, given != null || named, group).replaceAll("^.*/", "");
                 try {
-                    if (AnswerParts.backgroundsOnly) {
+                    if (AnswerParts.backgroundTable) {
                         stage = "answer " + k + " of " + answers.size() + ": its background into the Background table";
                         String bg = AnswerParts.part(text, false);
-                        if (!bg.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.BACKGROUND_PART, source, bg) != null ? 0 : 1]++;
+                        boolean added = !bg.trim().isEmpty() && tableVault.addPart(PromptVault.BACKGROUND_PART, source, bg) != null;
+                        if (!bg.trim().isEmpty()) tabled[added ? 0 : 1]++;
+                        if (AnswerParts.backgroundsOnly && log != null) log.accept(AnswerParts.backgroundsOnlySaid(k, answers.size(), source, bg, added));
                     }
                     if (AnswerParts.processActions) {
                         stage = "answer " + k + " of " + answers.size() + ": its action into the Action table";
@@ -458,7 +460,7 @@ final class TextOffer {
                 }
             }
         }
-        String tableNote = !toTables ? "" : (AnswerParts.backgroundsOnly ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
+        String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "");
         partsNote += tableNote;
         String line = AnswerParts.backgroundsOnly && n == 0 ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + partsNote

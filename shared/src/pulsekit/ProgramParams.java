@@ -160,6 +160,51 @@ public final class ProgramParams {
   public static List<Param> parse(String text) {
     List<Param> out = fromUsage(text);
     if (out.isEmpty()) out = fromArgparse(text);
+    // SogniChat_Chain (a chain step): Exclude words ticked to begin with, the word list picked from Utils > Word lists.
+    if (has(out, "--exclude_words") && has(out, "--to_groups")) {
+      for (Param p : out) {
+        if (p.token.equals("--exclude_words")) {
+          p.defaultOn = true;
+          p.label = "Use Exclude word list: each answer cleaned with the Auto-exclude list (Utils > Auto-exclude list) before it goes on";
+        } else if (p.token.equals("--to_groups")) p.label = "Write to the program's groups: each answer also into the groups (of Write to program) named after the word list's words it has";
+        else if (p.token.equals("--word_list")) {
+          List<String> names = WordLists.names();
+          p.dropdown = true;
+          p.choices = new String[names.size() + 2];
+          p.choiceValues = new String[names.size() + 2];
+          p.choices[0] = "(none)";
+          p.choiceValues[0] = "";
+          p.choices[1] = WordLists.ALL_LABEL;
+          p.choiceValues[1] = WordLists.ALL;
+          for (int k = 0; k < names.size(); k++) {
+            p.choices[k + 2] = names.get(k);
+            p.choiceValues[k + 2] = names.get(k);
+          }
+          p.label = "Word list (Utils > Word lists) for Write to the program's groups";
+        } else if (p.token.equals("--to_program")) {
+          p.label = "Write to program: the program whose groups get the answers";
+          p.hint = "empty: SogniPadd";
+        } else if (p.token.equals("--prompt")) {
+          p.label = "Prompt: the question asked about each picture";
+          p.hint = "empty: the step's Configure prompt, else SogniChat's";
+        } else if (p.token.equals("--model")) {
+          p.label = "Model: the chat model";
+          p.hint = "empty: SogniChat's";
+        }
+      }
+    }
+    // SogniPedit_Random_Chain (a chain step): the outfit's settings.
+    if (has(out, "--outfit_groups") && has(out, "--no_colors")) {
+      for (Param p : out) {
+        if (p.token.equals("--prompt")) {
+          p.label = "Prompt: what each prompt starts with, before the random outfit";
+          p.hint = "empty: the step's Configure prompt, else: keep her face, hair, body and pose; change only her outfit";
+        } else if (p.token.equals("--outfit_groups")) {
+          p.label = RandomOutfit.GROUPS_LABEL;
+          p.hint = RandomOutfit.GROUPS_HINT;
+        } else if (p.token.equals("--no_colors")) p.label = "No random colours: the outfit's pieces as the groups name them";
+      }
+    }
     boolean drumMidi = has(out, "--sens") && has(out, "--no-hpss");
     // SogniChat: --prompt is a question and --system the role and way to answer, not a music description.
     boolean chat = has(out, "--prompt") && has(out, "--system");
@@ -422,16 +467,6 @@ public final class ProgramParams {
       if (at >= 0) out.add(at, sg);
       else out.add(sg);
     }
-    // SogniChat_Chain's answers as they are (the Batch tab): no Auto-exclude, no word list groups (faster).
-    if (chat && !has(out, Chains.CHAT_RAW)) {
-      Param cr = new Param();
-      cr.token = Chains.CHAT_RAW;
-      cr.flag = true;
-      cr.takesValue = false;
-      cr.optional = true;
-      cr.label = Chains.CHAT_RAW_LABEL;
-      out.add(cr);
-    }
     // Group by word list, right after Send to group (the Batch tab): the File > Word lists' names to pick from.
     if (chat && !has(out, WordLists.TOKEN)) {
       Param wl = new Param();
@@ -491,6 +526,14 @@ public final class ProgramParams {
         w.showWhen = AutoRender.NO_RENDER;
         out.add(out.indexOf(nr) + 1, w);
       }
+      Param nt = new Param();
+      nt.token = AutoRender.NR_TABLES;
+      nt.flag = true;
+      nt.takesValue = false;
+      nt.optional = true;
+      nt.label = AutoRender.NR_TABLES_LABEL;
+      nt.showWhen = AutoRender.NO_RENDER;
+      out.add(out.indexOf(nr) + 1 + AutoRender.NR_FILES.length, nt);
     }
     // Secondary autosend: the first autosend's pictures sent on once more (its own Configure).
     if (chat && !has(out, AutoRender.AUTOSEND2)) {
@@ -1336,7 +1379,7 @@ public final class ProgramParams {
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
     if (java.util.Arrays.asList(DownloadMove.BATCH_PARAM, DownloadMove.BATCH_GROUP, SogniUsage.WARN_PARAM, Chain.CHAIN, Chain.CHAIN_TO, Chain.BATCH_PROMPT, Chain.BATCH_TEXT,
-        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, AutoRender.NR_RANDOM, Chains.CHAT_RAW, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE, SogniUsage.STOP_PARAM).contains(t)) return BATCH;
+        "--send_program", TextReady.SEND_GROUP_ON, "--send_group", WordLists.TOKEN, "--auto_render", "--silent_auto", AutoRender.AUTOSEND_IMAGE, AutoRender.AUTOSEND2, AutoRender.NO_RENDER, AutoRender.NR_ANSWER, AutoRender.NR_AVATAR, AutoRender.NR_BACKGROUND, AutoRender.NR_ACTION, AutoRender.NR_RANDOM, AutoRender.NR_TABLES, Chains.LIST, Chains.NAME, "--answer_tool", TextReady.AUTO_EXCLUDE, SogniUsage.STOP_PARAM).contains(t)) return BATCH;
     // The bg tab: the backgrounds' texts and renders.
     if (t.equals(AnswerParts.CREATE_BACKGROUNDS) || t.equals(AnswerParts.RENDER_BACKGROUNDS) || t.equals(AnswerParts.BACKGROUND_END_ON) || t.equals(AnswerParts.BACKGROUND_END) || t.equals(AnswerParts.PLACE_ONLY)
         || t.equals(AnswerParts.NO_INDOOR) || t.equals(AnswerParts.INTERESTING) || t.equals(AnswerParts.BACKGROUND_OUTDIR) || t.equals(AnswerParts.BACKGROUNDS_ONLY)) return AnswerParts.BG_TAB;
@@ -1882,6 +1925,9 @@ public final class ProgramParams {
     } else if (t.equals("--mixed_faces")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Mixed faces: the face's sections (face, eyes, nose, lips, hair, skin) from different answers too. Unticked: each avatar's face, hair and skin from one answer, a different one for each avatar (mixed, the render model filled in the same face for many)";
+    } else if (t.equals("--random_actions")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Add random actions: each avatar gets one of the Action table's texts (what she does, her pose; SogniChat's Process actions fills it). With no actions in the database yet, the run says so";
     } else if (t.equals("--variety")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Variety: a section's text used already in this run less likely (fewer look-alike avatars)";
