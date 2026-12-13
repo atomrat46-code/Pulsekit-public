@@ -3587,7 +3587,7 @@ final class PyJav {
         // Avatars tab: each answer's avatar and background texts written beside it (the batch log names them).
         AnswerParts.Made madeParts = new AnswerParts.Made();
         // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
-        final boolean toTables = AnswerParts.backgroundsOnly || AnswerParts.processActions;
+        final boolean toTables = AnswerParts.backgroundTable || AnswerParts.processActions;
         PromptVault tableVault = null;
         if (toTables) {
             try {
@@ -3623,9 +3623,11 @@ final class PyJav {
                 String text = TextReady.result(TextReady.text(f.bytes), set);
                 String source = ChatFolder.cutName(f.name, given != null || !this.chatRawKept, group);
                 try {
-                    if (AnswerParts.backgroundsOnly) {
+                    if (AnswerParts.backgroundTable) {
                         String bg = AnswerParts.part(text, false);
-                        if (!bg.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.BACKGROUND_PART, source, bg) != null ? 0 : 1]++;
+                        boolean added = !bg.trim().isEmpty() && tableVault.addPart(PromptVault.BACKGROUND_PART, source, bg) != null;
+                        if (!bg.trim().isEmpty()) tabled[added ? 0 : 1]++;
+                        if (AnswerParts.backgroundsOnly && app.pyLog != null) app.pyLog.append("\n" + AnswerParts.backgroundsOnlySaid(answers.indexOf(f) + 1, answers.size(), source, bg, added));
                     }
                     if (AnswerParts.processActions) {
                         String ac = AnswerParts.actionPart(text);
@@ -3699,7 +3701,7 @@ final class PyJav {
                 }
             }
         }
-        String tableNote = !toTables ? "" : (AnswerParts.backgroundsOnly ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
+        String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "");
         answersSaid = AnswerParts.backgroundsOnly ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + tableNote
             : ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + tableNote;

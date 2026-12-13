@@ -207,6 +207,9 @@ public final class AutoRender {
   /** Do not render's files: which of an answer's files are written (none ticked: only the groups' sections). */
   public static final String NR_ANSWER = "--nr_answer_files", NR_AVATAR = "--nr_avatar_files", NR_BACKGROUND = "--nr_background_files", NR_ACTION = "--nr_action_files",
       NR_RANDOM = "--nr_random_files";
+  /** Do not render: both the Action table (as Process actions) and the Background table written; overrides Process backgrounds only. */
+  public static final String NR_TABLES = "--nr_tables";
+  public static final String NR_TABLES_LABEL = "Do not render: write both the Action and the Background entries to the database (Action table as Process actions does, Background table as Process backgrounds only does; overrides Process backgrounds only: the other ticked files and groups are written too)";
   public static final String[] NR_FILES = {NR_ANSWER, NR_AVATAR, NR_BACKGROUND, NR_ACTION, NR_RANDOM};
   public static final String[] NR_LABELS = {"Do not render: write the answer files (and keep the raw chats)", "Do not render: write the avatar files (X_Avatar.txt)",
       "Do not render: write the background files (X_Background.txt)", "Do not render: write the action files (X_Action.txt)",

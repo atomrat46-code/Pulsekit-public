@@ -37,6 +37,13 @@ public final class AvatarGroups {
     return v.call();
   }
 
+  /** The Action table's texts (SogniChat's Process actions fills it): Avatar_Randomizer's Add random actions. */
+  public static List<String> actions() throws Exception {
+    List<String> out = new ArrayList<String>();
+    for (PromptVault.PartRow r : open().parts(PromptVault.ACTION_PART)) if (r.text != null && !r.text.trim().isEmpty()) out.add(r.text.trim());
+    return out;
+  }
+
   /** The program's groups ("name\tsections"), A to Z, any case of a name one group. */
   public static List<String> groups(String program) throws Exception {
     Map<String, int[]> count = new java.util.TreeMap<String, int[]>(String.CASE_INSENSITIVE_ORDER);

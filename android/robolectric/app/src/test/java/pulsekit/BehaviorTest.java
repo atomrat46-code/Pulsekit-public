@@ -17762,9 +17762,23 @@ public class BehaviorTest {
     java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
     for (String n : new String[] {"chat-p1.txt", "chat-p2.txt"})
       made.add(new JavaRun.FileOut(n, ("SogniChat conversation\n\n=== You ===\nDescribe\n\n=== Sogni ===\n" + answer).getBytes("UTF-8")));
-    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", made, 0), null);
+    final java.util.List<String> lines = new java.util.ArrayList<String>();
+    int n = TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", made, 0), lines::add);
     out.append("saved: ").append(n).append(" | ").append(TextOffer.said).append('\n');
+    // Process backgrounds only says it with every read answer.
+    for (String l : lines) if (l.startsWith("Process backgrounds only: answer ")) out.append("each: ").append(l).append('\n');
     java.util.List<PromptVault.PartRow> bgs = v.parts(PromptVault.BACKGROUND_PART), acs = v.parts(PromptVault.ACTION_PART);
+    // Do not render's both tables: overrides Process backgrounds only (files and groups as ticked), both tables written.
+    java.util.List<String> both = new java.util.ArrayList<String>(java.util.Arrays.asList(AnswerParts.BACKGROUNDS_ONLY, AutoRender.NO_RENDER, AutoRender.NR_TABLES, TextReady.SEND_GROUP_ON));
+    AnswerParts.take("SogniChat.java", both);
+    out.append("both: ").append(AnswerParts.backgroundsOnly).append(AnswerParts.backgroundTable).append(AnswerParts.processActions).append(AutoRender.noRender).append(TextReady.sendGroupOn).append(both.isEmpty()).append('\n');
+    java.util.List<String> alone = new java.util.ArrayList<String>(java.util.Arrays.asList(AutoRender.NR_TABLES));
+    AnswerParts.take("SogniChat.java", alone);
+    out.append("without do not render: ").append(AnswerParts.backgroundTable).append(AnswerParts.processActions).append('\n');
+    // Avatar_Randomizer's Add random actions: the Action table's texts.
+    AvatarGroups.vault = () -> v;
+    out.append("actions: ").append(AvatarGroups.actions().size()).append(' ').append(AvatarGroups.actions().get(0).contains("reading a book")).append('\n');
+    AnswerParts.take("SogniChat.java", argv);
     out.append("tables: ").append(bgs.size()).append(' ').append(acs.size()).append(' ').append(bgs.get(0).text.contains("autumn park")).append(bgs.get(0).text.contains("red hair"))
         .append(acs.get(0).text.contains("reading a book")).append('\n');
     // Kept across a reload; an edit; the same text not added twice.
@@ -17813,6 +17827,9 @@ public class BehaviorTest {
     String r = out.toString();
     System.out.println(r);
     boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already)\n")
+        && r.contains("each: Process backgrounds only: answer 1 of 2 (") && r.contains("): its background added to the Background table; nothing else written\n")
+        && r.contains("each: Process backgrounds only: answer 2 of 2 (") && r.contains("): its background is in the Background table already; nothing else written\n")
+        && r.contains("both: falsetruetruetruetruetrue\n") && r.contains("without do not render: falsefalse\n") && r.contains("actions: 1 true\n")
         && r.contains("tables: 1 1 truefalsetrue\n") && r.contains("reload: 11true\n") && r.contains("lists: 0 true\n")
         && r.contains("menu: Background editor, Action editor\n") && r.contains("editor: 1 of 1 | true\n") && r.contains("search: 0 of 1 true\n")
         && r.contains("zip: background-table.zip true\n") && r.contains("deleted: 2\n");
