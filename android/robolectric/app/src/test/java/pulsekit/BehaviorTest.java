@@ -19504,7 +19504,9 @@ public class BehaviorTest {
     vault.releaseSaves();
     File f = PromptVault.fileIn(app.getFilesDir());
     byte[] raw = java.nio.file.Files.readAllBytes(f.toPath());
-    out.append("sealed: ").append(new String(raw, 0, 4, "US-ASCII")).append(' ').append(raw.length > 3 * PromptVault.CHUNK).append('\n');
+    // (The sections in their own file, sealed in chunks the same way.)
+    byte[] secRaw = java.nio.file.Files.readAllBytes(new File(f.getParentFile(), f.getName() + ".sections").toPath());
+    out.append("sealed: ").append(new String(raw, 0, 4, "US-ASCII")).append(' ').append(new String(secRaw, 0, 4, "US-ASCII")).append(' ').append(secRaw.length > 3 * PromptVault.CHUNK).append('\n');
     // Read again from the file.
     f.setLastModified(f.lastModified() - 5000);
     PromptVault again = PromptVault.open(app.getFilesDir());
@@ -19587,7 +19589,7 @@ public class BehaviorTest {
     if (ProgramCollectionsScreen.last != null) ProgramCollectionsScreen.last.dismiss();
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("sealed: PKV2 true\n") && r.contains("again: 2000 200\n") && r.contains("old: PKV1 2000 PKV2\n") && r.contains("damaged: refused refused\n") && r.contains("busy: true true true\n");
+    boolean ok = r.contains("sealed: PKV2 PKV2 true\n") && r.contains("again: 2000 200\n") && r.contains("old: PKV1 2000 PKV2\n") && r.contains("damaged: refused refused\n") && r.contains("busy: true true true\n");
     if (!ok) throw new AssertionError(r);
   }
 
@@ -23795,8 +23797,8 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     PromptVault v = PromptVault.open(app.getFilesDir());
     int w0 = PromptVault.sectionWrites;
-    PromptVault.SogniSection a = v.addSogniSection("SogniS389", "**Hair:** Red hair, s389.");
-    v.addSogniSection("SogniS389", "**Face:** Freckles, s389.");
+    PromptVault.SogniSection a = v.addSogniSection("SogniS389", "**Hair:** Red hair, s389.", true);
+    v.addSogniSection("SogniS389", "**Face:** Freckles, s389.", true);
     java.io.File sf = new java.io.File(app.getFilesDir(), "prompts.vault.sections");
     if (!sf.isFile()) sf = new java.io.File(DbSlots.home(app.getFilesDir()), "prompts.vault.sections");
     out.append("written: ").append(PromptVault.sectionWrites - w0 == 2).append(' ').append(sf.isFile()).append(' ').append(PromptVault.isDbFile(sf.getName())).append('\n');

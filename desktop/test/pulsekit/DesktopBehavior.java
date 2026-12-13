@@ -1870,8 +1870,8 @@ public final class DesktopBehavior {
       int imported = 0;
       for (PromptVault.SogniSection x : PromptDb.vault().sogniSections("SogniPadd")) if ("Imports".equals(x.group)) imported++;
       out.append("sent to Imports: ").append(imported).append(" | ").append(PyJav.answersSaid.replace(home.getAbsolutePath(), "~")).append('\n');
-      // (The stand-in server's reply is the same for each file: one section, kept once.)
-      if (imported != 1 || !out.toString().contains("; 1 sent to SogniPadd's group Imports as sections")) throw new AssertionError("preset: " + imported + " " + PyJav.answersSaid);
+      // (The two text files are answers already, each its own section; the picture's answer the stand-in server's: three.)
+      if (imported != 3 || !out.toString().contains("; 3 sent to SogniPadd's group Imports as sections")) throw new AssertionError("preset: " + imported + " " + PyJav.answersSaid);
       try (java.util.stream.Stream<java.nio.file.Path> files = Files.walk(home.toPath())) {
         for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(x -> x.getFileName().toString().startsWith("sogni-chat")).sorted()::iterator) {
           String shown = f.toString().endsWith(".txt") ? new String(Files.readAllBytes(f), StandardCharsets.UTF_8).trim() : Files.size(f) + " bytes";
