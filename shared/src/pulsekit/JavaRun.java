@@ -268,6 +268,9 @@ public final class JavaRun {
       java.util.regex.Matcher on = java.util.regex.Pattern.compile("=== File (\\d+) of (\\d+)").matcher(plain.substring(Math.max(0, plain.lastIndexOf("=== File "))));
       String tail = last == null ? (on.lookingAt() ? "Waiting for the first answer (file " + on.group(1) + " of " + on.group(2) + ")\u2026" : "Waiting for the first answer\u2026")
           : BLOCK + "\n" + last[0] + "\n\n" + last[1] + "\n" + BLOCK_END;
+      // The files done so far that got no answer, each with why (else they pass by unseen, and are asked again next run).
+      String missed = notAnswered(plain);
+      if (missed != null) tail = BLOCK + "\n" + missed + "\n" + BLOCK_END + "\n\n" + tail;
       live.tail = tail;
       live.tailAt = printed;
       return tail;
@@ -279,6 +282,47 @@ public final class JavaRun {
     live.tail = tail;
     live.tailAt = printed;
     return tail;
+  }
+
+  /** At most this many unanswered files listed by name (the rest counted). */
+  static final int MISSED_LINES = 30;
+
+  /**
+   * A folder run's files done so far with no answer, each with why: "Not answered so far: 15 of 16 files done (asked again
+   * next run: only answered files count as processed)" and a "• name: reason" line each; null when every file done was answered.
+   */
+  public static String notAnswered(String log) {
+    if (log == null || !log.contains("=== File ")) return null;
+    java.util.List<String[]> missed = new java.util.ArrayList<String[]>();
+    int done = 0;
+    String cur = null, reason = null, lastLine = null;
+    boolean ok = false;
+    for (String raw : log.split("\n")) {
+      String line = raw.trim();
+      java.util.regex.Matcher m = ChatFolder.FILE_HEAD.matcher(line);
+      if (m.matches()) {
+        cur = m.group(1);
+        ok = false;
+        reason = null;
+        lastLine = null;
+        continue;
+      }
+      if (cur == null) continue;
+      if (line.matches("File \\d+ done in .*")) {
+        done++;
+        if (!ok) missed.add(new String[] {cur, reason != null ? reason : lastLine != null ? lastLine : "no answer (nothing said)"});
+        cur = null;
+        continue;
+      }
+      if (line.startsWith("Succeeded")) ok = true;
+      else if (reason == null && (line.startsWith("Failed") || line.startsWith("Stopped") || line.startsWith("Could not") || line.startsWith("Error") || line.startsWith("Unknown argument"))) reason = line;
+      if (!line.isEmpty() && !line.startsWith("SogniChat ") && !line.startsWith("Tools mode") && !line.startsWith("Image analyze mode")) lastLine = line;
+    }
+    if (missed.isEmpty()) return null;
+    StringBuilder sb = new StringBuilder("Not answered so far: " + missed.size() + " of the " + done + " file" + (done == 1 ? "" : "s") + " done (asked again next run: only answered files count as processed)");
+    for (int i = 0; i < missed.size() && i < MISSED_LINES; i++) sb.append("\n\u2022 ").append(missed.get(i)[0]).append(": ").append(missed.get(i)[1]);
+    if (missed.size() > MISSED_LINES) sb.append("\n\u2026 and ").append(missed.size() - MISSED_LINES).append(" more (File > Logs, Program runs)");
+    return sb.toString();
   }
 
   /** Lines kept together, in reading order, when Output shows the newest line first (an answer): the block's first and last line. */

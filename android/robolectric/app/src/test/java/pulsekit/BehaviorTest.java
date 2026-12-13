@@ -23675,4 +23675,23 @@ public class BehaviorTest {
   private static int len(Object arr) {
     return Array.getLength(arr);
   }
+
+  /** A SogniChat folder run's Output: the files done with no answer listed, each with why, above the last answer. */
+  @Test
+  public void s387_folder_not_answered() throws Exception {
+    StringBuilder log = new StringBuilder("SogniChat 2026-12-08\nFolder in: 3 files, the same question about each, one after another\n");
+    log.append("\n=== File 1 of 3: Testi_1.png ===\nSogniChat 2026-12-08\nFailed: Testi_1.png is not a picture SogniChat reads\nFile 1 done in 0 s\n");
+    log.append("\n=== File 2 of 3: Testi_2.png ===\nSogniChat 2026-12-08\nTools mode\nPrompt: Describe\nSogni answered in 25 s\n\n**Hair:** Red.\n\nWrote answer-2.txt\nSucceeded: answer-2.txt\nFile 2 done in 25 s\n");
+    log.append("\n=== File 3 of 3: Testi_3.png ===\nSogniChat 2026-12-08\n");
+    JavaRun.Live live = new JavaRun.Live();
+    live.add(log.toString());
+    String tail = JavaRun.runningTail(live);
+    StringBuilder out = new StringBuilder();
+    out.append("missed: ").append(tail.contains("Not answered so far: 1 of the 2 files done (asked again next run: only answered files count as processed)\n\u2022 Testi_1.png: Failed: Testi_1.png is not a picture SogniChat reads")).append('\n');
+    out.append("answer kept: ").append(tail.contains("File 2 of 3: Testi_2.png")).append(' ').append(tail.indexOf("Not answered") < tail.indexOf("File 2 of 3")).append('\n');
+    out.append("all answered: ").append(JavaRun.notAnswered("=== File 1 of 1: a.png ===\nSucceeded: a.txt\nFile 1 done in 3 s\n") == null).append('\n');
+    String r = out.toString();
+    if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\n")) throw new AssertionError(r + "\n" + tail);
+  }
+
 }

@@ -571,6 +571,42 @@ public final class SogniChat {
   /** The files the last run() saved (its "Succeeded:" line), for a folder run's summary. */
   static List<String> lastMade = new ArrayList<String>();
 
+  /** Output to both streams (a folder file's run: shown, and kept for why it got no answer). */
+  static final class TeeOut extends OutputStream {
+    final OutputStream a, b;
+
+    TeeOut(OutputStream a, OutputStream b) {
+      this.a = a;
+      this.b = b;
+    }
+
+    @Override public void write(int c) throws IOException {
+      a.write(c);
+      b.write(c);
+    }
+
+    @Override public void write(byte[] d, int off, int len) throws IOException {
+      a.write(d, off, len);
+      b.write(d, off, len);
+    }
+
+    @Override public void flush() throws IOException {
+      a.flush();
+      b.flush();
+    }
+  }
+
+  /** Why a folder file got no answer: its run's Failed line, else its last line. */
+  static String whyNot(String said) {
+    String last = null;
+    for (String raw : said.replace("\r", "").split("\n")) {
+      String l = raw.trim();
+      if (l.startsWith("Failed") || l.startsWith("Stopped") || l.startsWith("Could not") || l.startsWith("Error")) return l;
+      if (!l.isEmpty() && !l.startsWith("SogniChat ") && !l.startsWith("Tools mode")) last = l;
+    }
+    return last == null ? "nothing said" : last;
+  }
+
   /** The model named in an answer file's conversation (nothing was asked). */
   static final String ANSWER_FILE_MODEL = "none (answer file, not sent to Sogni)";
 
@@ -742,12 +778,22 @@ public final class SogniChat {
       System.out.println("=== File " + (k + 1) + " of " + items.size() + ": " + f.getName() + " ===");
       lastMade = new ArrayList<String>();
       long fileStart = System.currentTimeMillis();
-      int code = run(one.toArray(new String[0]));
+      java.io.PrintStream was = System.out;
+      ByteArrayOutputStream said = new ByteArrayOutputStream();
+      // (What the file's run printed is also kept, for why it got no answer.)
+      System.setOut(new java.io.PrintStream(new TeeOut(was, said), true, "UTF-8"));
+      int code;
+      try {
+        code = run(one.toArray(new String[0]));
+      } finally {
+        System.out.flush();
+        System.setOut(was);
+      }
       System.out.println("File " + (k + 1) + " done in " + Math.round((System.currentTimeMillis() - fileStart) / 1000.0) + " s");
       // (The model list once: asking Sogni for it again for each file only took time.)
       rest.remove("--models");
       if (code == 0 && !lastMade.isEmpty()) made.addAll(lastMade);
-      else failed.add(f.getName());
+      else failed.add(f.getName() + " (" + whyNot(new String(said.toByteArray(), StandardCharsets.UTF_8)) + ")");
     }
     System.out.println();
     System.out.println("Folder " + (usageStopped ? "stopped at the usage limit" : "done") + ": " + made.size() + " of " + items.size() + " answered" + (failed.isEmpty() ? "" : "; not answered: " + join(failed)));
