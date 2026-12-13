@@ -23883,6 +23883,14 @@ public class BehaviorTest {
     }
     idle();
     out.append(String.valueOf(TextOffer.said).startsWith("Answers saved")).append(' ').append(orphan.exists()).append('\n');
+    // Saved in steps: the answers written to the database before Pulsekit stopped are left out of Save the answers again.
+    java.util.List<JavaRun.FileOut> three = new java.util.ArrayList<JavaRun.FileOut>();
+    for (String nm : new String[] {"x1.txt", "x2.txt", "x3.txt"}) three.add(new JavaRun.FileOut(nm, "SogniChat conversation\n\n=== Sogni ===\nHi\n".getBytes("UTF-8")));
+    PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", argv, "", three);
+    PendingAnswers.savedSome(app.getFilesDir(), java.util.Arrays.asList("x1.txt", "x2.txt"));
+    PendingAnswers.Kept kept = PendingAnswers.read(app.getFilesDir(), "SogniChat.java");
+    out.append("steps: ").append(kept.answers.size()).append(' ').append(kept.answers.get(0).name).append(' ').append(kept.said().contains("2 saved already")).append('\n');
+    PendingAnswers.clear(app.getFilesDir());
     // Logs' list: ▲ and ▼.
     LogsScreen.show(app);
     idle();
@@ -23890,7 +23898,7 @@ public class BehaviorTest {
     out.append("pages: ").append(lv.findViewWithTag("logs-list-page-up") != null).append(lv.findViewWithTag("logs-list-page-down") != null).append('\n');
     LogsScreen.last.dismiss();
     String r = out.toString();
-    if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\norphan: true true false\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
+    if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\norphan: true true false\nsteps: 1 x3.txt true\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
   }
 
 }
