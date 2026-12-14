@@ -136,6 +136,10 @@ public final class AnswerParts {
 
   /** SogniChat's run: its Avatars tab's checkboxes taken off the arguments and kept for its answers. */
   public static void take(String program, List<String> argv) {
+    // (New settings: the parts made under the old ones forgotten.)
+    synchronized (PARTS) {
+      PARTS.clear();
+    }
     if (argv == null || !"SogniChat.java".equals(program)) return;
     boolean a = false, b = false;
     while (argv.remove(CREATE_AVATARS)) a = true;
@@ -776,7 +780,7 @@ public final class AnswerParts {
   /** The answer's avatar part (`avatar`) or background part: its fields with their headings, in their order; "" when there is none. */
   public static String part(String text, boolean avatar) {
     if (text == null) return "";
-    String key = (avatar ? "a" : "b") + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin;
+    String key = (avatar ? "a" : "b") + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin + "|" + interesting;
     synchronized (PARTS) {
       String[] had = PARTS.get(text);
       if (had != null && had[0].equals(key)) return had[1];
@@ -843,6 +847,8 @@ public final class AnswerParts {
         continue;
       }
       if (heading == null || line.trim().isEmpty()) continue;
+      // (A background heading's sentences: the background part chose them already, a blurred one cut, a plain room left out.)
+      if (!avatar && kind(heading) == 2) continue;
       String body = line.replaceAll("^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
       Matcher m = UNSORTED_SENTENCE.matcher(body);
       while (m.find()) {
@@ -899,6 +905,15 @@ public final class AnswerParts {
     }
     if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
     if (add.length() == 0) return base;
+    if (!avatar) {
+      // (Through the background's own cuts, its blur words, its people: as its own sentences are; and its own checks after.)
+      String a2 = backgroundOnly(add.toString()).trim();
+      if (a2.isEmpty()) return base;
+      add.setLength(0);
+      add.append('\n').append(a2).append('\n');
+      String full = (base + "\n" + a2).trim();
+      if (plainOnly(full) || placeOnly && lightOnly(full) || noIndoor && plainIndoor(full, interesting)) return base;
+    }
     return (base.trim().isEmpty() ? "" : base.replaceAll("\\s+$", "") + "\n") + add.toString().replaceFirst("^\\n", base.trim().isEmpty() ? "" : "\n");
   }
 
