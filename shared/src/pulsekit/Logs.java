@@ -38,7 +38,7 @@ public final class Logs {
   public static void unsorted(String from, List<String[]> rows) {
     if (rows == null || rows.isEmpty()) return;
     StringBuilder sb = new StringBuilder("Text of the answers that went into none of their parts (avatar, action, background): a heading or a word the parts\n"
-        + "do not know yet, or a sentence an Auto-exclude rule could take.\n");
+        + "do not know yet, or a sentence an Auto-exclude rule could take.\n" + AnswerParts.ON_PURPOSE_SAID + "\n");
     java.util.Set<String> answers = new java.util.LinkedHashSet<String>();
     String last = null;
     for (String[] r : rows) {

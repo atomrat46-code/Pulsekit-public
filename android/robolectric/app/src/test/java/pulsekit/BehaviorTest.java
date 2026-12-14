@@ -23703,7 +23703,7 @@ public class BehaviorTest {
         .append(' ').append(ChatFolder.done(ChatFolder.key(new java.util.ArrayList<String>(java.util.Arrays.asList("--input_dir", dir.getAbsolutePath())))).contains("%g - Testi_115.png")).append('\n');
     // Not sorted: an answer's text that went into none of its parts, its heading and sentences; in its own log.
     String ans = "Based on the image provided:\n\n**Subject and Composition**\nThe image is a waist-up shot of a young woman looking into the camera.\n\n"
-        + "**Physical Features**\n*   **Hair:** Long red hair.\n\n**Foreground**\nA wooden table.\n\n**Technical Notes**\nShot with a shallow depth of field, f/1.8.\n";
+        + "**Physical Features**\n*   **Hair:** Long red hair.\n\n**Foreground**\nA wooden table.\n\n**Technical Notes**\nShot with a shallow depth of field, f/1.8.\n\n**Scenery**\nA quiet park. Her number seven appears twice, version 2.5.\n";
     java.util.List<String[]> uns = AnswerParts.unsorted(ans);
     StringBuilder ub = new StringBuilder();
     for (String[] u : uns) ub.append(u[0]).append(" => ").append(u[1]).append('|');
@@ -23715,7 +23715,7 @@ public class BehaviorTest {
     out.append("logged: ").append(Logs.entries(Logs.UNSORTED).size() - before).append(' ').append(java.util.Arrays.asList(Logs.TYPES).contains(Logs.UNSORTED)).append('\n');
     String r = out.toString();
     if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true true\n"
-        + "unsorted: Technical Notes => Shot with a shallow depth of field, f/1.8.|\nlogged: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
+        + "unsorted: Scenery => Her number seven appears twice, version 2.5.|\nlogged: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
   }
 
 
