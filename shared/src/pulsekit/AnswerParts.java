@@ -634,6 +634,52 @@ public final class AnswerParts {
     return withActions(text)[1];
   }
 
+  /**
+   * What of an answer went into none of its parts (avatar, action, background): {heading, its sentences left out}, a heading
+   * of which nothing was used or the sentences of it that were not. The text before the first heading ("Based on the image
+   * provided...") is not counted. Kept in the Not sorted log: a heading or a word the parts do not know yet, or a sentence an
+   * Auto-exclude rule could take.
+   */
+  public static List<String[]> unsorted(String text) {
+    List<String[]> out = new ArrayList<String[]>();
+    if (text == null || text.trim().isEmpty()) return out;
+    String used = plainWords(part(text, true) + "\n" + part(text, false) + "\n" + actionPart(text));
+    String heading = null;
+    StringBuilder left = new StringBuilder();
+    for (String line : text.replace("\r", "").split("\n")) {
+      Matcher h = HEADING.matcher(line);
+      if (h.matches()) {
+        if (heading != null && left.length() > 0) out.add(new String[] {heading, left.toString().trim()});
+        heading = h.group(1).replaceAll("[:\\s]+$", "").trim();
+        left.setLength(0);
+        continue;
+      }
+      if (heading == null || line.trim().isEmpty()) continue;
+      // (A field's name with its text: "*   **Hair:** Long and red." -> "Hair: Long and red.")
+      String body = line.replaceAll("^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
+      Matcher m = UNSORTED_SENTENCE.matcher(body);
+      while (m.find()) {
+        String sentence = m.group().trim();
+        String p = plainWords(sentence);
+        if (p.length() < 3) continue;
+        // (Used when it is in a part as it is, or its start is: a part can cut a clause off its end.)
+        String start = p.length() > 40 ? p.substring(0, 40) : p;
+        if (used.contains(p) || used.contains(start)) continue;
+        left.append(left.length() == 0 ? "" : " ").append(sentence);
+      }
+    }
+    if (heading != null && left.length() > 0) out.add(new String[] {heading, left.toString().trim()});
+    return out;
+  }
+
+  /** A sentence (a dot inside "f/1.8" or "photo.png" does not end it). */
+  static final Pattern UNSORTED_SENTENCE = TextReady.SENTENCE_END;
+
+  /** Lower case words only, one space between (markdown, bullets and signs out). */
+  static String plainWords(String t) {
+    return (" " + (t == null ? "" : t).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim() + " ").replaceAll(" +", " ");
+  }
+
   /** An avatar text's main sections ({name, its text}): each heading ("**Hair**", "**Facial Features:**") and the lines under it. */
   public static List<String[]> sections(String text) {
     List<String[]> out = new ArrayList<String[]>();

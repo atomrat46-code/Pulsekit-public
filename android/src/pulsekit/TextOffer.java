@@ -71,6 +71,12 @@ final class TextOffer {
     /** The same for a scenery (no one in it): its background text. */
     static final String UNSORTED_BG = "Unsorted backgrounds";
 
+    static java.util.List<String> notSortedNames(java.util.List<String[]> rows) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (String[] r : rows) out.add(r[0]);
+        return out;
+    }
+
     /** How many answers between database writes in a long save. */
     static final int FLUSH = 40;
     /** At least this long between those writes. */
@@ -144,6 +150,9 @@ final class TextOffer {
         String partsNote = "";
         // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
         final boolean toTables = AnswerParts.backgroundTable || AnswerParts.processActions;
+        // (Sorted into parts at all: avatar, background or action files or tables, or word lists' avatar texts.)
+        final boolean sortsParts = writeAvatar || writeBackground || writeAction || toTables || groupAvatar;
+        final java.util.List<String[]> notSorted = new java.util.ArrayList<String[]>();
         PromptVault tableVault = wordVault;
         if (toTables && tableVault == null) {
             try {
@@ -194,6 +203,11 @@ final class TextOffer {
                     if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
                 }
                 continue;
+            }
+            // Its text that went into none of its parts (avatar, action, background): the Not sorted log.
+            if (sortsParts) {
+                stage = "answer " + k + " of " + answers.size() + ": its text in no part";
+                for (String[] u : AnswerParts.unsorted(text)) notSorted.add(new String[] {f.name, u[0], u[1]});
             }
             if (vault != null) {
                 stage = "answer " + k + " of " + answers.size() + ": into the database (group " + preset[1] + ")";
@@ -463,6 +477,8 @@ final class TextOffer {
                 if (log != null) log.accept("Word list " + WordLists.inUse + ": no avatar text had one of its words");
             }
         }
+        Logs.unsorted("SogniChat's answers", notSorted);
+        if (!notSorted.isEmpty() && log != null) log.accept("Not sorted: text of " + new java.util.LinkedHashSet<String>(notSortedNames(notSorted)).size() + " answers went into none of their parts (File > Logs > " + Logs.UNSORTED + ")");
         } finally {
             if (tableVault != null && tableVault != wordVault) {
                 stage = "saving the encrypted database";

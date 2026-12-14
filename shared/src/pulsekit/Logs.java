@@ -30,7 +30,25 @@ public final class Logs {
   public static final String KITS = "Kits";
   /** Word lists' scans (Folder import) and their groups: files read, words matched, sections added. */
   public static final String WORDS = "Words and groups";
-  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, ERRORS, SOUND, KITS, STARTS};
+  /** SogniChat's answers' text that went into none of their parts (avatar, action, background). */
+  public static final String UNSORTED = "Not sorted";
+  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, UNSORTED, ERRORS, SOUND, KITS, STARTS};
+
+  /** The answers' Not sorted text ({answer name, heading, sentences}) as one entry; nothing when there is none. */
+  public static void unsorted(String from, List<String[]> rows) {
+    if (rows == null || rows.isEmpty()) return;
+    StringBuilder sb = new StringBuilder("Text of the answers that went into none of their parts (avatar, action, background): a heading or a word the parts\n"
+        + "do not know yet, or a sentence an Auto-exclude rule could take.\n");
+    java.util.Set<String> answers = new java.util.LinkedHashSet<String>();
+    String last = null;
+    for (String[] r : rows) {
+      answers.add(r[0]);
+      if (!r[0].equals(last)) sb.append("\n").append(r[0]).append('\n');
+      last = r[0];
+      sb.append("  ").append(r[1]).append(": ").append(r[2]).append('\n');
+    }
+    put(UNSORTED, from + ": " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + ", " + rows.size() + (rows.size() == 1 ? " heading" : " headings"), sb.toString());
+  }
   /** The type list's first choice: the entries of every type. */
   public static final String ALL = "All logs";
   public static final String SETTING = "Logging on (File > Logs)";
