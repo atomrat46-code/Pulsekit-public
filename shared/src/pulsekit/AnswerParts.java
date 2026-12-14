@@ -662,9 +662,7 @@ public final class AnswerParts {
         String sentence = m.group().trim();
         String p = plainWords(sentence);
         if (p.length() < 3) continue;
-        // (Used when it is in a part as it is, or its start is: a part can cut a clause off its end.)
-        String start = p.length() > 40 ? p.substring(0, 40) : p;
-        if (used.contains(p) || used.contains(start)) continue;
+        if (inParts(sentence, used)) continue;
         left.append(left.length() == 0 ? "" : " ").append(sentence);
       }
     }
@@ -674,6 +672,34 @@ public final class AnswerParts {
 
   /** A sentence (a dot inside "f/1.8" or "photo.png" does not end it). */
   static final Pattern UNSORTED_SENTENCE = TextReady.SENTENCE_END;
+
+  /** How many times `p` is found in `t`. */
+  static int count(Pattern p, String t) {
+    int n = 0;
+    Matcher m = p.matcher(t);
+    while (m.find()) n++;
+    return n;
+  }
+
+  /**
+   * Whether a sentence is in the parts (`used`, plainWords of them): as it is, its start, or most of its words (a part can cut a
+   * clause off it or take "The image is a portrait of" off its start).
+   */
+  static boolean inParts(String sentence, String used) {
+    String bare = sentence.replaceFirst("^[A-Z][A-Za-z /&-]{0,30}:\\s+", "");
+    String p = plainWords(bare);
+    String start = p.length() > 40 ? p.substring(0, 40) : p;
+    if (used.contains(p) || used.contains(start)) return true;
+    String framed = plainWords(RESCUE_FRAME.matcher(bare).replaceFirst(""));
+    if (framed.length() > 3 && used.contains(framed.length() > 40 ? framed.substring(0, 40) : framed)) return true;
+    int words = 0, found = 0;
+    for (String w : p.trim().split(" ")) {
+      if (w.length() < 4) continue;
+      words++;
+      if (used.contains(" " + w + " ")) found++;
+    }
+    return words >= 3 && found * 10 >= words * 6;
+  }
 
   /** Lower case words only, one space between (markdown, bullets and signs out). */
   static String plainWords(String t) {
@@ -744,6 +770,99 @@ public final class AnswerParts {
 
   /** The answer's avatar part (`avatar`) or background part: its fields with their headings, in their order; "" when there is none. */
   public static String part(String text, boolean avatar) {
+    if (text == null) return "";
+    String key = (avatar ? "a" : "b") + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin;
+    synchronized (PARTS) {
+      String[] had = PARTS.get(text);
+      if (had != null && had[0].equals(key)) return had[1];
+    }
+    String made = rescued(text, avatar, partBase(text, avatar));
+    synchronized (PARTS) {
+      PARTS.put(text, new String[] {key, made});
+    }
+    return made;
+  }
+
+  /** The last answers' parts (the same answer is asked for its parts many times as it is saved). */
+  private static final java.util.Map<String, String[]> PARTS = new java.util.LinkedHashMap<String, String[]>(64, 0.75f, true) {
+    @Override
+    protected boolean removeEldestEntry(java.util.Map.Entry<String, String[]> e) {
+      return size() > 48;
+    }
+  };
+
+  /** A sentence about the place, the light or a building ("The background is a plain gray wall", "The lighting is soft"). */
+  static final Pattern RESCUE_PLACE = Pattern.compile("(?i)\\b(?:background|backdrop|wall|walls|studio|lighting|lit|light|sunlight|daylight|shadows?|palette|colou?r\\s+palette|castle|architecture|towers?|roofs?|spires?|windows?|arch(?:es)?|stone|building|structure|sky|trees?|path(?:way)?|street|room|floor|lanterns?|fixtures?|landscape|scene|scenery|setting|atmosphere|vane|vanes|slate|tiles?|walls?)\\b");
+  /** A sentence about her: she, her look, her clothes. */
+  static final Pattern RESCUE_HER = Pattern.compile("(?i)\\b(?:she|her|hers|woman|girl|lady|hair|face|eyes?|skin|complexion|lips|smile|smiling|expression|garment|clothing|clothes|dress|shirt|top|straps?|tank\\s+top|glasses|earrings?|necklace|jewel(?:le)?ry|makeup|freckles|blonde|brunette)\\b");
+  /** The picture's words before what it is of: "The image is a close-up, head-and-shoulders portrait of ", "The image features ". */
+  static final Pattern RESCUE_FRAME = Pattern.compile("(?i)^\\s*(?:the\\s+)?(?:image|picture|photo(?:graph)?|central\\s+focus|main\\s+subject)\\s+(?:is|features|shows|depicts|captures|presents)\\s+(?:(?:a|an)\\s+[^.]*?\\b(?:portrait|shot|photo(?:graph)?|image|view|picture|close-up)\\s+of\\s+)?");
+
+  /**
+   * The answer's sentences that went into none of its parts, each put where it belongs by what it says: the place, the light or
+   * a building into the background (under its heading), her and her look into the avatar ("The image is a close-up portrait of"
+   * taken off it). A heading's sorting stays as it was; only what it left out is placed.
+   */
+  static String rescued(String text, boolean avatar, String base) {
+    if (!hasHeadings(text)) return base;
+    // (A scenery's every sentence is the background's already; no avatar in it.)
+    if (scenery(text) && !backgroundHeadingsOnly(text)) return base;
+    String other = partBase(text, !avatar);
+    String used = plainWords(base + "\n" + other + "\n" + actionPart(text));
+    boolean person = HER.matcher(text).find() || Pattern.compile("(?i)\\b(?:woman|girl)\\b").matcher(text).find();
+    StringBuilder add = new StringBuilder();
+    String heading = null;
+    StringBuilder mine = new StringBuilder();
+    for (String line : text.replace("\r", "").split("\n")) {
+      Matcher h = HEADING.matcher(line);
+      if (h.matches()) {
+        if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+        heading = h.group(1).replaceAll("[:\\s]+$", "").trim();
+        mine.setLength(0);
+        continue;
+      }
+      if (heading == null || line.trim().isEmpty()) continue;
+      String body = line.replaceAll("^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
+      Matcher m = UNSORTED_SENTENCE.matcher(body);
+      while (m.find()) {
+        String sentence = m.group().trim();
+        String p = plainWords(sentence);
+        if (p.length() < 3) continue;
+        if (inParts(sentence, used)) continue;
+        // (A field's name before it, "Background: The background is ...", is not the sentence's.)
+        String bare = sentence.replaceFirst("^[A-Z][A-Za-z /&-]{0,30}:\\s+", "");
+        String low = bare.toLowerCase(Locale.ROOT);
+        boolean placeFirst = low.matches("^(?:the\\s+)?(?:background|backdrop|lighting|light|overall\\s+colou?r|colou?r\\s+palette|shadows?|setting|scene)\\b.*");
+        int herWords = person ? count(RESCUE_HER, bare) : 0, placeWords = count(RESCUE_PLACE, bare);
+        boolean her = herWords > 0;
+        // (What it is about first decides between them: "A young woman walking down a stone path" is hers, "The sunlight casts
+        // shadows of the trees and the woman" the place's.)
+        Matcher hm = RESCUE_HER.matcher(bare), pm = RESCUE_PLACE.matcher(bare);
+        int herAt = her && hm.find() ? hm.start() : Integer.MAX_VALUE, placeAt = pm.find() ? pm.start() : Integer.MAX_VALUE;
+        boolean toBackground = placeFirst || placeWords > 0 && (herWords == 0 || placeAt < herAt && placeWords >= herWords);
+        boolean toAvatar = !toBackground && her;
+        if (avatar ? !toAvatar : !toBackground) continue;
+        String put = bare;
+        if (avatar) {
+          // (Her, not the picture: "The image is a close-up portrait of a young woman facing ..." -> "A young woman facing ...".)
+          put = RESCUE_FRAME.matcher(put).replaceFirst("");
+          put = FRAME_WORDS.matcher(put).replaceAll("");
+        } else {
+          put = RESCUE_FRAME.matcher(put).replaceFirst("");
+        }
+        put = put.trim();
+        if (put.split("\\s+").length < 3) continue;
+        put = Character.toUpperCase(put.charAt(0)) + put.substring(1);
+        if (!put.matches(".*[.!?]$")) put = put + ".";
+        mine.append(mine.length() == 0 ? "" : " ").append(put);
+      }
+    }
+    if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+    if (add.length() == 0) return base;
+    return (base.trim().isEmpty() ? "" : base.replaceAll("\\s+$", "") + "\n") + add.toString().replaceFirst("^\\n", base.trim().isEmpty() ? "" : "\n");
+  }
+
+  static String partBase(String text, boolean avatar) {
     // A scenery (no one in it): all of it the background (a plain paragraph of a street lost most of it), no avatar.
     // (A text already the background's, every heading a background one: as before, its sentences sorted.)
     if (scenery(text) && !backgroundHeadingsOnly(text)) {
