@@ -23715,7 +23715,7 @@ public class BehaviorTest {
     out.append("logged: ").append(Logs.entries(Logs.UNSORTED).size() - before).append(' ').append(java.util.Arrays.asList(Logs.TYPES).contains(Logs.UNSORTED)).append('\n');
     String r = out.toString();
     if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true true\n"
-        + "unsorted: Subject and Composition => The image is a waist-up shot of a young woman looking into the camera.|Technical Notes => Shot with a shallow depth of field, f/1.8.|\nlogged: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
+        + "unsorted: Technical Notes => Shot with a shallow depth of field, f/1.8.|\nlogged: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
   }
 
 
