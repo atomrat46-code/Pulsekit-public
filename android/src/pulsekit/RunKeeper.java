@@ -59,13 +59,25 @@ public final class RunKeeper extends Service {
     public void run() {
       // A chain's next step is coming (SogniMusic's tracks made WAVs, DrumMidi on each, a folder's file sets): kept.
       // (A chain's step between runs: at most MAX_IDLE_MS with no run, in case its state was left over.)
-      if (PyJav.RUNS.get() > 0 || busy() && System.currentTimeMillis() - stopAsked < MAX_IDLE_MS) {
+      // (Answers being saved, a batch going: kept however long they take; a long save lost it after half an hour, and Android
+      // then ended Pulsekit as a cached app using the CPU.)
+      if (PyJav.RUNS.get() > 0 || working() || busy() && System.currentTimeMillis() - stopAsked < MAX_IDLE_MS) {
         LATER.postDelayed(this, GRACE_MS);
         return;
       }
       stopNow(stopContext);
     }
   };
+
+  /** Work that is going on now, not waiting: SogniChat's answers being saved, a batch. */
+  static boolean working() {
+    try {
+      Thread answers = PyJav.pkAnswersThread, again = PyJav.pkSaveAgainThread;
+      return answers != null && answers.isAlive() || again != null && again.isAlive() || BatchQueue.current() != null;
+    } catch (Throwable ex) {
+      return false;
+    }
+  }
 
   /** A chain of runs is not over (SogniMusic's comparison or file sets, a batch, a folder's file sets). */
   static boolean busy() {

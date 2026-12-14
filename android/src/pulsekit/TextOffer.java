@@ -73,6 +73,8 @@ final class TextOffer {
 
     /** How many answers between database writes in a long save. */
     static final int FLUSH = 40;
+    /** At least this long between those writes. */
+    static long FLUSH_MS = 5 * 60000L;
 
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
@@ -158,9 +160,12 @@ final class TextOffer {
         // Written to the database every FLUSH answers, those answers then noted as saved: Pulsekit stopped by Android in a
         // long save (155 answers) loses nothing written, and Save the answers again goes on from there.
         final java.util.List<String> unflushed = new java.util.ArrayList<String>();
+        long lastFlush = System.currentTimeMillis();
         for (JavaRun.FileOut f : answers) {
             k++;
-            if (unflushed.size() >= FLUSH) {
+            // (At most every FLUSH_MS too: each write is the whole database, its sections too, a minute's work on the phone.)
+            if (unflushed.size() >= FLUSH && System.currentTimeMillis() - lastFlush >= FLUSH_MS) {
+                lastFlush = System.currentTimeMillis();
                 stage = "answer " + k + " of " + answers.size() + ": writing the database (" + (k - 1) + " answers saved so far)";
                 java.util.List<PromptVault> held = new java.util.ArrayList<PromptVault>();
                 if (vault != null) held.add(vault);

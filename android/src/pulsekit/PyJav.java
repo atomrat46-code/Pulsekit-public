@@ -462,7 +462,9 @@ final class PyJav {
             String[] head = part[0].split("\n");
             if (head.length < 2 || !head[0].equals(app.pyName)) return;
             String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(Long.parseLong(head[1].trim())));
-            restoredSaid = "(Kept from " + when + ", when Pulsekit was left)";
+            // (A run going then: Pulsekit was closed before it ended; that was where it was at that time.)
+            boolean wasRunning = part[2].contains("Running\u2026") || part[2].contains("Please wait");
+            restoredSaid = wasRunning ? "(As it was at " + when + ": Pulsekit was closed before the run ended)" : "(Kept from " + when + ", when Pulsekit was left)";
             if (this.pkPyHint != null && !part[1].isEmpty()) this.pkPyHint.setText(part[1]);
             if (!part[2].isEmpty()) app.setNow(part[2]);
             this.pkPyLog.setText(part[3] + "\n" + restoredSaid);
@@ -1263,6 +1265,8 @@ final class PyJav {
     boolean pkDrumsWarned;
     /** The tests: the thread saving a folder run's answers (joined before looking). */
     static volatile Thread pkAnswersThread;
+    /** The run's ticks (Output kept each minute). */
+    int pkKeepTick;
     /** SogniChat's questions before a run (Auto render with no Send to program; Silent auto mode's empty fields), and their answers. */
     android.app.AlertDialog pkAskChat;
     boolean pkChatNoAuto, pkChatAsked;
@@ -1362,6 +1366,9 @@ final class PyJav {
                 }
                 if (pkStopBtn != null && pkStopBtn.getVisibility() != 0) pkStopBtn.setVisibility(0);
                 pkPaintShowRun();
+                // Output and the status kept each minute while it runs: Pulsekit closed by Android shows where the run was, not
+                // where it was when Pulsekit was last left.
+                if (++pkKeepTick % 60 == 0) pkSaveOutput();
                 // SogniChat on a folder: its batch log kept up, each file answered kept for Skip already processed as it comes.
                 pulsekit.ChatFolder.runProgress(live.text());
                 // Its workflow id, once printed: Copy workflow id.
@@ -2523,6 +2530,7 @@ final class PyJav {
                     // On the run's own status line too (the one under the program's buttons), and in the log each 15 s.
                     pkNoteTop(null, wait);
                     if (s > 0 && s % 15 == 0) pkAddLogLine("Still saving the answers: " + (stage == null ? "preparing the database" : stage) + " (" + s + " s)");
+                    if (s > 0 && s % 60 == 0) pkSaveOutput();
                     app.handler.postDelayed(this, 1000);
                 }
             }, 1000);

@@ -508,7 +508,10 @@ public final class AnswerParts {
       "subjects", "characters", "figures", "female", "women", "girls"};
   static final String[] BACKGROUND_WORDS = {"background", "backdrop", "lighting", "light", "lights", "scenery", "scene", "setting", "environment", "location",
       "sky", "weather", "atmosphere", "surroundings", "landscape", "room", "interior", "exterior", "place", "mood", "ambience", "ambiance", "time", "season",
-      "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic"};
+      "foreground", "objects", "architecture", "nature", "colour", "color", "palette", "shadows", "technical", "artistic",
+      // (The picture's planes and sides: "Midground", "Middle Ground", "Center", "Left Side", "Right Side"; a heading naming her
+      // too, "Face (Left Side)", stays hers: her words win a tie.)
+      "midground", "mid-ground", "middleground", "ground", "center", "centre", "side", "sides", "walls", "wall", "windows", "window", "floor", "furniture"};
 
   /** Random avatar (the Avatar tab): a Random_Avatar file made from every RandomTraits.EVERY avatar texts of a batch (its Configure: the properties). */
   public static final String RANDOM_AVATAR = "--random_avatar";
