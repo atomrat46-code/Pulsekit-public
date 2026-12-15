@@ -752,7 +752,7 @@ public final class AnswerParts {
       + "aesthetic, depth of field), light or shadows on her, nudity (unless Keep nudity descriptions), other people, empty field names.";
   static final Pattern OP_PLAIN = Pattern.compile("(?i)\\b(?:plain|solid|neutral|seamless|simple|uniform|flat|mottled|muted|gradient|out[- ]of[- ]focus|blurr?(?:ed|y)|bokeh|vignette|depth\\s+of\\s+field|backdrop)\\b");
   static final Pattern OP_BACKDROP = Pattern.compile("(?i)\\b(?:background|backdrop|wall|studio|focus|bokeh|depth\\s+of\\s+field)\\b");
-  static final Pattern OP_STRONG_PLACE = Pattern.compile("(?i)\\b(?:castle|tower|mountains?|building|mansion|chateau|trees?|street|road|car|aircraft|plane|windows?|staircase|flag|garden|park|city|beach|sea|ocean|sky|forest|fields|lake|river|bridge|room|furniture|sofa|bed|door|stairs|balcony|battlements?|aircraft|airplane|vehicle|flags?|standards?|griffin|heraldic|carvings?|stonework|railings?|handrails?|staircase|interior|lawn|surfboard|flowers?|roses?|lavender|palms?|pillow|velvet|grass|foliage|hedges?|cabin|doorway|path|pathway|parapet|alley|alleyway|avenue|facade|fa\\u00e7ade|balconies|chairs?|armrests?|plants?|leaves|vegetation|greenery|trellis|poles?|floor|shoreline|pillar|plaza|banners?)\\b");
+  static final Pattern OP_STRONG_PLACE = Pattern.compile("(?i)\\b(?:castle|tower|mountains?|building|mansion|chateau|trees?|street|road|car|aircraft|plane|windows?|staircase|flag|garden|park|city|beach|sea|ocean|sky|forest|fields|lake|river|bridge|room|furniture|sofa|bed|door|stairs|balcony|battlements?|aircraft|airplane|vehicle|flags?|standards?|griffin|heraldic|carvings?|stonework|railings?|handrails?|staircase|interior|lawn|surfboard|flowers?|roses?|lavender|palms?|pillow|velvet|grass|foliage|hedges?|cabin|doorway|path|pathway|parapet|alley|alleyway|avenue|facade|fa\\u00e7ade|balconies|chairs?|armrests?|plants?|leaves|vegetation|greenery|trellis|poles?|floor|shoreline|pillar|plaza|banners?|ivy|vines?|moss|structure|roof)\\b");
   static final Pattern OP_PICTURE = Pattern.compile("(?i)\\b(?:aesthetic|composition|rule\\s+of\\s+thirds|catchlights?|editorial|advertisement|juxtaposition|photograph(?:y|ed|er)?|studio[- ](?:style|quality)|portrait|vertically\\s+oriented|framed|framing|frame|quadrant|off-center|off-frame|viewer'?s?|focal\\s+point|sharp\\s+focus|in\\s+focus|lens|shot|look\\s+(?:is|of))\\b");
   static final Pattern OP_LIGHT = Pattern.compile("(?i)\\b(?:lighting|light|lit|shadows?|shadowed|glow|glowing|glints?|highlight\\w*|catchlights?|illuminat\\w*|halo|rim\\s+lighting|casts?|sun|sunlight|sunny|backlit|backlighting|tones?|palette|hues?|reflections?|reflection\\s+dot)\\b");
   /** The picture's look, its cut or its camera: "The overall mood is serious", "The image cuts off at her chest". */
@@ -916,6 +916,14 @@ public final class AnswerParts {
     place = place.replaceAll("(?i)\\bbetween\\s+the\\s+(?:woman|subject|girl)\\s+and\\s+", "in front of ");
     place = RESCUE_AND_HER.matcher(place).replaceAll("");
     place = RESCUE_HER_CLAUSE.matcher(place).replaceAll("");
+    // (Where it is in the picture, or how it feels to the viewer: the thing itself kept. "The bottom third of the image is dominated
+    // by the roof of the car the photo was taken from" -> "The roof of the car"; "very close to the viewer" -> "in the near
+    // foreground"; a wall's "face" is no person's.)
+    place = place.replaceAll("(?i)^(?:the\\s+)?(?:bottom|top|lower|upper|left|right)\\s+(?:third|half|quarter|part|portion|edge|side)\\s+of\\s+the\\s+(?:image|frame|picture|photo)\\s+(?:is|are)\\s+(?:dominated|filled|taken\\s+up|occupied|framed)\\s+by\\s+", "")
+        .replaceAll("(?i)\\s+(?:that\\s+|which\\s+)?the\\s+(?:photo|picture|image|shot)\\s+was\\s+taken\\s+(?:from|in|through)\\b", "")
+        .replaceAll("(?i)\\b(?:very\\s+|quite\\s+)?close\\s+to\\s+the\\s+(?:viewer|camera)\\b", "in the near foreground")
+        .replaceAll("(?i),?\\s*(?:creating|giving|adding)\\s+(?:a|an)\\s+[\\w\\s-]{0,30}?(?:feel|feeling|atmosphere|sense|mood|effect)\\b[^.]*", "")
+        .replaceAll("(?i)\\bits\\s+face\\b", "its front");
     place = place.replaceAll("(?i)\\s+(?:occupies|fills|takes\\s+up)\\s+the\\s+[\\w-]+(?:\\s+[\\w-]+)?\\s+(?:side|half|part|portion|corner)\\s+of\\s+the\\s+(?:image|frame|picture)\\s*,?", "");
     return FRAME_WORDS.matcher(place).replaceAll("").trim();
   }
