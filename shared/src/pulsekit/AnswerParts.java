@@ -536,7 +536,8 @@ public final class AnswerParts {
     if (!action) return false;
     java.util.Set<String> acts = new java.util.HashSet<String>(java.util.Arrays.asList(ACTION_WORDS));
     // (What she holds goes with what she does: "Props and Action" is an action heading; "Props" alone stays hers.)
-    for (String w : AVATAR_WORDS) if (!acts.contains(w) && !w.equals("body") && !w.equals("props") && low.contains(" " + w + " ")) return false;
+    // ("Subject and Action", "Action and Subject Matter", "Subject and Activity": the subject is who does it.)
+    for (String w : AVATAR_WORDS) if (!acts.contains(w) && !w.equals("body") && !w.equals("props") && !w.equals("subject") && !w.equals("matter") && low.contains(" " + w + " ")) return false;
     return true;
   }
 
@@ -734,6 +735,7 @@ public final class AnswerParts {
         if (through.length() > 5) through = Character.toUpperCase(through.charAt(0)) + through.substring(1);
         if (cut.length() > 10 && used.contains(plainWords(cut)) || framed.length() > 10 && used.contains(plainWords(framed))
             || through.length() > 5 && used.contains(plainWords(through))
+            || HAIR_THE.matcher(bare).lookingAt() && used.contains(plainWords(hairSubject(bare)))
             || heading != null && (heading.toLowerCase(Locale.ROOT).contains("hair") || HAIR_STATE.matcher(bare).find()) && bare.matches("(?is)^(?:it|they)\\s+(?:is|are|appears?|looks?|seems?)\\b.*") && used.contains(plainWords(hairSubject(bare)))) continue;
         // (Left out by the parts' own rules: not listed.)
         if (onPurpose(sentence)) continue;
@@ -790,6 +792,8 @@ public final class AnswerParts {
     // (A selfie or the camera's angle; a person's shadow, "the outlines of what might be a sleeve and an arm".)
     if (Pattern.compile("(?i)\\b(?:selfie|(?:high|low|slightly\\s+high|slightly\\s+low|eye[\\s-]level)\\s+angle)\\b").matcher(t).find()) return true;
     if (shadowOfPerson(t)) return true;
+    // ("She is depicted from the upper thighs up": the frame's cut, not her.)
+    if (Pattern.compile("(?i)\\b(?:depicted|shown|captured|photographed|framed|visible|seen|cropped)\\s+from\\s+(?:the\\s+)?(?:(?:upper|lower|mid)[\\s-]+)?(?:thighs?|waist|hips?|chest|knees?|shoulders?|torso|bust|neck)\\s+(?:up|upward|upwards|down)\\b").matcher(t).find()) return true;
     if (Pattern.compile("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:he|his|the\\s+man|a\\s+man|the\\s+other\\s+person|another\\s+person)\\b").matcher(t).find()) return true;
     if (Pattern.compile("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?(?:photo|image|picture|shot)\\s+(?:is|was|appears\\s+to\\s+(?:be|have\\s+been))\\s+taken\\s+(?:outdoors|outside|indoors|inside)\\s*[.!]?$").matcher(t).find()) return true;
     // ("This isolated the subject", "This keeps the focus on her face": what the sentence before does to the picture.)
@@ -933,11 +937,17 @@ public final class AnswerParts {
   /** Her or the picture before the place: "She appears to be standing on ", "The subject is standing directly in front of ". */
   static final Pattern RESCUE_THROUGH_HER = Pattern.compile("(?i)^\\s*(?:.*?\\b(?:set\\s+)?against\\s+the\\s+backdrop\\s+of\\s+|(?:directly\\s+)?behind\\s+(?:her|the\\s+woman|the\\s+subject)\\s*(?:to\\s+the\\s+(?:left|right)\\s+)?(?:,|is|are|stands|stand)\\s*|on\\s+(?:either|both)\\s+sides?\\s+of\\s+(?:her|the\\s+subject|the\\s+woman)\\s*,\\s*(?:there\\s+(?:is|are)\\s+)?|(?:the\\s+)?(?:photo|image|picture|shot)\\s+(?:appears\\s+to\\s+(?:be|have\\s+been)\\s+|was\\s+|is\\s+)?taken\\s+(?:outdoors\\s+|outside\\s+|indoors\\s+)?(?:in|at|on)\\s+|(?:to|on)\\s+(?:her|the)\\s+(?:immediate\\s+)?(?:right|left)(?:\\s+and\\s+(?:right|left))?(?:\\s+and\\s+slightly\\s+behind\\s+her)?(?:\\s*\\([^)]*\\))?\\s*(?:,\\s*(?:there\\s+(?:is|are)\\s+)?|\\s+(?:is|are)\\s+)|(?:the\\s+)?(?:image|photo|scene|picture)\\s+(?:appears\\s+to\\s+be|seems\\s+to\\s+be|is)\\s+set\\s+(?:on|in|at)\\s+|behind\\s+her\\s+(?:left|right)\\s+shoulder\\s*(?:\\([^)]*\\))?\\s*,\\s*(?:there\\s+(?:is|are)\\s+)?|to\\s+the\\s+(?:left|right)(?:\\s+and\\s+(?:left|right))?(?:\\s+sides?)?\\s+of\\s+(?:the\\s+subject|her|the\\s+woman)(?:'s\\s+[\\w-]+)?\\s*,\\s*(?:there\\s+(?:is|are)\\s+)?|(?:she|the\\s+subject|the\\s+woman)\\s+is\\s+(?:framed|surrounded|flanked|encircled)\\s+by\\s+|(?:the\\s+)?image\\s+extends\\s+[^,]*,\\s*showing\\s+|(?:the\\s+)?(?:image|picture)\\s+is\\s+an?\\s+[^.]{0,60}?\\b(?:photograph|photo|picture|shot|image)\\s+(?:capturing|showing|depicting|framing|of)\\s+|(?:she|the\\s+subject|the\\s+woman|the\\s+character|the\\s+figure|a\\s+young\\s+woman)\\s+(?:is|appears\\s+to\\s+be|seems\\s+to\\s+be|stands|sits|leans|walks)\\s+(?:standing|sitting|seated|leaning|positioned|posed|walking)?\\s*(?:leaning\\s+)?(?:indoors|outdoors)?\\s*(?:directly\\s+|immediately\\s+|right\\s+|just\\s+)?(?:on|in\\s+front\\s+of|against|beside|next\\s+to|near|by|in|inside|within|under|at|before|behind|along|across|through|over)\\s+(?:the\\s+(?:hood|side)\\s+(?:or\\s+side\\s+)?of\\s+)?|(?:the\\s+)?image\\s+is\\s+(?:brightly\\s+)?(?:lit|bathed)\\s+(?:by|in|with)\\s+|(?:the\\s+)?(?:main\\s+subject|image|picture)\\s+(?:is|features|depicts|shows|captures|displays)\\s+)");
   /** The place in a sentence said through her or the picture, she and the frame taken out (the background's rescue). */
+  /** A hair field's sentence about the hair without naming it: "The texture is wavy". */
+  static final Pattern HAIR_THE = Pattern.compile("(?i)^\\W*the\\s+(texture|style|colou?r|length|cut|volume|shine|parting|part|ends|roots|strands)\\b");
+
   /** What only hair is: "It appears slightly windblown." */
   static final Pattern HAIR_STATE = Pattern.compile("(?i)\\b(?:windblown|wind-swept|windswept|tousled|messy|damp|wet|frizzy|wavy|curly|braided|tangled)\\b");
 
   /** "It appears slightly damp." under a hair heading -> "Her hair appears slightly damp." */
   static String hairSubject(String rest) {
+    // ("Hair: The texture is wavy" -> "Her hair's texture is wavy".)
+    Matcher th = HAIR_THE.matcher(rest);
+    if (th.lookingAt()) return "Her hair's " + rest.substring(th.end() - th.group(1).length()).replaceFirst("^\\w", rest.substring(th.end() - th.group(1).length(), th.end() - th.group(1).length() + 1).toLowerCase(Locale.ROOT));
     return "Her hair " + rest.replaceFirst("(?i)^(?:it|they)\\s+(?:is|are)\\b", "is").replaceFirst("(?i)^(?:it|they)\\s+(appear|look|seem)s?\\b", "$1s");
   }
 
@@ -1109,7 +1119,9 @@ public final class AnswerParts {
         int herAt = her && hm.find() ? hm.start() : Integer.MAX_VALUE, placeAt = pm.find() ? pm.start() : Integer.MAX_VALUE;
         boolean toBackground = placeFirst || placeWords > 0 && (herWords == 0 || placeAt < herAt && placeWords >= herWords);
         // (Under her own heading, "It appears slightly damp." is still hers: the heading says whose.)
-        boolean itsHers = heading != null && kind(heading) == 1 && Pattern.compile("(?i)^\\W*(?:it|they)\\s").matcher(bare).find() && RESCUE_LOOK.matcher(bare).find();
+        boolean hairField = heading != null && heading.toLowerCase(Locale.ROOT).contains("hair") || sentence.matches("(?is)^\\W*hair\\W*:.*");
+        boolean itsHers = heading != null && kind(heading) == 1 && Pattern.compile("(?i)^\\W*(?:it|they)\\s").matcher(bare).find() && RESCUE_LOOK.matcher(bare).find()
+            || hairField && HAIR_THE.matcher(bare).lookingAt();
         boolean hersByHeading = heading != null && kind(heading) == 1 && RESCUE_WEAR.matcher(bare).find();
         boolean toAvatar = !toBackground && (her || itsHers || hersByHeading);
         if (avatar ? !toAvatar : !toBackground) continue;
@@ -1130,7 +1142,8 @@ public final class AnswerParts {
           if (!keepNudity && NUDITY.matcher(rest).find() || OTHER_PERSON.matcher(rest).find() || RESCUE_PERSON_ELSE.matcher(rest).find()) continue;
           rest = FRAME_WORDS.matcher(rest).replaceAll("").trim();
           // ("It appears slightly damp." under a hair heading: say whose, or the line means nothing alone.)
-          if (heading != null && (heading.toLowerCase(Locale.ROOT).contains("hair") || HAIR_STATE.matcher(rest).find()) && rest.matches("(?is)^(?:it|they)\\s+(?:is|are|appears?|looks?|seems?)\\b.*"))
+          if (hairField && HAIR_THE.matcher(rest).lookingAt()) rest = hairSubject(rest);
+          else if (heading != null && (heading.toLowerCase(Locale.ROOT).contains("hair") || HAIR_STATE.matcher(rest).find()) && rest.matches("(?is)^(?:it|they)\\s+(?:is|are|appears?|looks?|seems?)\\b.*"))
             rest = hairSubject(rest);
           if (framed && NOT_AVATAR.matcher(rest).find()) continue;
           if (actionsOn && !framed && !wears && actionSentence(rest, false)) continue;
