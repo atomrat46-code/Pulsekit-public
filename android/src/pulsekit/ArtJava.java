@@ -927,6 +927,8 @@ public final class ArtJava {
    * Settings: into `sub` in that folder); `sub` a picked folder's address: into that folder.
    */
   static String publish(Context ctx, String name, byte[] data, String sub) {
+    // Nothing to write (a download that brought nothing): no empty file made.
+    if (data == null || data.length == 0) return null;
     if (sub == null || sub.length() == 0) return publish(ctx, name, data);
     if (sub.startsWith("content:")) {
       // "<tree>|<folder>": into that folder in the picked one (made when missing).
@@ -962,7 +964,7 @@ public final class ArtJava {
   }
 
   static String publish(Context ctx, String name, byte[] data) {
-    if (ctx == null || name == null || data == null) return null;
+    if (ctx == null || name == null || data == null || data.length == 0) return null;
     String safe = name.replace('\\', '_').replace('/', '_');
     // A file manager with the same folder open can keep a write from going through for a moment:
     // tried again after a short wait before the file goes anywhere else.
@@ -1110,12 +1112,25 @@ public final class ArtJava {
         if (file == null) DIRS.clear();
       }
       if (file == null) return null;
-      java.io.OutputStream os = ctx.getContentResolver().openOutputStream(file);
-      if (os == null) return null;
+      // A write that fails leaves no empty file behind (it was saved elsewhere, and SogniChat found it "empty" later).
+      boolean written = false;
       try {
-        os.write(data);
+        java.io.OutputStream os = ctx.getContentResolver().openOutputStream(file);
+        if (os == null) return null;
+        try {
+          os.write(data);
+        } finally {
+          os.close();
+        }
+        written = true;
       } finally {
-        os.close();
+        if (!written) {
+          try {
+            android.provider.DocumentsContract.deleteDocument(ctx.getContentResolver(), file);
+          } catch (Throwable ignored) {
+            // left; nothing more to do here
+          }
+        }
       }
       String shown = label + "/" + safe;
       SAVED.put(shown, file.toString());

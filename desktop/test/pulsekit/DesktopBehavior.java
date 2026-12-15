@@ -1870,8 +1870,8 @@ public final class DesktopBehavior {
       int imported = 0;
       for (PromptVault.SogniSection x : PromptDb.vault().sogniSections("SogniPadd")) if ("Imports".equals(x.group)) imported++;
       out.append("sent to Imports: ").append(imported).append(" | ").append(PyJav.answersSaid.replace(home.getAbsolutePath(), "~")).append('\n');
-      // (The stand-in server's reply is the same for each file: one section, kept once.)
-      if (imported != 1 || !out.toString().contains("; 1 sent to SogniPadd's group Imports as sections")) throw new AssertionError("preset: " + imported + " " + PyJav.answersSaid);
+      // (The two text files are answers already, each its own section; the picture's answer the stand-in server's: three.)
+      if (imported != 3 || !out.toString().contains("; 3 sent to SogniPadd's group Imports as sections")) throw new AssertionError("preset: " + imported + " " + PyJav.answersSaid);
       try (java.util.stream.Stream<java.nio.file.Path> files = Files.walk(home.toPath())) {
         for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(x -> x.getFileName().toString().startsWith("sogni-chat")).sorted()::iterator) {
           String shown = f.toString().endsWith(".txt") ? new String(Files.readAllBytes(f), StandardCharsets.UTF_8).trim() : Files.size(f) + " bytes";
@@ -14324,6 +14324,34 @@ public final class DesktopBehavior {
     out.append("grouped: ").append(grouped > 0).append(" | background table: ").append(bg).append('\n');
     String r = out.toString();
     if (!r.contains("run: true false\nrun: true false\neach: true\n") || !r.contains("saved: true true false\n") || !r.contains("grouped: true | background table: true\n")) throw new AssertionError(r);
+  }
+
+  /** Avatar editor links (desktop): the Action from the Action table (picked, Random), its link line; the empty table said. */
+  void s314_avatar_table_links() throws Exception {
+    final Pulsekit app = (Pulsekit) frame;
+    PromptVault v = PromptDb.vault();
+    final AvatarDb.Entry e = new AvatarDb.Entry();
+    e.name = "S314";
+    answers.add("(keep)");
+    edt(() -> AvatarEditorWindow.show(app, e));
+    idle();
+    out.append("unlinked: ").append(((JLabel) component(AvatarEditorWindow.last, "avatar-editor-link:action")).getText()).append('\n');
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-random-table:action")).doClick());
+    out.append("empty: ").append(AvatarEditorWindow.said).append('\n');
+    PromptVault.PartRow a1 = v.addPart(PromptVault.ACTION_PART, "Testi_5.txt", "She is sitting on a bench, reading a book.");
+    AvatarEditorWindow.pickRow = a1.id;
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-from-table:action")).doClick());
+    AvatarEditorWindow.pickRow = null;
+    out.append("picked: ").append(AvatarEditorWindow.TEXTS.get("action").getText()).append(" | ").append(((JLabel) component(AvatarEditorWindow.last, "avatar-editor-link:action")).getText()).append('\n');
+    edt(() -> ((javax.swing.JButton) component(AvatarEditorWindow.last, "avatar-editor-random-table:action")).doClick());
+    out.append("random: ").append(e.link.get("action") == a1.id).append('\n');
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    ids.add(a1.id);
+    v.removeParts(ids);
+    String r = out.toString();
+    String want = "unlinked: Not linked to the Action table\nempty: No actions in the database yet (SogniChat's Process actions fills the Action table)\n"
+        + "picked: She is sitting on a bench, reading a book. | Linked: Action table row " + a1.id + " (Testi_5.txt)\nrandom: true\n";
+    if (!r.contains(want)) throw new AssertionError(r + "\n--- want\n" + want);
   }
 
   /** Desktop batch resume: a stopped batch kept as a cancelled job, listed in Batch files with its runs, resumed (its runs run), gone from the list. */

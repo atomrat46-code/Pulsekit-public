@@ -21,7 +21,7 @@ public final class AvatarGroups {
   public static volatile java.io.File seenFile;
 
   /** The groups Avatar_Randomizer leaves out unless picked: unsorted ones of every answer. */
-  public static final String DEFAULT_EXCLUDED = "Chat nassut; Uudet; Random; Random avatars";
+  public static final String DEFAULT_EXCLUDED = "Chat nassut; Uudet; Random; Random avatars; Unsorted backgrounds";
 
   /** A ";"- or ","-separated list of names, lower case, trimmed. */
   static java.util.Set<String> names(String list) {
@@ -42,6 +42,14 @@ public final class AvatarGroups {
     List<String> out = new ArrayList<String>();
     for (PromptVault.PartRow r : open().parts(PromptVault.ACTION_PART)) if (r.text != null && !r.text.trim().isEmpty()) out.add(r.text.trim());
     return out;
+  }
+
+  /** Avatar_Randomizer's random action of each avatar it made (its file's name -> the action), for the Avatar db's link. */
+  public static final Map<String, String> ACTION_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** The avatar `name` got the random action `action` (Avatar_Randomizer, Add random actions). */
+  public static void actionOf(String name, String action) {
+    if (name != null && action != null) ACTION_OF.put(name, action);
   }
 
   /** The program's groups ("name\tsections"), A to Z, any case of a name one group. */

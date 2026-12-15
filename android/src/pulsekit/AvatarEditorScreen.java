@@ -258,6 +258,8 @@ final class AvatarEditorScreen {
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(app);
         strip.addView(tools);
         col.addView(strip);
+        // The Action: from the Action table (a row picked, or one at random), linked to its row.
+        if (AvatarDb.tableOf(kind) >= 0) tableTools(app, col, entry, kind, t);
     }
 
     /** The scan's results (the tests); what Scan found last. */
@@ -700,6 +702,7 @@ final class AvatarEditorScreen {
             e.text.remove("background");
             e.thumb.remove("background");
             e.orig.remove("background");
+            e.link.remove("background");
         }
         if (withAutosend != null && !withAutosend.isChecked()) e.autosend.clear();
         if (e.type == null || e.type.isEmpty()) e.type = "avatar";
@@ -716,6 +719,115 @@ final class AvatarEditorScreen {
             final String m = s;
             app.runOnUiThread(() -> say(app, m));
         }, "pulsekit-avatar-save").start();
+    }
+
+    /** Each kind's link line ("Linked: Action table row 12 (Testi_5.txt)"). */
+    static final java.util.Map<String, TextView> LINKS = new java.util.HashMap<String, TextView>();
+    /** Tests: the row From table… takes (its id) instead of asking. */
+    static volatile Long pickRow;
+    /** The last From table… list shown (tests). */
+    static AlertDialog tableWin;
+
+    /** From <table> table…, Random <kind>, and the link line: the kind's text from the Background or Action table. */
+    static void tableTools(final MainActivity app, LinearLayout col, final AvatarDb.Entry entry, final String kind, final EditText t) {
+        final int table = AvatarDb.tableOf(kind);
+        final String word = PartTables.word(table);
+        LinearLayout r = app.row();
+        TextView from = app.outline("From " + word + " table\u2026", false, v -> rows(app, table, rows -> pickFrom(app, entry, kind, t, rows)));
+        from.setTag("avatar-editor-from-table:" + kind);
+        TextView rnd = app.outline("Random " + word.toLowerCase(java.util.Locale.ROOT), false, v -> rows(app, table, rows -> {
+            if (rows.isEmpty()) say(app, AvatarDb.emptyTable(kind));
+            else use(app, entry, kind, t, AvatarDb.random(rows, new java.util.Random()), rows);
+        }));
+        rnd.setTag("avatar-editor-random-table:" + kind);
+        r.addView(from);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = app.dp(6);
+        r.addView(rnd, lp);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+        rp.topMargin = app.dp(6);
+        col.addView(r, rp);
+        final TextView linked = app.text("", 12, false);
+        linked.setTag("avatar-editor-link:" + kind);
+        LINKS.put(kind, linked);
+        col.addView(linked);
+        rows(app, table, rows -> linked.setText(AvatarDb.linkSaid(entry, kind, rows)));
+    }
+
+    /** The table's rows, read off the screen's thread, then `then` on it. */
+    static void rows(final MainActivity app, final int table, final java.util.function.Consumer<java.util.List<pulsekit.PromptVault.PartRow>> then) {
+        new Thread(() -> {
+            java.util.List<pulsekit.PromptVault.PartRow> got;
+            try {
+                got = pulsekit.PromptVault.open(app.getFilesDir()).parts(table);
+            } catch (Exception ex) {
+                got = new java.util.ArrayList<pulsekit.PromptVault.PartRow>();
+            }
+            final java.util.List<pulsekit.PromptVault.PartRow> rows = got;
+            app.runOnUiThread(() -> then.accept(rows));
+        }, "pulsekit-avatar-table").start();
+    }
+
+    /** The row's text into the kind's field, the entry linked to it. */
+    static void use(MainActivity app, AvatarDb.Entry entry, String kind, EditText t, pulsekit.PromptVault.PartRow row, java.util.List<pulsekit.PromptVault.PartRow> rows) {
+        if (row == null) return;
+        AvatarDb.take(entry, kind, row);
+        t.setText(entry.get(kind));
+        TextView l = LINKS.get(kind);
+        if (l != null) l.setText(AvatarDb.linkSaid(entry, kind, rows));
+    }
+
+    /** From <table> table…: a search and the rows (a tap takes one). */
+    static void pickFrom(final MainActivity app, final AvatarDb.Entry entry, final String kind, final EditText t, final java.util.List<pulsekit.PromptVault.PartRow> rows) {
+        if (rows.isEmpty()) {
+            say(app, AvatarDb.emptyTable(kind));
+            return;
+        }
+        if (pickRow != null) {
+            for (pulsekit.PromptVault.PartRow r : rows) if (r.id == pickRow) use(app, entry, kind, t, r, rows);
+            return;
+        }
+        LinearLayout box = app.col();
+        box.setPadding(app.dp(12), app.dp(6), app.dp(12), 0);
+        final EditText search = new EditText(app);
+        search.setTag("avatar-editor-table-search");
+        search.setHint("Search (* and ? as wildcards)");
+        search.setSingleLine(true);
+        box.addView(search, new LinearLayout.LayoutParams(-1, -2));
+        final TextView count = app.text("", 12, false);
+        box.addView(count);
+        final android.widget.ListView list = new android.widget.ListView(app);
+        list.setTag("avatar-editor-table-list");
+        box.addView(list, new LinearLayout.LayoutParams(-1, app.dp(360)));
+        final java.util.List<pulsekit.PromptVault.PartRow> shown = new java.util.ArrayList<pulsekit.PromptVault.PartRow>();
+        final android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_list_item_1, new java.util.ArrayList<String>());
+        list.setAdapter(ad);
+        final Runnable fill = () -> {
+            java.util.List<pulsekit.PromptVault.PartRow> found = PartTables.search(rows, search.getText().toString());
+            shown.clear();
+            ad.clear();
+            for (int i = 0; i < found.size() && i < PartTables.SHOWN; i++) {
+                shown.add(found.get(i));
+                ad.add(PartTables.said(found.get(i)));
+            }
+            ad.notifyDataSetChanged();
+            count.setText(found.size() + " of " + rows.size() + (found.size() > PartTables.SHOWN ? " (the first " + PartTables.SHOWN + " shown: search to narrow)" : ""));
+        };
+        fill.run();
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+
+            public void onTextChanged(CharSequence c, int a, int b, int d) {}
+
+            public void afterTextChanged(android.text.Editable e) {
+                fill.run();
+            }
+        });
+        tableWin = new AlertDialog.Builder(app).setTitle(PartTables.word(AvatarDb.tableOf(kind)) + " table").setView(box).setNegativeButton("Cancel", null).show();
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            use(app, entry, kind, t, shown.get(pos), rows);
+            tableWin.dismiss();
+        });
     }
 
     /** Background (or its window): the background's text and thumbnail, editable, Picture… and Render. */
@@ -749,6 +861,8 @@ final class AvatarEditorScreen {
         t.setMinLines(4);
         t.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
         col.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        // The background: from the Background table (a row picked, or one at random), linked to its row.
+        tableTools(app, col, e, kind, t);
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
         sideWin = new AlertDialog.Builder(app).setTitle("Background").setView(sv).setPositiveButton("OK", (d, w) -> e.text.put(kind, t.getText().toString()))

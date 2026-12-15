@@ -26,9 +26,12 @@ public final class PendingAnswers {
     public final List<String> argv = new ArrayList<String>();
     public final List<JavaRun.FileOut> answers = new ArrayList<JavaRun.FileOut>();
     public long saved;
+    /** How many were saved before Pulsekit stopped (left out of these). */
+    public int savedBefore;
 
     public String said() {
-      return answers.size() + (answers.size() == 1 ? " answer" : " answers") + " of " + SogniSections.app(program) + " (Pulsekit stopped while saving them)";
+      return answers.size() + (answers.size() == 1 ? " answer" : " answers") + " of " + SogniSections.app(program) + " (Pulsekit stopped while saving them"
+          + (savedBefore > 0 ? "; " + savedBefore + " saved already" : "") + ")";
     }
   }
 
@@ -91,13 +94,31 @@ public final class PendingAnswers {
         for (int i = 1; i < dl.length; i++) if (!dl[i].isEmpty()) k.done.add(dl[i]);
       }
       String[] names = new String(Files.readAllBytes(new File(h, "names.txt").toPath()), StandardCharsets.UTF_8).split("\n");
+      // (The ones saved before Pulsekit stopped: left out, the rest saved.)
+      java.util.Set<String> done = new java.util.HashSet<String>();
+      File sf = new File(h, "saved.txt");
+      if (sf.isFile()) for (String s : new String(Files.readAllBytes(sf.toPath()), StandardCharsets.UTF_8).split("\n")) if (!s.isEmpty()) done.add(s);
       for (int i = 0; i < names.length; i++) {
         File f = new File(new File(h, "answers"), i + ".txt");
-        if (!names[i].isEmpty() && f.isFile()) k.answers.add(new JavaRun.FileOut(names[i], Files.readAllBytes(f.toPath())));
+        if (!names[i].isEmpty() && f.isFile() && !done.contains(names[i])) k.answers.add(new JavaRun.FileOut(names[i], Files.readAllBytes(f.toPath())));
       }
+      k.savedBefore = done.size();
       return k.answers.isEmpty() ? null : k;
     } catch (Exception ex) {
       return null;
+    }
+  }
+
+  /** These answers saved (their database writes done): a Save the answers again after Pulsekit stops leaves them out. */
+  public static synchronized void savedSome(File filesDir, List<String> names) {
+    if (filesDir == null || names == null || names.isEmpty() || !new File(home(filesDir), "program.txt").isFile()) return;
+    StringBuilder sb = new StringBuilder();
+    for (String n : names) sb.append(n.replace('\n', ' ')).append('\n');
+    try {
+      Files.write(new File(home(filesDir), "saved.txt").toPath(), sb.toString().getBytes(StandardCharsets.UTF_8),
+          java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+    } catch (Exception ignored) {
+      // all saved again next time
     }
   }
 

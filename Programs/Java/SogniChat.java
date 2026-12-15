@@ -571,16 +571,48 @@ public final class SogniChat {
   /** The files the last run() saved (its "Succeeded:" line), for a folder run's summary. */
   static List<String> lastMade = new ArrayList<String>();
 
+  /** Output to both streams (a folder file's run: shown, and kept for why it got no answer). */
+  static final class TeeOut extends OutputStream {
+    final OutputStream a, b;
+
+    TeeOut(OutputStream a, OutputStream b) {
+      this.a = a;
+      this.b = b;
+    }
+
+    @Override public void write(int c) throws IOException {
+      a.write(c);
+      b.write(c);
+    }
+
+    @Override public void write(byte[] d, int off, int len) throws IOException {
+      a.write(d, off, len);
+      b.write(d, off, len);
+    }
+
+    @Override public void flush() throws IOException {
+      a.flush();
+      b.flush();
+    }
+  }
+
+  /** Why a folder file got no answer: its run's Failed line, else its last line. */
+  static String whyNot(String said) {
+    String last = null;
+    for (String raw : said.replace("\r", "").split("\n")) {
+      String l = raw.trim();
+      if (l.startsWith("Failed") || l.startsWith("Stopped") || l.startsWith("Could not") || l.startsWith("Error")) return l;
+      if (!l.isEmpty() && !l.startsWith("SogniChat ") && !l.startsWith("Tools mode")) last = l;
+    }
+    return last == null ? "nothing said" : last;
+  }
+
   /** The model named in an answer file's conversation (nothing was asked). */
   static final String ANSWER_FILE_MODEL = "none (answer file, not sent to Sogni)";
 
-  /** Answer headings: an avatar's, a background's, an action's (**Hair:**, **Background**, Pose and Action...). */
-  static final java.util.regex.Pattern ANSWER_HEADING = java.util.regex.Pattern.compile("(?im)^\\s*(?:[*\\-+]\\s+|#+\\s*)?\\*{0,2}(subject|the subject|avatar|hair|face|eyes|skin|body|clothing|outfit|top|bottom|footwear|accessories|makeup|expression|"
-      + "pose|pose and action|action|background|setting|lighting|environment)\\b[^*\\n]{0,40}?:?\\*{0,2}:?");
-
   /**
-   * An input folder's text file that is an answer already: a saved SogniChat conversation (its last reply), or text with at
-   * least two answer headings (an avatar, a background...). Null: an ordinary text, asked about as before.
+   * An input folder's text file (.txt, .md): a Sogni answer already, processed as it is: a saved SogniChat conversation's last
+   * reply, else its whole text. Null: not a text file (asked about as before), or empty.
    */
   static String answerText(File f) {
     String n = f.getName().toLowerCase(java.util.Locale.ROOT);
@@ -595,10 +627,8 @@ public final class SogniChat {
       String last = t.substring(t.lastIndexOf(SOGNI) + SOGNI.length()).trim();
       return last.isEmpty() ? null : last;
     }
-    java.util.regex.Matcher m = ANSWER_HEADING.matcher(t);
-    java.util.Set<String> kinds = new java.util.HashSet<String>();
-    while (m.find()) if (m.group().contains("**") || m.group().trim().startsWith("#")) kinds.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
-    return kinds.size() >= 2 ? t.trim() : null;
+    // Any other text file in an input folder is a Sogni answer already: processed, never sent again.
+    return t.trim().isEmpty() ? null : t.trim();
   }
 
   /** The files SogniChat reads in a folder (--input_dir): as Pulsekit's ChatFolder.KINDS. */
@@ -696,7 +726,11 @@ public final class SogniChat {
       if (got != null) for (File f : got) {
         String n = f.getName();
         int dot = n.lastIndexOf('.');
-        if (f.isFile() && dot > 0 && !n.startsWith(".") && FOLDER_KINDS.contains(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT))) all.add(f);
+        if (f.isFile() && dot > 0 && !n.startsWith(".") && FOLDER_KINDS.contains(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT))) {
+          // (An empty file: nothing to ask about.)
+          if (f.length() == 0) System.out.println("Note: " + n + " is empty (0 bytes), left out");
+          else all.add(f);
+        }
       }
       java.util.Collections.sort(all, new java.util.Comparator<File>() {
         public int compare(File x, File y) {
@@ -742,12 +776,22 @@ public final class SogniChat {
       System.out.println("=== File " + (k + 1) + " of " + items.size() + ": " + f.getName() + " ===");
       lastMade = new ArrayList<String>();
       long fileStart = System.currentTimeMillis();
-      int code = run(one.toArray(new String[0]));
+      java.io.PrintStream was = System.out;
+      ByteArrayOutputStream said = new ByteArrayOutputStream();
+      // (What the file's run printed is also kept, for why it got no answer.)
+      System.setOut(new java.io.PrintStream(new TeeOut(was, said), true, "UTF-8"));
+      int code;
+      try {
+        code = run(one.toArray(new String[0]));
+      } finally {
+        System.out.flush();
+        System.setOut(was);
+      }
       System.out.println("File " + (k + 1) + " done in " + Math.round((System.currentTimeMillis() - fileStart) / 1000.0) + " s");
       // (The model list once: asking Sogni for it again for each file only took time.)
       rest.remove("--models");
       if (code == 0 && !lastMade.isEmpty()) made.addAll(lastMade);
-      else failed.add(f.getName());
+      else failed.add(f.getName() + " (" + whyNot(new String(said.toByteArray(), StandardCharsets.UTF_8)) + ")");
     }
     System.out.println();
     System.out.println("Folder " + (usageStopped ? "stopped at the usage limit" : "done") + ": " + made.size() + " of " + items.size() + " answered" + (failed.isEmpty() ? "" : "; not answered: " + join(failed)));

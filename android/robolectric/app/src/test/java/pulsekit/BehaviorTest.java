@@ -19504,7 +19504,9 @@ public class BehaviorTest {
     vault.releaseSaves();
     File f = PromptVault.fileIn(app.getFilesDir());
     byte[] raw = java.nio.file.Files.readAllBytes(f.toPath());
-    out.append("sealed: ").append(new String(raw, 0, 4, "US-ASCII")).append(' ').append(raw.length > 3 * PromptVault.CHUNK).append('\n');
+    // (The sections in their own file, sealed in chunks the same way.)
+    byte[] secRaw = java.nio.file.Files.readAllBytes(new File(f.getParentFile(), f.getName() + ".sections").toPath());
+    out.append("sealed: ").append(new String(raw, 0, 4, "US-ASCII")).append(' ').append(new String(secRaw, 0, 4, "US-ASCII")).append(' ').append(secRaw.length > 3 * PromptVault.CHUNK).append('\n');
     // Read again from the file.
     f.setLastModified(f.lastModified() - 5000);
     PromptVault again = PromptVault.open(app.getFilesDir());
@@ -19587,7 +19589,7 @@ public class BehaviorTest {
     if (ProgramCollectionsScreen.last != null) ProgramCollectionsScreen.last.dismiss();
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("sealed: PKV2 true\n") && r.contains("again: 2000 200\n") && r.contains("old: PKV1 2000 PKV2\n") && r.contains("damaged: refused refused\n") && r.contains("busy: true true true\n");
+    boolean ok = r.contains("sealed: PKV2 PKV2 true\n") && r.contains("again: 2000 200\n") && r.contains("old: PKV1 2000 PKV2\n") && r.contains("damaged: refused refused\n") && r.contains("busy: true true true\n");
     if (!ok) throw new AssertionError(r);
   }
 
@@ -23675,4 +23677,244 @@ public class BehaviorTest {
   private static int len(Object arr) {
     return Array.getLength(arr);
   }
+
+  /** A SogniChat folder run's Output: the files done with no answer listed, each with why, above the last answer. */
+  @Test
+  public void s387_folder_not_answered() throws Exception {
+    StringBuilder log = new StringBuilder("SogniChat 2026-12-08\nFolder in: 3 files, the same question about each, one after another\n");
+    log.append("\n=== File 1 of 3: Testi_1.png ===\nSogniChat 2026-12-08\nFailed: Testi_1.png is not a picture SogniChat reads\nFile 1 done in 0 s\n");
+    log.append("\n=== File 2 of 3: Testi_2.png ===\nSogniChat 2026-12-08\nTools mode\nPrompt: Describe\nSogni answered in 25 s\n\n**Hair:** Red.\n\nWrote answer-2.txt\nSucceeded: answer-2.txt\nFile 2 done in 25 s\n");
+    log.append("\n=== File 3 of 3: Testi_3.png ===\nSogniChat 2026-12-08\n");
+    JavaRun.Live live = new JavaRun.Live();
+    live.add(log.toString());
+    String tail = JavaRun.runningTail(live);
+    StringBuilder out = new StringBuilder();
+    out.append("missed: ").append(tail.contains("Not answered so far: 1 of the 2 files done (asked again next run: only answered files count as processed)\n\u2022 Testi_1.png: Failed: Testi_1.png is not a picture SogniChat reads")).append('\n');
+    out.append("answer kept: ").append(tail.contains("File 2 of 3: Testi_2.png")).append(' ').append(tail.indexOf("Not answered") < tail.indexOf("File 2 of 3")).append('\n');
+    out.append("all answered: ").append(JavaRun.notAnswered("=== File 1 of 1: a.png ===\nSucceeded: a.txt\nFile 1 done in 3 s\n") == null).append('\n');
+    // Empty files (0 bytes: a picture whose save failed) left out of the folder run, named in a note.
+    java.io.File dir = new java.io.File(app.getFilesDir(), "s387");
+    dir.mkdirs();
+    java.nio.file.Files.write(new java.io.File(dir, "%g - Testi_115.png").toPath(), new byte[0]);
+    java.nio.file.Files.write(new java.io.File(dir, "Testi_2.png").toPath(), new byte[] {1, 2, 3});
+    java.util.List<String> notes = new java.util.ArrayList<String>();
+    java.util.List<String> argv = ChatFolder.expand(new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "D", "--input_dir", dir.getAbsolutePath())), notes);
+    out.append("empty: ").append(java.util.Collections.frequency(argv, "--dir_file")).append(' ').append(String.join(" | ", notes).contains("1 empty file (0 bytes: a picture whose save failed; nothing in it to ask about) left out and counted as processed: %g - Testi_115.png"))
+        .append(' ').append(ChatFolder.done(ChatFolder.key(new java.util.ArrayList<String>(java.util.Arrays.asList("--input_dir", dir.getAbsolutePath())))).contains("%g - Testi_115.png")).append('\n');
+    // Not sorted: an answer's text that went into none of its parts, its heading and sentences; in its own log.
+    String ans = "Based on the image provided:\n\n**Subject and Composition**\nThe image is a waist-up shot of a young woman looking into the camera.\n\n"
+        + "**Physical Features**\n*   **Hair:** Long red hair.\n\n**Foreground**\nA wooden table.\n\n**Technical Notes**\nShot with a shallow depth of field, f/1.8.\n\n**Scenery**\nA quiet park. Her number seven appears twice, version 2.5.\n";
+    java.util.List<String[]> uns = AnswerParts.unsorted(ans);
+    StringBuilder ub = new StringBuilder();
+    for (String[] u : uns) ub.append(u[0]).append(" => ").append(u[1]).append('|');
+    out.append("unsorted: ").append(ub).append('\n');
+    java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
+    for (String[] u : uns) rows.add(new String[] {"a.txt", u[0], u[1]});
+    int before = Logs.entries(Logs.UNSORTED).size();
+    Logs.unsorted("SogniChat's answers", rows);
+    out.append("logged: ").append(Logs.entries(Logs.UNSORTED).size() - before).append(' ').append(java.util.Arrays.asList(Logs.TYPES).contains(Logs.UNSORTED)).append('\n');
+    // A refusal said as "programmed to decline": left out like the others; Unsorted backgrounds left out of random avatars by default.
+    out.append("refusal: ").append(TextReady.withoutRefusals("I am programmed to decline requests that involve sexually explicit material, regardless of the visual content of the image itself.").isEmpty())
+        .append(' ').append(AvatarGroups.DEFAULT_EXCLUDED.contains("Unsorted backgrounds")).append('\n');
+    String r = out.toString();
+    if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true true\n"
+        + "unsorted: Scenery => Her number seven appears twice, version 2.5.|\nlogged: 1 true\nrefusal: true true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
+  }
+
+
+  /**
+   * Avatar editor links: an entry's Action and Background from their tables (From table…, Random), the link kept on save and
+   * said; Avatar_Randomizer's random action kept as a random avatar's linked Action.
+   */
+  @Test
+  public void s388_avatar_table_links() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.BACKGROUND_PART, PromptVault.ACTION_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : v.parts(kind)) ids.add(r.id);
+      v.removeParts(ids);
+    }
+    AvatarDb.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "avatar-db");
+    // Empty tables: said.
+    AvatarDb.Entry e = new AvatarDb.Entry();
+    e.name = "S388";
+    AvatarEditorScreen.show(app, e);
+    idle();
+    View root = AvatarEditorScreen.last.getWindow().getDecorView();
+    for (int i = 0; i < 50 && String.valueOf(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).isEmpty(); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("unlinked: ").append(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).append('\n');
+    root.findViewWithTag("avatar-editor-random-table:action").performClick();
+    for (int i = 0; i < 50 && !String.valueOf(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).startsWith("No actions"); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("empty: ").append(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).append('\n');
+    PromptVault.PartRow a1 = v.addPart(PromptVault.ACTION_PART, "Testi_5.txt", "She is sitting on a bench, reading a book.");
+    v.addPart(PromptVault.ACTION_PART, "Testi_6.txt", "She is dancing in the rain.");
+    PromptVault.PartRow b1 = v.addPart(PromptVault.BACKGROUND_PART, "Testi_7.txt", "A quiet autumn park with golden trees.");
+    // From Action table…: the row picked (tests: by id), its text and link.
+    AvatarEditorScreen.pickRow = a1.id;
+    root.findViewWithTag("avatar-editor-from-table:action").performClick();
+    for (int i = 0; i < 50 && !String.valueOf(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).startsWith("Linked"); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    AvatarEditorScreen.pickRow = null;
+    out.append("picked: ").append(((android.widget.EditText) root.findViewWithTag("avatar-editor-text:action")).getText()).append(" | ").append(((TextView) root.findViewWithTag("avatar-editor-link:action")).getText()).append('\n');
+    // Random background: one of the table's (one row there).
+    AvatarDb.Entry bgE = new AvatarDb.Entry();
+    AvatarDb.take(bgE, "background", AvatarDb.random(v.parts(PromptVault.BACKGROUND_PART), new java.util.Random(1)));
+    out.append("random: ").append(bgE.get("background")).append(' ').append(bgE.link.get("background") == b1.id).append('\n');
+    // Saved and read back: the link kept; text edited: said; row gone: said.
+    e.link.put("background", b1.id);
+    e.text.put("background", "A quiet autumn park with golden trees.");
+    AvatarDb.Entry saved = AvatarDb.save(e.copy());
+    AvatarDb.Entry back = AvatarDb.get(saved.id);
+    out.append("kept: ").append(back.link.get("action") == a1.id).append(back.link.get("background") == b1.id).append('\n');
+    back.text.put("action", "She is reading.");
+    out.append("edited: ").append(AvatarDb.linkSaid(back, "action", v.parts(PromptVault.ACTION_PART))).append('\n');
+    out.append("gone: ").append(AvatarDb.linkSaid(back, "action", new java.util.ArrayList<PromptVault.PartRow>())).append('\n');
+    AvatarDb.delete(saved.id);
+    // Avatar_Randomizer's random action: the random avatar's Action, linked; its avatar text without it.
+    AvatarGroups.vault = () -> v;
+    AvatarGroups.actionOf("Random_Avatar_x_1.txt", "She is dancing in the rain.");
+    AvatarDb.Entry r = AvatarDb.addRandom("Random_Avatar_x_1.txt", "**Hair:** Red.\n\nShe is dancing in the rain.\n");
+    out.append("randomizer: ").append(r.get("avatar")).append(" | ").append(r.get("action")).append(' ').append(r.link.containsKey("action")).append('\n');
+    AvatarDb.WAITING.clear();
+    AvatarDb.delete(r.id);
+    AvatarEditorScreen.last.dismiss();
+    String res = out.toString();
+    System.out.println(res);
+    String want = "unlinked: Not linked to the Action table\nempty: No actions in the database yet (SogniChat's Process actions fills the Action table)\n"
+        + "picked: She is sitting on a bench, reading a book. | Linked: Action table row " + a1.id + " (Testi_5.txt)\nrandom: A quiet autumn park with golden trees. true\n"
+        + "kept: truetrue\nedited: Linked: Action table row " + a1.id + " (Testi_5.txt), its text edited here\ngone: Linked: Action table row " + a1.id + " (gone from the table; its text kept here)\n"
+        + "randomizer: **Hair:** Red. | She is dancing in the rain. true\n";
+    for (int kind : new int[] {PromptVault.BACKGROUND_PART, PromptVault.ACTION_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow x : v.parts(kind)) ids.add(x.id);
+      v.removeParts(ids);
+    }
+    if (!res.equals(want)) throw new AssertionError(res + "\n--- want\n" + want);
+  }
+
+
+  /**
+   * The sections in a file of their own (<library>.sections): written when they change, read only when first needed (a change
+   * elsewhere neither reads nor writes them); the file one of the DB's own (zips, slots, backups).
+   */
+  @Test
+  public void s389_sections_file() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    int w0 = PromptVault.sectionWrites;
+    PromptVault.SogniSection a = v.addSogniSection("SogniS389", "**Hair:** Red hair, s389.", true);
+    v.addSogniSection("SogniS389", "**Face:** Freckles, s389.", true);
+    java.io.File sf = new java.io.File(app.getFilesDir(), "prompts.vault.sections");
+    if (!sf.isFile()) sf = new java.io.File(DbSlots.home(app.getFilesDir()), "prompts.vault.sections");
+    out.append("written: ").append(PromptVault.sectionWrites - w0 == 2).append(' ').append(sf.isFile()).append(' ').append(PromptVault.isDbFile(sf.getName())).append('\n');
+    // Read again from disk: not read until the sections are asked for.
+    PromptVault.forget();
+    int r0 = PromptVault.sectionReads;
+    v = PromptVault.open(app.getFilesDir());
+    out.append("opened: ").append(PromptVault.sectionReads - r0).append(' ').append(v.isEmpty()).append('\n');
+    // A change elsewhere: the sections not read nor written.
+    int w1 = PromptVault.sectionWrites;
+    v.addSectionGroup("SogniS389", "Kept", "");
+    out.append("elsewhere: ").append(PromptVault.sectionReads - r0).append(' ').append(PromptVault.sectionWrites - w1).append('\n');
+    out.append("asked: ").append(v.sogniSections("SogniS389").size()).append(' ').append(PromptVault.sectionReads - r0).append('\n');
+    // A section's group changed: written; read back after a reload.
+    PromptVault.SogniSection back = null;
+    for (PromptVault.SogniSection x : v.sogniSections("SogniS389")) if (x.id == a.id) back = x;
+    back.group = "Kept";
+    v.addSectionGroup("SogniS389", "Kept", "note");
+    out.append("changed: ").append(PromptVault.sectionWrites - w1).append('\n');
+    PromptVault.forget();
+    v = PromptVault.open(app.getFilesDir());
+    String g = "";
+    for (PromptVault.SogniSection x : v.sogniSections("SogniS389")) if (x.id == a.id) g = x.group;
+    out.append("group kept: ").append(g).append('\n');
+    for (PromptVault.SogniSection x : v.sogniSections("SogniS389")) v.deleteSogniSection(x.id);
+    v.deleteSectionGroup("SogniS389", "Kept");
+    String r = out.toString();
+    if (!r.equals("written: true true true\nopened: 0 false\nelsewhere: 0 0\nasked: 2 1\nchanged: 1\ngroup kept: Kept\n")) throw new AssertionError(r);
+  }
+
+
+  /**
+   * A SogniChat folder run Pulsekit was closed in (Android ended it): kept from its start, offered when PyJav opens; Go on saves
+   * the answers left in its work folder (as the run would have) and forgets it. Logs' list has ▲ and ▼ too.
+   */
+  @Test
+  public void s390_folder_run_go_on() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    ChatFolder.doneDir = app.getFilesDir();
+    java.io.File in = new java.io.File(app.getFilesDir(), "s390-in");
+    in.mkdirs();
+    java.nio.file.Files.write(new java.io.File(in, "a.png").toPath(), new byte[] {1, 2, 3});
+    java.io.File answersDir = new java.io.File(app.getFilesDir(), "s390-answers");
+    java.util.List<String> argv = new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "Describe", "--input_dir", in.getAbsolutePath(), "--output_dir", answersDir.getAbsolutePath()));
+    ChatFolder.keepLeft(argv, 1);
+    ChatFolder.markDone(ChatFolder.key(argv), java.util.Collections.singletonList("a.png"));
+    // The answer its work folder kept (Pulsekit closed before the run ended).
+    java.io.File work = new java.io.File(app.getCacheDir(), "pyjav-s390");
+    work.mkdirs();
+    java.nio.file.Files.write(new java.io.File(work, "a.txt").toPath(), "SogniChat conversation\nModel: x\n\n=== You ===\nDescribe\n\n=== Sogni ===\n**Hair:** Red hair.\n".getBytes("UTF-8"));
+    ChatFolder.Left left = ChatFolder.left();
+    out.append("kept: ").append(left != null && left.files == 1 && left.argv.equals(argv) && left.folder.equals("s390-in")).append(' ').append(ChatFolder.leftAnswered(left)).append('\n');
+    app.pyJav.pkOfferFolderResume();
+    idle();
+    android.widget.TextView msg = (android.widget.TextView) PyJav.pkFolderResumeAsk.findViewById(android.R.id.message);
+    out.append("asked: ").append(String.valueOf(msg.getText()).contains("1 of 1 files answered")).append('\n');
+    PyJav.pkFolderResumeAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    for (int k = 0; k < 200 && (PyJav.pkSaveAgainThread == null || PyJav.pkSaveAgainThread.isAlive()); k++) {
+      Thread.sleep(20);
+      idle();
+    }
+    idle();
+    // (On the phone the Output folder is under Download.)
+    out.append("saved: ").append(String.valueOf(TextOffer.said).startsWith("Answers saved") && String.valueOf(TextOffer.said).contains(": 1 file in ")).append(' ').append(ChatFolder.left() == null).append(' ').append(work.exists()).append('\n');
+    // Answers left with no record of their run (cut off before Pulsekit kept one): offered, saved with SogniChat's Params.
+    java.io.File orphan = new java.io.File(app.getCacheDir(), "pyjav-s390b");
+    orphan.mkdirs();
+    java.nio.file.Files.write(new java.io.File(orphan, "b.txt").toPath(), "SogniChat conversation\nModel: x\n\n=== You ===\nDescribe\n\n=== Sogni ===\n**Hair:** Blonde hair.\n".getBytes("UTF-8"));
+    TextOffer.said = null;
+    Thread before = PyJav.pkSaveAgainThread;
+    app.pyJav.pkOfferFolderResume();
+    idle();
+    msg = (android.widget.TextView) PyJav.pkFolderResumeAsk.findViewById(android.R.id.message);
+    out.append("orphan: ").append(String.valueOf(msg.getText()).startsWith("1 answer from a SogniChat run cut off")).append(' ');
+    PyJav.pkFolderResumeAsk.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    for (int k = 0; k < 200 && (PyJav.pkSaveAgainThread == before || PyJav.pkSaveAgainThread.isAlive()); k++) {
+      Thread.sleep(20);
+      idle();
+    }
+    idle();
+    out.append(String.valueOf(TextOffer.said).startsWith("Answers saved")).append(' ').append(orphan.exists()).append('\n');
+    // Saved in steps: the answers written to the database before Pulsekit stopped are left out of Save the answers again.
+    java.util.List<JavaRun.FileOut> three = new java.util.ArrayList<JavaRun.FileOut>();
+    for (String nm : new String[] {"x1.txt", "x2.txt", "x3.txt"}) three.add(new JavaRun.FileOut(nm, "SogniChat conversation\n\n=== Sogni ===\nHi\n".getBytes("UTF-8")));
+    PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", argv, "", three);
+    PendingAnswers.savedSome(app.getFilesDir(), java.util.Arrays.asList("x1.txt", "x2.txt"));
+    PendingAnswers.Kept kept = PendingAnswers.read(app.getFilesDir(), "SogniChat.java");
+    out.append("steps: ").append(kept.answers.size()).append(' ').append(kept.answers.get(0).name).append(' ').append(kept.said().contains("2 saved already")).append('\n');
+    PendingAnswers.clear(app.getFilesDir());
+    // Logs' list: ▲ and ▼.
+    LogsScreen.show(app);
+    idle();
+    android.view.View lv = LogsScreen.last.getWindow().getDecorView();
+    out.append("pages: ").append(lv.findViewWithTag("logs-list-page-up") != null).append(lv.findViewWithTag("logs-list-page-down") != null).append('\n');
+    LogsScreen.last.dismiss();
+    String r = out.toString();
+    if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\norphan: true true false\nsteps: 1 x3.txt true\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
+  }
+
 }

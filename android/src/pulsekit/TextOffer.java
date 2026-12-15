@@ -71,6 +71,17 @@ final class TextOffer {
     /** The same for a scenery (no one in it): its background text. */
     static final String UNSORTED_BG = "Unsorted backgrounds";
 
+    static java.util.List<String> notSortedNames(java.util.List<String[]> rows) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (String[] r : rows) out.add(r[0]);
+        return out;
+    }
+
+    /** How many answers between database writes in a long save. */
+    static final int FLUSH = 40;
+    /** At least this long between those writes. */
+    static long FLUSH_MS = 5 * 60000L;
+
     static int saveAnswers(MainActivity app, String program, java.util.List<String> argv, JavaRun.Result result, java.util.function.Consumer<String> log) {
         java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(result == null ? null : result.files);
         if (answers.isEmpty()) return 0;
@@ -139,6 +150,9 @@ final class TextOffer {
         String partsNote = "";
         // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
         final boolean toTables = AnswerParts.backgroundTable || AnswerParts.processActions;
+        // (Sorted into parts at all: avatar, background or action files or tables, or word lists' avatar texts.)
+        final boolean sortsParts = writeAvatar || writeBackground || writeAction || toTables || groupAvatar;
+        final java.util.List<String[]> notSorted = new java.util.ArrayList<String[]>();
         PromptVault tableVault = wordVault;
         if (toTables && tableVault == null) {
             try {
@@ -152,8 +166,31 @@ final class TextOffer {
         final int[] tabled = new int[4];
         try {
         int k = 0;
+        // Written to the database every FLUSH answers, those answers then noted as saved: Pulsekit stopped by Android in a
+        // long save (155 answers) loses nothing written, and Save the answers again goes on from there.
+        final java.util.List<String> unflushed = new java.util.ArrayList<String>();
+        long lastFlush = System.currentTimeMillis();
         for (JavaRun.FileOut f : answers) {
             k++;
+            // (At most every FLUSH_MS too: each write is the whole database, its sections too, a minute's work on the phone.)
+            if (unflushed.size() >= FLUSH && System.currentTimeMillis() - lastFlush >= FLUSH_MS) {
+                lastFlush = System.currentTimeMillis();
+                stage = "answer " + k + " of " + answers.size() + ": writing the database (" + (k - 1) + " answers saved so far)";
+                java.util.List<PromptVault> held = new java.util.ArrayList<PromptVault>();
+                if (vault != null) held.add(vault);
+                if (wordVault != null && wordVault != vault) held.add(wordVault);
+                if (tableVault != null && tableVault != wordVault) held.add(tableVault);
+                try {
+                    for (PromptVault hv : held) hv.releaseSaves();
+                    PendingAnswers.savedSome(app.getFilesDir(), unflushed);
+                } catch (Exception ex) {
+                    if (log != null) log.accept("The database could not be written (" + ex.getMessage() + "); it is written at the end");
+                } finally {
+                    for (PromptVault hv : held) hv.holdSaves();
+                }
+                unflushed.clear();
+            }
+            unflushed.add(f.name);
             stage = "answer " + k + " of " + answers.size() + ": cleaning its text";
             String text = TextReady.result(TextReady.text(f.bytes), set);
             // Nothing left of the answer once processed (a refusal, the cuts took it all; Custom text not counted): passed by, the next one goes on.
@@ -166,6 +203,11 @@ final class TextOffer {
                     if (sv.getKey().equals(f.name) || sv.getKey().endsWith("/" + f.name)) LogsScreen.deleteFile(app, f.name, sv.getValue() != null ? sv.getValue() : sv.getKey());
                 }
                 continue;
+            }
+            // Its text that went into none of its parts (avatar, action, background): the Not sorted log.
+            if (sortsParts) {
+                stage = "answer " + k + " of " + answers.size() + ": its text in no part";
+                for (String[] u : AnswerParts.unsorted(text)) notSorted.add(new String[] {f.name, u[0], u[1]});
             }
             if (vault != null) {
                 stage = "answer " + k + " of " + answers.size() + ": into the database (group " + preset[1] + ")";
@@ -435,6 +477,8 @@ final class TextOffer {
                 if (log != null) log.accept("Word list " + WordLists.inUse + ": no avatar text had one of its words");
             }
         }
+        Logs.unsorted("SogniChat's answers", notSorted);
+        if (!notSorted.isEmpty() && log != null) log.accept("Not sorted: text of " + new java.util.LinkedHashSet<String>(notSortedNames(notSorted)).size() + " answers went into none of their parts (File > Logs > " + Logs.UNSORTED + ")");
         } finally {
             if (tableVault != null && tableVault != wordVault) {
                 stage = "saving the encrypted database";

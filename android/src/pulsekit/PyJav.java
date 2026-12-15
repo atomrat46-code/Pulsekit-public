@@ -462,7 +462,9 @@ final class PyJav {
             String[] head = part[0].split("\n");
             if (head.length < 2 || !head[0].equals(app.pyName)) return;
             String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(Long.parseLong(head[1].trim())));
-            restoredSaid = "(Kept from " + when + ", when Pulsekit was left)";
+            // (A run going then: Pulsekit was closed before it ended; that was where it was at that time.)
+            boolean wasRunning = part[2].contains("Running\u2026") || part[2].contains("Please wait");
+            restoredSaid = wasRunning ? "(As it was at " + when + ": Pulsekit was closed before the run ended)" : "(Kept from " + when + ", when Pulsekit was left)";
             if (this.pkPyHint != null && !part[1].isEmpty()) this.pkPyHint.setText(part[1]);
             if (!part[2].isEmpty()) app.setNow(part[2]);
             this.pkPyLog.setText(part[3] + "\n" + restoredSaid);
@@ -513,6 +515,8 @@ final class PyJav {
             this.pkOpenLastProgram();
             // What Output and the status lines said when Pulsekit was left (Android made the window again meanwhile).
             this.pkRestoreOutput();
+            // A SogniChat folder run Pulsekit was closed in the middle of: offered to go on with.
+            this.pkOfferFolderResume();
             // Back while the program runs (Pulsekit left and come back): its code stays hidden until the run is over.
             if (app.pyName != null && PK_RUNNING.containsKey(app.pyName)) this.pkCodeShown(false);
         });
@@ -1261,6 +1265,8 @@ final class PyJav {
     boolean pkDrumsWarned;
     /** The tests: the thread saving a folder run's answers (joined before looking). */
     static volatile Thread pkAnswersThread;
+    /** The run's ticks (Output kept each minute). */
+    int pkKeepTick;
     /** SogniChat's questions before a run (Auto render with no Send to program; Silent auto mode's empty fields), and their answers. */
     android.app.AlertDialog pkAskChat;
     boolean pkChatNoAuto, pkChatAsked;
@@ -1360,6 +1366,9 @@ final class PyJav {
                 }
                 if (pkStopBtn != null && pkStopBtn.getVisibility() != 0) pkStopBtn.setVisibility(0);
                 pkPaintShowRun();
+                // Output and the status kept each minute while it runs: Pulsekit closed by Android shows where the run was, not
+                // where it was when Pulsekit was last left.
+                if (++pkKeepTick % 60 == 0) pkSaveOutput();
                 // SogniChat on a folder: its batch log kept up, each file answered kept for Skip already processed as it comes.
                 pulsekit.ChatFolder.runProgress(live.text());
                 // Its workflow id, once printed: Copy workflow id.
@@ -1729,6 +1738,11 @@ final class PyJav {
         // Params' Usage warning: read before a batch (pkBatchNext), not the program's.
         pulsekit.DownloadMove.takeValue(argv, pulsekit.SogniUsage.WARN_PARAM);
         // Chain and Batch prompt: Pulsekit's (the chain starts when the run or batch is over).
+        // Go on with a folder run Pulsekit was closed in: the files answered left out (Skip already processed).
+        if (this.pkForceSkipDone) {
+            this.pkForceSkipDone = false;
+            if ("SogniChat.java".equals(name) && argv.contains("--input_dir") && !argv.contains("--skip_done")) argv.add("--skip_done");
+        }
         pulsekit.Chain.forChat(name, argv);
         pulsekit.Chain.strip(argv);
         pulsekit.Chains.strip(argv);
@@ -2181,10 +2195,12 @@ final class PyJav {
         log = result == null || result.log == null || result.log.length() == 0 ? "(no output)" : result.log;
         if (this.pkPromptReport != null && this.pkPromptReport.length() > 0 && app.pyName != null && app.pyName.toLowerCase().endsWith(".prompt") && log.indexOf("Category:") != 0) log = this.pkPromptReport + "\n" + log;
         int midis = 0;
+        // (One builder for the files' lines: a folder run's hundreds of answers, the log copied again for each, held the screen.)
+        StringBuilder logB = new StringBuilder(log);
         if (result != null && result.files != null) {
             for (int i = 0; i < result.files.size(); i++) {
                 pulsekit.JavaRun.FileOut f = (pulsekit.JavaRun.FileOut) result.files.get(i);
-                log = log + "\nfile " + f.name + " (" + f.bytes.length + " bytes)";
+                logB.append("\nfile ").append(f.name).append(" (").append(f.bytes.length).append(" bytes)");
                 String low = f.name.toLowerCase();
                 if ((low.endsWith(".mid") || low.endsWith(".midi")) && f.bytes.length >= 4 && f.bytes[0] == 'M' && f.bytes[1] == 'T' && f.bytes[2] == 'h' && f.bytes[3] == 'd') {
                     status = this.pkImportProgramMidi(f.bytes, f.name);
@@ -2192,6 +2208,7 @@ final class PyJav {
                 }
             }
         }
+        log = logB.toString();
         boolean prompt = app.pyName != null && app.pyName.toLowerCase().endsWith(".prompt");
         if (midis == 0 && !prompt && this.pkPyOutputPath != null && this.pkPyOutputPath.length() > 0 && (result == null || result.log == null || !result.log.startsWith("Executed"))) {
             try {
@@ -2513,6 +2530,7 @@ final class PyJav {
                     // On the run's own status line too (the one under the program's buttons), and in the log each 15 s.
                     pkNoteTop(null, wait);
                     if (s > 0 && s % 15 == 0) pkAddLogLine("Still saving the answers: " + (stage == null ? "preparing the database" : stage) + " (" + s + " s)");
+                    if (s > 0 && s % 60 == 0) pkSaveOutput();
                     app.handler.postDelayed(this, 1000);
                 }
             }, 1000);
@@ -4456,8 +4474,129 @@ final class PyJav {
     /** The tests: the last Save the answers again's thread. */
     static volatile Thread pkSaveAgainThread;
 
+    /** Go on's next run: Skip already processed added (the files answered before Pulsekit was closed left out). */
+    boolean pkForceSkipDone;
+    /** The tests: the last Go on question shown. */
+    static android.app.AlertDialog pkFolderResumeAsk;
+
+    /** The answers a folder run wrote into its work folder before Pulsekit was closed (left in the cache, not saved). */
+    java.util.List<pulsekit.JavaRun.FileOut> pkLeftAnswers(long since, java.util.List<java.io.File> dirs) {
+        java.util.List<pulsekit.JavaRun.FileOut> out = new java.util.ArrayList<pulsekit.JavaRun.FileOut>();
+        java.io.File[] kids = app.getCacheDir().listFiles();
+        if (kids == null) return out;
+        for (java.io.File d : kids) {
+            if (!d.isDirectory() || !d.getName().startsWith("pyjav-") || d.lastModified() < since - 5000) continue;
+            java.io.File[] fs = d.listFiles();
+            if (fs == null) continue;
+            boolean any = false;
+            java.util.Arrays.sort(fs);
+            for (java.io.File f : fs) {
+                if (!f.isFile() || !f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+                try {
+                    byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                    if (!new String(b, 0, Math.min(b.length, 64), java.nio.charset.StandardCharsets.UTF_8).startsWith("SogniChat conversation")) continue;
+                    out.add(new pulsekit.JavaRun.FileOut(f.getName(), b));
+                    any = true;
+                } catch (Exception ignored) {
+                    // not read
+                }
+            }
+            // (Only a folder with the run's answers: another program's work folder may be in use.)
+            if (any) dirs.add(d);
+        }
+        return out;
+    }
+
+    static void pkDeleteTree(java.io.File f) {
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) pkDeleteTree(k);
+        f.delete();
+    }
+
+    /** A SogniChat folder run Pulsekit was closed in the middle of (Android ended it): Go on, Later or Discard. */
+    void pkOfferFolderResume() {
+        final pulsekit.ChatFolder.Left left = pulsekit.ChatFolder.left();
+        if (PK_RUNNING.containsKey("SogniChat.java") || (pkFolderResumeAsk != null && pkFolderResumeAsk.isShowing())) return;
+        if (left == null) {
+            this.pkOfferLeftAnswers();
+            return;
+        }
+        final int answered = Math.min(left.files, pulsekit.ChatFolder.leftAnswered(left));
+        final int rest = Math.max(0, left.files - answered);
+        String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(left.started));
+        String msg = "SogniChat's folder run on " + (left.folder.isEmpty() ? "its input folder" : left.folder) + " (started " + when + ") was cut off when Pulsekit was closed: "
+            + answered + " of " + left.files + " files answered.\n\nGo on: the answers it wrote are saved and processed now"
+            + (rest > 0 ? ", then the " + rest + (rest == 1 ? " file" : " files") + " left are asked about (Skip already processed)." : ".");
+        pkFolderResumeAsk = new android.app.AlertDialog.Builder(app).setTitle("Go on with the folder run?").setMessage(msg)
+            .setPositiveButton("Go on", (d, w) -> this.pkFolderResume(left, rest))
+            .setNeutralButton("Later", null)
+            .setNegativeButton("Discard", (d, w) -> {
+                pulsekit.ChatFolder.forgetLeft();
+                java.util.List<java.io.File> dirs = new java.util.ArrayList<java.io.File>();
+                this.pkLeftAnswers(left.started, dirs);
+                for (java.io.File dd : dirs) pkDeleteTree(dd);
+                app.setNow("The cut-off folder run was discarded");
+            }).show();
+    }
+
+    /**
+     * Answers a SogniChat run wrote into its work folder before Pulsekit was closed, with no record of the run (one cut off
+     * before Pulsekit kept them): offered to save, with SogniChat's Params as they are now (as Recover answers does).
+     */
+    void pkOfferLeftAnswers() {
+        final java.util.List<java.io.File> dirs = new java.util.ArrayList<java.io.File>();
+        final java.util.List<pulsekit.JavaRun.FileOut> answers = this.pkLeftAnswers(0, dirs);
+        if (answers.isEmpty()) return;
+        long newest = 0;
+        for (java.io.File d : dirs) newest = Math.max(newest, d.lastModified());
+        String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(newest));
+        String msg = answers.size() + (answers.size() == 1 ? " answer" : " answers") + " from a SogniChat run cut off when Pulsekit was closed (last written " + when
+            + ") were found, not saved yet.\n\nSave them: saved and processed as the run would have (Output folder, Send to group, word lists, database), with SogniChat's Params as they are now.";
+        pkFolderResumeAsk = new android.app.AlertDialog.Builder(app).setTitle("Save the answers left?").setMessage(msg)
+            .setPositiveButton("Save them", (d, w) -> {
+                String params = PyJavParams.load(app, "SogniChat.java");
+                java.util.List<String> argv = pulsekit.JavaRun.split(params == null ? "" : params);
+                pulsekit.PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", argv, params, answers);
+                this.pkSaveAnswersAgain(pulsekit.PendingAnswers.read(app.getFilesDir(), "SogniChat.java"), () -> {
+                    for (java.io.File dd : dirs) pkDeleteTree(dd);
+                });
+            })
+            .setNeutralButton("Later", null)
+            .setNegativeButton("Discard", (d, w) -> {
+                for (java.io.File dd : dirs) pkDeleteTree(dd);
+                app.setNow("The answers left were discarded");
+            }).show();
+    }
+
+    /** Go on: the left answers saved (as Save the answers again does), then SogniChat run again on the files not answered. */
+    void pkFolderResume(final pulsekit.ChatFolder.Left left, final int rest) {
+        final java.util.List<java.io.File> dirs = new java.util.ArrayList<java.io.File>();
+        final java.util.List<pulsekit.JavaRun.FileOut> answers = this.pkLeftAnswers(left.started, dirs);
+        pulsekit.ChatFolder.forgetLeft();
+        final Runnable thenRun = () -> {
+            for (java.io.File dd : dirs) pkDeleteTree(dd);
+            if (rest <= 0) return;
+            app.openKitView("py");
+            if (app.programMenus != null) app.programMenus.selectProgram("Java", "SogniChat.java");
+            this.pkForceSkipDone = true;
+            this.pkRunPyJav();
+        };
+        if (answers.isEmpty()) {
+            this.pkAddLogLine("Go on: no answers were left from the cut-off run");
+            thenRun.run();
+            return;
+        }
+        pulsekit.PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", left.argv, PyJavParams.load(app, "SogniChat.java"), answers);
+        this.pkSaveAnswersAgain(pulsekit.PendingAnswers.read(app.getFilesDir(), "SogniChat.java"), thenRun);
+    }
+
     /** The answers kept when Pulsekit stopped while saving them (PendingAnswers): saved again, as their run would have. */
     void pkSaveAnswersAgain(final pulsekit.PendingAnswers.Kept k) {
+        pkSaveAnswersAgain(k, null);
+    }
+
+    /** As above; `then` on the screen's thread once they are saved. */
+    void pkSaveAnswersAgain(final pulsekit.PendingAnswers.Kept k, final Runnable then) {
         if (k == null) return;
         // Its run's Avatars tab, Word lists and the rest as its Params had them (taken off a copy).
         java.util.List<String> raw = pulsekit.JavaRun.split(k.params);
@@ -4486,6 +4625,7 @@ final class PyJav {
                 } catch (Throwable ignored) {
                     // the notification goes with the app
                 }
+                if (then != null) app.runOnUiThread(then);
             }
         }, "pulsekit-answers-again");
         pkSaveAgainThread = t;

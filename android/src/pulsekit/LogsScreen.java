@@ -26,7 +26,8 @@ final class LogsScreen {
         ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         if (last != null && last.isShowing()) last.dismiss();
-        last = new AlertDialog.Builder(app).setTitle("Logs").setView(scroll).setPositiveButton("Close", null)
+        // ▲ and ▼ on the list too (Program runs' hundreds of runs): a page up or down.
+        last = new AlertDialog.Builder(app).setTitle("Logs").setView(withPages(app, scroll, "logs-list-page")).setPositiveButton("Close", null)
             .setNeutralButton("\uD83D\uDD0D Search", (d, w) -> {
                 // The type on the page: its own logs' text (Words and groups, Errors...); the batch logs' files for Batches and All.
                 if (type == null || Logs.ALL.equals(type) || BatchLog.TYPE.equals(type)) searchWindow(app);
@@ -40,6 +41,29 @@ final class LogsScreen {
             if (last == shown && !app.isFinishing()) remember(app, SCREEN, null);
         });
         last.show();
+    }
+
+    /** The scroll with ▲ and ▼ at its bottom right: a page up or down (`tag` + "-up", "-down"). */
+    static android.widget.FrameLayout withPages(final MainActivity app, final ScrollView scroll, String tag) {
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(app);
+        frame.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        LinearLayout pages = app.col();
+        TextView up = app.outline("\u25b2", false, v -> scroll.smoothScrollBy(0, -Math.max(app.dp(100), scroll.getHeight() - app.dp(40))));
+        up.setTag(tag + "-up");
+        TextView down = app.outline("\u25bc", false, v -> scroll.smoothScrollBy(0, Math.max(app.dp(100), scroll.getHeight() - app.dp(40))));
+        down.setTag(tag + "-down");
+        for (TextView b : new TextView[] {up, down}) {
+            b.setAlpha(0.85f);
+            b.setGravity(android.view.Gravity.CENTER);
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(app.dp(44), app.dp(44));
+            pl.topMargin = app.dp(6);
+            pages.addView(b, pl);
+        }
+        android.widget.FrameLayout.LayoutParams fl = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        fl.rightMargin = app.dp(10);
+        fl.bottomMargin = app.dp(8);
+        frame.addView(pages, fl);
+        return frame;
     }
 
     static final String RECOVER = "Recover answers";

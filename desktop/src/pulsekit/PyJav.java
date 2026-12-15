@@ -3588,6 +3588,7 @@ final class PyJav {
         AnswerParts.Made madeParts = new AnswerParts.Made();
         // Process backgrounds only, Process actions: the Background and Action tables ({added, there already} each), one save at the end.
         final boolean toTables = AnswerParts.backgroundTable || AnswerParts.processActions;
+        final java.util.List<String[]> notSorted = new java.util.ArrayList<String[]>();
         PromptVault tableVault = null;
         if (toTables) {
             try {
@@ -3611,6 +3612,10 @@ final class PyJav {
                     if (raw != null && raw.isFile()) raw.delete();
                 }
                 continue;
+            }
+            // Its text that went into none of its parts (avatar, action, background): the Not sorted log.
+            if (AnswerParts.avatarsOn || AnswerParts.backgroundsOn || AnswerParts.actionsOn || toTables || WordLists.inUse != null) {
+                for (String[] u : AnswerParts.unsorted(TextReady.result(TextReady.text(f.bytes), set))) notSorted.add(new String[] {f.name, u[0], u[1]});
             }
             if (preset != null && TextReady.sendGroupOn) {
                 try {
@@ -3700,6 +3705,12 @@ final class PyJav {
                     if (app.pyLog != null) app.pyLog.append("\nCould not save the sections sent: " + ex.getMessage());
                 }
             }
+        }
+        Logs.unsorted("SogniChat's answers", notSorted);
+        if (!notSorted.isEmpty() && app.pyLog != null) {
+            java.util.Set<String> names = new java.util.LinkedHashSet<String>();
+            for (String[] r : notSorted) names.add(r[0]);
+            app.pyLog.append("\nNot sorted: text of " + names.size() + " answers went into none of their parts (File > Logs > " + Logs.UNSORTED + ")");
         }
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "");
