@@ -635,8 +635,67 @@ public final class AnswerParts {
 
   /** The action text (Create actions) of an answer's text, or "". */
   public static String actionPart(String text) {
-    return withActions(text)[1];
+    if (text == null) return "";
+    String key = "c" + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin + "|" + interesting;
+    synchronized (PARTS) {
+      String[] had = PARTS.get("\u0001" + text);
+      if (had != null && had[0].equals(key)) return had[1];
+    }
+    String base = withActions(text)[1];
+    String made = rescuedActions(text, base);
+    synchronized (PARTS) {
+      PARTS.put("\u0001" + text, new String[] {key, made});
+    }
+    return made;
   }
+
+  /** The viewer's side and the frame's place in a sentence of what she does: "(on the viewer's left)", "slightly closer to the center of the image". */
+  static final Pattern RESCUE_VIEWER = Pattern.compile("(?i)\\s*\\((?:on\\s+)?the\\s+viewer.?s\\s+(?:left|right)\\)|,?\\s*(?:slightly\\s+)?(?:closer\\s+to|near|toward|towards|in)\\s+the\\s+(?:center|centre|edge|bottom|top|middle)[^,.;]*?\\b(?:image|frame)\\b|,?\\s*(?:slightly\\s+)?out\\s+of\\s+(?:full\\s+)?view|^\\s*in\\s+the\\s+[\\w-]+(?:\\s+[\\w-]+)?\\s+of\\s+the\\s+(?:frame|image)\\s*,\\s*");
+
+  /**
+   * The answer's sentences of what she does that went into no part ("Her left hand rests flat on the car's hood", "A young woman
+   * ... is walking through a lush garden"): into the action text, under their heading, the viewer's side and the frame cut.
+   */
+  static String rescuedActions(String text, String base) {
+    if (!hasHeadings(text) || scenery(text) && !backgroundHeadingsOnly(text)) return base;
+    String used = plainWords(base + "\n" + part(text, true) + "\n" + part(text, false));
+    boolean twoPeople = HER.matcher(text).find() && Pattern.compile("(?i)\\b(?:he|his|him)\\b").matcher(text).find();
+    StringBuilder add = new StringBuilder();
+    String heading = null;
+    StringBuilder mine = new StringBuilder();
+    for (String line : text.replace("\r", "").split("\n")) {
+      Matcher h = HEADING.matcher(line);
+      if (h.matches()) {
+        if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+        heading = h.group(1).replaceAll("[:\\s]+$", "").trim();
+        mine.setLength(0);
+        continue;
+      }
+      if (heading == null || line.trim().isEmpty()) continue;
+      String body = line.replaceAll("^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
+      Matcher m = UNSORTED_SENTENCE.matcher(body);
+      while (m.find()) {
+        String sentence = m.group().trim();
+        if (plainWords(sentence).length() < 3 || inParts(sentence, used)) continue;
+        String bare = sentence.replaceFirst("^(?:[A-Z][A-Za-z /&-]{0,30}:\\s+)+", "");
+        String put = RESCUE_VIEWER.matcher(bare).replaceAll("");
+        put = FRAME_WORDS.matcher(put).replaceAll("").replaceFirst("^[\\s,;:.-]+", "").trim();
+        if (put.isEmpty() || !RESCUE_SHE.matcher(put).lookingAt() && !Pattern.compile("(?i)^\\W*(?:a|the)\\s+(?:young\\s+)?(?:woman|girl)\\b").matcher(put).find()) continue;
+        if (!keepNudity && NUDITY.matcher(put).find() || OTHER_PERSON.matcher(put).find() || RESCUE_PERSON_ELSE.matcher(put).find()) continue;
+        if (!actionSentence(put, twoPeople) && !RESCUE_DOES.matcher(put).find()) continue;
+        put = Character.toUpperCase(put.charAt(0)) + put.substring(1);
+        if (!put.matches(".*[.!?]$")) put = put + ".";
+        if (put.split("\\s+").length < 4 || inParts(put, used)) continue;
+        mine.append(mine.length() == 0 ? "" : " ").append(put);
+      }
+    }
+    if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+    if (add.length() == 0) return base;
+    return (base.trim().isEmpty() ? "" : base.replaceAll("\\s+$", "") + "\n") + add.toString().replaceFirst("^\\n", base.trim().isEmpty() ? "" : "\n");
+  }
+
+  /** What she does: her hands, her body's place, walking, holding. */
+  static final Pattern RESCUE_DOES = Pattern.compile("(?i)\\b(?:hands?|arms?|fingers|rests?|resting|holds?|holding|leans?|leaning|walk(?:s|ing)?|sits?|sitting|seated|stands?|standing|kneel(?:s|ing)?|lies|lying|reclin(?:es|ing|ed)|carr(?:ies|ying)|grips?|gripping|touch(?:es|ing)|reach(?:es|ing)|raised|crossed|placed)\\b");
 
   /**
    * What of an answer went into none of its parts (avatar, action, background): {heading, its sentences left out}, a heading
@@ -886,7 +945,7 @@ public final class AnswerParts {
       }
     }
     String other = partBase(text, !avatar);
-    String used = plainWords(base + "\n" + other + "\n" + actionPart(text));
+    String used = plainWords(base + "\n" + other + "\n" + withActions(text)[1]);
     boolean person = HER.matcher(text).find() || Pattern.compile("(?i)\\b(?:woman|girl)\\b").matcher(text).find();
     StringBuilder add = new StringBuilder();
     String heading = null;
