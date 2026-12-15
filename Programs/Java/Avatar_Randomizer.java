@@ -27,7 +27,8 @@ import java.util.regex.Pattern;
  *   --pool N              at most N of the groups' answers drawn from, picked at random (default 2000; 0: all): a big
  *                         program's tens of thousands took minutes to read before the first avatar.
  *   --groups <names>      only these groups, separated by ";" (empty: every group).
- *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones).
+ *   --exclude_groups      groups left out (default: Chat nassut, Uudet, Random, Random avatars: big unsorted ones; Unsorted
+ *                         backgrounds: rooms with no one in them).
  *   --text_dir <folder>  a folder of avatar text files instead (outside Pulsekit: the only source).
  *   --text_zip <file>    a zip of groups instead (Program Section Collections' Extract all, "All groups in one zip"):
  *                         a folder for each group; --groups and --exclude_groups pick among them.
@@ -112,6 +113,9 @@ public final class Avatar_Randomizer {
   }
 
   // ---- Pulsekit (by reflection: nothing but the JDK needed) ----
+
+  /** The groups left out by default: big unsorted ones, the randomizer's own, and Unsorted backgrounds (rooms, no one in them). */
+  static final String EXCLUDED = "Chat nassut; Uudet; Random; Random avatars; Unsorted backgrounds";
 
   static Class<?> groups() {
     try {
@@ -468,8 +472,9 @@ public final class Avatar_Randomizer {
     }
     String from = arg(a, "--from_program", "SogniPadd").trim();
     if (from.isEmpty()) from = "SogniPadd";
-    String include = arg(a, "--groups", ""), exclude = arg(a, "--exclude_groups", "Chat nassut; Uudet; Random; Random avatars");
-    if (exclude.trim().isEmpty()) exclude = "Chat nassut; Uudet; Random; Random avatars";
+    String include = arg(a, "--groups", ""), exclude = arg(a, "--exclude_groups", EXCLUDED);
+    // (Empty, or the old default as saved in Params before Unsorted backgrounds was added to it: the default.)
+    if (exclude.trim().isEmpty() || exclude.trim().equals("Chat nassut; Uudet; Random; Random avatars")) exclude = EXCLUDED;
     if (exclude.trim().equalsIgnoreCase("none")) exclude = "";
     String inputDir = arg(a, "--text_dir", "").trim();
     String textZip = arg(a, "--text_zip", "").trim();

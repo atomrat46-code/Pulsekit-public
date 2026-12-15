@@ -531,6 +531,7 @@ public final class TextReady {
       "\\b(?:i\\s*(?:'|\u2019)?\\s*m|i\\s+am)\\s+(?:so\\s+|very\\s+|truly\\s+)?sorry\\b|^\\W*sorry\\b"
           + "|\\bi\\s+(?:can\\s*(?:'|\u2019)?\\s*t|cannot|can\\s+not|won\\s*(?:'|\u2019)?\\s*t|will\\s+not|am\\s+(?:unable|not\\s+able)|(?:'|\u2019)\\s*m\\s+(?:unable|not\\s+able)|must\\s+decline|have\\s+to\\s+decline|(?:'|\u2019)\\s*ll\\s+have\\s+to\\s+decline)\\b"
           + "|\\b(?:unable|not\\s+able)\\s+to\\s+(?:provide|describe|assist|help|fulfil|fulfill|comply|process|analy[sz]e|create|generate|identify|discuss|view|see)\\b"
+          + "|\\bprogrammed\\s+to\\s+(?:decline|refuse|avoid|not)\\b|\\b(?:decline|refuse)\\s+(?:requests?|to\\s+(?:describe|provide|help|assist|analy[sz]e))\\b"
           + "|\\bas\\s+an\\s+ai\\b|\\bagainst\\s+(?:my|the|our)\\s+(?:content\\s+)?(?:guidelines|polic(?:y|ies)|rules)\\b|\\bcontent\\s+polic(?:y|ies)\\b"
           + "|\\bhelp\\s+(?:you\\s+)?with\\s+(?:something|anything)\\s+else\\b|\\bother\\s+(?:questions|requests)\\b",
       java.util.regex.Pattern.CASE_INSENSITIVE);

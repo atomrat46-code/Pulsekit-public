@@ -23713,9 +23713,12 @@ public class BehaviorTest {
     int before = Logs.entries(Logs.UNSORTED).size();
     Logs.unsorted("SogniChat's answers", rows);
     out.append("logged: ").append(Logs.entries(Logs.UNSORTED).size() - before).append(' ').append(java.util.Arrays.asList(Logs.TYPES).contains(Logs.UNSORTED)).append('\n');
+    // A refusal said as "programmed to decline": left out like the others; Unsorted backgrounds left out of random avatars by default.
+    out.append("refusal: ").append(TextReady.withoutRefusals("I am programmed to decline requests that involve sexually explicit material, regardless of the visual content of the image itself.").isEmpty())
+        .append(' ').append(AvatarGroups.DEFAULT_EXCLUDED.contains("Unsorted backgrounds")).append('\n');
     String r = out.toString();
     if (!r.equals("missed: true\nanswer kept: true true\nall answered: true\nempty: 1 true true\n"
-        + "unsorted: Scenery => Her number seven appears twice, version 2.5.|\nlogged: 1 true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
+        + "unsorted: Scenery => Her number seven appears twice, version 2.5.|\nlogged: 1 true\nrefusal: true true\n")) throw new AssertionError(r + "\n" + tail + "\n" + notes);
   }
 
 

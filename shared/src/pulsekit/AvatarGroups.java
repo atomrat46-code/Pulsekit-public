@@ -21,7 +21,7 @@ public final class AvatarGroups {
   public static volatile java.io.File seenFile;
 
   /** The groups Avatar_Randomizer leaves out unless picked: unsorted ones of every answer. */
-  public static final String DEFAULT_EXCLUDED = "Chat nassut; Uudet; Random; Random avatars";
+  public static final String DEFAULT_EXCLUDED = "Chat nassut; Uudet; Random; Random avatars; Unsorted backgrounds";
 
   /** A ";"- or ","-separated list of names, lower case, trimmed. */
   static java.util.Set<String> names(String list) {
