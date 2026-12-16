@@ -51,7 +51,7 @@ public final class Logs {
   }
   /** Not sorted: the selected text put into the Action table (SogniChat's Process actions table). */
   public static final String TO_ACTIONS = "Selected \u2192 Actions";
-  public static final String TO_ACTIONS_NONE = "Select the text to add first (press and drag over it), then tap " + TO_ACTIONS;
+  public static final String TO_ACTIONS_NONE = "Select the text to add first (press and drag over it), or copy it, then tap " + TO_ACTIONS;
 
   /**
    * The text selected (`start` to `end`) in a Not sorted entry, ready for the Action table: {source answer, text}; null when
@@ -86,7 +86,17 @@ public final class Logs {
 
   /** The selection into the Action table; what was done, said. */
   public static String toActions(String text, int start, int end) {
+    return toActions(text, start, end, null);
+  }
+
+  /** The same; nothing selected, the text copied (`clip`) instead, its answer found in the log when it is there. */
+  public static String toActions(String text, int start, int end, String clip) {
     String[] got = forActions(text, start, end);
+    if (got == null && clip != null && !clip.trim().isEmpty() && text != null) {
+      String c = clip.trim();
+      int at = text.indexOf(c);
+      got = at >= 0 ? forActions(text, at, at + c.length()) : forActions(c, 0, c.length());
+    }
     if (got == null) return TO_ACTIONS_NONE;
     try {
       PromptVault v = AvatarGroups.open();

@@ -784,7 +784,13 @@ final class LogsScreen {
                 javax.swing.JOptionPane.showMessageDialog(dialog, "Open a " + Logs.UNSORTED + " entry and select its text first");
                 return;
             }
-            String said = Logs.toActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd());
+            // (Nothing selected: the text copied instead.)
+            String clip = null;
+            try {
+                clip = (String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+            } catch (Exception ignored) {
+            }
+            String said = Logs.toActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), clip);
             javax.swing.JOptionPane.showMessageDialog(dialog, said);
         });
         row2.add(toActions);

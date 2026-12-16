@@ -911,7 +911,8 @@ public final class AnswerParts {
     for (String w : AVATAR_WORDS) if (low.contains(" " + w + " ")) a++;
     for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) b++;
     // About the picture (composition, style...): neither, unless it names the person too ("Expression and Composition", "Subject and Composition").
-    for (String w : PICTURE_WORDS) if (low.contains(" " + w + " ")) return a > 0 && b == 0 ? 1 : 0;
+    // ("Background and Framing": the background's, the framing said with it.)
+    for (String w : PICTURE_WORDS) if (low.contains(" " + w + " ")) return a > 0 && b == 0 ? 1 : a == 0 && low.matches(".* (?:background|setting|environment|location|surroundings) .*") ? 2 : 0;
     return a == 0 && b == 0 ? 0 : a >= b ? 1 : 2;
   }
 
@@ -1060,7 +1061,7 @@ public final class AnswerParts {
   /** Her look and gaze: what makes a "She ..." sentence hers though the camera is in it. */
   static final Pattern RESCUE_LOOK = Pattern.compile("(?i)\\b(?:[1-9]0'?s|appearance|glamou?r|glamorous|barefoot|bare\\s+feet|feet|foot|thighs?|legs|stomach|waist|midriff|abdomen|navel|breasts|windblown|tousled|messy|wavy|curly|teens|twenties|thirties|forties|fifties|years\\s+old|aged|happy|relaxed|calm|serene|confident|playful|content|joyful|cheerful|serious|pensive|thoughtful|stoic|styled|demeanou?r|bearing|composure|poise|attitude|hair|eyes?|eyebrows?|gaze|gazes|gazing|looking|looks|facing|faces|expression|smil(?:e|es|ing)|head|chin|tilt(?:ed|ing)?|makeup|lips?|lip\\s+colou?r|skin|face|posture|stance|freckles|eyeliner|mascara|dressed|warrior|knight|princess|queen|noble|facial|features|topless|nude|naked|unclothed|areolas?|nipples?|breasts?|torso|chest|body|figure|build|curves|shoulders?|bare-shouldered|clavicles?|collarbones?|neck|damp|wet|windswept)\\b");
   /** What she wears or holds: "draped over her arms is a fur wrap". */
-  static final Pattern RESCUE_WEAR = Pattern.compile("(?i)\\b(?:wrap|stole|fur|boa|cape|cloak|dress|gown|skirt|top|jacket|coat|garment|clothing|attire|armou?r|hoops?|earrings?|necklace|jewel(?:le)?ry|hairpiece|hat|scarf|gloves?|breastplate|belt|cincher|corset|bodice|emblem|crest|shield|sword|wings?|tiara|crown|veil|boots?|bracelets?|rings?|buttons?|gown|velvet|surcoat|tunic|blouse|sweater|vest|lace|panel|neckline|sleeves?|collar|trim|fabric|straps?|sheath|scabbard|glasses|eyeglasses|spectacles|sunglasses|lenses|endpieces|suit|jumpsuit|bodysuit|swimsuit|bracers|gauntlets|vambraces|detailing|metal|steel|scrollwork|filigree|rivets?|accents|hinges|embellishments|beads|seams?|stitching|styled|sneakers?|shoes?|heels|sandals|trainers|socks|stockings|tights|leggings|jeans|trousers|pants|shorts)\\b");
+  static final Pattern RESCUE_WEAR = Pattern.compile("(?i)\\b(?:wrap|stole|fur|boa|cape|cloak|dress|gown|skirt|top|jacket|coat|garment|clothing|attire|armou?r|hoops?|earrings?|necklace|jewel(?:le)?ry|hairpiece|hat|scarf|gloves?|breastplate|belt|cincher|corset|bodice|emblem|crest|shield|sword|wings?|tiara|crown|veil|boots?|bracelets?|rings?|buttons?|gown|velvet|surcoat|tunic|blouse|sweater|vest|lace|panel|neckline|sleeves?|collar|trim|fabric|straps?|sheath|scabbard|glasses|eyeglasses|spectacles|sunglasses|lenses|endpieces|material|zipper|zip|suit|jumpsuit|bodysuit|swimsuit|bracers|gauntlets|vambraces|detailing|metal|steel|scrollwork|filigree|rivets?|accents|hinges|embellishments|beads|seams?|stitching|styled|sneakers?|shoes?|heels|sandals|trainers|socks|stockings|tights|leggings|jeans|trousers|pants|shorts)\\b");
   /** The frame's words before her look: "In the foreground, ", "Visible in the lower left of the frame is ". */
   static final Pattern RESCUE_LEAD = Pattern.compile("(?i)^\\s*(?:in\\s+the\\s+(?:foreground|background|frame)|at\\s+the\\s+bottom\\s+of\\s+the\\s+frame)\\s*,\\s*");
   /** Someone else than her in a sentence. */
@@ -1522,7 +1523,7 @@ public final class AnswerParts {
   static final Pattern THIRD = Pattern.compile("(?i)\\b(?:attendants?|stewardess(?:es)?|bystanders?|passers?-?by|pedestrians?|crowds?|onlookers?|spectators?|waiters?|waitress(?:es)?|guards?|officers?|soldiers?|companions?|audience)\\b"
       + "|\\b(?:another|a\\s+second|the\\s+second|the\\s+other|other|second|third)\\s+(?:woman|women|girl|man|men|person|people|figure|figures|individual|character)\\b|\\b(?:people|persons|figures)\\s+in\\s+the\\s+background\\b");
   /** A heading about someone else ("The Attendant", "Second Figure", "The Man", "Other People"). */
-  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|secondary\\s+(?:figure|person|character|subject|woman|man)|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b"
+  static final Pattern OTHER_HEADING = Pattern.compile("(?i)\\b(?:attendant|bystander|crowd|onlookers?|secondary\\s+(?:figure|person|character|subject|woman|man|people)s?|second\\s+(?:figure|person|woman|man)|other\\s+(?:people|persons|figures?|woman|man)|the\\s+man|male\\s+figure|background\\s+(?:figure|person|people)s?)\\b"
       // (02122026: him and the two together: "Lower Subject (Male)", "The Male Partner", "Intercourse and Anatomy", "Erotic/Nude Nature".)
       + "|\\b(?:male|man's|partner|intercourse|erotic|nude|nudity|sexual|areas\\s+of\\s+interest|lower\\s+body)\\b");
   /** A heading about him or the two of them together: never the background's ("Erotic/Nude Nature"). */

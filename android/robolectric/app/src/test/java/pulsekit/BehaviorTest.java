@@ -23934,6 +23934,7 @@ public class BehaviorTest {
     android.widget.TextView body = (android.widget.TextView) ev.findViewWithTag("logs-text");
     View button = ev.findViewWithTag("logs-to-actions");
     out.append("button: ").append(button != null).append('\n');
+    ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("t", ""));
     button.performClick();
     idle();
     out.append("none: ").append(Logs.TO_ACTIONS_NONE.equals(String.valueOf(app.now.getText()))).append('\n');
@@ -23949,8 +23950,16 @@ public class BehaviorTest {
     button.performClick();
     idle();
     out.append("again: ").append(String.valueOf(app.now.getText()).startsWith("The Action table has this text already")).append('\n');
+    // Nothing selected, the text copied: the floating button (there when the rows scrolled away) takes it.
+    android.text.Selection.removeSelection((android.text.Spannable) body.getText());
+    ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("t", "The sky is clear."));
+    ev.findViewWithTag("logs-to-actions-float").performClick();
+    idle();
+    boolean clipped = false;
+    for (PromptVault.PartRow r : PromptVault.open(app.getFilesDir()).parts(PromptVault.ACTION_PART)) clipped |= r.text.equals("The sky is clear.") && r.source.equals("answer_s391-a.txt");
+    out.append("copied: ").append(clipped).append('\n');
     LogsScreen.entry.dismiss();
     String r = out.toString();
-    if (!r.equals("button: true\nnone: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt\nagain: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
+    if (!r.equals("button: true\nnone: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
   }
 }
