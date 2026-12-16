@@ -163,8 +163,12 @@ public final class FolderRuns {
     // Strict duplicate rule: copies ("a (1).png" beside "a.png") left out.
     if (argv.contains(ChatFolder.STRICT)) {
       List<String> names = new ArrayList<String>();
-      for (File f : todo) names.add(rel(root, f));
-      java.util.Set<String> copies = new java.util.HashSet<String>(ChatFolder.copies(names));
+      java.util.Map<String, Long> sizes = new java.util.HashMap<String, Long>();
+      for (File f : todo) {
+        names.add(rel(root, f));
+        sizes.put(rel(root, f), f.length());
+      }
+      java.util.Set<String> copies = new java.util.HashSet<String>(ChatFolder.copies(names, sizes));
       if (!copies.isEmpty()) {
         List<File> fewer = new ArrayList<File>();
         for (File f : todo) if (!copies.contains(rel(root, f))) fewer.add(f);

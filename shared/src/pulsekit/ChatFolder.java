@@ -81,8 +81,12 @@ public final class ChatFolder {
     lastCopies = 0;
     if (!strictRule) return out;
     List<String> keys = new ArrayList<String>();
-    for (File f : out) keys.add(f.getParent() + File.separator + f.getName());
-    java.util.Set<String> copies = new java.util.HashSet<String>(copies(keys));
+    java.util.Map<String, Long> sizes = new java.util.HashMap<String, Long>();
+    for (File f : out) {
+      keys.add(f.getParent() + File.separator + f.getName());
+      sizes.put(f.getParent() + File.separator + f.getName(), f.length());
+    }
+    java.util.Set<String> copies = new java.util.HashSet<String>(copies(keys, sizes));
     List<File> kept = new ArrayList<File>();
     for (File f : out) if (!copies.contains(f.getParent() + File.separator + f.getName())) kept.add(f);
     lastCopies = out.size() - kept.size();
@@ -112,8 +116,17 @@ public final class ChatFolder {
    * "Image1.png" is there (same folder, same extension); with no original, the copies after the first one (by name).
    */
   public static List<String> copies(List<String> names) {
+    return copies(names, null);
+  }
+
+  /**
+   * As above; `sizes` (a name's size in bytes) known, a "(n)" name is a copy only when it is the size of the one it copies:
+   * "Testi_1% (142).png" beside "Testi_1% (141).png" is another picture named alike, not a copy.
+   */
+  public static List<String> copies(List<String> names, java.util.Map<String, Long> sizes) {
     java.util.Map<String, List<String>> groups = new java.util.LinkedHashMap<String, List<String>>();
     java.util.Set<String> plain = new java.util.HashSet<String>();
+    java.util.Map<String, String> plainName = new java.util.HashMap<String, String>();
     for (String n : names) {
       int slash = Math.max(n.lastIndexOf('/'), n.lastIndexOf('\\'));
       String dir = slash < 0 ? "" : n.substring(0, slash + 1);
@@ -126,15 +139,38 @@ public final class ChatFolder {
         List<String> g = groups.get(key);
         if (g == null) groups.put(key, g = new ArrayList<String>());
         g.add(n);
-      } else plain.add((dir + stem.trim() + ext).toLowerCase(Locale.ROOT));
+      } else {
+        String key = (dir + stem.trim() + ext).toLowerCase(Locale.ROOT);
+        plain.add(key);
+        plainName.put(key, n);
+      }
     }
     List<String> out = new ArrayList<String>();
     for (java.util.Map.Entry<String, List<String>> g : groups.entrySet()) {
       List<String> list = g.getValue();
-      // (No original there: the first copy by name stands for it.)
-      out.addAll(plain.contains(g.getKey()) ? list : list.subList(1, list.size()));
+      String original = plainName.get(g.getKey());
+      if (original != null) {
+        for (String n : list) if (sameSize(sizes, n, original)) out.add(n);
+        continue;
+      }
+      // (No original there: the first copy by name stands for it; a later one is a copy of one before it of its size.)
+      for (int i = 1; i < list.size(); i++) {
+        for (int j = 0; j < i; j++) {
+          if (sameSize(sizes, list.get(i), list.get(j))) {
+            out.add(list.get(i));
+            break;
+          }
+        }
+      }
     }
     return out;
+  }
+
+  /** Whether two names' files are the same size (either size unknown: taken as the same, by name alone). */
+  static boolean sameSize(java.util.Map<String, Long> sizes, String a, String b) {
+    if (sizes == null) return true;
+    Long x = sizes.get(a), y = sizes.get(b);
+    return x == null || y == null || x.longValue() == y.longValue();
   }
 
   static void collect(File dir, boolean deep, List<File> out, int depth) {

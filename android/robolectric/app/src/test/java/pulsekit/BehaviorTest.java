@@ -23962,4 +23962,27 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("button: true\nnone: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
   }
+
+  /** Strict duplicate rule: a "name (n)" file is a copy only when it is the size of the one it copies ("Testi_1% (142).png" are other pictures). */
+  @Test
+  public void s392_copies_by_size() throws Exception {
+    java.util.List<String> names = java.util.Arrays.asList("Testi_1% (140).png", "Testi_1% (141).png", "Testi_1% (142).png", "a.png", "a (1).png", "b (1).png", "b (2).png");
+    java.util.Map<String, Long> sizes = new java.util.HashMap<String, Long>();
+    sizes.put("Testi_1% (140).png", 100L);
+    sizes.put("Testi_1% (141).png", 200L);
+    sizes.put("Testi_1% (142).png", 300L);
+    sizes.put("a.png", 50L);
+    sizes.put("a (1).png", 50L);
+    sizes.put("b (1).png", 70L);
+    sizes.put("b (2).png", 70L);
+    String r = new java.util.TreeSet<String>(ChatFolder.copies(names, sizes)) + " | " + new java.util.TreeSet<String>(ChatFolder.copies(names));
+    java.io.File dir = new java.io.File(app.getCacheDir(), "s392");
+    dir.mkdirs();
+    java.nio.file.Files.write(new java.io.File(dir, "x (1).png").toPath(), new byte[] {1});
+    java.nio.file.Files.write(new java.io.File(dir, "x (2).png").toPath(), new byte[] {1, 2});
+    java.nio.file.Files.write(new java.io.File(dir, "y.png").toPath(), new byte[] {1});
+    java.nio.file.Files.write(new java.io.File(dir, "y (1).png").toPath(), new byte[] {1});
+    r += " | " + ChatFolder.files(dir, false, true).size() + " " + ChatFolder.lastCopies;
+    if (!r.equals("[a (1).png, b (2).png] | [Testi_1% (141).png, Testi_1% (142).png, a (1).png, b (2).png] | 3 1")) throw new AssertionError(r);
+  }
 }
