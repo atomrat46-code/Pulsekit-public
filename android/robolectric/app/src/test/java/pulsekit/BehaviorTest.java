@@ -23917,4 +23917,49 @@ public class BehaviorTest {
     if (!r.equals("kept: true 1\nasked: true\nsaved: true true false\norphan: true true false\nsteps: 1 x3.txt true\npages: truetrue\n")) throw new AssertionError(r + "\n" + TextOffer.said);
   }
 
+
+  /** Not sorted log: the selected text into the Action table, its answer the row's source; nothing selected, said. */
+  @Test
+  public void s391_not_sorted_to_actions() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
+    rows.add(new String[] {"answer_s391-a.txt", "Overall Scene", "The sky is clear."});
+    rows.add(new String[] {"answer_s391-b.txt", "The Female Subject", "Pose: She is crouching low beside a wooden crate, one knee on the ground."});
+    Logs.unsorted("SogniChat's answers", rows);
+    Logs.Entry le = Logs.entries(Logs.UNSORTED).get(0);
+    LogsScreen.open(app, le, () -> {});
+    idle();
+    View ev = LogsScreen.entry.getWindow().getDecorView();
+    android.widget.TextView body = (android.widget.TextView) ev.findViewWithTag("logs-text");
+    View button = ev.findViewWithTag("logs-to-actions");
+    out.append("button: ").append(button != null).append('\n');
+    ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("t", ""));
+    button.performClick();
+    idle();
+    out.append("none: ").append(Logs.TO_ACTIONS_NONE.equals(String.valueOf(app.now.getText()))).append('\n');
+    String shown = body.getText().toString();
+    int from = shown.indexOf("  The Female Subject"), to = shown.indexOf("ground.") + "ground.".length();
+    android.text.Selection.setSelection((android.text.Spannable) body.getText(), from, to);
+    button.performClick();
+    idle();
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    PromptVault.PartRow got = null;
+    for (PromptVault.PartRow r : v.parts(PromptVault.ACTION_PART)) if (r.text.startsWith("She is crouching")) got = r;
+    out.append("added: ").append(got != null).append(' ').append(got == null ? "" : got.text).append(" | ").append(got == null ? "" : got.source).append('\n');
+    button.performClick();
+    idle();
+    out.append("again: ").append(String.valueOf(app.now.getText()).startsWith("The Action table has this text already")).append('\n');
+    // Nothing selected, the text copied: the floating button (there when the rows scrolled away) takes it.
+    android.text.Selection.removeSelection((android.text.Spannable) body.getText());
+    ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("t", "The sky is clear."));
+    ev.findViewWithTag("logs-to-actions-float").performClick();
+    idle();
+    boolean clipped = false;
+    for (PromptVault.PartRow r : PromptVault.open(app.getFilesDir()).parts(PromptVault.ACTION_PART)) clipped |= r.text.equals("The sky is clear.") && r.source.equals("answer_s391-a.txt");
+    out.append("copied: ").append(clipped).append('\n');
+    LogsScreen.entry.dismiss();
+    String r = out.toString();
+    if (!r.equals("button: true\nnone: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
+  }
 }

@@ -49,6 +49,65 @@ public final class Logs {
     }
     put(UNSORTED, from + ": " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + ", " + rows.size() + (rows.size() == 1 ? " heading" : " headings"), sb.toString());
   }
+  /** Not sorted: the selected text put into the Action table (SogniChat's Process actions table). */
+  public static final String TO_ACTIONS = "Selected \u2192 Actions";
+  public static final String TO_ACTIONS_NONE = "Select the text to add first (press and drag over it), or copy it, then tap " + TO_ACTIONS;
+
+  /**
+   * The text selected (`start` to `end`) in a Not sorted entry, ready for the Action table: {source answer, text}; null when
+   * nothing is selected. The log's own lines ("  Heading: sentence") give the sentence only; the answer it is from is its source.
+   */
+  public static String[] forActions(String text, int start, int end) {
+    if (text == null) return null;
+    int a = Math.max(0, Math.min(start, end)), b = Math.min(text.length(), Math.max(start, end));
+    if (b <= a) return null;
+    // (Selected from mid-line: the whole heading's line not wanted, only what was picked.)
+    String picked = text.substring(a, b);
+    StringBuilder out = new StringBuilder();
+    for (String line : picked.split("\n")) {
+      String l = line;
+      if (l.startsWith("answer_") || l.trim().isEmpty()) continue;
+      // "  Heading: Label: The sentence." -> "The sentence."
+      if (l.startsWith("  ")) l = l.replaceFirst("^\\s+[^:]{1,80}?:\\s+", "");
+      l = l.replaceFirst("^\\s*(?:[A-Z][A-Za-z /&()-]{0,30}:\\s+)+", "").trim();
+      if (!l.isEmpty()) out.append(out.length() == 0 ? "" : " ").append(l);
+    }
+    if (out.length() == 0) return null;
+    // The answer above the selection: the row's source.
+    String source = "";
+    int at = text.lastIndexOf("\nanswer_", a);
+    int from = at >= 0 ? at + 1 : text.startsWith("answer_") ? 0 : -1;
+    if (from >= 0) {
+      int to = text.indexOf('\n', from);
+      source = text.substring(from, to < 0 ? text.length() : to).trim();
+    }
+    return new String[] {source, out.toString()};
+  }
+
+  /** The selection into the Action table; what was done, said. */
+  public static String toActions(String text, int start, int end) {
+    return toActions(text, start, end, null);
+  }
+
+  /** The same; nothing selected, the text copied (`clip`) instead, its answer found in the log when it is there. */
+  public static String toActions(String text, int start, int end, String clip) {
+    String[] got = forActions(text, start, end);
+    if (got == null && clip != null && !clip.trim().isEmpty() && text != null) {
+      String c = clip.trim();
+      int at = text.indexOf(c);
+      got = at >= 0 ? forActions(text, at, at + c.length()) : forActions(c, 0, c.length());
+    }
+    if (got == null) return TO_ACTIONS_NONE;
+    try {
+      PromptVault v = AvatarGroups.open();
+      PromptVault.PartRow r = v.addPart(PromptVault.ACTION_PART, got[0], got[1]);
+      String shortText = got[1].length() > 60 ? got[1].substring(0, 57) + "..." : got[1];
+      return r == null ? "The Action table has this text already: " + shortText : "Added to the Action table (row " + r.id + "): " + shortText;
+    } catch (Exception e) {
+      return "Could not add to the Action table: " + e.getMessage();
+    }
+  }
+
   /** The type list's first choice: the entries of every type. */
   public static final String ALL = "All logs";
   public static final String SETTING = "Logging on (File > Logs)";

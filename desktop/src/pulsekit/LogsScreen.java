@@ -775,6 +775,25 @@ final class LogsScreen {
             if (shownEntry != null) extractAsk(app, dialog, shownEntry, shownAll);
         });
         row2.add(extract);
+        // Not sorted: the text selected in the entry into the Action table.
+        JButton toActions = new JButton(Logs.TO_ACTIONS);
+        toActions.setName("logs-to-actions");
+        toActions.setToolTipText("Not sorted: the selected text into the Action table (SogniChat's Process actions table)");
+        toActions.addActionListener(e -> {
+            if (shownEntry == null || !Logs.UNSORTED.equals(shownEntry.type)) {
+                javax.swing.JOptionPane.showMessageDialog(dialog, "Open a " + Logs.UNSORTED + " entry and select its text first");
+                return;
+            }
+            // (Nothing selected: the text copied instead.)
+            String clip = null;
+            try {
+                clip = (String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+            } catch (Exception ignored) {
+            }
+            String said = Logs.toActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), clip);
+            javax.swing.JOptionPane.showMessageDialog(dialog, said);
+        });
+        row2.add(toActions);
         row2.add(find);
         // ▲ ▼: the entry's text a page up or down.
         JButton pageUp = new JButton("\u25b2");

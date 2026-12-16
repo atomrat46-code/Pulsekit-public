@@ -2298,6 +2298,26 @@ final class LogsScreen {
             second.add(random);
             second.add(avatars);
         }
+        // Not sorted: the text selected in it into the Action table (what the parts did not take as her action, by hand).
+        final boolean unsorted = Logs.UNSORTED.equals(e.type);
+        final TextView picked = body;
+        // (Nothing selected: the text copied, the selection's Copy; the floating button below works where the rows scrolled away.)
+        final android.view.View.OnClickListener putActions = v -> {
+            String clip = null;
+            android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (clips != null && clips.hasPrimaryClip() && clips.getPrimaryClip().getItemCount() > 0) {
+                CharSequence c = clips.getPrimaryClip().getItemAt(0).getText();
+                clip = c == null ? null : c.toString();
+            }
+            String said = Logs.toActions(shown, picked.getSelectionStart(), picked.getSelectionEnd(), clip);
+            app.setNow(said);
+            android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
+        };
+        if (unsorted) {
+            TextView toActions = app.outline(Logs.TO_ACTIONS, false, putActions);
+            toActions.setTag("logs-to-actions");
+            second.add(toActions);
+        }
         final ScrollView[] scrolledFind = scrolled;
         TextView find = app.outline("\uD83D\uDD0D", false, v -> findIn(app, body, scrolledFind[0]));
         find.setTag("logs-find");
@@ -2321,7 +2341,15 @@ final class LogsScreen {
         up.setTag("logs-page-up");
         TextView down = app.outline("\u25bc", false, v -> scroll.smoothScrollBy(0, Math.max(app.dp(100), scroll.getHeight() - app.dp(40))));
         down.setTag("logs-page-down");
-        for (TextView b : new TextView[] {up, down}) {
+        java.util.List<TextView> floating = new java.util.ArrayList<TextView>(java.util.Arrays.asList(up, down));
+        if (unsorted) {
+            // \u2192A: Selected \u2192 Actions where the text is, the top rows scrolled away.
+            TextView acts = app.outline("\u2192A", false, putActions);
+            acts.setTag("logs-to-actions-float");
+            acts.setContentDescription(Logs.TO_ACTIONS);
+            floating.add(0, acts);
+        }
+        for (TextView b : floating) {
             b.setAlpha(0.85f);
             b.setGravity(android.view.Gravity.CENTER);
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(app.dp(44), app.dp(44));
