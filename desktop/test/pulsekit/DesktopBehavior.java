@@ -14500,8 +14500,15 @@ public final class DesktopBehavior {
     v.groupSogniSection(v.addSogniSection("SogniPadd", "Prompt: A red kite.\n").id, "Kites");
     java.util.Set<String> opened = new java.util.HashSet<String>();
     out.append("search: ").append(SectionCollection.search(SectionCollection.groups(v, "SogniPadd"), "light*", opened).size()).append(' ').append(opened).append('\n');
+    // Not sorted: the selected text into the Action table (Selected -> Actions).
+    String ns = "Text of the answers...\n\nanswer_s309-b.txt\n  The Female Subject: Pose: She is crouching low beside a crate.\n";
+    int from = ns.indexOf("  The Female"), to = ns.length() - 1;
+    String said = Logs.toActions(ns, from, to);
+    boolean in = false;
+    for (PromptVault.PartRow r : v.parts(PromptVault.ACTION_PART)) in |= r.text.equals("She is crouching low beside a crate.") && r.source.equals("answer_s309-b.txt");
+    out.append("actions: ").append(said.startsWith("Added to the Action table")).append(' ').append(in).append(' ').append(Logs.toActions(ns, 3, 3).equals(Logs.TO_ACTIONS_NONE)).append('\n');
     String t = out.toString();
-    if (!t.contains("extract: Extracted 2 sections into one file 1\n") || !t.contains("search: 1 [coast]\n")) throw new AssertionError(t);
+    if (!t.contains("extract: Extracted 2 sections into one file 1\n") || !t.contains("search: 1 [coast]\n") || !t.contains("actions: true true true\n")) throw new AssertionError(t);
   }
 
   /** The Background and Action tables on the desktop: File > Background editor / Action editor, a search, Extract (a zip), Delete. */

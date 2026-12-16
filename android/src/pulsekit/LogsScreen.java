@@ -2298,6 +2298,17 @@ final class LogsScreen {
             second.add(random);
             second.add(avatars);
         }
+        // Not sorted: the text selected in it into the Action table (what the parts did not take as her action, by hand).
+        if (Logs.UNSORTED.equals(e.type)) {
+            final TextView picked = body;
+            TextView toActions = app.outline(Logs.TO_ACTIONS, false, v -> {
+                String said = Logs.toActions(shown, picked.getSelectionStart(), picked.getSelectionEnd());
+                app.setNow(said);
+                android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
+            });
+            toActions.setTag("logs-to-actions");
+            second.add(toActions);
+        }
         final ScrollView[] scrolledFind = scrolled;
         TextView find = app.outline("\uD83D\uDD0D", false, v -> findIn(app, body, scrolledFind[0]));
         find.setTag("logs-find");
