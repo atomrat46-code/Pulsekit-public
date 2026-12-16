@@ -319,16 +319,31 @@ public final class ChatFolder {
     java.util.Set<String> out = new java.util.HashSet<String>();
     File f = doneDir == null ? null : new File(doneDir, DONE_FILE);
     if (key == null || f == null || !f.isFile()) return out;
-    try {
-      for (String line : new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
-        int t = line.indexOf('\t');
-        if (t > 0 && line.substring(0, t).equals(key)) out.add(line.substring(t + 1));
+    // (Read once while the file stays as it was: a run marks files done each second, and reading the whole list each time,
+    // thousands of lines, ran Pulsekit out of memory with a long run's answers held.)
+    synchronized (DONE_CACHE) {
+      String stamp = f.length() + ":" + f.lastModified();
+      java.util.Set<String> had = DONE_CACHE.get(key);
+      if (had != null && stamp.equals(DONE_STAMP.get(key))) return new java.util.HashSet<String>(had);
+    }
+    String prefix = key + "\t";
+    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
+      for (String line = r.readLine(); line != null; line = r.readLine()) {
+        if (line.startsWith(prefix)) out.add(line.substring(prefix.length()));
       }
     } catch (Exception ignored) {
       // none known
     }
+    synchronized (DONE_CACHE) {
+      DONE_CACHE.put(key, new java.util.HashSet<String>(out));
+      DONE_STAMP.put(key, f.length() + ":" + f.lastModified());
+    }
     return out;
   }
+
+  /** done()'s lists read, by folder key, with the file's length and time they were read at. */
+  static final java.util.Map<String, java.util.Set<String>> DONE_CACHE = new java.util.HashMap<String, java.util.Set<String>>();
+  static final java.util.Map<String, String> DONE_STAMP = new java.util.HashMap<String, String>();
 
   /** The files a folder run answered (its log's "=== File k of n: name ===" blocks with a "Succeeded:" line). */
   static final java.util.regex.Pattern FILE_HEAD = java.util.regex.Pattern.compile("^=== File \\d+ of \\d+: (.+) ===$");
@@ -530,12 +545,45 @@ public final class ChatFolder {
       runIndexOf = e;
       runIndex.clear();
       runMarked.clear();
+      runScanAt = 0;
+      runCur = null;
+      runOk = false;
+      runNow = null;
       synchronized (e) {
         for (int k = 0; k < e.labels.size(); k++) if (!runIndex.containsKey(e.labels.get(k))) runIndex.put(e.labels.get(k), k);
       }
     }
-    sources(log);
-    List<String> done = answered(log);
+    // (Only the log's new lines read: a long run's log, every answer's text in it, was split whole three times a second.)
+    if (log.length() < runScanAt) {
+      runScanAt = 0;
+      runCur = null;
+      runOk = false;
+      runNow = null;
+    }
+    List<String> done = new ArrayList<String>();
+    int at = runScanAt;
+    while (true) {
+      int nl = log.indexOf('\n', at);
+      if (nl < 0) break;
+      String t = log.substring(at, nl).trim();
+      at = nl + 1;
+      java.util.regex.Matcher m = t.startsWith("=== File ") ? FILE_HEAD.matcher(t) : null;
+      boolean head = m != null && m.matches();
+      if (head || t.startsWith("Folder done:")) {
+        if (runCur != null && runOk) done.add(runCur);
+        runCur = head ? m.group(1) : null;
+        runOk = false;
+        if (head) runNow = runCur;
+      } else if (runCur != null && t.startsWith("Succeeded")) {
+        runOk = true;
+      } else if (runCur != null && t.startsWith("Wrote ")) {
+        String w = t.substring(6).replaceAll("\\s*\\(.*\\)$", "").trim();
+        if (w.toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) SOURCE_OF.put(w, runCur);
+      }
+    }
+    runScanAt = at;
+    // (The file being answered now: its "Succeeded" seen, done already, before the next file's line.)
+    if (runCur != null && runOk) done.add(runCur);
     List<String> fresh = new ArrayList<String>();
     for (String n : done) {
       if (!runMarked.add(n)) continue;
@@ -543,7 +591,7 @@ public final class ChatFolder {
       Integer i = runIndex.get(n);
       if (i != null && !BatchLog.DONE.equals(e.states.get(i))) e.run(i, BatchLog.DONE, null);
     }
-    String now = answering(log);
+    String now = runNow;
     Integer i = now == null ? null : runIndex.get(now);
     if (i != null && BatchLog.WAITING.equals(e.states.get(i))) e.run(i, BatchLog.RUNNING, null);
     // Kept as they come: a run Android closes goes on from here with Skip already processed (only the newly answered).
@@ -554,6 +602,10 @@ public final class ChatFolder {
   static BatchLog.Entry runIndexOf;
   static final java.util.Map<String, Integer> runIndex = new java.util.HashMap<String, Integer>();
   static final java.util.Set<String> runMarked = new java.util.HashSet<String>();
+  /** runProgress's place in the log read so far, and the file it was on there (asked, answered), and the last one asked. */
+  static int runScanAt;
+  static String runCur, runNow;
+  static boolean runOk;
 
   /** The answers the log says each file got ("=== File k of n: photo12.jpg ===" then "Wrote photo12.txt") into SOURCE_OF. */
   static void sources(String log) {
@@ -645,8 +697,14 @@ public final class ChatFolder {
     if (sb.length() == 0) return;
     try {
       doneDir.mkdirs();
-      java.nio.file.Files.write(new File(doneDir, DONE_FILE).toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+      File f = new File(doneDir, DONE_FILE);
+      java.nio.file.Files.write(f.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),
           java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+      // (The list kept as now written: the next done() reads nothing again.)
+      synchronized (DONE_CACHE) {
+        DONE_CACHE.put(key, have);
+        DONE_STAMP.put(key, f.length() + ":" + f.lastModified());
+      }
     } catch (Exception ignored) {
       // only not kept
     }
