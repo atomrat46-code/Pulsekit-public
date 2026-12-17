@@ -142,6 +142,9 @@ final class TextOffer {
         // Group by word list: {sent, there already} for each word, and the program's name (said in the log).
         final java.util.Map<String, int[]> wordCounts = new java.util.TreeMap<String, int[]>();
         final TextReady.GroupIndex[] groupIndex = {null};
+        // (One index a program and database for the whole save: one kept at a time was made again from every section each time
+        // an answer's sends went to another program, and ran Pulsekit out of memory.)
+        final java.util.Map<String, TextReady.GroupIndex> groupIndexes = new java.util.HashMap<String, TextReady.GroupIndex>();
         String wordTo = null;
         // Random avatars into the Send to program's group Random ({added, there already}) and its word list groups (added).
         final int[] randomGrouped = new int[3];
@@ -312,7 +315,7 @@ final class TextOffer {
                                 PromptVault wv = wordVault;
                                 if (wv == null) throw new Exception("the database could not be opened");
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
-                                if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
+                                groupIndex[0] = TextReady.GroupIndex.of(groupIndexes, wv, to);
                                 String sendText = scene && sceneBg != null && !sceneBg.isEmpty() ? sceneBg : piece.trim().length() > 0 ? piece : text;
                                 String said = groupIndex[0].send(wv, made[0], sendText, unsortedGroup);
                                 int[] c = wordCounts.get(unsortedGroup);
@@ -330,7 +333,7 @@ final class TextOffer {
                                 if (wv == null) throw new Exception("the database could not be opened");
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
                                 // The program's sections by group and text, made once for the answers (a text into each group it matches).
-                                if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(wv, to);
+                                groupIndex[0] = TextReady.GroupIndex.of(groupIndexes, wv, to);
                                 for (String[] fw : found) {
                                     String w = fw[0];
                                     String said = groupIndex[0].send(wv, made[0], fw[1], w);
@@ -370,7 +373,7 @@ final class TextOffer {
                             if (rv != null) {
                                 try {
                                     String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
-                                    if (groupIndex[0] == null || !to.equals(groupIndex[0].app)) groupIndex[0] = new TextReady.GroupIndex(rv, to);
+                                    groupIndex[0] = TextReady.GroupIndex.of(groupIndexes, rv, to);
                                     String rn = rat != null ? rat.replaceAll("^.*/", "") : rname;
                                     if (groupIndex[0].send(rv, rn, random, RANDOM_GROUP).startsWith("Sent")) randomGrouped[0]++;
                                     else randomGrouped[1]++;

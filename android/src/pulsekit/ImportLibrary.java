@@ -814,7 +814,20 @@ final class ImportLibrary {
             app.importedFileList.addView((View)empty);
             return;
         }
+        // (At most SOURCES_SHOWN rows until Show all: hundreds of imported files, three buttons each, held Pulsekit's start 2.5 s.)
+        int rowsShown = 0;
         for (Map.Entry<String, int[]> entry : linkedHashMap.entrySet()) {
+            if (!this.allSourcesShown && rowsShown >= SOURCES_SHOWN) {
+                int more = linkedHashMap.size() - rowsShown;
+                TextView all = app.outline("Show all (" + more + " more)", false, view -> {
+                    this.allSourcesShown = true;
+                    this.refreshImportedFiles();
+                });
+                all.setTag("imported-show-all");
+                app.importedFileList.addView((View)all);
+                break;
+            }
+            rowsShown++;
             String string = entry.getKey();
             String label = string.isEmpty() ? "Other" : string;
             String string2 = string.isEmpty() ? "o:other" : "f:" + string;
@@ -853,6 +866,10 @@ final class ImportLibrary {
             app.importedFileList.addView((View)linearLayout2);
         }
     }
+
+    /** Imported files' rows shown before Show all, and whether Show all was pressed. */
+    static final int SOURCES_SHOWN = 40;
+    boolean allSourcesShown;
 
     private /* synthetic */ void refreshImportedFilesAction119(Engine.LearnedFill learnedFill, View view) {
         app.styleLibrary.applyFill("l:" + learnedFill.id);

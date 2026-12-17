@@ -1027,6 +1027,8 @@ public final class AnswerParts {
     bare = RX.first(bare, "(?i)^(?:on|to)\\s+the\\s+(?:left|right)(?:\\s+side)?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*(?:behind\\s+her\\s+(?:face|head|back|shoulders?)\\s*,\\s*)?(?:there\\s+(?:is|are)\\s+)?", "");
     // ("The prompt mentions a city street; the image shows a bedroom interior" -> what the picture shows.)
     bare = RX.first(bare, "(?i)^the\\s+prompt\\s+(?:mentions|asks\\s+for|describes|says)\\b[^;.]*[;,]\\s*(?:but\\s+|while\\s+|whereas\\s+)?", "");
+    // ("The image features a central female subject positioned in the foreground, outdoors, in front of a large tree trunk" -> "a large tree trunk".)
+    bare = RX.first(bare, "(?i)^(?:the\\s+)?(?:image|picture|photo)\\s+(?:features|shows|depicts)\\s+an?\\s+(?:[\\w-]+\\s+){0,3}?(?:subject|woman|girl|figure|model)\\s+(?:positioned|standing|seated|sitting|placed|posed|kneeling|lying)\\b[^.]*?\\s(?:in\\s+front\\s+of|against|beside|next\\s+to|near|under|beneath|by)\\s+", "");
     bare = RX.first(bare, "(?i)^(?:she|the\\s+subject|the\\s+woman)\\s+(?:occupies|fills|dominates)\\s+[^,.]*,\\s*with\\s+", "");
     bare = RX.all(bare, "(?i),?\\s*(?:similar\\s+to|matching|like|echoing)\\s+(?:that\\s+of\\s+)?her\\s+[\\w-]+", "");
     bare = RX.all(bare, "(?i),?\\s*to\\s+(?:emphasi[sz]e|highlight|isolate|draw\\s+attention\\s+to|focus\\s+on)\\s+(?:the\\s+subject|her|the\\s+woman)\\b", "");

@@ -23985,4 +23985,16 @@ public class BehaviorTest {
     r += " | " + ChatFolder.files(dir, false, true).size() + " " + ChatFolder.lastCopies;
     if (!r.equals("[a (1).png, b (2).png] | [Testi_1% (141).png, Testi_1% (142).png, a (1).png, b (2).png] | 3 1")) throw new AssertionError(r);
   }
+
+  /** Saving answers: one group index a program for the whole save (one kept at a time was made again whenever the program changed). */
+  @Test
+  public void s393_group_index_per_program() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault v = PromptVault.open(app.getFilesDir());
+    java.util.Map<String, TextReady.GroupIndex> made = new java.util.HashMap<String, TextReady.GroupIndex>();
+    TextReady.GroupIndex a = TextReady.GroupIndex.of(made, v, "SogniPadd");
+    TextReady.GroupIndex b = TextReady.GroupIndex.of(made, v, "SogniChat");
+    String r = (TextReady.GroupIndex.of(made, v, "SogniPadd") == a) + " " + (TextReady.GroupIndex.of(made, v, "SogniChat") == b) + " " + (a != b) + " " + made.size();
+    if (!r.equals("true true true 2")) throw new AssertionError(r);
+  }
 }
