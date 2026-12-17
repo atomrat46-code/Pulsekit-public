@@ -2354,7 +2354,8 @@ public final class PromptVault {
   }
 
   private static void writeUtf(DataOutputStream out, String text) throws Exception {
-    byte[] bytes = (text == null ? "" : text).getBytes("UTF-8");
+    // (The charset given, not its name: looked up by name for each of tens of thousands of texts.)
+    byte[] bytes = (text == null ? "" : text).getBytes(java.nio.charset.StandardCharsets.UTF_8);
     out.writeInt(bytes.length);
     out.write(bytes);
   }
@@ -2364,7 +2365,7 @@ public final class PromptVault {
     if (n < 0 || n > 8 * 1024 * 1024) throw new IllegalStateException("Prompt database is damaged");
     byte[] bytes = new byte[n];
     in.readFully(bytes);
-    return new String(bytes, "UTF-8");
+    return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
   }
 
   /**

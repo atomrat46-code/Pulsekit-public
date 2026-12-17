@@ -1245,17 +1245,44 @@ final class PyJav {
         // The notes shown before taken off first, then the new ones put first.
         if (this.pkTopShownNotes != null && now.startsWith(this.pkTopShownNotes + "\n")) now = now.substring(this.pkTopShownNotes.length() + 1);
         String next = top.isEmpty() ? now : top + "\n" + now;
-        if (this.pkPyLog != null && (this.pkRunLog == null || this.pkRunLog.equals(this.pkPyLog.getText().toString()))) this.pkPyLog.setText(next);
-        this.pkRunLog = next;
+        this.pkShowLog(next);
         this.pkTopShownNotes = top.isEmpty() ? null : top;
     }
 
     void pkAddLogLine(String line) {
         String now = this.pkRunLog == null ? "" : this.pkRunLog;
         String next = now.length() == 0 ? line : now + "\n" + line;
-        if (this.pkPyLog != null && (this.pkRunLog == null || this.pkRunLog.equals(this.pkPyLog.getText().toString()))) this.pkPyLog.setText(next);
-        this.pkRunLog = next;
+        this.pkShowLog(next);
         app.setNow(line);
+    }
+
+    /** The run's log as set last (the Output shows it while it is this one) and whether its showing is posted. */
+    String pkLogShownRef;
+    boolean pkLogPosted;
+
+    /**
+     * The run's log now `next`, shown in Output once the lines queued now are in: a folder run's saving sent hundreds of lines,
+     * each laying the whole Output out again (the CPU held for half a minute). Output showing something else keeps it.
+     */
+    void pkShowLog(String next) {
+        boolean live = false;
+        if (this.pkPyLog != null) {
+            CharSequence t = this.pkPyLog.getText();
+            live = this.pkRunLog == null || t == this.pkLogShownRef && this.pkLogShownRef != null || this.pkRunLog.equals(t.toString());
+        }
+        this.pkRunLog = next;
+        if (!live) return;
+        if (this.pkLogPosted) return;
+        this.pkLogPosted = true;
+        final android.widget.TextView view = this.pkPyLog;
+        view.post(() -> {
+            this.pkLogPosted = false;
+            if (this.pkPyLog != view || this.pkRunLog == null) return;
+            view.setText(this.pkRunLog);
+            this.pkLogShownRef = String.valueOf(view.getText());
+            // (LogView keeps the text given: the same one, so the next line knows Output still shows the run's log.)
+            if (view.getText() instanceof String) this.pkLogShownRef = (String) view.getText();
+        });
     }
 
     /** This run's entry in the pending database operations (PendingOps), until they are over. */
