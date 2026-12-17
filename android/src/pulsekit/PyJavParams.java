@@ -1068,20 +1068,28 @@ public final class PyJavParams {
       String said;
       try {
         java.util.List<String> names = new java.util.ArrayList<String>();
+        java.util.Map<String, Long> sizes = new java.util.HashMap<String, Long>();
         if (folder.startsWith("content://")) {
           android.net.Uri tree = android.net.Uri.parse(folder);
           java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
           java.util.function.Predicate<String> takes = n -> "SogniChat.java".equals(program) ? ChatFolder.kind(n) : FolderRuns.kind(program, n);
           MidiFolder.listKids(activity, takes, tree, MidiFolder.startDoc(tree), "", deep, kids, 0);
           // (SogniChat's run names a subfolder's file "sub - name", and keeps its list by that name.)
-          for (String[] k : kids) names.add("SogniChat.java".equals(program) ? k[1].replace("/", " - ") : k[1]);
+          for (String[] k : kids) {
+            String nm = "SogniChat.java".equals(program) ? k[1].replace("/", " - ") : k[1];
+            names.add(nm);
+            if (k.length > 2 && k[2] != null) sizes.put(nm, Long.valueOf(k[2]));
+          }
         } else {
           java.io.File[] fs = new java.io.File(folder).listFiles();
-          if (fs != null) for (java.io.File f : fs) if (f.isFile()) names.add(f.getName());
+          if (fs != null) for (java.io.File f : fs) if (f.isFile()) {
+            names.add(f.getName());
+            sizes.put(f.getName(), f.length());
+          }
         }
         // Copies ("Image1 (1).png" beside "Image1.png"): the run leaves them out, so does the count.
         if (strict && "SogniChat.java".equals(program)) {
-          java.util.Set<String> copies = new java.util.HashSet<String>(ChatFolder.copies(names));
+          java.util.Set<String> copies = new java.util.HashSet<String>(ChatFolder.copies(names, sizes));
           java.util.List<String> fewer = new java.util.ArrayList<String>();
           for (String n : names) if (!copies.contains(n)) fewer.add(n);
           names = fewer;

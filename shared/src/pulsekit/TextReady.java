@@ -126,6 +126,14 @@ public final class TextReady {
       }
     }
 
+    /** The program's index from `made` (one a program and database), made when it is not there yet. */
+    public static GroupIndex of(java.util.Map<String, GroupIndex> made, PromptVault vault, String app) {
+      String k = app + "\u0000" + System.identityHashCode(vault);
+      GroupIndex g = made.get(k);
+      if (g == null) made.put(k, g = new GroupIndex(vault, app));
+      return g;
+    }
+
     static String key(String group, String plain) {
       return (group == null ? "" : group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + plain;
     }

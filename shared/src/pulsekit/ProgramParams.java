@@ -2158,6 +2158,13 @@ public final class ProgramParams {
       p.label = "Second reference picture (optional)";
       p.hint = "an outfit, a pose, a style or another detail to use";
     }
+    if (p.token.equals("--model")) {
+      p.label = "Model (Krea 2 LoRAs work with each)";
+      p.dropdown = true;
+      p.choices = new String[] {"Krea 2 Identity Edit V2 (default: keeps the likeness)", "Krea 2 General Edit V2 (remove, recolor, relight, background, outfit)",
+          "Dark Beast Identity Edit V2 (uncensored)", "Dark Beast General Edit V2 (uncensored)", "Krea 2 Identity Edit (v1.2)", "Dark Beast Identity Edit (v1.2)"};
+      p.choiceValues = new String[] {"", "krea-general-edit-v2", "dark-beast-krea2-identity-edit-v2", "dark-beast-krea2-general-edit-v2", "krea-identity-edit", "dark-beast-krea2-identity-edit"};
+    }
     if (p.token.equals("--skin_detail")) {
       p.label = "Skin detail (Krea 2 Skin Detail LoRA)";
       p.hint = "1.1 (default); -0.5 smoother to 3 more detail; 0 off";

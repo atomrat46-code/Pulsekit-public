@@ -436,6 +436,9 @@ public final class SogniJoin {
     // --- SogniApi begin ---
     /** --variations: how many results a run asks Sogni for (numberOfVariations); each one is saved. */
     public static int variations = 1;
+    /** The edit_image model (SogniPedit's --model): Krea 2 Identity Edit (v1.2) unless set; the V2 ones are krea-identity-edit-v2,
+     * krea-general-edit-v2, dark-beast-krea2-identity-edit-v2 and dark-beast-krea2-general-edit-v2. */
+    public static String editModel = "krea-identity-edit";
     public static final int MAX_VARIATIONS = 4;
 
     /** --variations N: 1 to MAX_VARIATIONS; false (said why) otherwise. */
@@ -692,7 +695,7 @@ public final class SogniJoin {
     public static String imageEditInput(String title, String prompt, int pictures, List<String> loras, List<Double> strengths) {
       Map<String, Object> args = new LinkedHashMap<String, Object>();
       args.put("prompt", prompt);
-      args.put("model", "krea-identity-edit");
+      args.put("model", editModel);
       args.put("sourceImageIndex", Integer.valueOf(-1));
       args.put("numberOfVariations", Integer.valueOf(variations));
       if (loras != null && !loras.isEmpty()) {

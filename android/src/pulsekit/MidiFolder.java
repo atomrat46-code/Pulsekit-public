@@ -102,7 +102,9 @@ final class MidiFolder {
         // Copies ("Image1 (1).png" beside "Image1.png", "Image1(1)(1).png"...): not copied, not asked about.
         java.util.List<String> kidNames = new java.util.ArrayList<String>();
         for (String[] k : kids) kidNames.add(k[1]);
-        java.util.Set<String> copyNames = new java.util.HashSet<String>(argv.contains(ChatFolder.STRICT) ? ChatFolder.copies(kidNames) : new java.util.ArrayList<String>());
+        java.util.Map<String, Long> kidSizes = new java.util.HashMap<String, Long>();
+        for (String[] k : found) if (k.length > 2 && k[2] != null) kidSizes.put(k[1].replace("/", " - "), Long.valueOf(k[2]));
+        java.util.Set<String> copyNames = new java.util.HashSet<String>(argv.contains(ChatFolder.STRICT) ? ChatFolder.copies(kidNames, kidSizes) : new java.util.ArrayList<String>());
         if (!copyNames.isEmpty()) {
             java.util.List<String[]> fewer = new java.util.ArrayList<String[]>();
             for (String[] k : kids) if (!copyNames.contains(k[1])) fewer.add(k);
@@ -210,8 +212,12 @@ final class MidiFolder {
             int copies = 0, done = 0;
             if (argv.contains(ChatFolder.STRICT)) {
                 List<String> names = new ArrayList<String>();
-                for (String[] k : kids) names.add(k[1]);
-                java.util.Set<String> dup = new java.util.HashSet<String>(ChatFolder.copies(names));
+                java.util.Map<String, Long> sizes = new java.util.HashMap<String, Long>();
+                for (String[] k : kids) {
+                    names.add(k[1]);
+                    if (k.length > 2 && k[2] != null) sizes.put(k[1], Long.valueOf(k[2]));
+                }
+                java.util.Set<String> dup = new java.util.HashSet<String>(ChatFolder.copies(names, sizes));
                 List<String[]> fewer = new ArrayList<String[]>();
                 for (String[] k : kids) if (!dup.contains(k[1])) fewer.add(k);
                 copies = kids.size() - fewer.size();
@@ -263,12 +269,21 @@ final class MidiFolder {
         List<String[]> dirs = new ArrayList<String[]>();
         try {
             c = ctx.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId),
-                new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+                new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE}, null, null, null);
             while (c != null && c.moveToNext()) {
                 String name = c.getString(1) == null ? "" : c.getString(1);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) {
                     if (deep && depth < 8 && !name.startsWith(".")) dirs.add(new String[] {c.getString(0), name});
-                } else if (takes.test(name)) kids.add(new String[] {c.getString(0), under + safe(name)});
+                } else if (takes.test(name)) {
+                    // (Its size too: a "name (1)" is a copy only when it is the size of the one it copies.)
+                    String size = null;
+                    try {
+                        size = c.isNull(3) ? null : String.valueOf(c.getLong(3));
+                    } catch (Exception ignored) {
+                    }
+                    kids.add(new String[] {c.getString(0), under + safe(name), size});
+                }
             }
         } catch (Exception ex) {
             return depth > 0;

@@ -1245,17 +1245,44 @@ final class PyJav {
         // The notes shown before taken off first, then the new ones put first.
         if (this.pkTopShownNotes != null && now.startsWith(this.pkTopShownNotes + "\n")) now = now.substring(this.pkTopShownNotes.length() + 1);
         String next = top.isEmpty() ? now : top + "\n" + now;
-        if (this.pkPyLog != null && (this.pkRunLog == null || this.pkRunLog.equals(this.pkPyLog.getText().toString()))) this.pkPyLog.setText(next);
-        this.pkRunLog = next;
+        this.pkShowLog(next);
         this.pkTopShownNotes = top.isEmpty() ? null : top;
     }
 
     void pkAddLogLine(String line) {
         String now = this.pkRunLog == null ? "" : this.pkRunLog;
         String next = now.length() == 0 ? line : now + "\n" + line;
-        if (this.pkPyLog != null && (this.pkRunLog == null || this.pkRunLog.equals(this.pkPyLog.getText().toString()))) this.pkPyLog.setText(next);
-        this.pkRunLog = next;
+        this.pkShowLog(next);
         app.setNow(line);
+    }
+
+    /** The run's log as set last (the Output shows it while it is this one) and whether its showing is posted. */
+    String pkLogShownRef;
+    boolean pkLogPosted;
+
+    /**
+     * The run's log now `next`, shown in Output once the lines queued now are in: a folder run's saving sent hundreds of lines,
+     * each laying the whole Output out again (the CPU held for half a minute). Output showing something else keeps it.
+     */
+    void pkShowLog(String next) {
+        boolean live = false;
+        if (this.pkPyLog != null) {
+            CharSequence t = this.pkPyLog.getText();
+            live = this.pkRunLog == null || t == this.pkLogShownRef && this.pkLogShownRef != null || this.pkRunLog.equals(t.toString());
+        }
+        this.pkRunLog = next;
+        if (!live) return;
+        if (this.pkLogPosted) return;
+        this.pkLogPosted = true;
+        final android.widget.TextView view = this.pkPyLog;
+        view.post(() -> {
+            this.pkLogPosted = false;
+            if (this.pkPyLog != view || this.pkRunLog == null) return;
+            view.setText(this.pkRunLog);
+            this.pkLogShownRef = String.valueOf(view.getText());
+            // (LogView keeps the text given: the same one, so the next line knows Output still shows the run's log.)
+            if (view.getText() instanceof String) this.pkLogShownRef = (String) view.getText();
+        });
     }
 
     /** This run's entry in the pending database operations (PendingOps), until they are over. */
@@ -1415,6 +1442,8 @@ final class PyJav {
 
     /** The runs going on, by program: {its Live, the head of its "Running…" line}. */
     static final java.util.Map<String, Object[]> PK_RUNNING = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+    /** Run's question while the same program runs already, for the tests. */
+    android.app.AlertDialog pkAskRunning;
 
     /** The program picked again while its run goes on: its "Running…" line (time and news) shown again and kept up. */
     public boolean pkShowRunning(String name) {
@@ -1499,6 +1528,26 @@ final class PyJav {
         if (pulsekit.Chains.chainOnly(app.pyName)) {
             android.widget.Toast.makeText(app, app.pyName.replace(".java", "") + " " + pulsekit.Chains.CHAIN_ONLY, 1).show();
             return;
+        }
+        // The same program running already (a folder run going for an hour): Run asks first, never starts a second one over it.
+        // (A second SogniChat run copied the folder again over the first one's files and took its place to go on from: the
+        // first one's answers were neither saved nor left to go on with.)
+        Object[] going = app.pyName == null ? null : PK_RUNNING.get(app.pyName);
+        if (going != null) {
+            final pulsekit.JavaRun.Live other = (pulsekit.JavaRun.Live) going[0];
+            if (!other.done && !other.aborted()) {
+                String prog = app.pyName.replaceAll("\\.(java|jar|py)$", "");
+                this.pkAskRunning = new android.app.AlertDialog.Builder(app).setTitle(prog + " is running")
+                    .setMessage(prog + " is running already (" + pulsekit.JavaRun.runningLine(other, System.currentTimeMillis()) + "). A new run is not started over it.\n\n"
+                        + "Stop it: its answers so far are saved as Stop saves them; then Run again.")
+                    .setPositiveButton("Keep it running", null)
+                    .setNegativeButton("Stop it", (d, w) -> {
+                        this.pkLive = other;
+                        this.pkStopRun();
+                    }).show();
+                app.setNow(prog + " is running already: not started again");
+                return;
+            }
         }
         if (!byBatch) this.pkEndStaleBatch(null);
         if (this.pkMustWait(app.pyName, true)) return;
