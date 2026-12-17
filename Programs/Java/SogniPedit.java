@@ -27,6 +27,11 @@ import java.util.Map;
  * --image2 given (--image's row left out in Params): it is the picture edited. One picture comes out. Write --prompt as a short instruction of what changes (one to four sentences), not a
  * description of the whole picture.
  *
+ * --model picks Sogni's edit model: krea-identity-edit-v2 (the default: keeps the person's likeness),
+ * krea-general-edit-v2 (plain instructions: remove, recolor, relight, season, background swap, outfit),
+ * dark-beast-krea2-identity-edit-v2 and dark-beast-krea2-general-edit-v2 (uncensored), or the older
+ * krea-identity-edit and dark-beast-krea2-identity-edit (v1.2). Krea 2 LoRAs work with all of them.
+ *
  * --skin_detail is Krea 2's Skin Detail LoRA (krea2-skin-detail): 1.1 by default, 0 leaves it out;
  * -0.5 smooths the skin, up to 3 adds more detail. --loras adds other Krea 2 LoRAs in order, as
  * id:strength pairs separated by commas, spaces or new lines, or by the names Sogni's app shows (Warm Light 0.6, separated by commas) (krea2-warm-light:0.6,krea2-film-grain:1); Sogni's LoRA
@@ -53,7 +58,22 @@ public final class SogniPedit {
   }
 
   /** Printed first, so a run's log shows which SogniPedit ran. */
-  static final String VERSION = "SogniPedit 2026-11-04";
+  static final String VERSION = "SogniPedit 2026-12-17";
+
+  /** --model: Sogni's edit models (December 2026), id then the name its app shows. The V2 ones run in 8 steps (faster, cheaper). */
+  static final String[][] MODELS = {
+    {"krea-identity-edit-v2", "Krea 2 Identity Edit V2"},
+    {"krea-general-edit-v2", "Krea 2 General Edit V2"},
+    {"dark-beast-krea2-identity-edit-v2", "Dark Beast Identity Edit V2"},
+    {"dark-beast-krea2-general-edit-v2", "Dark Beast General Edit V2"},
+    {"krea-identity-edit", "Krea 2 Identity Edit (v1.2)"},
+    {"dark-beast-krea2-identity-edit", "Dark Beast Identity Edit (v1.2)"}};
+
+  /** The model's name as Sogni's app shows it (the id when unknown). */
+  static String modelName(String id) {
+    for (String[] m : MODELS) if (m[0].equals(id)) return m[1];
+    return id;
+  }
 
   /** The largest picture uploaded (Sogni's own limit: 100 MB). */
   static final int UPLOAD_MAX = 100 * 1024 * 1024;
@@ -129,6 +149,7 @@ public final class SogniPedit {
     String image2 = null;
     String loraText = null;
     String skinText = null;
+    String model = MODELS[0][0];
     String keyFile = null;
     String apiBase = null;
     String workflowId = null;
@@ -147,6 +168,10 @@ public final class SogniPedit {
       else if (a.equals("--image") && i + 1 < args.length) image = args[++i].trim();
       else if (a.equals("--image2") && i + 1 < args.length) image2 = args[++i].trim();
       else if (a.equals("--skin_detail") && i + 1 < args.length) skinText = args[++i].trim();
+      else if (a.equals("--model") && i + 1 < args.length) {
+        String m = args[++i].trim();
+        if (m.length() > 0) model = m;
+      }
       else if (a.equals("--loras") && i + 1 < args.length) loraText = args[++i].trim();
       else if (a.equals("--saveprompt")) savePrompt = true;
       else if (a.equals("--delete_from_sogni")) deleteFromSogni = true;
@@ -173,6 +198,17 @@ public final class SogniPedit {
       }
     }
     if (Double.isNaN(maxCost)) return 2;
+    boolean knownModel = false;
+    StringBuilder ids = new StringBuilder();
+    for (String[] m : MODELS) {
+      knownModel |= m[0].equals(model);
+      ids.append(ids.length() == 0 ? "" : ", ").append(m[0]);
+    }
+    if (!knownModel) {
+      say("Failed: --model is one of " + ids + " (not " + model + ")");
+      return 2;
+    }
+    SogniApi.editModel = model;
     if (image != null && image.length() == 0) image = null;
     if (image2 != null && image2.length() == 0) image2 = null;
     // Only the second reference (the first left out in Params, its Use unticked): it is the picture edited this time.
@@ -189,7 +225,7 @@ public final class SogniPedit {
         return 2;
       }
       if (image == null) {
-        say("Failed: give --image, the picture to edit (Krea 2 Identity Edit needs one; --image2 adds a second reference)");
+        say("Failed: give --image, the picture to edit (" + modelName(model) + " needs one; --image2 adds a second reference)");
         return 2;
       }
     }
@@ -252,7 +288,7 @@ public final class SogniPedit {
     if (savePrompt && workflowId == null) {
       // The prompt's title is the output's file name, not its folder.
       String sheetName = out != null ? new File(out.trim()).getName().replaceAll("\\.[A-Za-z0-9]{1,5}$", "") : picName(prompt, "");
-      File sheet = savePrompt(sheetName, "Sogni Krea 2 Identity Edit", prompt.trim() + settingsLine(loras, strengths, pictureNames), pictureNames);
+      File sheet = savePrompt(sheetName, "Sogni " + modelName(model), prompt.trim() + settingsLine(loras, strengths, pictureNames), pictureNames);
       say(sheet == null ? "Could not save the prompt" : "Saved prompt " + sheet.getName());
     }
     String key = SogniApi.findKey(keyFile);
@@ -266,7 +302,7 @@ public final class SogniPedit {
       say("Fetching the picture of workflow " + workflowId);
     } else {
       say("Edit: " + prompt.trim());
-      say("Model Krea 2 Identity Edit (krea-identity-edit), 1 picture");
+      say("Model " + modelName(model) + " (" + model + "), 1 picture");
       say(pictures.size() == 1 ? "Picture: " + pictureNames.get(0) : "Picture: " + pictureNames.get(0) + ", second reference: " + pictureNames.get(1));
       say(loras.isEmpty() ? "LoRAs: none" : "LoRAs: " + loraLine(loras, strengths));
       if (unlimited) say("Unlimited Plan: the subscription pays; Sogni's daily and monthly fair use limits apply");
@@ -339,7 +375,7 @@ public final class SogniPedit {
   }
 
   static void usage() {
-    say("Usage: java SogniPedit [output.png] [--prompt text] [--image picture.png] [--image2 reference.png] [--skin_detail N] "
+    say("Usage: java SogniPedit [output.png] [--prompt text] [--image picture.png] [--image2 reference.png] [--model krea-identity-edit-v2|krea-general-edit-v2|dark-beast-krea2-identity-edit-v2|dark-beast-krea2-general-edit-v2|krea-identity-edit|dark-beast-krea2-identity-edit] [--skin_detail N] "
         + "[--loras id:strength,...] [--saveprompt] [--unlimited] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--variations N] [--workflow id] [--delete_from_sogni] [--input_dir folder] [--max_files N] [--skip_done] [--subfolders] [--section name] [--input_as 1|2]");
   }
 
@@ -535,6 +571,9 @@ public final class SogniPedit {
     // --- SogniApi begin ---
     /** --variations: how many results a run asks Sogni for (numberOfVariations); each one is saved. */
     public static int variations = 1;
+    /** The edit_image model (SogniPedit's --model): Krea 2 Identity Edit (v1.2) unless set; the V2 ones are krea-identity-edit-v2,
+     * krea-general-edit-v2, dark-beast-krea2-identity-edit-v2 and dark-beast-krea2-general-edit-v2. */
+    public static String editModel = "krea-identity-edit";
     public static final int MAX_VARIATIONS = 4;
 
     /** --variations N: 1 to MAX_VARIATIONS; false (said why) otherwise. */
@@ -791,7 +830,7 @@ public final class SogniPedit {
     public static String imageEditInput(String title, String prompt, int pictures, List<String> loras, List<Double> strengths) {
       Map<String, Object> args = new LinkedHashMap<String, Object>();
       args.put("prompt", prompt);
-      args.put("model", "krea-identity-edit");
+      args.put("model", editModel);
       args.put("sourceImageIndex", Integer.valueOf(-1));
       args.put("numberOfVariations", Integer.valueOf(variations));
       if (loras != null && !loras.isEmpty()) {
