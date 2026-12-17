@@ -249,7 +249,72 @@ public final class SogniSections {
 
   /** As key(), not kept in the cache (findSogniSection keeps its fingerprint with the section instead). */
   public static String keyNow(String text) {
-    return normal(read(text == null ? "" : text)).toString();
+    // (By hand, no patterns: made for every saved section, tens of thousands.)
+    Map<String, String> out = new java.util.TreeMap<String, String>();
+    String t = text == null ? "" : text;
+    int at = 0, n = t.length();
+    while (at <= n) {
+      int nl = t.indexOf('\n', at);
+      if (nl < 0) nl = n;
+      int c = t.indexOf(':', at);
+      if (c > at && c < nl && fieldName(t, at, c)) out.put(tokenOf(t, at, c), collapse(t, c + 1, nl));
+      at = nl + 1;
+    }
+    return out.toString();
+  }
+
+  /** As FIELD_NAME matches the trimmed text from..to: a letter, then up to 30 letters, spaces, _ or -. */
+  private static boolean fieldName(String t, int from, int to) {
+    while (from < to && t.charAt(from) <= ' ') from++;
+    while (to > from && t.charAt(to - 1) <= ' ') to--;
+    if (to <= from || to - from > 31) return false;
+    char f = t.charAt(from);
+    if (!(f >= 'A' && f <= 'Z' || f >= 'a' && f <= 'z')) return false;
+    for (int i = from + 1; i < to; i++) {
+      char ch = t.charAt(i);
+      if (!(ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || ch == ' ' || ch == '_' || ch == '-')) return false;
+    }
+    return true;
+  }
+
+  /** As ParamDefs.token: "--" and the name in lower case, its runs of spaces and dashes one "_" ("Lora" is "--loras"). */
+  private static String tokenOf(String t, int from, int to) {
+    while (from < to && t.charAt(from) <= ' ') from++;
+    while (to > from && t.charAt(to - 1) <= ' ') to--;
+    StringBuilder sb = new StringBuilder("--");
+    boolean gap = false;
+    for (int i = from; i < to; i++) {
+      char ch = t.charAt(i);
+      if (ch == ' ' || ch == '\t' || ch == '\n' || ch == 0x0B || ch == '\f' || ch == '\r' || ch == '-') gap = true;
+      else {
+        if (gap) sb.append('_');
+        gap = false;
+        sb.append(Character.toLowerCase(ch));
+      }
+    }
+    if (gap) sb.append('_');
+    String k = sb.toString();
+    return k.equals("--lora") ? "--loras" : k;
+  }
+
+  /** The text from..to trimmed, its runs of white space one space (as normal(read()) makes a value). */
+  private static String collapse(String t, int from, int to) {
+    // (As trim(), then \\s+ as one space, then trim() again.)
+    while (from < to && t.charAt(from) <= ' ') from++;
+    while (to > from && t.charAt(to - 1) <= ' ') to--;
+    StringBuilder sb = new StringBuilder(Math.max(0, to - from));
+    boolean gap = false;
+    for (int i = from; i < to; i++) {
+      char ch = t.charAt(i);
+      if (ch == ' ' || ch == '\t' || ch == '\n' || ch == 0x0B || ch == '\f' || ch == '\r') gap = true;
+      else {
+        if (gap) sb.append(' ');
+        gap = false;
+        sb.append(ch);
+      }
+    }
+    String v = sb.toString();
+    return v.trim();
   }
 
   /** A section's entries as one string (order and spacing aside): two sections with the same key hold the same entries. */
@@ -259,7 +324,7 @@ public final class SogniSections {
       String k = KEYS.get(t);
       if (k != null) return k;
     }
-    String k = normal(read(t)).toString();
+    String k = keyNow(t);
     synchronized (KEYS) {
       KEYS.put(t, k);
     }

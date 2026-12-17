@@ -2096,11 +2096,27 @@ public final class PromptVault {
   static String keyFp(SogniSection sec) {
     String t = sec.text;
     if (sec.keyFp == null || sec.keyOf != t) {
-      sec.keyFp = TextReady.fingerprint(SogniSections.keyNow(t));
+      // (Kept by text across the sections file's reloads: a reload after each save during a run made every key again,
+      // tens of thousands, a minute of the CPU each time.)
+      String fp;
+      synchronized (KEY_FPS) {
+        fp = KEY_FPS.get(t);
+      }
+      if (fp == null) {
+        fp = TextReady.fingerprint(SogniSections.keyNow(t));
+        synchronized (KEY_FPS) {
+          if (KEY_FPS.size() > 200000) KEY_FPS.clear();
+          KEY_FPS.put(t, fp);
+        }
+      }
+      sec.keyFp = fp;
       sec.keyOf = t;
     }
     return sec.keyFp;
   }
+
+  /** Sections' texts → their keys' fingerprints, made once for the app's life. */
+  static final java.util.Map<String, String> KEY_FPS = new java.util.HashMap<String, String>();
 
   /** The sections' keys made ahead, off the screen's thread (the first star shown then waits for none). */
   public void warmKeys() {
