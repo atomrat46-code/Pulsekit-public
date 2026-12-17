@@ -1442,6 +1442,8 @@ final class PyJav {
 
     /** The runs going on, by program: {its Live, the head of its "Running…" line}. */
     static final java.util.Map<String, Object[]> PK_RUNNING = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+    /** Run's question while the same program runs already, for the tests. */
+    android.app.AlertDialog pkAskRunning;
 
     /** The program picked again while its run goes on: its "Running…" line (time and news) shown again and kept up. */
     public boolean pkShowRunning(String name) {
@@ -1526,6 +1528,26 @@ final class PyJav {
         if (pulsekit.Chains.chainOnly(app.pyName)) {
             android.widget.Toast.makeText(app, app.pyName.replace(".java", "") + " " + pulsekit.Chains.CHAIN_ONLY, 1).show();
             return;
+        }
+        // The same program running already (a folder run going for an hour): Run asks first, never starts a second one over it.
+        // (A second SogniChat run copied the folder again over the first one's files and took its place to go on from: the
+        // first one's answers were neither saved nor left to go on with.)
+        Object[] going = app.pyName == null ? null : PK_RUNNING.get(app.pyName);
+        if (going != null) {
+            final pulsekit.JavaRun.Live other = (pulsekit.JavaRun.Live) going[0];
+            if (!other.done && !other.aborted()) {
+                String prog = app.pyName.replaceAll("\\.(java|jar|py)$", "");
+                this.pkAskRunning = new android.app.AlertDialog.Builder(app).setTitle(prog + " is running")
+                    .setMessage(prog + " is running already (" + pulsekit.JavaRun.runningLine(other, System.currentTimeMillis()) + "). A new run is not started over it.\n\n"
+                        + "Stop it: its answers so far are saved as Stop saves them; then Run again.")
+                    .setPositiveButton("Keep it running", null)
+                    .setNegativeButton("Stop it", (d, w) -> {
+                        this.pkLive = other;
+                        this.pkStopRun();
+                    }).show();
+                app.setNow(prog + " is running already: not started again");
+                return;
+            }
         }
         if (!byBatch) this.pkEndStaleBatch(null);
         if (this.pkMustWait(app.pyName, true)) return;

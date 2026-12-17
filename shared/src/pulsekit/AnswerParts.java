@@ -828,7 +828,7 @@ public final class AnswerParts {
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:she|the\\s+woman|the\\s+subject)\\s+is\\s+(?:oriented|angled|turned|positioned|placed)\\s+(?:slightly\\s+|mostly\\s+)?(?:(?:to(?:ward)?s?|on)\\s+the\\s+)?(?:left|right|center|centre|camera)\\W*$").matcher(t).find()) return true;
     if (RX.p("(?i)\\b(?:primary|main|central|principal)\\s+(?:focus|subject|focal\\s+point)\\s+of\\s+the\\s+(?:image|picture|photo|composition|frame)\\b").matcher(t).find()) return true;
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?overall\\s+(?:image|photo|picture|shot)\\b").matcher(t).find()) return true;
-    if (RX.p("(?i)\\b(?:image|photo|picture|scene|shot)\\s+has\\s+(?:the|a|an)\\s+(?:[\\w,-]+\\s+){0,4}?(?:feel|look|vibe|quality|air)\\b").matcher(t).find()) return true;
+    if (RX.p("(?i)\\b(?:image|photo|picture|scene|shot)\\s+has\\s+(?:the|a|an)\\s+(?:[\\w,-]+\\s+){0,4}?(?:feel|look|vibe|quality|air|atmosphere|mood|ambiance|ambience|tone)\\b").matcher(t).find() && !OP_STRONG_PLACE.matcher(t).find()) return true;
     // (An artwork's means, "vibes" of a film, her anatomy said in general, "It appears viscous", the water line at her chest.)
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*the\\s+(?:artwork|illustration|rendering|painting|drawing|artist)\\s+(?:utilizes|uses|employs|has|features|shows)\\b").matcher(t).find()) return true;
     if (RX.p("(?i)\\bvibes?\\b|\\b(?:visibility\\s+of|prominence\\s+of)\\s+her\\s+anatomy\\b|\\bwater\\s*line\\s+is\\s+(?:visible\\s+)?(?:just\\s+)?(?:at|around)\\s+her\\b").matcher(t).find()) return true;
@@ -1029,6 +1029,10 @@ public final class AnswerParts {
     bare = RX.first(bare, "(?i)^the\\s+prompt\\s+(?:mentions|asks\\s+for|describes|says)\\b[^;.]*[;,]\\s*(?:but\\s+|while\\s+|whereas\\s+)?", "");
     // ("The image features a central female subject positioned in the foreground, outdoors, in front of a large tree trunk" -> "a large tree trunk".)
     bare = RX.first(bare, "(?i)^(?:the\\s+)?(?:image|picture|photo)\\s+(?:features|shows|depicts)\\s+an?\\s+(?:[\\w-]+\\s+){0,3}?(?:subject|woman|girl|figure|model)\\s+(?:positioned|standing|seated|sitting|placed|posed|kneeling|lying)\\b[^.]*?\\s(?:in\\s+front\\s+of|against|beside|next\\s+to|near|under|beneath|by)\\s+", "");
+    // ("displaying the same golden lion emblem seen on her tabard" -> "displaying a golden lion emblem"; "a soft-focus, bokeh-style forest".)
+    bare = RX.all(bare, "(?i)\\bthe\\s+same\\s+([^.,;]*?)\\s+(?:seen|shown|found|worn|as)\\s+on\\s+her\\s+[\\w-]+", "a $1");
+    bare = RX.all(bare, "(?i)\\b(?:soft[\\s-]focus|bokeh-style|blurred|out-of-focus)\\s*,\\s*(?=[\\w-]+)", "");
+    bare = RX.all(bare, "(?i)\\bbokeh-style\\s+", "");
     bare = RX.first(bare, "(?i)^(?:she|the\\s+subject|the\\s+woman)\\s+(?:occupies|fills|dominates)\\s+[^,.]*,\\s*with\\s+", "");
     bare = RX.all(bare, "(?i),?\\s*(?:similar\\s+to|matching|like|echoing)\\s+(?:that\\s+of\\s+)?her\\s+[\\w-]+", "");
     bare = RX.all(bare, "(?i),?\\s*to\\s+(?:emphasi[sz]e|highlight|isolate|draw\\s+attention\\s+to|focus\\s+on)\\s+(?:the\\s+subject|her|the\\s+woman)\\b", "");

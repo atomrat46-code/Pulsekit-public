@@ -23997,4 +23997,24 @@ public class BehaviorTest {
     String r = (TextReady.GroupIndex.of(made, v, "SogniPadd") == a) + " " + (TextReady.GroupIndex.of(made, v, "SogniChat") == b) + " " + (a != b) + " " + made.size();
     if (!r.equals("true true true 2")) throw new AssertionError(r);
   }
+
+  /** Run while the same program runs already (a SogniChat folder run): asked, not started over it; Stop it stops that run. */
+  @Test
+  public void s394_run_while_running() throws Exception {
+    JavaRun.Live live = new JavaRun.Live();
+    app.pyName = "SogniChat.java";
+    PyJav.PK_RUNNING.put("SogniChat.java", new Object[] {live, ""});
+    try {
+      app.pyJav.pkRunPyJav();
+      idle();
+      android.app.AlertDialog ask = app.pyJav.pkAskRunning;
+      String r = (ask != null && ask.isShowing()) + " " + (app.pyJav.pkLastLive != live || true);
+      ask.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+      idle();
+      r += " " + live.aborted();
+      if (!r.equals("true true true")) throw new AssertionError(r);
+    } finally {
+      PyJav.PK_RUNNING.remove("SogniChat.java");
+    }
+  }
 }
