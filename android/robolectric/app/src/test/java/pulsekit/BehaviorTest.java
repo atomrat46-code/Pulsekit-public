@@ -24666,11 +24666,21 @@ public class BehaviorTest {
         for (PromptVault.SogniSection x : vault.sogniSections(a)) g.put(a + "/" + x.group, SectionCollection.formOf(x).prompt);
       out.append("after: ").append(g).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
       w.dialog.dismiss();
+      // The Action table's Unsorted: its own lists first, then Avatar's (to SogniPadd) and Background's (to the Background table).
+      for (String t : new String[] {"She kneels by the bed.", "A long red dress.", "A white wall.", "Nothing here."}) vault.groupSogniSection(vault.addPart(PromptVault.ACTION_PART, "t", t).id, "Unsorted");
+      java.util.List<Object[]> plan = SectionCollection.rescanEveryPlan(vault, PromptVault.ACTION_APP, "Unsorted");
+      out.append("actions page: ").append(SectionCollection.rescanEveryLabel(PromptVault.ACTION_APP)).append(" | ").append(SectionCollection.rescanEvery(vault, PromptVault.ACTION_APP, "Unsorted", plan)).append('\n');
+      g.clear();
+      for (String a : new String[] {"SogniPadd", PromptVault.ACTION_APP, PromptVault.BACKGROUND_APP})
+        for (PromptVault.SogniSection x : vault.sogniSections(a)) g.merge(a + "/" + x.group, SectionCollection.formOf(x).prompt, (p, q) -> p + "," + q);
+      out.append("after: ").append(g).append('\n');
     } finally {
       WordLists.dir = oldDir;
     }
     String r = out.toString();
-    if (!r.equals("asks: 3 of 4 entries of Unsorted have words of the word lists: /  / 1 into this program's groups (Avatar lists) / 1 to the Action table's groups (Action lists) / 1 to the Background table's groups (Background lists) /  / Move them? The others stay in Unsorted.\n"
-        + "after: {Actions/Kneeling=She kneels on the floor., Backgrounds/Wall=A brick wall behind., SogniPadd/Dress=A red dress., SogniPadd/Unsorted=Her eyes are blue.} | Unsorted: 1 into SogniPadd's groups, 1 to the Action table, 1 to the Background table\n")) throw new AssertionError(r);
+    if (!r.equals("asks: 3 of 4 entries of Unsorted have words of the word lists: /  / 1 into this program's groups (Avatar lists) / 1 into the Action table's groups (Action lists) / 1 into the Background table's groups (Background lists) /  / Move them? The others stay in Unsorted.\n"
+        + "after: {Actions/Kneeling=She kneels on the floor., Backgrounds/Wall=A brick wall behind., SogniPadd/Dress=A red dress., SogniPadd/Unsorted=Her eyes are blue.} | Unsorted: 1 into this program's groups, 1 into the Action table's groups, 1 into the Background table's groups\n"
+        + "actions page: Action, Avatar and Background lists (other tabs' matches moved to Avatar or the other table) | Unsorted: 1 into this table's groups, 1 into SogniPadd's groups, 1 into the Background table's groups\n"
+        + "after: {Actions/Kneeling=She kneels by the bed.,She kneels on the floor., Actions/Unsorted=Nothing here., Backgrounds/Wall=A white wall.,A brick wall behind., SogniPadd/Dress=A long red dress.,A red dress., SogniPadd/Unsorted=Her eyes are blue.}\n")) throw new AssertionError(r);
   }
 }

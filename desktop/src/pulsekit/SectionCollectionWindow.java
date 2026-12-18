@@ -1173,11 +1173,11 @@ public final class SectionCollectionWindow {
       this.say(lastSaid = "No word lists yet: File > Word lists makes one");
       return;
     }
-    if (!SectionCollection.isTable(this.app)) lists.add(0, SectionCollection.RESCAN_EVERY);
+    lists.add(0, SectionCollection.rescanEveryLabel(this.app));
     Object got = rescanList != null ? rescanList
         : JOptionPane.showInputDialog(this.dialog, "Which word list?", SectionCollection.RESCAN + " " + group, JOptionPane.PLAIN_MESSAGE, null, lists.toArray(), lists.get(0));
     if (got == null) return;
-    if (SectionCollection.RESCAN_EVERY.equals(got)) {
+    if (SectionCollection.rescanEveryLabel(this.app).equals(got)) {
       try {
         PromptVault v = this.vault();
         List<Object[]> plan = SectionCollection.rescanEveryPlan(v, this.app, group);
@@ -1185,7 +1185,7 @@ public final class SectionCollectionWindow {
           this.say(lastSaid = group + ": no entry has words of the word lists");
           return;
         }
-        if (!this.confirm(SectionCollection.rescanEveryAsk(group, SectionCollection.inGroup(v, this.app, group).size(), plan), SectionCollection.RESCAN)) return;
+        if (!this.confirm(SectionCollection.rescanEveryAsk(this.app, group, SectionCollection.inGroup(v, this.app, group).size(), plan), SectionCollection.RESCAN)) return;
         this.say(lastSaid = SectionCollection.rescanEvery(v, this.app, group, plan));
       } catch (Exception ex) {
         this.say(lastSaid = "Could not rescan: " + ex.getMessage());

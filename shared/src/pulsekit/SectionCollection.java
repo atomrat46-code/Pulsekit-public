@@ -512,17 +512,34 @@ public final class SectionCollection {
     return sb.toString();
   }
 
-  /** Rescan's choice that looks through every tab's lists (a program's group: Avatar's, then Action's and Background's, moved to those tables). */
+  /** Rescan's choice that looks through every tab's lists (the page's own tab first; the other tabs' matches moved to their programs). */
   public static final String RESCAN_EVERY = "Avatar, Action and Background lists (Action and Background matches moved to their tables)";
+  public static final String RESCAN_EVERY_TABLE = "Action, Avatar and Background lists (other tabs' matches moved to Avatar or the other table)";
+
+  /** The choice's name on a page. */
+  public static String rescanEveryLabel(String app) {
+    return isTable(app) ? RESCAN_EVERY_TABLE.replace("Action, Avatar", PromptVault.ACTION_APP.equalsIgnoreCase(app) ? "Action, Avatar" : "Background, Avatar")
+        .replace("and Background lists", PromptVault.ACTION_APP.equalsIgnoreCase(app) ? "and Background lists" : "and Action lists") : RESCAN_EVERY;
+  }
+
+  /** A plan's target: the page's own program (into its group). */
+  static final int SAME = -1;
+
+  /** The tabs looked through, in order, each with where its matches go: {tab, target}. */
+  static int[][] everyOrder(String app) {
+    if (PromptVault.ACTION_APP.equalsIgnoreCase(app)) return new int[][] {{1, SAME}, {0, AVATAR_PART}, {2, PromptVault.BACKGROUND_PART}};
+    if (PromptVault.BACKGROUND_APP.equalsIgnoreCase(app)) return new int[][] {{2, SAME}, {0, AVATAR_PART}, {1, PromptVault.ACTION_PART}};
+    return new int[][] {{0, SAME}, {1, PromptVault.ACTION_PART}, {2, PromptVault.BACKGROUND_PART}};
+  }
 
   /**
-   * Rescan with every tab's lists: each of the group's sections into the group of the first word of the Avatar tab's lists
-   * (in its own program), else of the Action tab's (into the Action table), else of the Background tab's (the Background table);
-   * none: it stays. Each {section, target (AVATAR_PART stays in the program), group}.
+   * Rescan with every tab's lists: each of the group's sections into the group of the first word of the page's own tab's lists
+   * (in its own program), else of the other tabs' (moved to that program: Avatar's SogniPadd, the Action or Background table);
+   * none: it stays. Each {section, target (SAME: its own program), group}.
    */
   public static List<Object[]> rescanEveryPlan(PromptVault vault, String app, String group) {
     List<Object[]> out = new ArrayList<Object[]>();
-    int[][] order = {{0, AVATAR_PART}, {1, PromptVault.ACTION_PART}, {2, PromptVault.BACKGROUND_PART}};
+    int[][] order = everyOrder(app);
     for (PromptVault.SogniSection x : inGroup(vault, app, group)) {
       String w = wordsText(formOf(x).prompt);
       if (w.trim().isEmpty()) continue;
@@ -531,7 +548,7 @@ public final class SectionCollection {
         for (String l : WordLists.namesIn(o[0])) {
           List<String> m = WordLists.matches(l, w);
           if (m.isEmpty()) continue;
-          if (o[1] == AVATAR_PART && key(m.get(0)).equals(key(group))) break found;
+          if (o[1] == SAME && key(m.get(0)).equals(key(group))) break found;
           out.add(new Object[] {x, Integer.valueOf(o[1]), m.get(0)});
           break found;
         }
@@ -540,32 +557,42 @@ public final class SectionCollection {
     return out;
   }
 
-  /** The plan in a line: how many into the program's groups, the Action table, the Background table. */
-  public static String rescanEveryAsk(String group, int all, List<Object[]> plan) {
-    int[] n = new int[3];
-    for (Object[] p : plan) n[((Integer) p[1]).intValue()]++;
-    return plan.size() + " of " + all + " entries of " + group + " have words of the word lists:\n\n" + n[0] + " into this program's groups (Avatar lists)\n" + n[PromptVault.ACTION_PART]
-        + " to the Action table's groups (Action lists)\n" + n[PromptVault.BACKGROUND_PART] + " to the Background table's groups (Background lists)\n\nMove them? The others stay in " + group + ".";
+  static String targetName(String app, int target) {
+    return target == SAME ? "this " + (isTable(app) ? "table" : "program") + "'s groups" : target == AVATAR_PART ? avatarApp() + "'s groups (Avatar)" : target == PromptVault.ACTION_PART ? "the Action table's groups" : "the Background table's groups";
+  }
+
+  /** The plan in lines: how many to each target. */
+  public static String rescanEveryAsk(String app, String group, int all, List<Object[]> plan) {
+    StringBuilder sb = new StringBuilder(plan.size() + " of " + all + " entries of " + group + " have words of the word lists:\n\n");
+    for (int[] o : everyOrder(app)) {
+      int n = 0;
+      for (Object[] p : plan) if (((Integer) p[1]).intValue() == o[1]) n++;
+      sb.append(n).append(" into ").append(targetName(app, o[1])).append(" (").append(WordLists.TABS[o[0]]).append(" lists)\n");
+    }
+    return sb.append("\nMove them? The others stay in ").append(group).append('.').toString();
   }
 
   /** The plan done (one save); what was done. */
   public static String rescanEvery(PromptVault vault, String app, String group, List<Object[]> plan) throws Exception {
     java.util.Map<Long, String> inApp = new java.util.HashMap<Long, String>();
-    int[] n = new int[3];
+    java.util.Map<Integer, Integer> n = new java.util.HashMap<Integer, Integer>();
     vault.holdSaves();
     try {
       for (Object[] p : plan) {
         PromptVault.SogniSection x = (PromptVault.SogniSection) p[0];
         int kind = ((Integer) p[1]).intValue();
-        if (kind == AVATAR_PART) inApp.put(Long.valueOf(x.id), (String) p[2]);
-        else moveToPart(vault, x, kind, (String) p[2]);
-        n[kind]++;
+        if (kind == SAME) inApp.put(Long.valueOf(x.id), (String) p[2]);
+        else moveTo(vault, x, kind, (String) p[2]);
+        n.merge(kind, 1, Integer::sum);
       }
       if (!inApp.isEmpty()) vault.groupSogniSections(inApp);
     } finally {
       vault.releaseSaves();
     }
-    return group + ": " + n[0] + " into " + app + "'s groups, " + n[PromptVault.ACTION_PART] + " to the Action table, " + n[PromptVault.BACKGROUND_PART] + " to the Background table";
+    StringBuilder sb = new StringBuilder(group + ": ");
+    int k = 0;
+    for (int[] o : everyOrder(app)) sb.append(k++ == 0 ? "" : ", ").append(n.getOrDefault(o[1], 0)).append(" into ").append(targetName(app, o[1]).replace(" (Avatar)", ""));
+    return sb.toString();
   }
 
   /** Rescan's question. */

@@ -1401,10 +1401,8 @@ final class SectionCollectionScreen {
     List<String> items = new java.util.ArrayList<String>();
     List<Runnable> does = new java.util.ArrayList<Runnable>();
     // (A program's group: every tab's lists too, the Action and Background matches moved to those tables.)
-    if (!SectionCollection.isTable(this.app)) {
-      items.add(SectionCollection.RESCAN_EVERY);
-      does.add(() -> this.rescanEvery(group));
-    }
+    items.add(SectionCollection.rescanEveryLabel(this.app));
+    does.add(() -> this.rescanEvery(group));
     for (final String l : lists) {
       items.add(WordLists.ALL.equals(l) ? WordLists.ALL_LABEL : l);
       does.add(() -> this.rescanWith(group, l));
@@ -1435,7 +1433,7 @@ final class SectionCollectionScreen {
           this.say(lastSaid = fbad != null ? fbad : group + ": no entry has words of the word lists");
           return;
         }
-        lastAsk = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.RESCAN + " " + group).setMessage(SectionCollection.rescanEveryAsk(group, fall, fplan))
+        lastAsk = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.RESCAN + " " + group).setMessage(SectionCollection.rescanEveryAsk(this.app, group, fall, fplan))
             .setPositiveButton("Move", (d, w) -> this.inBackground("Moving " + fplan.size() + "\u2026", () -> SectionCollection.rescanEvery(this.vault(), this.app, group, fplan), null))
             .setNegativeButton("Cancel", null).show();
       });
