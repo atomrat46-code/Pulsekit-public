@@ -776,31 +776,26 @@ final class SectionCollectionScreen {
     };
     // (The page's own targets: a program's to Actions and Backgrounds, the Action table's to Avatar and Backgrounds, the Background table's to Avatar and Actions.)
     final int[] tg = SectionCollection.targets(this.app);
-    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.fullLabel(tg[0]), "sc-full-" + SectionCollection.tagOf(tg[0])}, {SectionCollection.fullLabel(tg[1]), "sc-full-" + SectionCollection.tagOf(tg[1])},
-        {SectionCollection.FULL_EDIT, "sc-full-edit"}, {SectionCollection.FULL_KEEP, "sc-full-keep"}, {SectionCollection.FULL_DELETE, "sc-full-delete"}};
+    // (Two rows under the arrows: Edit, Keep selected, Delete; then the moves. One long row hid Edit off the screen's edge.)
+    String[][] bs = {{SectionCollection.FULL_EDIT, "sc-full-edit"}, {SectionCollection.FULL_KEEP, "sc-full-keep"}, {SectionCollection.FULL_DELETE, "sc-full-delete"},
+        {SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.fullLabel(tg[0]), "sc-full-" + SectionCollection.tagOf(tg[0])}, {SectionCollection.fullLabel(tg[1]), "sc-full-" + SectionCollection.tagOf(tg[1])}};
+    LinearLayout[] rows = new LinearLayout[2];
+    for (int r = 0; r < 2; r++) {
+      rows[r] = new LinearLayout(this.activity);
+      rows[r].setOrientation(LinearLayout.HORIZONTAL);
+      rows[r].setPadding(dp(12), dp(2), dp(12), 0);
+      android.widget.HorizontalScrollView rs = new android.widget.HorizontalScrollView(this.activity);
+      rs.addView(rows[r]);
+      box.addView(rs, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+    int bi = 0;
     for (final String[] b : bs) {
+      final LinearLayout into = rows[bi++ < 3 ? 0 : 1];
       android.widget.Button mb = this.small(b[0], b[1]);
       mb.setOnClickListener(v -> {
         if (b[1].equals("sc-full-edit")) {
-          // Edit: the prompt in a box of its own; Save keeps it, the section shown again.
           if (shown[0] != null) shown[0].dismiss();
-          final EditText area = new EditText(this.activity);
-          area.setTag("sc-edit-text");
-          area.setText(SectionCollection.formOf(s).prompt);
-          area.setMinLines(6);
-          area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-          lastEdit = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.FULL_EDIT + ": " + SogniSections.label(s)).setView(area)
-              .setPositiveButton(SectionCollection.SAVE, (d, w) -> {
-                try {
-                  lastSaid = SectionCollection.savePrompt(this.vault(), s, area.getText().toString());
-                } catch (Exception ex) {
-                  lastSaid = "Could not save: " + ex.getMessage();
-                }
-                this.say(lastSaid);
-                this.refresh();
-                this.showFull(s, around);
-              })
-              .setNegativeButton("Cancel", (d, w) -> this.showFull(s, around)).show();
+          this.editPrompt(s, () -> this.showFull(s, around));
           return;
         }
         if (b[1].equals("sc-full-keep")) {
@@ -846,9 +841,33 @@ final class SectionCollectionScreen {
           }, () -> this.showFull(s, around));
         }
       });
-      row.addView(mb);
+      into.addView(mb);
     }
+    if (row.getChildCount() == 0) box.removeView(hs);
     lastFull = shown[0] = new AlertDialog.Builder(this.activity).setTitle(SogniSections.label(s)).setView(box).setPositiveButton(SectionCollection.CLOSE, null).show();
+  }
+
+  /** Edit: the section's prompt in a box of its own; Save keeps it; `then` after Save or Cancel (null: nothing). */
+  void editPrompt(final PromptVault.SogniSection s, final Runnable then) {
+    final EditText area = new EditText(this.activity);
+    area.setTag("sc-edit-text");
+    area.setText(SectionCollection.formOf(s).prompt);
+    area.setMinLines(6);
+    area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+    lastEdit = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.FULL_EDIT + ": " + SogniSections.label(s)).setView(area)
+        .setPositiveButton(SectionCollection.SAVE, (d, w) -> {
+          try {
+            lastSaid = SectionCollection.savePrompt(this.vault(), s, area.getText().toString());
+          } catch (Exception ex) {
+            lastSaid = "Could not save: " + ex.getMessage();
+          }
+          this.say(lastSaid);
+          this.refresh();
+          if (then != null) then.run();
+        })
+        .setNegativeButton("Cancel", (d, w) -> {
+          if (then != null) then.run();
+        }).show();
   }
 
   static int indexOf(List<PromptVault.SogniSection> list, PromptVault.SogniSection s) {
@@ -900,6 +919,12 @@ final class SectionCollectionScreen {
     android.widget.HorizontalScrollView ah = new android.widget.HorizontalScrollView(this.activity);
     ah.addView(acts);
     col.addView(ah);
+    // (The moves on a row of their own: one row hid Move into group off the window's edge.)
+    LinearLayout moves = new LinearLayout(this.activity);
+    moves.setOrientation(LinearLayout.HORIZONTAL);
+    android.widget.HorizontalScrollView mh = new android.widget.HorizontalScrollView(this.activity);
+    mh.addView(moves);
+    col.addView(mh);
     final TextView said = note("");
     said.setTag("sc-gs-said");
     col.addView(said);
@@ -962,6 +987,21 @@ final class SectionCollectionScreen {
       run[0].run();
     });
     acts.addView(all);
+    // Delete selected: the ticked texts deleted (asked first).
+    android.widget.Button del = this.small(SectionCollection.DELETE_SELECTED, "sc-gs-delete");
+    del.setOnClickListener(v -> {
+      final List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
+      for (PromptVault.SogniSection x : this.groupHits) if (this.ticked.contains(x.id)) picked.add(x);
+      if (picked.isEmpty()) {
+        this.say(lastSaid = "Tick the texts to delete first");
+        return;
+      }
+      this.confirm(SectionCollection.deleteSelectedAsk(picked.size(), group), () -> this.inBackground("Deleting " + picked.size() + "\u2026", () -> {
+        int gone = deleteAll(this.vault(), picked);
+        return gone + (gone == 1 ? " entry" : " entries") + " deleted from " + group;
+      }, run[0]));
+    });
+    acts.addView(del);
     final int[] tg = SectionCollection.targets(this.app);
     String[][] bs = {{SectionCollection.fullLabel(tg[0]), "sc-gs-" + SectionCollection.tagOf(tg[0])}, {SectionCollection.fullLabel(tg[1]), "sc-gs-" + SectionCollection.tagOf(tg[1])}, {SectionCollection.FULL_MOVE, "sc-gs-move"}};
     for (final String[] b : bs) {
@@ -979,7 +1019,7 @@ final class SectionCollectionScreen {
           this.askPartGroup(kind, picked.size(), g -> this.inBackground("Moving " + picked.size() + "\u2026", () -> SectionCollection.moveAllTo(this.vault(), picked, kind, g), run[0]), null);
         }
       });
-      acts.addView(mb);
+      moves.addView(mb);
     }
     lastGroupSearch = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.GROUP_SEARCH + ": " + group).setView(col).setPositiveButton(SectionCollection.CLOSE, null).show();
     android.util.DisplayMetrics m = this.activity.getResources().getDisplayMetrics();
@@ -1100,6 +1140,11 @@ final class SectionCollectionScreen {
         }
         this.refresh();
       });
+    }
+    if (text == null) {
+      // (A group's row has no text box: Edit opens its prompt in one, Save keeps it.)
+      items.add(SectionCollection.FULL_EDIT);
+      does.add(() -> this.editPrompt(s, null));
     }
     items.add(SectionCollection.CUT);
     does.add(() -> this.hold(s, true));

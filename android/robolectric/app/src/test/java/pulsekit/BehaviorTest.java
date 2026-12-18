@@ -15938,7 +15938,7 @@ public class BehaviorTest {
     // The zebra (under Animals, on the left) held: Edit name.
     w.left.findViewWithTag("sc-in:" + zebra.id).performLongClick();
     idle();
-    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(6);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(7);
     idle();
     // Edit data: every field, filled (its group picked); the name and description set.
     View ev = SectionCollectionScreen.lastNew.getWindow().getDecorView();
@@ -15982,7 +15982,7 @@ public class BehaviorTest {
     idle();
     w.left.findViewWithTag("sc-section-menu:" + zebra.id).performClick();
     idle();
-    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(3);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(4);
     idle();
     org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(progs.split(" \\| ")).indexOf("SogniPedit"));
     idle();
@@ -24712,6 +24712,87 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.contains("menu ends:  | Search | Send all to\u2026\n") || !r.contains("pages: Actions, Backgrounds\n") || !r.contains("ask: Move to Backgrounds (2): into which group?\n")
         || !r.contains("after cancel: 2\n") || !r.contains("left: 0, backgrounds: 2\n")) throw new AssertionError(r);
+  }
+
+  /** Background Collections: a group's item edited from its ⋮ (Edit, Save) and from its full view (Edit in the first button row). */
+  @Test
+  public void s406_background_edit() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections(PromptVault.BACKGROUND_APP)) vault.deleteSogniSection(old.id);
+    PromptVault.SogniSection b = vault.addSogniSection(PromptVault.BACKGROUND_APP, "Prompt: Subject and Composition: a sunny beach.\n");
+    vault.groupSogniSection(b.id, "Beach");
+    PromptVault.SogniSection b2 = vault.addSogniSection(PromptVault.BACKGROUND_APP, "Prompt: A calm bay.\n");
+    vault.groupSogniSection(b2.id, "Beach");
+    app.showUtilsMenu(app.getWindow().getDecorView());
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    ProgramCollectionsScreen.last = null;
+    pop.getContentView().findViewWithTag("utils-background-collections").performClick();
+    for (int i = 0; i < 100 && (ProgramCollectionsScreen.last == null || !ProgramCollectionsScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    SectionCollectionScreen w = SectionCollectionScreen.last;
+    w.left.findViewWithTag("sc-open:Beach").performClick();
+    idle();
+    w.left.findViewWithTag("sc-section-menu:" + b.id).performClick();
+    idle();
+    String items = listItems(SectionCollectionScreen.lastMenu);
+    out.append("menu starts: ").append(items.substring(0, items.indexOf(" | Copy"))).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(0);
+    idle();
+    ((android.widget.EditText) SectionCollectionScreen.lastEdit.findViewById(android.R.id.content).getRootView().findViewWithTag("sc-edit-text")).setText("A sunny beach.");
+    SectionCollectionScreen.lastEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PromptVault.SogniSection now = null;
+    for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.BACKGROUND_APP)) if (x.id == b.id) now = x;
+    out.append("saved: ").append(SectionCollection.formOf(now).prompt).append(" | ").append(now.group).append('\n');
+    // The full view: Edit in the row right under the arrows (the first of its buttons).
+    ((TextView) w.left.findViewWithTag("sc-in:" + b2.id)).performClick();
+    idle();
+    View full = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+    View edit = full.findViewWithTag("sc-full-edit");
+    View move = full.findViewWithTag("sc-full-move");
+    android.view.ViewGroup er = (android.view.ViewGroup) edit.getParent();
+    out.append("edit first in its row: ").append(er.getChildAt(0) == edit).append(" | moves in another: ").append(move.getParent() != er).append('\n');
+    edit.performClick();
+    idle();
+    ((android.widget.EditText) SectionCollectionScreen.lastEdit.findViewById(android.R.id.content).getRootView().findViewWithTag("sc-edit-text")).setText("A calm blue bay.");
+    SectionCollectionScreen.lastEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.BACKGROUND_APP)) if (x.id == b2.id) now = x;
+    out.append("saved 2: ").append(SectionCollection.formOf(now).prompt).append(" | shown again ").append(SectionCollectionScreen.lastFull.isShowing()).append('\n');
+    SectionCollectionScreen.lastFull.dismiss();
+    // The group's Search: "bay" found, ticked, Delete selected asked, then deleted.
+    w.left.findViewWithTag("sc-group-menu:Beach").performClick();
+    idle();
+    String gm = listItems(SectionCollectionScreen.lastMenu);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(gm.split(" \\| ")).indexOf(SectionCollection.GROUP_SEARCH));
+    idle();
+    View gs = SectionCollectionScreen.lastGroupSearch.getWindow().getDecorView();
+    ((android.widget.EditText) gs.findViewWithTag("sc-gs-term")).setText("bay");
+    gs.findViewWithTag("sc-gs-go").performClick();
+    idle();
+    gs.findViewWithTag("sc-gs-delete").performClick();
+    idle();
+    out.append("none ticked: ").append(SectionCollectionScreen.lastSaid).append('\n');
+    gs.findViewWithTag("sc-gs-all").performClick();
+    idle();
+    gs.findViewWithTag("sc-gs-delete").performClick();
+    idle();
+    out.append("asks: ").append(org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastAsk).getMessage()).append('\n');
+    SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int k = 0; k < 50 && !String.valueOf(SectionCollectionScreen.lastSaid).contains("deleted"); k++) {
+      Thread.sleep(50);
+      idle();
+    }
+    out.append("said: ").append(SectionCollectionScreen.lastSaid).append(" | left: ").append(SectionCollection.inGroup(vault, PromptVault.BACKGROUND_APP, "Beach").size()).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    if (!r.equals("menu starts: Edit | Cut\nsaved: A sunny beach. | Beach\nedit first in its row: true | moves in another: true\nsaved 2: A calm blue bay. | shown again true\n"
+        + "none ticked: Tick the texts to delete first\nasks: Delete the 1 selected entry from Beach? This cannot be undone.\nsaid: 1 entry deleted from Beach | left: 1\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */
