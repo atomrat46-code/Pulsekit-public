@@ -24534,10 +24534,20 @@ public class BehaviorTest {
     ProgramParams.Param p = null;
     for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--action_groups")) p = q;
     out.append("param: ").append(p != null && java.util.Arrays.asList(p.checkList).contains("Sitting")).append(' ').append(p == null ? "" : p.showWhen).append('\n');
+    // Its own page: Config…, a group ticked there, OK: the value and the line under the button.
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.checkListWindowRow(app, p, field);
+    out.append("window: ").append(p.checkListWindow).append(' ').append(((TextView) row.findViewWithTag("params-checklist-shown:--action_groups")).getText());
+    row.findViewWithTag("params-checklist-config:--action_groups").performClick();
+    idle();
+    ((android.widget.CheckBox) PyJavParams.lastCheckListWindow.getWindow().getDecorView().findViewWithTag("params-checklist:--action_groups:Sitting")).setChecked(true);
+    PyJavParams.lastCheckListWindow.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append(" | ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-checklist-shown:--action_groups")).getText()).append('\n');
     out.append("figure: ").append(AnswerParts.part("**Subject:**\nA woman with red hair stands by a street.\n\n**Human Figure:**\nThey appear to be wearing dark clothing.\n", true).replace("\n", " / ")).append('\n');
     out.append("armchair: ").append(AnswerParts.part("**Appearance:**\nShe has long hair. There is also a partially visible armchair with patterned upholstery behind the woman.\n", false).replace("\n", " / ")).append('\n');
     String r = out.toString();
-    if (!r.equals("actions: 3 [She stands by the door.] [She sits on a bench.] | groups [Sitting, Standing, (no group)]\nparam: true --random_actions\n"
+    if (!r.equals("actions: 3 [She stands by the door.] [She sits on a bench.] | groups [Sitting, Standing, (no group)]\nparam: true --random_actions\nwindow: true All | Sitting | Sitting\n"
         + "figure: **Appearance** / A woman with red hair stands by a street.\narmchair: **Background** / There is also a partially visible armchair with patterned upholstery. / \n")) throw new AssertionError(r);
   }
 

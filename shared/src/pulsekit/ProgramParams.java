@@ -114,6 +114,8 @@ public final class ProgramParams {
     public boolean pickGroups;
     /** A long text written in its own window (Avatar_Randomizer's Additional text): the row a button and the text's start. */
     public boolean textWindow;
+    /** Its check list on a page of its own (a Config button and what is picked under it): Avatar_Randomizer's Action groups. */
+    public boolean checkListWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1933,6 +1935,7 @@ public final class ProgramParams {
       p.label = "Action groups: the Action Collections' groups random actions come from";
       p.hint = "none ticked: every action; \u2192 leaves a group out completely, \u2190 puts it back";
       p.checkList = AvatarGroups.actionGroups().toArray(new String[0]);
+      p.checkListWindow = true;
       p.showWhen = "--random_actions";
     } else if (t.equals("--variety")) {
       p.tab = RANDOM_CHARACTER;
