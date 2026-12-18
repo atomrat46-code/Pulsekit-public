@@ -18518,12 +18518,19 @@ public class BehaviorTest {
     java.util.TreeMap<String, Integer> groups = new java.util.TreeMap<String, Integer>();
     for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, 1, Integer::sum);
     out.append("groups: ").append(groups).append('\n');
+    // Sorted by hand out of Unsorted (into Brown hair): the same answers saved again leave it there, not into Unsorted again.
+    PromptVault moved = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection x : moved.sogniSections("SogniPadd")) if ("Unsorted".equals(x.group)) moved.groupSogniSection(x.id, "Brown hair");
+    TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    groups.clear();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, 1, Integer::sum);
+    out.append("again: ").append(groups).append('\n');
     // (Do not render and the word list off again: they are kept between scenarios.)
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     String r = out.toString();
     if (!r.equals("plugins button: false\nsearch: Search the Words and groups logs | 1 Glasses: added to SogniPadd's group Glasses 2 times\n"
         + "add: Added \"zzqword\" to the list (Save keeps it) | \"ZZQWORD\" is in the list already | \"ZZQWORD\" is in the list already\n"
-        + "sections: Hair; !Glasses truetrue | Hair true\nsaved: truetrue\ngroups: {Blonde=1, Unsorted=1}\n")) throw new AssertionError(r);
+        + "sections: Hair; !Glasses truetrue | Hair true\nsaved: truetrue\ngroups: {Blonde=1, Unsorted=1}\nagain: {Blonde=1, Brown hair=1}\n")) throw new AssertionError(r);
   }
 
   /** Utils menu's Plugin Browser; SogniChat's Stop at usage: its Params row, and its Auto render batch stopped at the limit. */

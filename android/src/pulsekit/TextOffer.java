@@ -317,7 +317,9 @@ final class TextOffer {
                                 String to = preset != null ? preset[0] : SogniSections.app("SogniPadd.java");
                                 groupIndex[0] = TextReady.GroupIndex.of(groupIndexes, wv, to);
                                 String sendText = scene && sceneBg != null && !sceneBg.isEmpty() ? sceneBg : piece.trim().length() > 0 ? piece : text;
-                                String said = groupIndex[0].send(wv, made[0], sendText, unsortedGroup);
+                                // (In another group already, sorted there by hand: not into Unsorted again.)
+                                String said = groupIndex[0].inAnyGroup(sendText) ? TextReady.ALREADY + "in a group: not into " + unsortedGroup + " again"
+                                    : groupIndex[0].send(wv, made[0], sendText, unsortedGroup);
                                 int[] c = wordCounts.get(unsortedGroup);
                                 if (c == null) wordCounts.put(unsortedGroup, c = new int[2]);
                                 if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) c[0]++;

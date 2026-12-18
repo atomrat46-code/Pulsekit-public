@@ -108,6 +108,8 @@ public final class TextReady {
    */
   public static final class GroupIndex {
     final java.util.Set<String> keys = new java.util.HashSet<String>();
+    /** The texts in any of the program's groups (an answer sorted by hand out of Unsorted is there still). */
+    final java.util.Set<String> texts = new java.util.HashSet<String>();
     /** Each group's sections by name (an answer's, by its file): {id, its key}; a rescan's newer text replaces it. */
     final java.util.Map<String, Object[]> byName = new java.util.HashMap<String, Object[]>();
     /** Each group's name as the program has it (lower case to it): a list's "Brown hair" goes into a "brown hair" there. */
@@ -117,8 +119,10 @@ public final class TextReady {
     public GroupIndex(PromptVault vault, String app) {
       this.app = app;
       if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) {
-        String k = key(s.group, plainOf(s));
+        String p = plainOf(s);
+        String k = key(s.group, p);
         this.keys.add(k);
+        this.texts.add(p);
         if (s.group != null && !s.group.trim().isEmpty()) this.spelled.put(s.group.trim().toLowerCase(java.util.Locale.ROOT), s.group.trim());
         // (Newest first: the newest of an answer's sections is the one kept and replaced.)
         String n = key(s.group, nameKey(s.name));
@@ -147,13 +151,19 @@ public final class TextReady {
      * another text (an older scan's: the avatar section found differently then): that section's text replaced, not a
      * second one added. What was done, said ("Sent..." when added, REPLACED when replaced).
      */
+    /** The text in one of the program's groups already, whichever. */
+    public boolean inAnyGroup(String text) {
+      return this.texts.contains(fingerprint(plain(text)));
+    }
+
     public String send(PromptVault vault, String fileName, String text, String group) throws Exception {
       if (group != null) {
         String have = this.spelled.get(group.trim().toLowerCase(java.util.Locale.ROOT));
         if (have != null) group = have;
         else if (!group.trim().isEmpty()) this.spelled.put(group.trim().toLowerCase(java.util.Locale.ROOT), group.trim());
       }
-      String k = key(group, fingerprint(plain(text)));
+      String fp = fingerprint(plain(text));
+      String k = key(group, fp);
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();
       String name = DownloadMove.nameFor(fileName, choices(null)).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
@@ -165,12 +175,14 @@ public final class TextReady {
       if (older != null && vault.updateSogniSection(((Long) older[0]).longValue(), SectionCollection.textOf(f))) {
         this.keys.remove(older[1]);
         this.keys.add(k);
+        this.texts.add(fp);
         older[1] = k;
         return REPLACED + "in " + this.app + "'s group " + group + ": the answer's older version";
       }
       String bad = SectionCollection.addInGroup(vault, this.app, f);
       if (bad != null) return bad;
       this.keys.add(k);
+      this.texts.add(fp);
       if (SectionCollection.lastAdded != null && !name.trim().isEmpty()) this.byName.put(nk, new Object[] {Long.valueOf(SectionCollection.lastAdded.id), k});
       return "Sent to " + this.app + "'s group " + group + " as a section";
     }
