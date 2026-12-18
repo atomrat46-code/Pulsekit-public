@@ -85,10 +85,8 @@ public final class SectionCollection {
 
   static boolean sectionMatches(String p, PromptVault.SogniSection sec) {
     // (Without * or ?: each of name, note and text looked through as it is, nothing joined.)
-    if (p.indexOf('*') < 0 && p.indexOf('?') < 0) {
-      return sec.name != null && sec.name.toLowerCase(java.util.Locale.ROOT).contains(p) || sec.note != null && sec.note.toLowerCase(java.util.Locale.ROOT).contains(p)
-          || sec.text != null && sec.text.toLowerCase(java.util.Locale.ROOT).contains(p);
-    }
+    // (Case aside where it is compared, nothing made lower case: each long text copied at every search held the screen.)
+    if (p.indexOf('*') < 0 && p.indexOf('?') < 0) return hasIgnoreCase(sec.name, p) || hasIgnoreCase(sec.note, p) || hasIgnoreCase(sec.text, p);
     String hay = ((sec.name == null ? "" : sec.name) + "\n" + (sec.note == null ? "" : sec.note) + "\n" + (sec.text == null ? "" : sec.text)).toLowerCase(java.util.Locale.ROOT);
     return termIn(p, hay);
   }
@@ -106,6 +104,20 @@ public final class SectionCollection {
       at = i + part.length();
     }
     return true;
+  }
+
+  /** The lower case term in the text, case aside, without copying it. */
+  static boolean hasIgnoreCase(String hay, String term) {
+    if (hay == null) return false;
+    int n = term.length();
+    if (n == 0) return true;
+    char first = term.charAt(0), up = Character.toUpperCase(first);
+    for (int i = 0, last = hay.length() - n; i <= last; i++) {
+      char c = hay.charAt(i);
+      if (c != first && c != up && Character.toLowerCase(c) != first) continue;
+      if (hay.regionMatches(true, i, term, 0, n)) return true;
+    }
+    return false;
   }
 
   static int indexOfQ(String hay, String part, int from) {

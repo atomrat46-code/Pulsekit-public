@@ -421,6 +421,7 @@ final class SectionCollectionScreen {
 
 
   /** Both sides drawn again from the library. */
+  @SuppressWarnings("unchecked")
   void refresh() {
     this.left.removeAllViews();
     this.right.removeAllViews();
@@ -435,11 +436,41 @@ final class SectionCollectionScreen {
       this.left.addView(t);
       return;
     }
-    // A search: the groups and sections found, the groups found by their sections open.
+    // A search: the groups and sections found, the groups found by their sections open. (Many sections: looked through
+    // off the screen's thread, "Searching..." meanwhile; searching them on it held the screen until Android closed Pulsekit.)
     this.searchOpen.clear();
     if (!this.searchTerm.isEmpty()) {
-      groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
-      loose = SectionCollection.search(loose, this.searchTerm);
+      int all = loose.size();
+      for (SectionCollection.Group g : groups) all += g.sections.size();
+      Object[] had = this.searched;
+      if (had != null && this.searchTerm.equals(had[0]) && ((Integer) had[1]).intValue() == this.searchGen) {
+        groups = (List<SectionCollection.Group>) had[2];
+        loose = (List<PromptVault.SogniSection>) had[3];
+        this.searchOpen.addAll((java.util.Set<String>) had[4]);
+        this.searched = null;
+      } else if (all > SEARCH_OFF_SCREEN) {
+        final String term = this.searchTerm;
+        final Integer gen = Integer.valueOf(++this.searchGen);
+        final List<SectionCollection.Group> g0 = groups;
+        final List<PromptVault.SogniSection> l0 = loose;
+        TextView wait = note("Searching \"" + term + "\" in " + all + " sections\u2026");
+        wait.setTag("sc-search-wait");
+        this.left.addView(wait);
+        new Thread(() -> {
+          java.util.Set<String> open = new java.util.HashSet<String>();
+          List<SectionCollection.Group> g1 = SectionCollection.search(g0, term, open);
+          List<PromptVault.SogniSection> l1 = SectionCollection.search(l0, term);
+          this.activity.runOnUiThread(() -> {
+            if (!term.equals(this.searchTerm) || gen.intValue() != this.searchGen) return;
+            this.searched = new Object[] {term, gen, g1, l1, open};
+            this.refresh();
+          });
+        }, "pulsekit-section-search").start();
+        return;
+      } else {
+        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
+        loose = SectionCollection.search(loose, this.searchTerm);
+      }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
       TextView found = note("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; "
@@ -470,6 +501,11 @@ final class SectionCollectionScreen {
   final java.util.Set<String> searchOpen = new java.util.HashSet<String>();
   final java.util.Map<String, Integer> groupShown = new java.util.HashMap<String, Integer>();
   int looseShown = LOOSE_PAGE;
+  /** More sections than this: searched off the screen's thread. */
+  static int SEARCH_OFF_SCREEN = 3000;
+  /** The search made off the screen's thread, for the refresh it asked for: {term, its number, groups, loose, groups open}. */
+  Object[] searched;
+  int searchGen;
 
   TextView note(String text) {
     TextView t = new TextView(this.activity);

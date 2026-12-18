@@ -24080,10 +24080,26 @@ public class BehaviorTest {
     boolean kept = false;
     for (SectionCollection.Group g : SectionCollection.groups(PromptVault.open(app.getFilesDir()), "SogniPadd")) if (g.name.equals("Unsorted")) kept = g.sections.isEmpty();
     out.append("after all: ").append(SectionCollection.inGroup(PromptVault.open(app.getFilesDir()), "SogniPadd", "Unsorted").size()).append(" kept ").append(kept).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    // Many sections: searched off the screen's thread, "Searching..." meanwhile, then what it found ("BLONDE" in the text, case aside).
+    SectionCollectionScreen.SEARCH_OFF_SCREEN = 0;
+    try {
+      ((android.widget.EditText) w.root.findViewWithTag("sc-search-term")).setText("LONG BLONDE");
+      w.root.findViewWithTag("sc-search").performClick();
+      out.append("searching: ").append(w.root.findViewWithTag("sc-search-wait") != null);
+      for (int i = 0; i < 100 && w.root.findViewWithTag("sc-search-said") == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append(" | ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText()).append('\n');
+    } finally {
+      SectionCollectionScreen.SEARCH_OFF_SCREEN = 3000;
+    }
+    out.append("crash log name: ").append(CrashLog.saveName().matches("crash-log-\\d{8}-\\d{6}\\.txt")).append('\n');
     w.dialog.dismiss();
     String r = out.toString();
     if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export\n"
         + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
-        + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n")) throw new AssertionError(r);
+        + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
+        + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\ncrash log name: true\n")) throw new AssertionError(r);
   }
 }
