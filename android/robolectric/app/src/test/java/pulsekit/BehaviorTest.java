@@ -24228,7 +24228,7 @@ public class BehaviorTest {
       WordLists.dir = old;
     }
     String r = out.toString();
-    if (!r.equals("lists: All word lists (every group; slower) | Clothing\n"
+    if (!r.equals("lists: Avatar, Action and Background lists (Action and Background matches moved to their tables) | All word lists (every group; slower) | Clothing\n"
         + "asks: 2 of 3 entries of Unsorted have words of Clothing: Dress 2, Jeans 1. /  / Move them into those groups? (One with words of Unsorted itself is copied there, not moved.) The others stay in Unsorted.\n"
         + "after: {Dress=A red dress and jeans.,A gown, unsortedword too., Jeans=A red dress and jeans.,Blue jeans., Unsorted=A gown, unsortedword too.,Her hair is brown.} | Unsorted: 1 entry moved, 1 copied into 2 groups (3 added, 0 there already)\n"
         + "full: 1/2 false true | 2/2 false | after move: true true\n"
@@ -24615,5 +24615,57 @@ public class BehaviorTest {
     if (!r.equals("actions page: truetruefalse \u2192 Avatar\nchoices: By word lists (automatic) | No group | Armor\n"
         + "SogniPadd: [Armor:img911.txt:**Armor** A thick, brown leather strap runs across the breastplate., Armor::Red hair.] | actions 0 | Moved to SogniPadd: **Armor** A thick, brown leather strap runs acr... (group Armor)\n"
         + "backgrounds page: truetruefalse\n")) throw new AssertionError(r);
+  }
+
+  /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */
+  @Test
+  public void s403_rescan_every_tab() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File oldDir = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s403");
+    StringBuilder out = new StringBuilder();
+    try {
+      WordLists.save("Clothing", "Dress = dress\n");
+      WordLists.save("Acts", WordLists.withPart("Kneeling = kneels\n", WordLists.ACTION));
+      WordLists.save("Bgs", WordLists.withPart("Wall = wall\n", WordLists.BACKGROUND));
+      PromptVault vault = PromptVault.open(app.getFilesDir());
+      for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+      for (int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+        java.util.List<Long> ids = new java.util.ArrayList<Long>();
+        for (PromptVault.PartRow r : vault.parts(kind)) ids.add(r.id);
+        vault.removeParts(ids);
+      }
+      for (String t : new String[] {"A red dress.", "She kneels on the floor.", "A brick wall behind.", "Her eyes are blue."})
+        vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: " + t + "\n").id, "Unsorted");
+      SectionCollectionScreen w = SectionCollectionScreen.show(app, "SogniPadd", null);
+      idle();
+      w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+      idle();
+      String items = listItems(SectionCollectionScreen.lastMenu);
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(items.split(" \\| ")).indexOf(SectionCollection.RESCAN));
+      idle();
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(0);
+      for (int i = 0; i < 100 && (SectionCollectionScreen.lastAsk == null || !SectionCollectionScreen.lastAsk.isShowing()); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append("asks: ").append(((TextView) SectionCollectionScreen.lastAsk.findViewById(android.R.id.message)).getText().toString().replace("\n", " / ")).append('\n');
+      String before = SectionCollectionScreen.lastSaid;
+      SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      for (int i = 0; i < 100 && java.util.Objects.equals(before, SectionCollectionScreen.lastSaid); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      java.util.TreeMap<String, String> g = new java.util.TreeMap<String, String>();
+      for (String a : new String[] {"SogniPadd", PromptVault.ACTION_APP, PromptVault.BACKGROUND_APP})
+        for (PromptVault.SogniSection x : vault.sogniSections(a)) g.put(a + "/" + x.group, SectionCollection.formOf(x).prompt);
+      out.append("after: ").append(g).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+      w.dialog.dismiss();
+    } finally {
+      WordLists.dir = oldDir;
+    }
+    String r = out.toString();
+    if (!r.equals("asks: 3 of 4 entries of Unsorted have words of the word lists: /  / 1 into this program's groups (Avatar lists) / 1 to the Action table's groups (Action lists) / 1 to the Background table's groups (Background lists) /  / Move them? The others stay in Unsorted.\n"
+        + "after: {Actions/Kneeling=She kneels on the floor., Backgrounds/Wall=A brick wall behind., SogniPadd/Dress=A red dress., SogniPadd/Unsorted=Her eyes are blue.} | Unsorted: 1 into SogniPadd's groups, 1 to the Action table, 1 to the Background table\n")) throw new AssertionError(r);
   }
 }

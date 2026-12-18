@@ -1396,11 +1396,46 @@ final class SectionCollectionScreen {
     }
     List<String> items = new java.util.ArrayList<String>();
     List<Runnable> does = new java.util.ArrayList<Runnable>();
+    // (A program's group: every tab's lists too, the Action and Background matches moved to those tables.)
+    if (!SectionCollection.isTable(this.app)) {
+      items.add(SectionCollection.RESCAN_EVERY);
+      does.add(() -> this.rescanEvery(group));
+    }
     for (final String l : lists) {
       items.add(WordLists.ALL.equals(l) ? WordLists.ALL_LABEL : l);
       does.add(() -> this.rescanWith(group, l));
     }
     this.menu(SectionCollection.RESCAN + " " + group + ": which word list?", items, does);
+  }
+
+  /** Rescan with every tab's lists: the plan made off the screen's thread, asked, then done. */
+  void rescanEvery(final String group) {
+    this.say("Rescanning " + group + "\u2026");
+    new Thread(() -> {
+      List<Object[]> plan = null;
+      int all = 0;
+      String bad = null;
+      PromptVault v = null;
+      try {
+        v = this.vault();
+        all = SectionCollection.inGroup(v, this.app, group).size();
+        plan = SectionCollection.rescanEveryPlan(v, this.app, group);
+      } catch (Exception ex) {
+        bad = "Could not rescan: " + ex.getMessage();
+      }
+      final List<Object[]> fplan = plan;
+      final int fall = all;
+      final String fbad = bad;
+      this.activity.runOnUiThread(() -> {
+        if (fbad != null || fplan.isEmpty()) {
+          this.say(lastSaid = fbad != null ? fbad : group + ": no entry has words of the word lists");
+          return;
+        }
+        lastAsk = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.RESCAN + " " + group).setMessage(SectionCollection.rescanEveryAsk(group, fall, fplan))
+            .setPositiveButton("Move", (d, w) -> this.inBackground("Moving " + fplan.size() + "\u2026", () -> SectionCollection.rescanEvery(this.vault(), this.app, group, fplan), null))
+            .setNegativeButton("Cancel", null).show();
+      });
+    }, "pulsekit-rescan-every").start();
   }
 
   void rescanWith(final String group, final String list) {

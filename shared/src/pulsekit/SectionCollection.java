@@ -512,6 +512,62 @@ public final class SectionCollection {
     return sb.toString();
   }
 
+  /** Rescan's choice that looks through every tab's lists (a program's group: Avatar's, then Action's and Background's, moved to those tables). */
+  public static final String RESCAN_EVERY = "Avatar, Action and Background lists (Action and Background matches moved to their tables)";
+
+  /**
+   * Rescan with every tab's lists: each of the group's sections into the group of the first word of the Avatar tab's lists
+   * (in its own program), else of the Action tab's (into the Action table), else of the Background tab's (the Background table);
+   * none: it stays. Each {section, target (AVATAR_PART stays in the program), group}.
+   */
+  public static List<Object[]> rescanEveryPlan(PromptVault vault, String app, String group) {
+    List<Object[]> out = new ArrayList<Object[]>();
+    int[][] order = {{0, AVATAR_PART}, {1, PromptVault.ACTION_PART}, {2, PromptVault.BACKGROUND_PART}};
+    for (PromptVault.SogniSection x : inGroup(vault, app, group)) {
+      String w = wordsText(formOf(x).prompt);
+      if (w.trim().isEmpty()) continue;
+      found:
+      for (int[] o : order) {
+        for (String l : WordLists.namesIn(o[0])) {
+          List<String> m = WordLists.matches(l, w);
+          if (m.isEmpty()) continue;
+          if (o[1] == AVATAR_PART && key(m.get(0)).equals(key(group))) break found;
+          out.add(new Object[] {x, Integer.valueOf(o[1]), m.get(0)});
+          break found;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The plan in a line: how many into the program's groups, the Action table, the Background table. */
+  public static String rescanEveryAsk(String group, int all, List<Object[]> plan) {
+    int[] n = new int[3];
+    for (Object[] p : plan) n[((Integer) p[1]).intValue()]++;
+    return plan.size() + " of " + all + " entries of " + group + " have words of the word lists:\n\n" + n[0] + " into this program's groups (Avatar lists)\n" + n[PromptVault.ACTION_PART]
+        + " to the Action table's groups (Action lists)\n" + n[PromptVault.BACKGROUND_PART] + " to the Background table's groups (Background lists)\n\nMove them? The others stay in " + group + ".";
+  }
+
+  /** The plan done (one save); what was done. */
+  public static String rescanEvery(PromptVault vault, String app, String group, List<Object[]> plan) throws Exception {
+    java.util.Map<Long, String> inApp = new java.util.HashMap<Long, String>();
+    int[] n = new int[3];
+    vault.holdSaves();
+    try {
+      for (Object[] p : plan) {
+        PromptVault.SogniSection x = (PromptVault.SogniSection) p[0];
+        int kind = ((Integer) p[1]).intValue();
+        if (kind == AVATAR_PART) inApp.put(Long.valueOf(x.id), (String) p[2]);
+        else moveToPart(vault, x, kind, (String) p[2]);
+        n[kind]++;
+      }
+      if (!inApp.isEmpty()) vault.groupSogniSections(inApp);
+    } finally {
+      vault.releaseSaves();
+    }
+    return group + ": " + n[0] + " into " + app + "'s groups, " + n[PromptVault.ACTION_PART] + " to the Action table, " + n[PromptVault.BACKGROUND_PART] + " to the Background table";
+  }
+
   /** Rescan's question. */
   public static String rescanAsk(String group, String list, int all, List<Object[]> plan) {
     return plan.size() + " of " + all + (all == 1 ? " entry" : " entries") + " of " + group + " have words of " + WordLists.shown(list) + ": " + rescanGroups(plan)
