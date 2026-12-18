@@ -18087,7 +18087,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n--action_groups true\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n--action_groups true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
@@ -24620,6 +24620,49 @@ public class BehaviorTest {
     if (!r.equals("actions page: truetruefalse \u2192 Avatar\nchoices: By word lists (automatic) | No group | Armor\n"
         + "SogniPadd: [Armor:img911.txt:**Armor** A thick, brown leather strap runs across the breastplate., Armor::Red hair.] | actions 0 | Moved to SogniPadd: **Armor** A thick, brown leather strap runs acr... (group Armor)\n"
         + "backgrounds page: truetruefalse\n")) throw new AssertionError(r);
+  }
+
+  /** Search's In: groups only (names), sections only (texts), both; Avatar_Randomizer's --action_first puts the action first. */
+  @Test
+  public void s404_search_in_action_first() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    try {
+      PromptVault vault = PromptVault.open(app.getFilesDir());
+      for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: a red dress\n").id, "Dresses");
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: blue jeans\n").id, "Pants");
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: a dress shirt\n").id, "Pants");
+      vault.addSogniSection("SogniPadd", "Prompt: a dress coat\n");
+      java.util.List<ProgramParams.Param> none = new java.util.ArrayList<ProgramParams.Param>();
+      PyJavParams.browseSections(app, "SogniPadd", none, new android.widget.EditText[0]);
+      idle();
+      PyJavParams.lastSections.getWindow().getDecorView().findViewWithTag("sections-collection").performClick();
+      idle();
+      SectionCollectionScreen w = SectionCollectionScreen.last;
+      ((android.widget.EditText) w.root.findViewWithTag("sc-search-term")).setText("dress");
+      w.root.findViewWithTag("sc-search").performClick();
+      idle();
+      for (int k = 0; k < 3; k++) {
+        w.root.findViewWithTag("sc-search-in").performClick();
+        idle();
+        org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(k == 2 ? 0 : k + 1);
+        idle();
+        out.append(((android.widget.Button) w.root.findViewWithTag("sc-search-in")).getText()).append(" | ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText()).append('\n');
+      }
+      SectionCollection.searchIn = SectionCollection.IN_BOTH;
+    } finally {
+      SectionCollection.searchIn = SectionCollection.IN_BOTH;
+    }
+    // --action_first: the action at the avatar's start.
+    String prog = new String(java.nio.file.Files.readAllBytes(new java.io.File("../../../Programs/Java/Avatar_Randomizer.java").toPath()), "UTF-8");
+    out.append("first: ").append(prog.contains("if (!action.isEmpty() && actionFirst) avatar = action + \"\\n\\n\" + avatar;")).append('\n');
+    String r = out.toString();
+    String want = "In: Groups only | Search \"dress\" (groups' names only): 1 group, 1 sections in them; sections in no group not searched (\uD83D\uDD0D with nothing typed: all)\n"
+        + "In: Sections only | Search \"dress\" (sections only): 2 groups, 2 sections in them; 1 in no group (\uD83D\uDD0D with nothing typed: all)\n"
+        + "In: Groups and sections | Search \"dress\": 2 groups, 2 sections in them; 1 in no group (\uD83D\uDD0D with nothing typed: all)\n"
+        + "first: true\n";
+    if (!r.equals(want)) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

@@ -61,14 +61,43 @@ public final class SectionCollection {
    * matches (only those sections); `bySection` gets the names of the latter.
    */
   public static List<Group> search(List<Group> groups, String term, java.util.Set<String> bySection) {
+    return search(groups, term, bySection, IN_BOTH);
+  }
+
+  /** Search's places: groups' names and sections' texts, groups' names only (quick), or sections' texts only. */
+  public static final int IN_BOTH = 0, IN_GROUPS = 1, IN_SECTIONS = 2;
+  public static final String[] SEARCH_IN = {"Groups and sections", "Groups only", "Sections only"};
+  /** Where the search looks now (the screens' "In:" button). */
+  public static int searchIn = IN_BOTH;
+
+  /** The "In:" button's text. */
+  public static String searchInLabel() {
+    return "In: " + SEARCH_IN[searchIn];
+  }
+
+  /** A search's cache key: the program (its page), where it looked and the term. */
+  public static String searchKey(String app, String term) {
+    return app + "\n" + searchIn + "\n" + term;
+  }
+
+  /** The search's line: what was found, and where it looked. */
+  public static String searchSaid(String term, int groups, int secs, int loose) {
+    String where = searchIn == IN_GROUPS ? " (groups' names only)" : searchIn == IN_SECTIONS ? " (sections only)" : "";
+    return "Search \"" + term + "\"" + where + ": " + groups + (groups == 1 ? " group" : " groups") + ", " + secs + " sections in them; "
+        + (searchIn == IN_GROUPS ? "sections in no group not searched" : loose + " in no group");
+  }
+
+  /** As search(groups, term, bySection), looking only where `in` says (IN_BOTH, IN_GROUPS, IN_SECTIONS). */
+  public static List<Group> search(List<Group> groups, String term, java.util.Set<String> bySection, int in) {
     String p = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
     if (p.isEmpty()) return groups;
     List<Group> out = new ArrayList<Group>();
     for (Group g : groups) {
-      if (termIn(p, g.name.toLowerCase(java.util.Locale.ROOT))) {
+      if (in != IN_SECTIONS && termIn(p, g.name.toLowerCase(java.util.Locale.ROOT))) {
         out.add(g);
         continue;
       }
+      if (in == IN_GROUPS) continue;
       Group hit = new Group();
       hit.name = g.name;
       hit.note = g.note;
@@ -82,6 +111,11 @@ public final class SectionCollection {
   }
 
   /** The sections whose text, name or note matches the search. */
+  public static List<PromptVault.SogniSection> search(List<PromptVault.SogniSection> secs, String term, int in) {
+    if (in == IN_GROUPS && term != null && !term.trim().isEmpty()) return new ArrayList<PromptVault.SogniSection>();
+    return search(secs, term);
+  }
+
   public static List<PromptVault.SogniSection> search(List<PromptVault.SogniSection> secs, String term) {
     String p = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
     if (p.isEmpty()) return secs;

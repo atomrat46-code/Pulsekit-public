@@ -81,6 +81,22 @@ final class SectionCollectionScreen {
     });
     find.addView(go, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     leftSide.addView(find, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    // Where the search looks: groups' names and sections, groups' names only (light), or sections only.
+    final android.widget.Button where = button(SectionCollection.searchInLabel(), "sc-search-in");
+    where.setAllCaps(false);
+    where.setOnClickListener(v -> {
+      List<Runnable> does = new java.util.ArrayList<Runnable>();
+      for (int k = 0; k < SectionCollection.SEARCH_IN.length; k++) {
+        final int in = k;
+        does.add(() -> {
+          SectionCollection.searchIn = in;
+          where.setText(SectionCollection.searchInLabel());
+          if (!this.searchTerm.isEmpty()) this.refresh();
+        });
+      }
+      this.menu("Search in", java.util.Arrays.asList(SectionCollection.SEARCH_IN), does);
+    });
+    leftSide.addView(where, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     this.left = new LinearLayout(activity);
     this.left.setOrientation(LinearLayout.VERTICAL);
     ScrollView ls = new ScrollView(activity);
@@ -439,8 +455,10 @@ final class SectionCollectionScreen {
     // off the screen's thread, "Searching..." meanwhile; searching them on it held the screen until Android closed Pulsekit.)
     this.searchOpen.clear();
     if (!this.searchTerm.isEmpty()) {
-      int all = loose.size();
-      for (SectionCollection.Group g : groups) all += g.sections.size();
+      final int in = SectionCollection.searchIn;
+      final String key = SectionCollection.searchKey(this.app, this.searchTerm);
+      int all = in == SectionCollection.IN_GROUPS ? groups.size() : loose.size();
+      if (in != SectionCollection.IN_GROUPS) for (SectionCollection.Group g : groups) all += g.sections.size();
       Object[] had = this.searched;
       PromptVault sv;
       try {
@@ -450,11 +468,11 @@ final class SectionCollectionScreen {
       }
       // (The term and the sections as they were: the last search's results again, nothing searched.)
       Object[] kept = SectionCollection.lastSearch;
-      if (sv != null && kept != null && this.searchTerm.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
+      if (sv != null && kept != null && key.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
         groups = (List<SectionCollection.Group>) kept[3];
         loose = (List<PromptVault.SogniSection>) kept[4];
         this.searchOpen.addAll((java.util.Set<String>) kept[5]);
-      } else if (had != null && this.searchTerm.equals(had[0]) && ((Integer) had[1]).intValue() == this.searchGen) {
+      } else if (had != null && key.equals(had[0]) && ((Integer) had[1]).intValue() == this.searchGen) {
         groups = (List<SectionCollection.Group>) had[2];
         loose = (List<PromptVault.SogniSection>) had[3];
         this.searchOpen.addAll((java.util.Set<String>) had[4]);
@@ -471,24 +489,23 @@ final class SectionCollectionScreen {
         this.left.addView(wait);
         new Thread(() -> {
           java.util.Set<String> open = new java.util.HashSet<String>();
-          List<SectionCollection.Group> g1 = SectionCollection.search(g0, term, open);
-          List<PromptVault.SogniSection> l1 = SectionCollection.search(l0, term);
+          List<SectionCollection.Group> g1 = SectionCollection.search(g0, term, open, in);
+          List<PromptVault.SogniSection> l1 = SectionCollection.search(l0, term, in);
           this.activity.runOnUiThread(() -> {
-            if (!term.equals(this.searchTerm) || gen.intValue() != this.searchGen) return;
-            this.searched = new Object[] {term, gen, g1, l1, open, stamp};
+            if (!term.equals(this.searchTerm) || in != SectionCollection.searchIn || gen.intValue() != this.searchGen) return;
+            this.searched = new Object[] {key, gen, g1, l1, open, stamp};
             this.refresh();
           });
         }, "pulsekit-section-search").start();
         return;
       } else {
-        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
-        loose = SectionCollection.search(loose, this.searchTerm);
-        if (sv != null) SectionCollection.lastSearch = new Object[] {this.searchTerm, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
+        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen, in);
+        loose = SectionCollection.search(loose, this.searchTerm, in);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {key, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
       }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
-      TextView found = note("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; "
-          + loose.size() + " in no group (🔍 with nothing typed: all)");
+      TextView found = note(SectionCollection.searchSaid(this.searchTerm, groups.size(), secs, loose.size()) + " (🔍 with nothing typed: all)");
       found.setTag("sc-search-said");
       this.left.addView(found);
     }

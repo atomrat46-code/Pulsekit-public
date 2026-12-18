@@ -124,6 +124,25 @@ public final class SectionCollectionWindow {
     find.add(term);
     find.add(recent);
     find.add(go);
+    // Where the search looks: groups' names and sections, groups' names only (light), or sections only.
+    final JButton where = new JButton(SectionCollection.searchInLabel());
+    where.setName("sc-search-in");
+    where.addActionListener(e -> {
+      JPopupMenu pm = new JPopupMenu();
+      for (int k = 0; k < SectionCollection.SEARCH_IN.length; k++) {
+        final int in = k;
+        JMenuItem it = new JMenuItem(SectionCollection.SEARCH_IN[k]);
+        it.setName("sc-search-in:" + k);
+        it.addActionListener(x -> {
+          SectionCollection.searchIn = in;
+          where.setText(SectionCollection.searchInLabel());
+          if (!this.searchTerm.isEmpty()) this.refresh();
+        });
+        pm.add(it);
+      }
+      pm.show(where, 0, where.getHeight());
+    });
+    find.add(where);
     JPanel tops = new JPanel(new BorderLayout());
     tops.add(leftTop, BorderLayout.NORTH);
     tops.add(find, BorderLayout.SOUTH);
@@ -560,19 +579,21 @@ public final class SectionCollectionWindow {
       } catch (Exception ex) {
         sv = null;
       }
+      final int in = SectionCollection.searchIn;
+      final String key = SectionCollection.searchKey(this.app, this.searchTerm);
       Object[] kept = SectionCollection.lastSearch;
-      if (sv != null && kept != null && this.searchTerm.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
+      if (sv != null && kept != null && key.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
         groups = (List<SectionCollection.Group>) kept[3];
         loose = (List<PromptVault.SogniSection>) kept[4];
         this.searchOpen.addAll((java.util.Set<String>) kept[5]);
       } else {
-        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
-        loose = SectionCollection.search(loose, this.searchTerm);
-        if (sv != null) SectionCollection.lastSearch = new Object[] {this.searchTerm, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
+        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen, in);
+        loose = SectionCollection.search(loose, this.searchTerm, in);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {key, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
       }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
-      JLabel found = new JLabel("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; " + loose.size() + " in no group");
+      JLabel found = new JLabel(SectionCollection.searchSaid(this.searchTerm, groups.size(), secs, loose.size()));
       found.setName("sc-search-said");
       this.left.add(found);
     }

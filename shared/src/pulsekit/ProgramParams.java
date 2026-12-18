@@ -1937,6 +1937,10 @@ public final class ProgramParams {
       p.checkList = AvatarGroups.actionGroups().toArray(new String[0]);
       p.checkListWindow = true;
       p.showWhen = "--random_actions";
+    } else if (t.equals("--action_first")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Action first: the action written at the avatar's start (the render follows a prompt's start most, so the pose stays with a background added too); unticked: after the avatar's sections";
+      p.showWhen = "--random_actions";
     } else if (t.equals("--random_backgrounds")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Add random backgrounds: each avatar gets one of the Background table's texts (a place, its light; Utils > Background Collections), after its action";
