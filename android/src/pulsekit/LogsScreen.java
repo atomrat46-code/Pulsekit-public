@@ -13,6 +13,10 @@ import java.util.List;
  * list into one text file. A long press on an entry: Open or Delete; on a type: Clear all its logs (asked first).
  */
 final class LogsScreen {
+    /** Selected → Actions' group question and what it said (the tests). */
+    static android.app.AlertDialog actionsAsk;
+    static volatile String actionsSaid;
+
     private LogsScreen() {}
 
     /** The type shown last. */
@@ -2309,9 +2313,20 @@ final class LogsScreen {
                 CharSequence c = clips.getPrimaryClip().getItemAt(0).getText();
                 clip = c == null ? null : c.toString();
             }
-            String said = Logs.toActions(shown, picked.getSelectionStart(), picked.getSelectionEnd(), clip);
-            app.setNow(said);
-            android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
+            final String[] got = Logs.selectedForActions(shown, picked.getSelectionStart(), picked.getSelectionEnd(), clip);
+            if (got == null) {
+                app.setNow(Logs.TO_ACTIONS_NONE);
+                android.widget.Toast.makeText(app, Logs.TO_ACTIONS_NONE, android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            // Into which group: by the Action tab's word lists, none, or one of the table's groups (Cancel: nothing added).
+            final java.util.List<String> groups = Logs.actionGroupChoices();
+            actionsAsk = new android.app.AlertDialog.Builder(app).setTitle(Logs.TO_ACTIONS + ": into which group?").setItems(groups.toArray(new String[0]), (d, w) -> {
+                String said = Logs.addAction(got, groups.get(w));
+                actionsSaid = said;
+                app.setNow(said);
+                android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
+            }).setNegativeButton("Cancel", null).show();
         };
         if (unsorted) {
             TextView toActions = app.outline(Logs.TO_ACTIONS, false, putActions);

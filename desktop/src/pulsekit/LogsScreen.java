@@ -790,8 +790,16 @@ final class LogsScreen {
                 clip = (String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
             } catch (Exception ignored) {
             }
-            String said = Logs.toActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), clip);
-            javax.swing.JOptionPane.showMessageDialog(dialog, said);
+            String[] got = Logs.selectedForActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), clip);
+            if (got == null) {
+                javax.swing.JOptionPane.showMessageDialog(dialog, Logs.TO_ACTIONS_NONE);
+                return;
+            }
+            // Into which group: by the Action tab's word lists, none, or one of the table's groups (Cancel: nothing added).
+            java.util.List<String> groups = Logs.actionGroupChoices();
+            Object g = javax.swing.JOptionPane.showInputDialog(dialog, "Into which group?", Logs.TO_ACTIONS, javax.swing.JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
+            if (g == null) return;
+            javax.swing.JOptionPane.showMessageDialog(dialog, Logs.addAction(got, g.toString()));
         });
         row2.add(toActions);
         row2.add(find);

@@ -23950,11 +23950,16 @@ public class BehaviorTest {
     android.text.Selection.setSelection((android.text.Spannable) body.getText(), from, to);
     button.performClick();
     idle();
+    out.append("asks: ").append(listItems(LogsScreen.actionsAsk).startsWith(SectionCollection.TO_AUTO + " | " + SectionCollection.TO_NO_GROUP)).append('\n');
+    org.robolectric.Shadows.shadowOf(LogsScreen.actionsAsk).clickOnItem(0);
+    idle();
     PromptVault v = PromptVault.open(app.getFilesDir());
     PromptVault.PartRow got = null;
     for (PromptVault.PartRow r : v.parts(PromptVault.ACTION_PART)) if (r.text.startsWith("She is crouching")) got = r;
-    out.append("added: ").append(got != null).append(' ').append(got == null ? "" : got.text).append(" | ").append(got == null ? "" : got.source).append('\n');
+    out.append("added: ").append(got != null).append(' ').append(got == null ? "" : got.text).append(" | ").append(got == null ? "" : got.source).append(" | said group ").append(String.valueOf(LogsScreen.actionsSaid).contains(", group ")).append('\n');
     button.performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(LogsScreen.actionsAsk).clickOnItem(1);
     idle();
     out.append("again: ").append(String.valueOf(app.now.getText()).startsWith("The Action table has this text already")).append('\n');
     // Nothing selected, the text copied: the floating button (there when the rows scrolled away) takes it.
@@ -23962,12 +23967,14 @@ public class BehaviorTest {
     ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("t", "The sky is clear."));
     ev.findViewWithTag("logs-to-actions-float").performClick();
     idle();
+    org.robolectric.Shadows.shadowOf(LogsScreen.actionsAsk).clickOnItem(1);
+    idle();
     boolean clipped = false;
     for (PromptVault.PartRow r : PromptVault.open(app.getFilesDir()).parts(PromptVault.ACTION_PART)) clipped |= r.text.equals("The sky is clear.") && r.source.equals("answer_s391-a.txt");
     out.append("copied: ").append(clipped).append('\n');
     LogsScreen.entry.dismiss();
     String r = out.toString();
-    if (!r.equals("button: true\nnone: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
+    if (!r.equals("button: true\nnone: true\nasks: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt | said group true\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
   }
 
   /** Strict duplicate rule: a "name (n)" file is a copy only when it is the size of the one it copies ("Testi_1% (142).png" are other pictures). */

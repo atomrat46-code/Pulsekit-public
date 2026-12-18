@@ -91,18 +91,45 @@ public final class Logs {
 
   /** The same; nothing selected, the text copied (`clip`) instead, its answer found in the log when it is there. */
   public static String toActions(String text, int start, int end, String clip) {
+    String[] got = selectedForActions(text, start, end, clip);
+    return got == null ? TO_ACTIONS_NONE : addAction(got, null);
+  }
+
+  /** The selection (else the text copied) as {its answer, the text}; null: nothing to add. */
+  public static String[] selectedForActions(String text, int start, int end, String clip) {
     String[] got = forActions(text, start, end);
     if (got == null && clip != null && !clip.trim().isEmpty() && text != null) {
       String c = clip.trim();
       int at = text.indexOf(c);
       got = at >= 0 ? forActions(text, at, at + c.length()) : forActions(c, 0, c.length());
     }
-    if (got == null) return TO_ACTIONS_NONE;
+    return got;
+  }
+
+  /** Selected → Actions' question: into which of the Action table's groups (By word lists first, then No group, then its groups). */
+  public static List<String> actionGroupChoices() {
+    List<String> out = new ArrayList<String>();
+    out.add(SectionCollection.TO_AUTO);
+    out.add(SectionCollection.TO_NO_GROUP);
+    try {
+      out.addAll(SectionCollection.tableGroups(AvatarGroups.open(), PromptVault.ACTION_PART));
+    } catch (Exception ignored) {
+      // the two
+    }
+    return out;
+  }
+
+  /** {answer, text} into the Action table, into `group` (TO_AUTO: by the Action tab's word lists; null or TO_NO_GROUP: none). */
+  public static String addAction(String[] got, String group) {
     try {
       PromptVault v = AvatarGroups.open();
       PromptVault.PartRow r = v.addPart(PromptVault.ACTION_PART, got[0], got[1]);
       String shortText = got[1].length() > 60 ? got[1].substring(0, 57) + "..." : got[1];
-      return r == null ? "The Action table has this text already: " + shortText : "Added to the Action table (row " + r.id + "): " + shortText;
+      if (r == null) return "The Action table has this text already: " + shortText;
+      String g = group == null || SectionCollection.TO_NO_GROUP.equals(group) ? null
+          : SectionCollection.TO_AUTO.equals(group) ? SectionCollection.autoGroup(PromptVault.ACTION_APP, got[1]) : group;
+      if (g != null) v.groupSogniSection(r.id, g);
+      return "Added to the Action table (row " + r.id + (g == null ? "" : ", group " + g) + "): " + shortText;
     } catch (Exception e) {
       return "Could not add to the Action table: " + e.getMessage();
     }
