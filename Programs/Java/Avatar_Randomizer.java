@@ -69,7 +69,7 @@ import java.util.regex.Pattern;
  *   --mixed_faces         the face's sections (face, eyes, nose, lips, hair, skin) from different answers too; without it, each avatar's
  *                         face from one answer, a different one for each avatar (mixed, the render model filled in the same face).
  *   --distinct_faces      each avatar gets a random face of her own first (age, face shape, eyes, nose, lips, brows,
- *                         cheekbones, jaw, a mark such as freckles or a mole): the answers' faces are alike ("oval face,
+ *                         cheekbones, jaw, one more feature such as a high forehead): the answers' faces are alike ("oval face,
  *                         full lips") and the render model filled them with its usual face.
  *   --variety             a section's text used already in this run less likely: fewer look-alike avatars.
  *   --seed N              the same avatars again with the same texts.
@@ -415,9 +415,10 @@ public final class Avatar_Randomizer {
       {"thin", "full", "wide", "bow-shaped", "uneven", "small", "plump lower"},
       {"thick straight", "thin arched", "bushy", "high arched", "softly rounded", "sparse", "dark heavy"},
       {"high cheekbones", "soft round cheeks", "hollow cheeks", "wide cheekbones", "flat cheekbones"},
-      {"a sharp jawline", "a soft jawline", "a strong square jaw", "a pointed chin", "a cleft chin", "a rounded chin", "a small receding chin"},
-      {"freckles across her nose", "a small mole above her lip", "dimples", "a gap between her front teeth", "a faint scar on her eyebrow",
-          "a beauty mark on her cheek", "laugh lines", "no distinguishing marks", "a slightly asymmetric smile", "rosy cheeks"}};
+      {"a sharp jawline", "a soft jawline", "a strong square jaw", "a pointed chin", "a rounded chin", "a small receding chin"},
+      // (No freckles, moles, scars, dimples or clefts: Auto-exclude leaves those words out of the answers on purpose.)
+      {"a high forehead", "a small forehead", "a long neck", "a wide mouth", "a gap between her front teeth", "prominent ears", "full cheeks",
+          "a delicate nose bridge", "heavy brows over her eyes", "a strong nose"}};
 
   /** A random face of her own: "a 34-year-old with a square face, hooded eyes, a broad nose, ..." */
   static String randomFace(Random random) {

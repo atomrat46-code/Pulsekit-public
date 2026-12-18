@@ -1929,7 +1929,7 @@ public final class ProgramParams {
       p.label = "Mixed faces: the face's sections (face, eyes, nose, lips, hair, skin) from different answers too. Unticked: each avatar's face, hair and skin from one answer, a different one for each avatar (mixed, the render model filled in the same face for many)";
     } else if (t.equals("--distinct_faces")) {
       p.tab = RANDOM_CHARACTER;
-      p.label = "Distinct faces: each avatar gets a random face of her own first (age, face shape, eyes, nose, lips, brows, cheekbones, jaw, a mark such as freckles or a mole). The answers' faces are much alike, and the render model filled them in with its usual face";
+      p.label = "Distinct faces: each avatar gets a random face of her own first (age, face shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature such as a high forehead). The answers' faces are much alike, and the render model filled them in with its usual face";
     } else if (t.equals("--random_actions")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Add random actions: each avatar gets one of the Action table's texts (what she does, her pose; SogniChat's Process actions fills it). With no actions in the database yet, the run says so";
