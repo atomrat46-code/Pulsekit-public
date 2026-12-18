@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
@@ -74,6 +74,9 @@ import java.util.regex.Pattern;
  *   --random_ethnicity    each avatar whose face does not name one gets a random ethnicity (East Asian, South Asian,
  *                         Black, Latina, White European...: the Ethnicity word list's groups, each as likely), in her
  *                         Distinct face line or a line of its own.
+ *   --ethnicity_mix W     how likely each one is: "White European 5; Nordic 2; East Asian 1" (a name and a weight, ";" or ","
+ *                         between; a name without one: 1; 0 leaves one out; names not on the list are used as written).
+ *                         Empty: every ethnicity of the list, each as likely.
  *   --fit_ethnicity       with a random ethnicity other than White European or Nordic: her face's sections fitted to it
  *                         (her skin's section left out, light hair and eye colours made dark): the answer's
  *                         "pale skin, blonde hair, blue eyes" made the render's face Caucasian whatever the ethnicity.
@@ -438,6 +441,41 @@ public final class Avatar_Randomizer {
       + "european|nordic|scandinavian|slavic|middle eastern|arab|persian|indian|pakistani|filipina|thai|vietnamese|chinese|japanese|korean|indigenous|"
       + "native american|polynesian|pacific islander|maori|mixed[- ]race|biracial|multiracial|ethnicity|ethnic|descent|heritage)\\b");
 
+  /** Ethnicities whose answers' light skin, hair and eyes fit (Fit ethnicity leaves them as they are). */
+  static final java.util.regex.Pattern LIGHT_NAMES = java.util.regex.Pattern.compile("(?i)\\b(?:white|european|nordic|scandinavian|caucasian|finnish|swedish|norwegian|danish|icelandic|"
+      + "slavic|russian|polish|irish|scottish|english|british|german|dutch|baltic)\\b");
+
+  /** Ethnicity mix: "White European 5; Nordic 2; East Asian" as name -> weight (in that order; empty: each of the list, 1). */
+  static Map<String, Integer> ethnicityMix(String spec) {
+    Map<String, Integer> out = new LinkedHashMap<String, Integer>();
+    for (String part : (spec == null ? "" : spec).split("[;,\\n]")) {
+      String t = part.trim();
+      if (t.isEmpty()) continue;
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.*?)[\\s:=]*(\\d+)$").matcher(t);
+      String name = m.matches() ? m.group(1).trim() : t;
+      int w = m.matches() ? Integer.parseInt(m.group(2)) : 1;
+      if (name.isEmpty()) continue;
+      // (A name of the list as the list writes it: "white european" -> "White European".)
+      for (String e : ETHNICITIES) if (e.equalsIgnoreCase(name)) name = e;
+      out.put(name, Integer.valueOf(w));
+    }
+    if (out.isEmpty()) for (String e : ETHNICITIES) out.put(e, Integer.valueOf(1));
+    return out;
+  }
+
+  /** One of the mix, as likely as its weight says (all 0: none). */
+  static String pickEthnicity(Map<String, Integer> mix, Random random) {
+    int total = 0;
+    for (Integer w : mix.values()) total += Math.max(0, w.intValue());
+    if (total <= 0) return null;
+    int at = random.nextInt(total);
+    for (Map.Entry<String, Integer> e : mix.entrySet()) {
+      at -= Math.max(0, e.getValue().intValue());
+      if (at < 0) return e.getKey();
+    }
+    return null;
+  }
+
   /** Whether her face's sections (or the title's line) already name an ethnicity. */
   static boolean namesEthnicity(String avatar) {
     for (String l : avatar.split("\n")) {
@@ -474,7 +512,7 @@ public final class Avatar_Randomizer {
    * skin"; light hair colours made dark and light eyes dark brown (mixed-race: the skin only).
    */
   static String fitEthnicity(String avatar, String ethnicity) {
-    boolean light = ethnicity.equals("White European") || ethnicity.equals("Nordic");
+    boolean light = LIGHT_NAMES.matcher(ethnicity).find();
     boolean mixed = ethnicity.startsWith("mixed");
     if (light) return avatar;
     StringBuilder out = new StringBuilder();
@@ -959,6 +997,7 @@ public final class Avatar_Randomizer {
         boolean actionFirst = has(a, "--action_first");
         boolean distinctFaces = has(a, "--distinct_faces");
         boolean randomEthnicity = has(a, "--random_ethnicity");
+        Map<String, Integer> mix = ethnicityMix(arg(a, "--ethnicity_mix", ""));
         // (A draw with no section in it: drawn again.)
         // (The additional text's room kept: it comes last, after the random sections.)
         String action = actions.isEmpty() ? "" : actions.get(random.nextInt(actions.size()));
@@ -966,7 +1005,7 @@ public final class Avatar_Randomizer {
         int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2) - (distinctFaces ? FACE_ROOM : randomEthnicity ? 40 : 0));
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
-        String ethnicity = randomEthnicity && !namesEthnicity(avatar) ? ETHNICITIES[random.nextInt(ETHNICITIES.length)] : null;
+        String ethnicity = randomEthnicity && !namesEthnicity(avatar) ? pickEthnicity(mix, random) : null;
         if (ethnicity != null && has(a, "--fit_ethnicity")) avatar = fitEthnicity(avatar, ethnicity);
         if (distinctFaces) avatar = withFace(avatar, randomFace(random, ethnicity));
         else if (ethnicity != null) avatar = withSection(avatar, "Ethnicity", ethnicity);
