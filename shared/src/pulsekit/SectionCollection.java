@@ -224,6 +224,13 @@ public final class SectionCollection {
 
   /** A target's word in tags ("avatar", "actions", "backgrounds"). */
   /** A group's Send all to…: its every text moved to another page (picked from a list), into a group of it or by word lists. */
+  /** A group's Search: the ticked texts deleted (asked first). */
+  public static final String DELETE_SELECTED = "Delete selected";
+
+  public static String deleteSelectedAsk(int count, String group) {
+    return "Delete the " + count + " selected " + (count == 1 ? "entry" : "entries") + " from " + group + "? This cannot be undone.";
+  }
+
   public static final String SEND_ALL = "Send all to\u2026";
 
   /** The page's name in Send all to's list. */

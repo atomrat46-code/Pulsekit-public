@@ -901,6 +901,32 @@ public final class SectionCollectionWindow {
     JButton selAll = new JButton("Select all");
     selAll.addActionListener(e -> list.setSelectionInterval(0, Math.max(0, model.size() - 1)));
     acts.add(selAll);
+    // Delete selected: the selected texts deleted (asked first).
+    JButton del = new JButton(SectionCollection.DELETE_SELECTED);
+    del.setName("sc-gs-delete");
+    del.addActionListener(e -> {
+      List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
+      for (int i : list.getSelectedIndices()) picked.add(hits.get(i));
+      if (picked.isEmpty()) return;
+      if (JOptionPane.showConfirmDialog(p, SectionCollection.deleteSelectedAsk(picked.size(), group), SectionCollection.DELETE, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+      int gone = 0;
+      try {
+        PromptVault v = this.vault();
+        v.holdSaves();
+        try {
+          for (PromptVault.SogniSection x : picked) if (v.deleteSogniSection(x.id)) gone++;
+        } finally {
+          v.releaseSaves();
+        }
+        lastSaid = gone + (gone == 1 ? " entry" : " entries") + " deleted from " + group;
+      } catch (Exception ex) {
+        lastSaid = "Could not delete: " + ex.getMessage();
+      }
+      JOptionPane.showMessageDialog(p, lastSaid);
+      this.removeMoved(model, hits, list.getSelectedIndices());
+      this.refresh();
+    });
+    acts.add(del);
     for (final int kind : SectionCollection.targets(this.app)) {
       JButton to = new JButton(SectionCollection.fullLabel(kind));
       to.addActionListener(e -> {
@@ -1051,6 +1077,24 @@ public final class SectionCollectionWindow {
         this.refresh();
       });
       m.add(save);
+    } else {
+      // (A group's row has no text box: Edit opens its prompt in one, Save keeps it.)
+      JMenuItem edit = new JMenuItem(SectionCollection.FULL_EDIT);
+      edit.setName("sc-edit");
+      edit.addActionListener(e -> {
+        JTextArea area = new JTextArea(SectionCollection.formOf(s).prompt, 10, 50);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        if (JOptionPane.showConfirmDialog(this.dialog, new JScrollPane(area), SectionCollection.FULL_EDIT, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        try {
+          lastSaid = SectionCollection.savePrompt(this.vault(), s, area.getText());
+        } catch (Exception ex) {
+          lastSaid = "Could not save: " + ex.getMessage();
+        }
+        this.say(lastSaid);
+        this.refresh();
+      });
+      m.add(edit);
     }
     // Cut, Copy (held for Paste; the text on the clipboard too) and Paste (into this section's group).
     for (final boolean cut : new boolean[] {true, false}) {
