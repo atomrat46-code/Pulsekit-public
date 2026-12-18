@@ -801,6 +801,21 @@ final class LogsScreen {
             if (g == null) return;
             javax.swing.JOptionPane.showMessageDialog(dialog, Logs.addAction(got, g.toString()));
         });
+        // A right click (or long press): the selection (or the text copied) into one of the Action tab's word lists.
+        toActions.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger() && !javax.swing.SwingUtilities.isRightMouseButton(e)) return;
+                if (shownEntry == null || !Logs.UNSORTED.equals(shownEntry.type)) return;
+                String clip = null;
+                try {
+                    clip = (String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                } catch (Exception ignored) {
+                }
+                String[] got = Logs.selectedForActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), clip);
+                javax.swing.JOptionPane.showMessageDialog(dialog, actionWord(dialog, got == null ? "" : got[1].replaceAll("\\s+", " ").trim()));
+            }
+        });
         row2.add(toActions);
         row2.add(find);
         // ▲ ▼: the entry's text a page up or down.
@@ -1008,5 +1023,35 @@ final class LogsScreen {
         JFileChooser fc = new JFileChooser();
         fc.setSelectedFile(new File(new File(System.getProperty("user.home", ".")), name));
         return fc.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION ? fc.getSelectedFile() : null;
+    }
+
+    /** The word into one of the Action tab's word lists: the list (or a new one), then its synonym group (or a word of its own, or a new group). What was done. */
+    static String actionWord(java.awt.Component at, String word) {
+        if (word.isEmpty()) return "Select the text to add first";
+        java.util.List<String> names = WordLists.namesIn(1);
+        java.util.List<String> items = new java.util.ArrayList<String>(names);
+        items.add("New list\u2026");
+        Object l = javax.swing.JOptionPane.showInputDialog(at, "Add \"" + word + "\" to which Action word list?", Logs.TO_ACTIONS, javax.swing.JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+        if (l == null) return "Nothing added";
+        if (!names.contains(l)) {
+            String list = javax.swing.JOptionPane.showInputDialog(at, "List name, e.g. Poses", "New word list", javax.swing.JOptionPane.PLAIN_MESSAGE);
+            if (list == null || list.trim().isEmpty()) return "Nothing added";
+            WordLists.save(list.trim(), WordLists.withPart(word + "\n", WordLists.ACTION));
+            return word + " added to the new word list " + list.trim();
+        }
+        String list = l.toString();
+        java.util.List<String> groups = WordLists.groups(list);
+        java.util.List<String> rows = new java.util.ArrayList<String>(groups);
+        rows.add("A word of its own");
+        rows.add("New synonym group\u2026");
+        Object g = javax.swing.JOptionPane.showInputDialog(at, list + ": which synonym group?", Logs.TO_ACTIONS, javax.swing.JOptionPane.PLAIN_MESSAGE, null, rows.toArray(), rows.get(0));
+        if (g == null) return "Nothing added";
+        String group = groups.contains(g) ? g.toString() : null;
+        if ("New synonym group\u2026".equals(g)) {
+            group = javax.swing.JOptionPane.showInputDialog(at, "Group name, e.g. Kneeling", "New synonym group in " + list, javax.swing.JOptionPane.PLAIN_MESSAGE);
+            if (group == null || group.trim().isEmpty()) return "Nothing added";
+        }
+        String said = WordLists.add(list, group, word);
+        return said == null ? word + " is in " + list + " already" : said;
     }
 }

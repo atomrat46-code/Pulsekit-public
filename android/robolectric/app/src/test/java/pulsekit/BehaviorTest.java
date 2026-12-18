@@ -23972,9 +23972,28 @@ public class BehaviorTest {
     boolean clipped = false;
     for (PromptVault.PartRow r : PromptVault.open(app.getFilesDir()).parts(PromptVault.ACTION_PART)) clipped |= r.text.equals("The sky is clear.") && r.source.equals("answer_s391-a.txt");
     out.append("copied: ").append(clipped).append('\n');
+    // A long press: the selection into an Action tab word list (only those listed), its group picked.
+    java.io.File oldWl = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s391");
+    try {
+      WordLists.save("Poses", WordLists.withPart("Kneeling = kneels\nCrouching = crouches\n", WordLists.ACTION));
+      WordLists.save("Hair", "Red hair = redhead\n");
+      android.text.Selection.setSelection((android.text.Spannable) body.getText(), shown.indexOf("crouching low"), shown.indexOf("crouching low") + "crouching low".length());
+      button.performLongClick();
+      idle();
+      out.append("lists: ").append(listItems(LogsScreen.bookAsk)).append('\n');
+      org.robolectric.Shadows.shadowOf(LogsScreen.bookAsk).clickOnItem(0);
+      idle();
+      String gs = listItems(LogsScreen.bookGroupAsk);
+      org.robolectric.Shadows.shadowOf(LogsScreen.bookGroupAsk).clickOnItem(java.util.Arrays.asList(gs.split(" \\| ")).indexOf("Crouching"));
+      idle();
+      out.append("word: ").append(LogsScreen.exclSaid).append(" | ").append(WordLists.text("Poses").contains("Crouching = crouches, crouching low")).append('\n');
+    } finally {
+      WordLists.dir = oldWl;
+    }
     LogsScreen.entry.dismiss();
     String r = out.toString();
-    if (!r.equals("button: true\nnone: true\nasks: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt | said group true\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
+    if (!r.equals("button: true\nnone: true\nasks: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt | said group true\nagain: true\ncopied: true\nlists: Poses | New list\u2026\nword: crouching low added to Poses's group Crouching | true\n")) throw new AssertionError(r + "\n" + app.now.getText());
   }
 
   /** Strict duplicate rule: a "name (n)" file is a copy only when it is the size of the one it copies ("Testi_1% (142).png" are other pictures). */
