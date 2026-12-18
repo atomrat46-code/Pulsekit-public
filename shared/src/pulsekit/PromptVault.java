@@ -581,6 +581,7 @@ public final class PromptVault {
   /** Reads the file again into this same library (it changed on disk). */
   private synchronized void reload() throws Exception {
     changes++;
+    edits++;
     lastBlob = null;
     lastBlobBytes = null;
     categories.clear();
@@ -1576,7 +1577,11 @@ public final class PromptVault {
     }
   }
 
+  /** Each change counted (a save asked for, held or not): a screen's search kept while nothing changed. */
+  public volatile int edits;
+
   private synchronized void save() throws Exception {
+    edits++;
     if (held > 0) {
       dirty = true;
       return;

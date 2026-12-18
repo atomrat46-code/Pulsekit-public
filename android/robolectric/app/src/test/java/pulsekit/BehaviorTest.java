@@ -16126,7 +16126,7 @@ public class BehaviorTest {
         "drop target: true",
         "dropped left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra at noon. \u00b7 <when> | Weather (1) | \u22ee | +",
         "dropped right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: A red kite.",
-        "section menu: Save | Cut | Copy | Send to other program\u2026 | Send to other program's group\u2026 | Delete | Move into group\u2026 | Edit data",
+        "section menu: Save | Cut | Copy | Send to other program\u2026 | Send to other program's group\u2026 | Delete | Move into group\u2026 | Edit data | Move to Actions | Move to Backgrounds",
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
@@ -24091,6 +24091,31 @@ public class BehaviorTest {
         idle();
       }
       out.append(" | ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText()).append('\n');
+      // The group found tapped (selected), 🔍 again with the same term: the results shown at once, nothing searched again.
+      w.left.findViewWithTag("sc-group-name:Blonde").performClick();
+      idle();
+      boolean again = w.root.findViewWithTag("sc-search-wait") != null;
+      w.root.findViewWithTag("sc-search").performClick();
+      idle();
+      out.append("kept: ").append(!again && w.root.findViewWithTag("sc-search-wait") == null && w.root.findViewWithTag("sc-search-said") != null).append('\n');
+      // Its section's menu: Move to Actions (the Action table gets its prompt, the section gone); a change searches again.
+      PromptVault pv = PromptVault.open(app.getFilesDir());
+      PromptVault.SogniSection blonde = SectionCollection.inGroup(pv, "SogniPadd", "Blonde").get(0);
+      w.root.findViewWithTag("sc-section-menu:" + blonde.id).performClick();
+      idle();
+      String items = listItems(SectionCollectionScreen.lastMenu);
+      out.append("section menu ends: ").append(items.substring(items.lastIndexOf(" | ", items.lastIndexOf(" | ") - 1) + 3)).append('\n');
+      java.util.List<String> its = java.util.Arrays.asList(items.split(" \\| "));
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(its.indexOf(SectionCollection.TO_ACTIONS));
+      idle();
+      boolean inTable = false;
+      for (PromptVault.PartRow pr : pv.parts(PromptVault.ACTION_PART)) if ("Blonde: long blonde hair.".equals(pr.text)) inTable = true;
+      out.append("moved: ").append(inTable).append(' ').append(SectionCollection.inGroup(pv, "SogniPadd", "Blonde").size()).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+      for (int i = 0; i < 100 && w.root.findViewWithTag("sc-search-said") == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append("searched again: ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText().toString().replaceAll(" \\(.*", "")).append('\n');
     } finally {
       SectionCollectionScreen.SEARCH_OFF_SCREEN = 3000;
     }
@@ -24100,6 +24125,7 @@ public class BehaviorTest {
     if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export\n"
         + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
         + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
-        + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\ncrash log name: true\n")) throw new AssertionError(r);
+        + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\nkept: true\n"
+        + "section menu ends: Move to Actions | Move to Backgrounds\nmoved: true 0 | Moved to the Action table: Blonde: long blonde hair.\nsearched again: Search \"LONG BLONDE\": 0 groups, 0 sections in them; 0 in no group\ncrash log name: true\n")) throw new AssertionError(r);
   }
 }

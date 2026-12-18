@@ -511,6 +511,7 @@ public final class SectionCollectionWindow {
   String searchTerm = "";
   final java.util.Set<String> searchOpen = new java.util.HashSet<String>();
 
+  @SuppressWarnings("unchecked")
   void refresh() {
     this.left.removeAll();
     this.right.removeAll();
@@ -526,8 +527,23 @@ public final class SectionCollectionWindow {
     }
     this.searchOpen.clear();
     if (!this.searchTerm.isEmpty()) {
-      groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
-      loose = SectionCollection.search(loose, this.searchTerm);
+      // (The term and the sections as they were: the last search's results again, nothing searched.)
+      PromptVault sv;
+      try {
+        sv = this.vault();
+      } catch (Exception ex) {
+        sv = null;
+      }
+      Object[] kept = SectionCollection.lastSearch;
+      if (sv != null && kept != null && this.searchTerm.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
+        groups = (List<SectionCollection.Group>) kept[3];
+        loose = (List<PromptVault.SogniSection>) kept[4];
+        this.searchOpen.addAll((java.util.Set<String>) kept[5]);
+      } else {
+        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
+        loose = SectionCollection.search(loose, this.searchTerm);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {this.searchTerm, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
+      }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
       JLabel found = new JLabel("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; " + loose.size() + " in no group");
@@ -833,6 +849,21 @@ public final class SectionCollectionWindow {
     }
     move.setEnabled(move.getItemCount() > 0);
     m.add(move);
+    // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
+    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      JMenuItem to = new JMenuItem(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
+      to.setName(kind == PromptVault.ACTION_PART ? "sc-to-actions" : "sc-to-backgrounds");
+      to.addActionListener(e -> {
+        try {
+          lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+        } catch (Exception ex) {
+          lastSaid = "Could not move: " + ex.getMessage();
+        }
+        this.say(lastSaid);
+        this.refresh();
+      });
+      m.add(to);
+    }
     JMenuItem edit = new JMenuItem(SectionCollection.EDIT_NAME);
     edit.setName("sc-edit-name");
     edit.addActionListener(e -> this.editData(s));

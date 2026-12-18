@@ -443,16 +443,30 @@ final class SectionCollectionScreen {
       int all = loose.size();
       for (SectionCollection.Group g : groups) all += g.sections.size();
       Object[] had = this.searched;
-      if (had != null && this.searchTerm.equals(had[0]) && ((Integer) had[1]).intValue() == this.searchGen) {
+      PromptVault sv;
+      try {
+        sv = this.vault();
+      } catch (Exception ex) {
+        sv = null;
+      }
+      // (The term and the sections as they were: the last search's results again, nothing searched.)
+      Object[] kept = SectionCollection.lastSearch;
+      if (sv != null && kept != null && this.searchTerm.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
+        groups = (List<SectionCollection.Group>) kept[3];
+        loose = (List<PromptVault.SogniSection>) kept[4];
+        this.searchOpen.addAll((java.util.Set<String>) kept[5]);
+      } else if (had != null && this.searchTerm.equals(had[0]) && ((Integer) had[1]).intValue() == this.searchGen) {
         groups = (List<SectionCollection.Group>) had[2];
         loose = (List<PromptVault.SogniSection>) had[3];
         this.searchOpen.addAll((java.util.Set<String>) had[4]);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {had[0], sv, had[5], groups, loose, had[4]};
         this.searched = null;
       } else if (all > SEARCH_OFF_SCREEN) {
         final String term = this.searchTerm;
         final Integer gen = Integer.valueOf(++this.searchGen);
         final List<SectionCollection.Group> g0 = groups;
         final List<PromptVault.SogniSection> l0 = loose;
+        final Integer stamp = Integer.valueOf(sv == null ? -1 : sv.edits);
         TextView wait = note("Searching \"" + term + "\" in " + all + " sections\u2026");
         wait.setTag("sc-search-wait");
         this.left.addView(wait);
@@ -462,7 +476,7 @@ final class SectionCollectionScreen {
           List<PromptVault.SogniSection> l1 = SectionCollection.search(l0, term);
           this.activity.runOnUiThread(() -> {
             if (!term.equals(this.searchTerm) || gen.intValue() != this.searchGen) return;
-            this.searched = new Object[] {term, gen, g1, l1, open};
+            this.searched = new Object[] {term, gen, g1, l1, open, stamp};
             this.refresh();
           });
         }, "pulsekit-section-search").start();
@@ -470,6 +484,7 @@ final class SectionCollectionScreen {
       } else {
         groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
         loose = SectionCollection.search(loose, this.searchTerm);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {this.searchTerm, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
       }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
@@ -745,6 +760,19 @@ final class SectionCollectionScreen {
     if (this.activity instanceof MainActivity && AvatarScan.looksAvatar(prompt)) {
       items.add(LogsScreen.AVATAR_EDITOR);
       does.add(() -> AvatarEditorScreen.show((MainActivity) this.activity, AvatarScan.fromSection(s, prompt)));
+    }
+    // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
+    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      items.add(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
+      does.add(() -> {
+        try {
+          lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+        } catch (Exception ex) {
+          lastSaid = "Could not move: " + ex.getMessage();
+        }
+        this.say(lastSaid);
+        this.refresh();
+      });
     }
     this.menu(SogniSections.label(s), items, does);
   }

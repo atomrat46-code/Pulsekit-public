@@ -133,6 +133,29 @@ public final class SectionCollection {
     return -1;
   }
 
+  /** A section's menu: its text into SogniChat's Action or Background table, out of the program's sections. */
+  public static final String TO_ACTIONS = "Move to Actions", TO_BACKGROUNDS = "Move to Backgrounds";
+
+  /** The section's prompt (its whole text when it has no Prompt field) into the table (PromptVault.ACTION_PART or BACKGROUND_PART), the section deleted; what was done. */
+  public static String moveToPart(PromptVault vault, PromptVault.SogniSection s, int kind) throws Exception {
+    java.util.Map<String, String> f = SogniSections.read(s.text == null ? "" : s.text);
+    String text = (f.containsKey("--prompt") ? f.get("--prompt") : s.text == null ? "" : s.text).trim();
+    String table = kind == PromptVault.ACTION_PART ? "Action" : "Background";
+    if (text.isEmpty()) return "Nothing to move: the section has no text";
+    String source = s.name != null && !s.name.trim().isEmpty() ? s.name.trim() : heading(s);
+    vault.holdSaves();
+    try {
+      PromptVault.PartRow r = vault.addPart(kind, source, text);
+      vault.deleteSogniSection(s.id);
+      return (r == null ? "The " + table + " table had this text already; the section deleted: " : "Moved to the " + table + " table: ") + (text.length() > 50 ? text.substring(0, 47) + "..." : text);
+    } finally {
+      vault.releaseSaves();
+    }
+  }
+
+  /** The search made last: {term, the database, its changes, groups found, loose found, groups found by their sections}. */
+  public static Object[] lastSearch;
+
   /** Clear group: the group's menu item; its choices. */
   public static final String CLEAR = "Clear group", CLEAR_LAST = "Entries added in the last save", CLEAR_ALL = "All its entries";
 
