@@ -24253,6 +24253,8 @@ public class BehaviorTest {
     old.text = "She sits on a bench.";
     old.created = 1000;
     ((java.util.List<PromptVault.PartRow>) f.get(vault)).add(old);
+    // (The collection's page reads the sections first: the rows of before there already.)
+    out.append("read first: ").append(vault.sogniSections(PromptVault.ACTION_APP).size()).append('\n');
     PromptVault.PartRow added = vault.addPart(PromptVault.ACTION_PART, "answer_new.txt", "She walks along the shore.");
     vault.addPart(PromptVault.BACKGROUND_PART, "answer_new.txt", "A sandy beach at dusk.");
     out.append("again: ").append(vault.addPart(PromptVault.ACTION_PART, "x", "She  walks along the shore.") == null).append('\n');
@@ -24287,7 +24289,7 @@ public class BehaviorTest {
     out.append("program list has tables: ").append(ProgramCollectionsScreen.shownApps.contains(PromptVault.ACTION_APP) || ProgramCollectionsScreen.shownApps.contains(PromptVault.BACKGROUND_APP)).append('\n');
     ProgramCollectionsScreen.last.dismiss();
     String r = out.toString();
-    if (!r.equals("again: true\nsections: [answer_new.txt=She walks along the shore., answer_old.txt=She sits on a bench.] | old list empty true\n"
+    if (!r.equals("read first: 1\nagain: true\nsections: [answer_new.txt=She walks along the shore., answer_old.txt=She sits on a bench.] | old list empty true\n"
         + "rows: [answer_new.txt:She walks along the shore., answer_old.txt:She sits on a bench.] | count 2 1\nmenu: true true\ntitle shown: true\npage: 1 Actions (1) true\n"
         + "to itself: It is in the Action table already 2\nprogram list has tables: false\n")) throw new AssertionError(r);
   }

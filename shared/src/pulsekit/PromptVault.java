@@ -2047,6 +2047,16 @@ public final class PromptVault {
     save();
   }
 
+  /** The tables' rows of before moved (when there are any): any reading of the sections sees them. */
+  private void tablesMoved() {
+    if (partRows.isEmpty()) return;
+    try {
+      partsNow();
+    } catch (Exception ignored) {
+      // read as they are; moved at the next reading
+    }
+  }
+
   /** A table row's text as its section's ("Prompt: ..."). */
   static String partText(String text) {
     SectionCollection.Form f = new SectionCollection.Form();
@@ -2139,6 +2149,7 @@ public final class PromptVault {
   /** A program's saved sections, newest first. */
   public synchronized List<SogniSection> sogniSections(String app) {
     ensureSections();
+    tablesMoved();
     List<SogniSection> out = new ArrayList<SogniSection>();
     for (int i = sogniSections.size() - 1; i >= 0; i--) if (sogniSections.get(i).app.equalsIgnoreCase(app)) out.add(sogniSections.get(i));
     return out;
@@ -2147,6 +2158,7 @@ public final class PromptVault {
   /** The programs that have sections saved (their names as sections keep them: "SogniPedit"), A to Z. */
   public synchronized List<String> sogniSectionApps() {
     ensureSections();
+    tablesMoved();
     java.util.TreeMap<String, String> by = new java.util.TreeMap<String, String>();
     for (SogniSection sec : sogniSections) by.put(sec.app.toLowerCase(java.util.Locale.ROOT), sec.app);
     for (SectionGroup g : sectionGroups) by.put(g.app.toLowerCase(java.util.Locale.ROOT), g.app);
