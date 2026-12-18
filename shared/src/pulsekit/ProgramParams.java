@@ -1937,6 +1937,16 @@ public final class ProgramParams {
       p.checkList = AvatarGroups.actionGroups().toArray(new String[0]);
       p.checkListWindow = true;
       p.showWhen = "--random_actions";
+    } else if (t.equals("--random_backgrounds")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Add random backgrounds: each avatar gets one of the Background table's texts (a place, its light; Utils > Background Collections), after its action";
+    } else if (t.equals("--background_groups")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Background groups: the Background Collections' groups random backgrounds come from";
+      p.hint = "none ticked: every background; \u2192 leaves a group out completely, \u2190 puts it back";
+      p.checkList = AvatarGroups.backgroundGroups().toArray(new String[0]);
+      p.checkListWindow = true;
+      p.showWhen = "--random_backgrounds";
     } else if (t.equals("--variety")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Variety: a section's text used already in this run less likely (fewer look-alike avatars)";

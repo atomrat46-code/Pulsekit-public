@@ -18087,7 +18087,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n--action_groups true\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n--action_groups true\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
@@ -24539,12 +24539,16 @@ public class BehaviorTest {
     java.util.List<Long> ids = new java.util.ArrayList<Long>();
     for (PromptVault.PartRow r : vault.parts(PromptVault.ACTION_PART)) ids.add(r.id);
     vault.removeParts(ids);
+    { java.util.List<Long> bids = new java.util.ArrayList<Long>(); for (PromptVault.PartRow r : vault.parts(PromptVault.BACKGROUND_PART)) bids.add(r.id); vault.removeParts(bids); }
     vault.groupSogniSection(vault.addPart(PromptVault.ACTION_PART, "a", "She stands by the door.").id, "Standing");
     vault.groupSogniSection(vault.addPart(PromptVault.ACTION_PART, "b", "She sits on a bench.").id, "Sitting");
     vault.addPart(PromptVault.ACTION_PART, "c", "She waves.");
     StringBuilder out = new StringBuilder();
     java.util.List<String> all = AvatarGroups.actions(), only = AvatarGroups.actions("Standing"), but = AvatarGroups.actions("!Standing; !(no group)");
     java.util.Collections.sort(all);
+    vault.groupSogniSection(vault.addPart(PromptVault.BACKGROUND_PART, "d", "A sandy beach.").id, "Beach");
+    vault.addPart(PromptVault.BACKGROUND_PART, "e", "A plain grey wall.");
+    out.append("backgrounds: ").append(AvatarGroups.backgrounds("Beach")).append(' ').append(AvatarGroups.backgrounds("!Beach")).append(' ').append(AvatarGroups.backgroundGroups()).append('\n');
     out.append("actions: ").append(all.size()).append(' ').append(only).append(' ').append(but).append(" | groups ").append(AvatarGroups.actionGroups()).append('\n');
     ProgramParams.Param p = null;
     for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--action_groups")) p = q;
@@ -24562,7 +24566,7 @@ public class BehaviorTest {
     out.append("figure: ").append(AnswerParts.part("**Subject:**\nA woman with red hair stands by a street.\n\n**Human Figure:**\nThey appear to be wearing dark clothing.\n", true).replace("\n", " / ")).append('\n');
     out.append("armchair: ").append(AnswerParts.part("**Appearance:**\nShe has long hair. There is also a partially visible armchair with patterned upholstery behind the woman.\n", false).replace("\n", " / ")).append('\n');
     String r = out.toString();
-    if (!r.equals("actions: 3 [She stands by the door.] [She sits on a bench.] | groups [Sitting, Standing, (no group)]\nparam: true --random_actions\nwindow: true All | Sitting | Sitting\n"
+    if (!r.equals("backgrounds: [A sandy beach.] [A plain grey wall.] [Beach, (no group)]\nactions: 3 [She stands by the door.] [She sits on a bench.] | groups [Sitting, Standing, (no group)]\nparam: true --random_actions\nwindow: true All | Sitting | Sitting\n"
         + "figure: **Appearance** / A woman with red hair stands by a street.\narmchair: **Background** / There is also a partially visible armchair with patterned upholstery. / \n")) throw new AssertionError(r);
   }
 

@@ -19,10 +19,12 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--random_actions] [--action_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--random_actions] [--action_groups <names>] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
+ *   --random_backgrounds  each avatar gets a random background (a place, its light) from the Background table
+ *   --background_groups   the Background table's groups its backgrounds come from ("Beach; Bedroom"; "!Plain background" leaves one out; empty: all)
  *                         (SogniChat's Process actions fills it; empty: said so, avatars made without).
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --pool N              at most N of the groups' answers drawn from, picked at random (default 2000; 0: all): a big
@@ -797,6 +799,21 @@ public final class Avatar_Randomizer {
         else System.out.println("Random actions: one of the Action table's " + actions.size() + " actions in each avatar");
       }
     }
+    // Add random backgrounds: one of the Background table's texts after the action.
+    List<String> backgrounds = new ArrayList<String>();
+    if (has(a, "--random_backgrounds")) {
+      if (pk == null) System.out.println("Random backgrounds: no database here (only in Pulsekit): avatars made without backgrounds");
+      else {
+        try {
+          String bg = arg(a, "--background_groups", "");
+          backgrounds = bg.trim().isEmpty() ? call(pk, "backgrounds") : call(pk, "backgrounds", bg);
+          if (backgrounds.isEmpty()) System.out.println("Random backgrounds: no backgrounds in those groups (SogniChat's answers fill the Background table): avatars made without backgrounds");
+          else System.out.println("Random backgrounds: one of the Background table's " + backgrounds.size() + " backgrounds in each avatar");
+        } catch (Exception ex) {
+          System.out.println("Random backgrounds: the Background table could not be read (" + ex.getMessage() + "): avatars made without backgrounds");
+        }
+      }
+    }
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(new java.util.Date());
     int made = 0, grouped = 0, same = 0;
     boolean stopped = false;
@@ -810,10 +827,12 @@ public final class Avatar_Randomizer {
         // (A draw with no section in it: drawn again.)
         // (The additional text's room kept: it comes last, after the random sections.)
         String action = actions.isEmpty() ? "" : actions.get(random.nextInt(actions.size()));
-        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2));
+        String background = backgrounds.isEmpty() ? "" : backgrounds.get(random.nextInt(backgrounds.size()));
+        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2));
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
         if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
+        if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
         if (!extra.isEmpty()) avatar = avatar + extra + "\n";
         made++;
         String name = "Random_Avatar_" + stamp + "_" + made + ".txt";
