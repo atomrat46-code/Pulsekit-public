@@ -24656,7 +24656,7 @@ public class BehaviorTest {
     }
     // --action_first: the action at the avatar's start.
     String prog = new String(java.nio.file.Files.readAllBytes(new java.io.File("../../../Programs/Java/Avatar_Randomizer.java").toPath()), "UTF-8");
-    out.append("first: ").append(prog.contains("if (!action.isEmpty() && actionFirst) avatar = action + \"\\n\\n\" + avatar;")).append('\n');
+    out.append("first: ").append(prog.contains("if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);")).append('\n');
     String r = out.toString();
     String want = "In: Groups only | Search \"dress\" (groups' names only): 1 group, 1 sections in them; sections in no group not searched (\uD83D\uDD0D with nothing typed: all)\n"
         + "In: Sections only | Search \"dress\" (sections only): 2 groups, 2 sections in them; 1 in no group (\uD83D\uDD0D with nothing typed: all)\n"

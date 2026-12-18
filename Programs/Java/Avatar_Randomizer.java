@@ -23,8 +23,9 @@ import java.util.regex.Pattern;
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
- *   --action_first        the action written first, before the avatar's sections (the render follows a prompt's start
- *                         most: the pose kept when a background comes too); else after them.
+ *   --action_first        the action written early: after her face's sections (face, eyes, hair, skin...), before the
+ *                         others (the render follows a prompt's start most: her face and the pose both kept, the
+ *                         background after); else after all her sections.
  *   --random_backgrounds  each avatar gets a random background (a place, its light) from the Background table
  *   --background_groups   the Background table's groups its backgrounds come from ("Beach; Bedroom"; "!Plain background" leaves one out; empty: all)
  *                         (SogniChat's Process actions fills it; empty: said so, avatars made without).
@@ -381,6 +382,26 @@ public final class Avatar_Randomizer {
   /** The texts' face section counts (made once for a run's texts). */
   static int[] FACE_N;
   static List<Map<String, String>> FACE_OF;
+
+  /**
+   * Action first: the title, her face's sections (isFace), the action, then her other sections. (The action at the very
+   * start pushed the face down the prompt: the render model filled in its own face, the same in many.)
+   */
+  static String faceThenAction(String avatar, String action) {
+    String[] lines = avatar.split("\n", -1);
+    StringBuilder head = new StringBuilder(), face = new StringBuilder(), rest = new StringBuilder();
+    StringBuilder into = head;
+    for (int i = 0; i < lines.length; i++) {
+      String l = lines[i];
+      if (i == lines.length - 1 && l.isEmpty()) break;
+      if (l.startsWith("*   **")) {
+        int c = l.indexOf(":**");
+        into = c > 6 && isFace(l.substring(6, c)) ? face : rest;
+      } else if (into == head && i > 0 && !l.trim().isEmpty()) into = rest;
+      into.append(l).append('\n');
+    }
+    return head.toString() + face + "\n" + action.trim() + "\n\n" + rest;
+  }
 
   /** Whether a section tells who she is: her face, hair, skin or look ("Eyes and eyewear", "Facial features and makeup"). */
   static boolean isFace(String k) {
@@ -834,7 +855,7 @@ public final class Avatar_Randomizer {
         int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2));
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
-        if (!action.isEmpty() && actionFirst) avatar = action + "\n\n" + avatar;
+        if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
         else if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
         if (!extra.isEmpty()) avatar = avatar + extra + "\n";

@@ -1939,7 +1939,7 @@ public final class ProgramParams {
       p.showWhen = "--random_actions";
     } else if (t.equals("--action_first")) {
       p.tab = RANDOM_CHARACTER;
-      p.label = "Action first: the action written at the avatar's start (the render follows a prompt's start most, so the pose stays with a background added too); unticked: after the avatar's sections";
+      p.label = "Action first: the action written early, right after her face's sections (face, eyes, hair, skin) and before the others, so the render keeps both her face and the pose with a background added too; unticked: after all her sections";
       p.showWhen = "--random_actions";
     } else if (t.equals("--random_backgrounds")) {
       p.tab = RANDOM_CHARACTER;
