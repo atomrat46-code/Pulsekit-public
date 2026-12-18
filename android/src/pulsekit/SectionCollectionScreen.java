@@ -727,15 +727,19 @@ final class SectionCollectionScreen {
     final List<PromptVault.SogniSection> around = this.fullList;
     final int at = around == null ? -1 : indexOf(around, s);
     if (at >= 0 && around.size() > 1) {
-      for (final int step : new int[] {-1, 1}) {
-        android.widget.Button nb = this.small(step < 0 ? "\u25c0" : "\u25b6", step < 0 ? "sc-full-prev" : "sc-full-next");
-        nb.setEnabled(at + step >= 0 && at + step < around.size());
+      // ⏮ ◀ n/N ▶ ⏭: the first, the one before, the one after, the last.
+      for (final int step : new int[] {-2, -1, 1, 2}) {
+        final int to = step == -2 ? 0 : step == 2 ? around.size() - 1 : at + step;
+        String[] tags = {"sc-full-first", "sc-full-prev", "", "sc-full-next", "sc-full-last"};
+        String[] marks = {"\u23ee", "\u25c0", "", "\u25b6", "\u23ed"};
+        android.widget.Button nb = this.small(marks[step + 2], tags[step + 2]);
+        nb.setEnabled(to >= 0 && to < around.size() && to != at);
         nb.setOnClickListener(v -> {
           if (shown[0] != null) shown[0].dismiss();
-          this.showFull(around.get(at + step), around);
+          this.showFull(around.get(to), around);
         });
         row.addView(nb);
-        if (step < 0) {
+        if (step == -1) {
           TextView pos = new TextView(this.activity);
           pos.setTag("sc-full-pos");
           pos.setText((at + 1) + "/" + around.size());

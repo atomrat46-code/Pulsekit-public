@@ -24206,6 +24206,7 @@ public class BehaviorTest {
       idle();
       View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
       out.append("full: ").append(((TextView) fv.findViewWithTag("sc-full-pos")).getText()).append(' ').append(fv.findViewWithTag("sc-full-prev").isEnabled()).append(' ').append(fv.findViewWithTag("sc-full-next").isEnabled());
+      out.append(" first/last ").append(fv.findViewWithTag("sc-full-first").isEnabled()).append(fv.findViewWithTag("sc-full-last").isEnabled());
       fv.findViewWithTag("sc-full-next").performClick();
       idle();
       fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
@@ -24231,7 +24232,7 @@ public class BehaviorTest {
     if (!r.equals("lists: Avatar, Action and Background lists (Action and Background matches moved to their tables) | All word lists (every group; slower) | Clothing\n"
         + "asks: 2 of 3 entries of Unsorted have words of Clothing: Dress 2, Jeans 1. /  / Move them into those groups? (One with words of Unsorted itself is copied there, not moved.) The others stay in Unsorted.\n"
         + "after: {Dress=A red dress and jeans.,A gown, unsortedword too., Jeans=A red dress and jeans.,Blue jeans., Unsorted=A gown, unsortedword too.,Her hair is brown.} | Unsorted: 1 entry moved, 1 copied into 2 groups (3 added, 0 there already)\n"
-        + "full: 1/2 false true | 2/2 false | after move: true true\n"
+        + "full: 1/2 false true first/last falsetrue | 2/2 false | after move: true true\n"
         + "words: [Sweater] | avatar: **Clothing** / A woman stands on a stone path, wearing a white dress. /  / **Appearance** / She is wearing a tan top. /  | background: **Background** / A dark wooden side table with a patterned top. / \n")) throw new AssertionError(r);
   }
 
