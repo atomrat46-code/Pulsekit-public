@@ -311,6 +311,9 @@ public final class WordLists {
     List<String> outAll = new ArrayList<String>();
     for (String[] e : all) if (e[0].startsWith("-")) outAll.add(e[0].substring(1).trim().toLowerCase(Locale.ROOT));
     if (!outAll.isEmpty()) low = without(low, outAll);
+    // (The text's words once, as a set: a word whose first word is not among them passed over without searching the text.
+    // Thousands of words, each looked for through each answer, kept a core busy a minute while answers were saved.)
+    java.util.Set<String> tokens = tokens(low);
     for (String[] e : all) {
       if (e[0].startsWith("-") || e[0].startsWith(PART_MARK) || e.length < 2) continue;
       // (A group once: "Brunette" and "brunette", or two synonyms in one text.)
@@ -326,7 +329,10 @@ public final class WordLists {
       if (outHere != null) in = without(low, outHere);
       for (int k = 1; k < e.length; k++) {
         String w = e[k].toLowerCase(Locale.ROOT);
-        if (w.isEmpty() || w.startsWith("-") || (w.contains("..") ? !allIn(in, w) : in.indexOf(w) < 0)) continue;
+        if (w.isEmpty() || w.startsWith("-")) continue;
+        String first = firstToken(w);
+        if (first != null && !tokens.contains(first)) continue;
+        if (w.contains("..") ? !allIn(in, w) : in.indexOf(w) < 0) continue;
         if (pattern(w).matcher(in).find()) {
           out.add(e[0]);
           break;
@@ -334,6 +340,35 @@ public final class WordLists {
       }
     }
     return out;
+  }
+
+  /** The text's words (runs of a-z, 0-9 and _, as a pattern's \\w sees them), lower case. */
+  static java.util.Set<String> tokens(String low) {
+    java.util.Set<String> out = new java.util.HashSet<String>();
+    int n = low.length(), at = -1;
+    for (int i = 0; i <= n; i++) {
+      char c = i < n ? low.charAt(i) : ' ';
+      boolean w = c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_';
+      if (w && at < 0) at = i;
+      else if (!w && at >= 0) {
+        out.add(low.substring(at, i));
+        at = -1;
+      }
+    }
+    return out;
+  }
+
+  /** A word's first word as a whole word ("blue-eyed": blue); null when it does not start with one (then not filtered). */
+  static String firstToken(String w) {
+    int n = w.length(), i = 0;
+    while (i < n) {
+      char c = w.charAt(i);
+      if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_')) break;
+      i++;
+    }
+    if (i == 0) return null;
+    // (A word ending inside the text's word, "bikini" for "bikinis"? The pattern wants it whole, so its first word is whole too.)
+    return w.substring(0, i);
   }
 
   /** Each word of a near rule ("eye..green") in the text (before any pattern). */

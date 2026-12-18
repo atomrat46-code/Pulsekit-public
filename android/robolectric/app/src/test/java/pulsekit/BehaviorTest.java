@@ -23950,11 +23950,16 @@ public class BehaviorTest {
     android.text.Selection.setSelection((android.text.Spannable) body.getText(), from, to);
     button.performClick();
     idle();
+    out.append("asks: ").append(listItems(LogsScreen.actionsAsk).startsWith(SectionCollection.TO_AUTO + " | " + SectionCollection.TO_NO_GROUP)).append('\n');
+    org.robolectric.Shadows.shadowOf(LogsScreen.actionsAsk).clickOnItem(0);
+    idle();
     PromptVault v = PromptVault.open(app.getFilesDir());
     PromptVault.PartRow got = null;
     for (PromptVault.PartRow r : v.parts(PromptVault.ACTION_PART)) if (r.text.startsWith("She is crouching")) got = r;
-    out.append("added: ").append(got != null).append(' ').append(got == null ? "" : got.text).append(" | ").append(got == null ? "" : got.source).append('\n');
+    out.append("added: ").append(got != null).append(' ').append(got == null ? "" : got.text).append(" | ").append(got == null ? "" : got.source).append(" | said group ").append(String.valueOf(LogsScreen.actionsSaid).contains(", group ")).append('\n');
     button.performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(LogsScreen.actionsAsk).clickOnItem(1);
     idle();
     out.append("again: ").append(String.valueOf(app.now.getText()).startsWith("The Action table has this text already")).append('\n');
     // Nothing selected, the text copied: the floating button (there when the rows scrolled away) takes it.
@@ -23962,12 +23967,14 @@ public class BehaviorTest {
     ((android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("t", "The sky is clear."));
     ev.findViewWithTag("logs-to-actions-float").performClick();
     idle();
+    org.robolectric.Shadows.shadowOf(LogsScreen.actionsAsk).clickOnItem(1);
+    idle();
     boolean clipped = false;
     for (PromptVault.PartRow r : PromptVault.open(app.getFilesDir()).parts(PromptVault.ACTION_PART)) clipped |= r.text.equals("The sky is clear.") && r.source.equals("answer_s391-a.txt");
     out.append("copied: ").append(clipped).append('\n');
     LogsScreen.entry.dismiss();
     String r = out.toString();
-    if (!r.equals("button: true\nnone: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
+    if (!r.equals("button: true\nnone: true\nasks: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt | said group true\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
   }
 
   /** Strict duplicate rule: a "name (n)" file is a copy only when it is the size of the one it copies ("Testi_1% (142).png" are other pictures). */
@@ -24844,6 +24851,24 @@ public class BehaviorTest {
         + "said: SogniPadd: 2 of 4 entries sorted into 2 groups (East Asian 1, White and European 1); 1 into Unsorted; 1 in other groups without the words left as they are\n"
         + "groups: {A Caucasian woman.=White and European, A red dress.=Clothing, Long black hair.=Unsorted, She is of East Asian descent.=East Asian}\n";
     if (!r.equals(want)) throw new AssertionError(r);
+  }
+
+  /** An answer file's conversation (a Random_Avatar text read again): with Sogni cut on, its avatar kept (not taken as a Sogni block). */
+  @Test
+  public void s408_answer_file_sogni_cut() throws Exception {
+    String av = "**Randomized character**\n*   **Hair:** long dark wavy hair\n*   **Clothing:** a red dress\n";
+    String tr = "SogniChat conversation\nModel: none (answer file, not sent to Sogni)\n\n=== You ===\nBe precise.\n\n[Answer file: Random_Avatar5063.txt]\n\n=== Sogni ===\n" + av;
+    String[] set = new String[TextReady.FIELDS];
+    java.util.Arrays.fill(set, "");
+    set[TextReady.F_MODE] = TextReady.NO_CUT;
+    set[TextReady.F_ADD] = TextReady.OFF;
+    set[TextReady.F_SOGNI] = TextReady.ON;
+    set[TextReady.F_CUSTOM_ADD] = TextReady.OFF;
+    String r = TextReady.result(tr, set);
+    // A Sogni reply's own block still cut by Sogni cut.
+    String reply = TextReady.result("Intro line\n\n=== Sogni ===\nHere is the description:\n\nShe has red hair.\n", set);
+    String out = "kept: " + r.replace("\n", " / ") + " | empty " + TextReady.emptyAnswer(tr, set) + " | reply: " + reply.replace("\n", " / ");
+    if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

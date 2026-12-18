@@ -514,6 +514,7 @@ final class TextOffer {
         partsNote += tableNote;
         String line = AnswerParts.backgroundsOnly && n == 0 ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + partsNote
             : (collected > 0 && n == 0 ? "Do not render: " + collected + (collected == 1 ? " answer" : " answers") + " collected, no answer files written"
+            : n == 0 && empty > 0 && empty >= answers.size() ? "No answers saved: every one was empty once processed (a refusal, or the cuts took it all: Sogni cut, Auto-exclude, Remove section)"
             : n == 0 ? "Could not save the answers" + (given == null ? "" : " into " + given) : ChatFolder.saved(n, where, set)) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + partsNote;
         said = line;
         if (log != null) log.accept(line);
