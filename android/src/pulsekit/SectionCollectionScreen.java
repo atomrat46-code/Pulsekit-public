@@ -65,15 +65,14 @@ final class SectionCollectionScreen {
     // Search: the groups whose name has the words, and the groups with sections that have them (only those shown).
     LinearLayout find = new LinearLayout(activity);
     find.setOrientation(LinearLayout.HORIZONTAL);
-    final EditText term = new EditText(activity);
-    term.setHint("Group or section");
-    term.setSingleLine(true);
-    term.setTag("sc-search-term");
-    term.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+    // (The recent search terms listed when the field is tapped.)
+    final android.widget.AutoCompleteTextView term = this.termField("sc-search-term");
     find.addView(term, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
     android.widget.Button go = button("\uD83D\uDD0D", "sc-search");
     go.setOnClickListener(v -> {
       this.searchTerm = term.getText().toString().trim();
+      this.remember(term, this.searchTerm);
+      term.dismissDropDown();
       this.refresh();
     });
     term.setOnEditorActionListener((v, id, ev) -> {
@@ -753,13 +752,14 @@ final class SectionCollectionScreen {
         if (shown[0] != null) shown[0].dismiss();
         if (b[1].equals("sc-full-move")) this.moveMenu(s);
         else {
-          this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
-          // (The next one shown: going through a group one by one.)
-          if (at >= 0 && around.size() > 1) {
-            List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(around);
-            rest.remove(at);
-            this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
-          }
+          // (Moved: the next one shown, going through a group one by one; the group's question cancelled: this one again.)
+          this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART, () -> {
+            if (at >= 0 && around.size() > 1) {
+              List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(around);
+              rest.remove(at);
+              this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+            }
+          }, () -> this.showFull(s, around));
         }
       });
       row.addView(mb);
@@ -774,13 +774,125 @@ final class SectionCollectionScreen {
 
   /** Move to Actions / Backgrounds: the section's text into SogniChat's table, the section deleted. */
   void toPart(PromptVault.SogniSection s, int kind) {
+    this.toPart(s, kind, null, null);
+  }
+
+  /** As above, the table's group asked first (by the word lists, none, or one of its groups); `after` once moved, `cancelled` when not. */
+  void toPart(final PromptVault.SogniSection s, final int kind, final Runnable after, final Runnable cancelled) {
+    final PromptVault v;
     try {
-      lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+      v = this.vault();
     } catch (Exception ex) {
-      lastSaid = "Could not move: " + ex.getMessage();
+      this.say(lastSaid = "Could not move: " + ex.getMessage());
+      return;
     }
-    this.say(lastSaid);
-    this.refresh();
+    List<String> items = new java.util.ArrayList<String>();
+    List<Runnable> does = new java.util.ArrayList<Runnable>();
+    List<String> groups = new java.util.ArrayList<String>();
+    groups.add(SectionCollection.TO_AUTO);
+    groups.add(SectionCollection.TO_NO_GROUP);
+    groups.addAll(SectionCollection.tableGroups(v, kind));
+    for (final String g : groups) {
+      items.add(g);
+      does.add(() -> {
+        try {
+          lastSaid = SectionCollection.moveToPart(v, s, kind, SectionCollection.TO_NO_GROUP.equals(g) ? null : g);
+        } catch (Exception ex) {
+          lastSaid = "Could not move: " + ex.getMessage();
+        }
+        this.say(lastSaid);
+        this.refresh();
+        if (after != null) after.run();
+      });
+    }
+    AlertDialog m = this.menu((kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS) + ": into which group?", items, does);
+    if (cancelled != null) m.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(x -> {
+      m.dismiss();
+      cancelled.run();
+    });
+  }
+
+  /** A group's Search: its own search, the texts found listed (a tap shows one fully, ◀ ▶ through those found). */
+  static AlertDialog lastGroupSearch;
+
+  void groupSearch(final String group) {
+    LinearLayout col = new LinearLayout(this.activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    col.setPadding(dp(16), dp(8), dp(16), 0);
+    LinearLayout find = new LinearLayout(this.activity);
+    find.setOrientation(LinearLayout.HORIZONTAL);
+    final android.widget.AutoCompleteTextView term = this.termField("sc-gs-term");
+    find.addView(term, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    android.widget.Button go = button("\uD83D\uDD0D", "sc-gs-go");
+    find.addView(go);
+    col.addView(find);
+    final LinearLayout found = new LinearLayout(this.activity);
+    found.setOrientation(LinearLayout.VERTICAL);
+    ScrollView sv = new ScrollView(this.activity);
+    sv.addView(found);
+    col.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+    go.setOnClickListener(v -> {
+      String t = term.getText().toString().trim();
+      this.remember(term, t);
+      found.removeAllViews();
+      List<PromptVault.SogniSection> all;
+      try {
+        all = SectionCollection.inGroup(this.vault(), this.app, group);
+      } catch (Exception ex) {
+        found.addView(note("Could not read the sections: " + ex.getMessage()));
+        return;
+      }
+      final List<PromptVault.SogniSection> hits = SectionCollection.search(all, t);
+      TextView said = note(hits.size() + " of " + all.size() + " in " + group + (t.isEmpty() ? "" : " with \"" + t + "\"") + (hits.size() > 200 ? " (the first 200 shown)" : ""));
+      said.setTag("sc-gs-said");
+      found.addView(said);
+      for (int k = 0; k < hits.size() && k < 200; k++) {
+        final PromptVault.SogniSection x = hits.get(k);
+        TextView row = new TextView(this.activity);
+        row.setTag("sc-gs-in:" + x.id);
+        row.setText(SectionCollection.shortLabel(x));
+        row.setPadding(dp(4), dp(8), dp(4), dp(8));
+        row.setOnClickListener(w -> this.showFull(x, hits));
+        found.addView(row);
+      }
+    });
+    term.setOnEditorActionListener((v, id, ev) -> {
+      go.performClick();
+      return true;
+    });
+    lastGroupSearch = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.GROUP_SEARCH + ": " + group).setView(col).setPositiveButton(SectionCollection.CLOSE, null).show();
+    android.util.DisplayMetrics m = this.activity.getResources().getDisplayMetrics();
+    if (lastGroupSearch.getWindow() != null) lastGroupSearch.getWindow().setLayout((int) (m.widthPixels * 0.95), (int) (m.heightPixels * 0.85));
+  }
+
+  /** The recent search terms' file (each search kept, the newest first). */
+  java.io.File termsFile() {
+    return new java.io.File(new java.io.File(this.activity.getFilesDir(), "sogni"), "search-terms.txt");
+  }
+
+  /** A search field that lists the recent terms (shown when it is tapped, narrowed as one types). */
+  android.widget.AutoCompleteTextView termField(String tag) {
+    final android.widget.AutoCompleteTextView t = new android.widget.AutoCompleteTextView(this.activity);
+    t.setHint("Group or section");
+    t.setSingleLine(true);
+    t.setTag(tag);
+    t.setThreshold(1);
+    t.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+    t.setAdapter(new android.widget.ArrayAdapter<String>(this.activity, android.R.layout.simple_dropdown_item_1line, SectionCollection.recentTerms(this.termsFile())));
+    t.setOnClickListener(v -> {
+      if (t.getText().length() == 0 && t.getAdapter() != null && t.getAdapter().getCount() > 0) t.showDropDown();
+    });
+    t.setOnFocusChangeListener((v, has) -> {
+      if (has && t.getText().length() == 0 && t.getAdapter() != null && t.getAdapter().getCount() > 0 && t.getWindowToken() != null) t.post(t::showDropDown);
+    });
+    return t;
+  }
+
+  /** The term kept, and the field's list made again with it first. */
+  void remember(android.widget.AutoCompleteTextView t, String term) {
+    if (term == null || term.isEmpty()) return;
+    SectionCollection.rememberTerm(this.termsFile(), term);
+    t.setAdapter(new android.widget.ArrayAdapter<String>(this.activity, android.R.layout.simple_dropdown_item_1line, SectionCollection.recentTerms(this.termsFile())));
   }
 
   /** A list of items as a menu, each with what it does. */
@@ -1104,6 +1216,9 @@ final class SectionCollectionScreen {
     // Rescan: the group's sections looked through with a word list (or all), those with its words moved into their groups.
     items.add(SectionCollection.RESCAN);
     does.add(() -> this.rescan(g.name));
+    // Search: this group's texts only, in a window of its own.
+    items.add(SectionCollection.GROUP_SEARCH);
+    does.add(() -> this.groupSearch(g.name));
     this.menu(g.name, items, does);
   }
 

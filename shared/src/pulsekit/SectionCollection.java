@@ -142,6 +142,78 @@ public final class SectionCollection {
 
   /** A section's menu: its text into SogniChat's Action or Background table, out of the program's sections. */
   public static final String TO_ACTIONS = "Move to Actions", TO_BACKGROUNDS = "Move to Backgrounds";
+  /** → Actions / → Backgrounds: where in the table it goes (asked): by the word lists, no group, or a group picked. */
+  public static final String TO_AUTO = "By word lists (automatic)", TO_NO_GROUP = "No group", GROUP_SEARCH = "Search";
+
+  /** The table's group a text goes to by its tab's word lists (the first word it has), Unsorted when none. */
+  public static String autoGroup(String tableApp, String text) {
+    String w = wordsText(text);
+    for (String l : rescanLists(tableApp)) {
+      List<String> m = WordLists.matches(l, w);
+      if (!m.isEmpty()) return m.get(0);
+    }
+    return UNSORTED;
+  }
+
+  /** The table's groups to pick from: its kept groups and those its sections are in, A to Z. */
+  public static List<String> tableGroups(PromptVault vault, int kind) {
+    java.util.TreeMap<String, String> by = new java.util.TreeMap<String, String>();
+    String app = PromptVault.partApp(kind);
+    for (PromptVault.SectionGroup g : vault.sectionGroups(app)) by.put(key(g.name), g.name);
+    for (PromptVault.SogniSection x : vault.sogniSections(app)) if (x.group != null && !x.group.trim().isEmpty()) by.put(key(x.group), x.group.trim());
+    return new ArrayList<String>(by.values());
+  }
+
+  /** As moveToPart, into `group` of the table (null: none; TO_AUTO: by the word lists). */
+  public static String moveToPart(PromptVault vault, PromptVault.SogniSection s, int kind, String group) throws Exception {
+    java.util.Map<String, String> f = SogniSections.read(s.text == null ? "" : s.text);
+    String text = (f.containsKey("--prompt") ? f.get("--prompt") : s.text == null ? "" : s.text).trim();
+    String g = TO_AUTO.equals(group) ? autoGroup(PromptVault.partApp(kind), text) : group;
+    vault.holdSaves();
+    try {
+      String said = moveToPart(vault, s, kind);
+      if (g != null && !g.trim().isEmpty() && said.startsWith("Moved")) {
+        // (The row it made: the table's newest with this text.)
+        for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.partApp(kind))) {
+          if (formOf(x).prompt.trim().equals(text.replaceAll("\\s*\n\\s*", " ").trim())) {
+            vault.groupSogniSection(x.id, g);
+            break;
+          }
+        }
+        said = said + " (group " + g + ")";
+      }
+      return said;
+    } finally {
+      vault.releaseSaves();
+    }
+  }
+
+  /** Recent search terms (the newest first), kept in `file` (one a line). */
+  public static List<String> recentTerms(java.io.File file) {
+    List<String> out = new ArrayList<String>();
+    try {
+      if (file != null && file.isFile()) for (String l : new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) if (!l.trim().isEmpty() && !out.contains(l.trim())) out.add(l.trim());
+    } catch (Exception ignored) {
+      // none
+    }
+    return out;
+  }
+
+  /** The term kept first in `file` (at most 20 kept). */
+  public static void rememberTerm(java.io.File file, String term) {
+    if (file == null || term == null || term.trim().isEmpty()) return;
+    List<String> all = recentTerms(file);
+    all.remove(term.trim());
+    all.add(0, term.trim());
+    while (all.size() > 20) all.remove(all.size() - 1);
+    try {
+      if (file.getParentFile() != null) file.getParentFile().mkdirs();
+      java.nio.file.Files.write(file.toPath(), String.join("\n", all).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // not kept
+    }
+  }
+
   /** A section's full view: its move buttons. */
   public static final String FULL_MOVE = "Move into group\u2026", FULL_ACTIONS = "\u2192 Actions", FULL_BACKGROUNDS = "\u2192 Backgrounds";
 
