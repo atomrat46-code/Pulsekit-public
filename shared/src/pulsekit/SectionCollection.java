@@ -54,11 +54,11 @@ public final class SectionCollection {
    * matches (only those sections); `bySection` gets the names of the latter.
    */
   public static List<Group> search(List<Group> groups, String term, java.util.Set<String> bySection) {
-    java.util.regex.Pattern p = searchPattern(term);
-    if (p == null) return groups;
+    String p = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
+    if (p.isEmpty()) return groups;
     List<Group> out = new ArrayList<Group>();
     for (Group g : groups) {
-      if (p.matcher(g.name.toLowerCase(java.util.Locale.ROOT)).matches()) {
+      if (termIn(p, g.name.toLowerCase(java.util.Locale.ROOT))) {
         out.add(g);
         continue;
       }
@@ -76,16 +76,123 @@ public final class SectionCollection {
 
   /** The sections whose text, name or note matches the search. */
   public static List<PromptVault.SogniSection> search(List<PromptVault.SogniSection> secs, String term) {
-    java.util.regex.Pattern p = searchPattern(term);
-    if (p == null) return secs;
+    String p = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
+    if (p.isEmpty()) return secs;
     List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
     for (PromptVault.SogniSection sec : secs) if (sectionMatches(p, sec)) out.add(sec);
     return out;
   }
 
-  static boolean sectionMatches(java.util.regex.Pattern p, PromptVault.SogniSection sec) {
+  static boolean sectionMatches(String p, PromptVault.SogniSection sec) {
+    // (Without * or ?: each of name, note and text looked through as it is, nothing joined.)
+    if (p.indexOf('*') < 0 && p.indexOf('?') < 0) {
+      return sec.name != null && sec.name.toLowerCase(java.util.Locale.ROOT).contains(p) || sec.note != null && sec.note.toLowerCase(java.util.Locale.ROOT).contains(p)
+          || sec.text != null && sec.text.toLowerCase(java.util.Locale.ROOT).contains(p);
+    }
     String hay = ((sec.name == null ? "" : sec.name) + "\n" + (sec.note == null ? "" : sec.note) + "\n" + (sec.text == null ? "" : sec.text)).toLowerCase(java.util.Locale.ROOT);
-    return p.matcher(hay).matches();
+    return termIn(p, hay);
+  }
+
+  /**
+   * The search term (lower case) in the text: * any characters, ? any one, anywhere in it. Without regular expressions: a
+   * ".*term.*" pattern over thousands of long sections kept the screen busy until Android closed Pulsekit.
+   */
+  static boolean termIn(String term, String hay) {
+    int at = 0;
+    for (String part : term.split("\\*", -1)) {
+      if (part.isEmpty()) continue;
+      int i = indexOfQ(hay, part, at);
+      if (i < 0) return false;
+      at = i + part.length();
+    }
+    return true;
+  }
+
+  static int indexOfQ(String hay, String part, int from) {
+    if (part.indexOf('?') < 0) return hay.indexOf(part, from);
+    outer:
+    for (int i = from; i + part.length() <= hay.length(); i++) {
+      for (int j = 0; j < part.length(); j++) {
+        char c = part.charAt(j);
+        if (c != '?' && hay.charAt(i + j) != c) continue outer;
+      }
+      return i;
+    }
+    return -1;
+  }
+
+  /** Clear group: the group's menu item; its choices. */
+  public static final String CLEAR = "Clear group", CLEAR_LAST = "Entries added in the last save", CLEAR_ALL = "All its entries";
+
+  /** A batch's sections are added within this of each other (a save of answers). */
+  static final long BATCH_GAP = 10 * 60 * 1000L;
+
+  /** The program's sections in the group (all of them, a search aside). */
+  public static List<PromptVault.SogniSection> inGroup(PromptVault vault, String app, String group) {
+    List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
+    String k = key(group);
+    for (PromptVault.SogniSection s : vault.sogniSections(app)) if (key(s.group).equals(k)) out.add(s);
+    return out;
+  }
+
+  /**
+   * When the program's last batch of sections began (the last save of answers): from its newest section back, as long as
+   * each was added within BATCH_GAP of the next; 0 when it has none.
+   */
+  public static long lastBatchStart(List<PromptVault.SogniSection> all) {
+    long[] t = new long[all.size()];
+    for (int i = 0; i < t.length; i++) t[i] = all.get(i).created;
+    java.util.Arrays.sort(t);
+    if (t.length == 0) return 0;
+    int i = t.length - 1;
+    while (i > 0 && t[i] - t[i - 1] <= BATCH_GAP) i--;
+    return t[i];
+  }
+
+  /** The group's sections added in the program's last batch (its last save of answers). */
+  public static List<PromptVault.SogniSection> lastBatch(PromptVault vault, String app, String group) {
+    long from = lastBatchStart(vault.sogniSections(app));
+    List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
+    for (PromptVault.SogniSection s : inGroup(vault, app, group)) if (from > 0 && s.created >= from) out.add(s);
+    return out;
+  }
+
+  /** "09:05–09:18" (the day too when not today): when the sections were added. */
+  public static String addedWhen(List<PromptVault.SogniSection> secs) {
+    long a = Long.MAX_VALUE, b = 0;
+    for (PromptVault.SogniSection s : secs) {
+      a = Math.min(a, s.created);
+      b = Math.max(b, s.created);
+    }
+    if (b == 0) return "";
+    java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
+    java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
+    String d = day.format(new java.util.Date(b));
+    return (d.equals(day.format(new java.util.Date())) ? "" : d + " ") + hm.format(new java.util.Date(a)) + (hm.format(new java.util.Date(a)).equals(hm.format(new java.util.Date(b))) ? "" : "\u2013" + hm.format(new java.util.Date(b)));
+  }
+
+  /** Clear group: the sections deleted with one save, the group kept (an empty group of its own); how many went. */
+  public static int clear(PromptVault vault, String app, String group, List<PromptVault.SogniSection> secs) throws Exception {
+    boolean kept = false;
+    for (Group g : groups(vault, app)) if (key(g.name).equals(key(group))) kept = true;
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    for (PromptVault.SogniSection x : secs) ids.add(x.id);
+    vault.holdSaves();
+    try {
+      int gone = vault.deleteSogniSections(ids);
+      boolean still = false;
+      for (Group g : groups(vault, app)) if (key(g.name).equals(key(group))) still = true;
+      if (kept && !still) vault.addSectionGroup(app, group, "");
+      return gone;
+    } finally {
+      vault.releaseSaves();
+    }
+  }
+
+  /** Clear group's question for the entries chosen. */
+  public static String clearAsk(String group, List<PromptVault.SogniSection> secs, boolean last) {
+    return "Delete " + secs.size() + (secs.size() == 1 ? " entry" : " entries") + " of " + group + (last ? " added in the last save (" + addedWhen(secs) + ")" : "")
+        + "? The group itself is kept.";
   }
 
   /** The program's groups, A to Z, with their sections. */

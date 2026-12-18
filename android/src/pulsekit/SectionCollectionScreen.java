@@ -802,6 +802,45 @@ final class SectionCollectionScreen {
   }
 
   static final String REMOVE_DUPLICATES = "Remove duplicate entries", EXPORT = "Export";
+
+  /** Clear group: the entries added in the program's last save of answers, or all of them, deleted (asked first); the group kept. */
+  void clearGroup(final String name) {
+    final PromptVault v;
+    try {
+      v = this.vault();
+    } catch (Exception ex) {
+      this.say("Could not read the sections: " + ex.getMessage());
+      return;
+    }
+    final List<PromptVault.SogniSection> all = SectionCollection.inGroup(v, this.app, name);
+    if (all.isEmpty()) {
+      this.say(name + ": no entries");
+      return;
+    }
+    final List<PromptVault.SogniSection> last = SectionCollection.lastBatch(v, this.app, name);
+    List<String> items = new java.util.ArrayList<String>();
+    List<Runnable> does = new java.util.ArrayList<Runnable>();
+    if (!last.isEmpty() && last.size() < all.size()) {
+      items.add(SectionCollection.CLEAR_LAST + " (" + last.size() + ", " + SectionCollection.addedWhen(last) + ")");
+      does.add(() -> this.confirm(SectionCollection.clearAsk(name, last, true), () -> this.cleared(v, name, last)));
+    }
+    items.add(SectionCollection.CLEAR_ALL + " (" + all.size() + ")");
+    does.add(() -> this.confirm(SectionCollection.clearAsk(name, all, false), () -> this.cleared(v, name, all)));
+    this.menu(SectionCollection.CLEAR + ": " + name, items, does);
+  }
+
+  void cleared(PromptVault v, String name, List<PromptVault.SogniSection> secs) {
+    int gone;
+    try {
+      gone = SectionCollection.clear(v, this.app, name, secs);
+    } catch (Exception ex) {
+      this.say("Could not delete: " + ex.getMessage());
+      return;
+    }
+    lastSaid = name + ": " + gone + (gone == 1 ? " entry" : " entries") + " deleted";
+    this.say(lastSaid);
+    this.refresh();
+  }
   static final String OLDER_VERSIONS = "Keep newest version of each answer";
 
   /** The sections deleted with one save; how many went. */
@@ -857,6 +896,9 @@ final class SectionCollectionScreen {
       }
       this.refresh();
     }));
+    // Clear group: its entries deleted, the group kept (those of the last save of answers, or all).
+    items.add(SectionCollection.CLEAR);
+    does.add(() -> this.clearGroup(g.name));
     if (SectionCollection.clip != null) {
       items.add(SectionCollection.PASTE);
       does.add(() -> this.pasteInto(g.name));

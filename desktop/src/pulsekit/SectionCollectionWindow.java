@@ -863,6 +863,39 @@ public final class SectionCollectionWindow {
     this.say(this.said);
   }
 
+  /** Clear group's choice (the tests): 0 the last save's entries, 1 all; null asks. */
+  static Integer clearPick;
+  /** What Clear group said last (the tests). */
+  static volatile String lastSaid;
+
+  /** Clear group: the entries added in the program's last save of answers, or all of them, deleted (asked first); the group kept. */
+  void clearGroup(final String name) {
+    try {
+      PromptVault v = this.vault();
+      List<PromptVault.SogniSection> all = SectionCollection.inGroup(v, this.app, name);
+      if (all.isEmpty()) {
+        this.say(lastSaid = name + ": no entries");
+        return;
+      }
+      List<PromptVault.SogniSection> last = SectionCollection.lastBatch(v, this.app, name);
+      boolean both = !last.isEmpty() && last.size() < all.size();
+      int pick = 1;
+      if (both) {
+        String[] options = {SectionCollection.CLEAR_LAST + " (" + last.size() + ", " + SectionCollection.addedWhen(last) + ")", SectionCollection.CLEAR_ALL + " (" + all.size() + ")", "Cancel"};
+        pick = clearPick != null ? clearPick.intValue()
+            : JOptionPane.showOptionDialog(this.dialog, "Which entries of " + name + " to delete?", SectionCollection.CLEAR, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+        if (pick != 0 && pick != 1) return;
+      }
+      List<PromptVault.SogniSection> secs = pick == 0 ? last : all;
+      if (!this.confirm(SectionCollection.clearAsk(name, secs, pick == 0), SectionCollection.CLEAR)) return;
+      int gone = SectionCollection.clear(v, this.app, name, secs);
+      this.say(lastSaid = name + ": " + gone + (gone == 1 ? " entry" : " entries") + " deleted");
+    } catch (Exception ex) {
+      this.say("Could not delete: " + ex.getMessage());
+    }
+    this.refresh();
+  }
+
   JPopupMenu groupMenu(final SectionCollection.Group g) {
     JPopupMenu m = new JPopupMenu();
     JMenuItem delete = new JMenuItem(SectionCollection.DELETE);
@@ -898,7 +931,12 @@ public final class SectionCollectionWindow {
       }
       this.refresh();
     });
+    // Clear group: its entries deleted, the group kept (those of the last save of answers, or all).
+    JMenuItem clear = new JMenuItem(SectionCollection.CLEAR);
+    clear.setName("sc-group-clear");
+    clear.addActionListener(e -> this.clearGroup(g.name));
     m.add(delete);
+    m.add(clear);
     m.add(rename);
     MenuCancel.add(m);
     this.lastMenu = m;

@@ -15955,7 +15955,7 @@ public class BehaviorTest {
     w.left.findViewWithTag("sc-group-name:Weather").performLongClick();
     idle();
     out.append("group menu: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
-    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(2);
     idle();
     ask = SectionCollectionScreen.lastAsk.getWindow().getDecorView();
     ((android.widget.EditText) ask.findViewWithTag("sc-ask-first")).setText("Sky");
@@ -16000,7 +16000,7 @@ public class BehaviorTest {
     w.left.findViewWithTag("sc-group-menu:Animals").performClick();
     idle();
     String gmenu = listItems(SectionCollectionScreen.lastMenu);
-    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(2);
     idle();
     out.append("pasted: group menu ").append(gmenu).append(" | left ").append(viewTexts(w.left)).append('\n');
     for (PromptVault.SogniSection x : sv.sogniSections("SogniVideo")) sv.deleteSogniSection(x.id);
@@ -16130,13 +16130,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Rename | Remove duplicate entries | Keep newest version of each answer | Export",
+        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -24023,5 +24023,67 @@ public class BehaviorTest {
     } finally {
       PyJav.PK_RUNNING.remove("SogniChat.java");
     }
+  }
+
+  /** Section collections: search without regular expressions (* and ? still); Clear group deletes the last save's entries or all, the group kept. */
+  @Test
+  public void s395_clear_group() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    long now = System.currentTimeMillis();
+    // Two older Unsorted entries (yesterday), then a save's three (now): two into Unsorted, one into Blonde.
+    String[][] made = {{"Old one: brown hair.", "Unsorted", "" + (now - 86400000L)}, {"Old two: grey eyes.", "Unsorted", "" + (now - 86000000L)},
+        {"New one: red hair.", "Unsorted", "" + (now - 60000L)}, {"New two: green eyes.", "Unsorted", "" + now}, {"Blonde: long blonde hair.", "Blonde", "" + (now - 30000L)}};
+    for (String[] m : made) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniPadd", "Prompt: " + m[0] + "\n");
+      vault.groupSogniSection(x.id, m[1]);
+      x.created = Long.parseLong(m[2]);
+    }
+    StringBuilder out = new StringBuilder();
+    java.util.List<SectionCollection.Group> groups = SectionCollection.groups(vault, "SogniPadd");
+    java.util.Set<String> by = new java.util.HashSet<String>();
+    out.append("search: ").append(SectionCollection.search(groups, "unsorted", by).size()).append(' ').append(SectionCollection.search(groups, "GREEN EYES", by).get(0).sections.size())
+        .append(' ').append(SectionCollection.search(groups, "red*hair", by).size()).append(' ').append(SectionCollection.search(groups, "gr?y", by).get(0).sections.size())
+        .append(' ').append(SectionCollection.search(groups, "zzz", by).size()).append('\n');
+    out.append("last: ").append(SectionCollection.lastBatch(vault, "SogniPadd", "Unsorted").size()).append(" of ").append(SectionCollection.inGroup(vault, "SogniPadd", "Unsorted").size()).append('\n');
+    // The screen: Unsorted's menu, Clear group, the last save's entries.
+    java.util.List<ProgramParams.Param> none = new java.util.ArrayList<ProgramParams.Param>();
+    PyJavParams.browseSections(app, "SogniPadd", none, new android.widget.EditText[0]);
+    idle();
+    PyJavParams.lastSections.getWindow().getDecorView().findViewWithTag("sections-collection").performClick();
+    idle();
+    SectionCollectionScreen w = SectionCollectionScreen.last;
+    w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+    idle();
+    out.append("menu: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    idle();
+    out.append("choices: ").append(listItems(SectionCollectionScreen.lastMenu).replaceAll("\\d\\d:\\d\\d", "<t>")).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(0);
+    idle();
+    SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    java.util.TreeMap<String, String> left = new java.util.TreeMap<String, String>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) left.merge(x.group, x.text.replaceAll("^Prompt: |:.*\\n?$", ""), (a, b) -> a + "," + b);
+    out.append("after last: ").append(left).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    // Clear group again: all (only one choice now that the last save's are gone from it); the group kept, empty.
+    w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    idle();
+    out.append("choices: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(0);
+    idle();
+    SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    boolean kept = false;
+    for (SectionCollection.Group g : SectionCollection.groups(PromptVault.open(app.getFilesDir()), "SogniPadd")) if (g.name.equals("Unsorted")) kept = g.sections.isEmpty();
+    out.append("after all: ").append(SectionCollection.inGroup(PromptVault.open(app.getFilesDir()), "SogniPadd", "Unsorted").size()).append(" kept ").append(kept).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    w.dialog.dismiss();
+    String r = out.toString();
+    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export\n"
+        + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
+        + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n")) throw new AssertionError(r);
   }
 }
