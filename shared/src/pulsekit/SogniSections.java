@@ -421,24 +421,60 @@ public final class SogniSections {
 
   /** A section in a list: its prompt's start and what else it sets ("a portrait in soft light… · loras, skin_detail"). */
   public static String label(PromptVault.SogniSection s) {
-    // A section with a name (Section Collection's Edit name): the name first.
-    if (s.name != null && s.name.length() > 0) return s.name + ": " + unnamedLabel(s);
+    // A section with a name (Section Collection's Edit name): the name first (a long one cut: a row, not the text).
+    if (s.name != null && s.name.length() > 0) return (s.name.length() > 100 ? s.name.substring(0, 100) + "\u2026" : s.name) + ": " + unnamedLabel(s);
     return unnamedLabel(s);
   }
 
-  private static String unnamedLabel(PromptVault.SogniSection s) {
-    Map<String, String> f = read(s.text);
-    String prompt = f.containsKey("--prompt") ? f.get("--prompt").replaceAll("\\s+", " ").trim() : "(no prompt)";
-    if (prompt.length() > 50) prompt = prompt.substring(0, 50) + "…";
+  /** A row's prompt start and entry names, made once per text (by hand: thousands of rows on a screen, long texts among them). */
+  private static String rowOf(String text) {
+    String t = text == null ? "" : text;
+    String prompt = null;
     StringBuilder more = new StringBuilder();
-    for (String line : s.text.split("\n")) {
-      int c = line.indexOf(':');
-      if (c <= 0) continue;
-      String n = line.substring(0, c).trim();
-      if (n.equalsIgnoreCase("prompt") || !n.matches("[A-Za-z][A-Za-z _-]{0,30}")) continue;
-      more.append(more.length() == 0 ? "" : ", ").append(n.toLowerCase(java.util.Locale.ROOT));
+    int at = 0, n = t.length();
+    while (at < n) {
+      int end = t.indexOf('\n', at);
+      if (end < 0) end = n;
+      int c = t.indexOf(':', at);
+      if (c > at && c < end && c - at <= 40) {
+        String name = t.substring(at, c).trim();
+        if (name.length() > 0 && FIELD_NAME.matcher(name).matches()) {
+          if (ParamDefs.token(name).equals("--prompt")) prompt = t.substring(c + 1, Math.min(end, c + 1 + 400));
+          if (!name.equalsIgnoreCase("prompt") && more.length() < 120) more.append(more.length() == 0 ? "" : ", ").append(name.toLowerCase(java.util.Locale.ROOT));
+        }
+      }
+      at = end + 1;
     }
-    String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(s.created));
-    return marks(s) + prompt + (more.length() == 0 ? "" : " · " + more) + " · " + when;
+    String p;
+    if (prompt == null) p = "(no prompt)";
+    else {
+      StringBuilder b = new StringBuilder();
+      boolean space = false;
+      for (int k = 0; k < prompt.length() && b.length() <= 50; k++) {
+        char ch = prompt.charAt(k);
+        if (Character.isWhitespace(ch)) space = b.length() > 0;
+        else {
+          if (space) b.append(' ');
+          space = false;
+          b.append(ch);
+        }
+      }
+      p = b.length() > 50 ? b.substring(0, 50) + "\u2026" : b.toString();
+    }
+    return p + (more.length() == 0 ? "" : " \u00b7 " + more);
+  }
+
+  private static final java.text.SimpleDateFormat ROW_WHEN = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT);
+
+  private static String unnamedLabel(PromptVault.SogniSection s) {
+    if (s.rowLabel == null || s.rowOf != s.text) {
+      s.rowLabel = rowOf(s.text);
+      s.rowOf = s.text;
+    }
+    String when;
+    synchronized (ROW_WHEN) {
+      when = ROW_WHEN.format(new java.util.Date(s.created));
+    }
+    return marks(s) + s.rowLabel + " \u00b7 " + when;
   }
 }

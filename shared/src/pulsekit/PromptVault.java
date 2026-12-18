@@ -84,6 +84,8 @@ public final class PromptVault {
     transient String keyFp, keyOf;
     /** As a Background or Action table's row: its prompt's fingerprint, and the text it was made of. */
     transient String partFp, partOf;
+    /** Its row's label (SogniSections.label), and the text it was made of. */
+    transient String rowLabel, rowOf;
   }
 
   /** A group of a Sogni program's sections (Section Collection's Add new): kept even while it has no sections. */
