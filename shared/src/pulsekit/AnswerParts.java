@@ -991,7 +991,7 @@ public final class AnswerParts {
   };
 
   /** A sentence about the place, the light or a building ("The background is a plain gray wall", "The lighting is soft"). */
-  static final Pattern RESCUE_PLACE = RX.p("(?i)\\b(?:background|backdrop|wall|walls|studio|lighting|lit|light|sunlight|daylight|shadows?|palette|colou?r\\s+palette|castle|architecture|towers?|roofs?|spires?|windows?|arch(?:es)?|stone|building|structure|sky|trees?|path(?:way)?|street|room|floor|lanterns?|fixtures?|landscape|scene|scenery|setting|atmosphere|vane|vanes|slate|tiles?|walls?|flags?|banners?|standards?|heraldic|crenellations|battlements?|balcony|staircase|stairs|stairwell|handrails?|railings?|ironwork|aircraft|airplane|plane|propeller|fuselage|cockpit|car|vehicle|grille|bumper|chrome|hood|mountains?|hills?|grass|foliage|bushes|hedges?|chimneys?|turrets?|mansion|chateau|ch\\u00e2teau|fortress|ruins?|courtyard|garden|interior|stucco|plaster|reliefs?|carvings?|columns?|pillars?|windshield|wiper|surfboard|lawn|roses?|lavender|flowers?|palm|beach|sofa|pillow|bed|sheets)\\b");
+  static final Pattern RESCUE_PLACE = RX.p("(?i)\\b(?:mid-?ground|middle\\s+ground|background|backdrop|wall|walls|studio|lighting|lit|light|sunlight|daylight|shadows?|palette|colou?r\\s+palette|castle|architecture|towers?|roofs?|spires?|windows?|arch(?:es)?|stone|building|structure|sky|trees?|path(?:way)?|street|room|floor|lanterns?|fixtures?|landscape|scene|scenery|setting|atmosphere|vane|vanes|slate|tiles?|walls?|flags?|banners?|standards?|heraldic|crenellations|battlements?|balcony|staircase|stairs|stairwell|handrails?|railings?|ironwork|aircraft|airplane|plane|propeller|fuselage|cockpit|car|vehicle|grille|bumper|chrome|hood|mountains?|hills?|grass|foliage|bushes|hedges?|chimneys?|turrets?|mansion|chateau|ch\\u00e2teau|fortress|ruins?|courtyard|garden|interior|stucco|plaster|reliefs?|carvings?|columns?|pillars?|windshield|wiper|surfboard|lawn|roses?|lavender|flowers?|palm|beach|sofa|pillow|bed|sheets)\\b");
   static final Pattern RESCUE_SHOT = RX.p("(?i)^\\s*(?:the\\s+)?(?:framing|composition|shot|camera(?:\\s+angle)?|angle|depth\\s+of\\s+field|focus|photo(?:graph)?\\s+(?:is|was)|image\\s+(?:is|has)\\s+(?:sharp|tightly|cropped|framed))\\b");
 
   /** A clause about her or someone after a comma: ", creating a flattering glow on her skin", ", which draws the eye to the woman". */
@@ -1323,11 +1323,15 @@ public final class AnswerParts {
             && RX.p("(?i)^\\W*(?:the\\s+[\\w-]+\\s+(?:on|of)\\s+her|her|the\\s+subject\\s+(?:has|wears|is|looks|appears)|the\\s+woman\\s+(?:has|wears|is|looks|appears)|she\\s+(?:has|wears|is|looks|appears))\\b").matcher(bare).find() && !onPurpose(bare);
         if (herLabel || herPart) toBackground = false;
         boolean toAvatar = !toBackground && (her || itsHers || hersByHeading || wornAlone || herLabel || herPart);
-        // (A thing of the room said where it stands, "To the right, there is a side table with a patterned top": never hers.)
-        if (ROOM_THING.matcher(bare).find() && !HER.matcher(bare).find()) {
+        // (A thing of the room said where it stands, "To the right, there is a side table with a patterned top": never hers;
+        // nor a sentence about the background first, "The background is a plain gray, a contrast to her hair".)
+        if (ROOM_THING.matcher(bare).find() && !HER.matcher(bare).find() || besideHer(bare)) {
           toAvatar = false;
           toBackground = true;
         }
+        if (avatar && placeFirst && RX.matches(low, "^(?:the\\s+)?(?:background|backdrop|setting|scene)\\b.*")) toAvatar = false;
+        // (A figure's sentence said of "they" or "he": someone else's, not hers.)
+        if (heading != null && FIGURE_HEADING.matcher(heading).find() && !HER.matcher(bare).find() && RX.p("(?i)^\\W*(?:they|he|his|the\\s+(?:figure|person|man|individual))\\b").matcher(bare).find()) toAvatar = false;
         if (avatar ? !toAvatar : !toBackground) continue;
         // The parts' own choices stay: the background never about her or anyone ("draws the eye to the woman"), nor light alone
         // with Only backgrounds with a place; the avatar only a sentence that says what the picture is of ("The image is a
@@ -1689,7 +1693,21 @@ public final class AnswerParts {
   static final Pattern PHOTO_LEAD = RX.p("(?i)^(?:the|this)\\s+(?:image|picture|photo(?:graph)?|portrait|shot)\\s+(?:features|shows|depicts|portrays|presents|captures|displays|is\\s+of)\\s+");
 
   /** A thing of the room said where it stands ("To the right, there is a dark wooden side table with a patterned top"): the background's, under any heading. */
-  static final Pattern ROOM_THING = RX.p("(?i)^\\W*(?:(?:to|on|at)\\s+the\\s+(?:far\\s+)?(?:left|right)(?:\\s+(?:side|edge))?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*|in\\s+the\\s+(?:background|corner)\\s*,\\s*|behind\\s+(?:her|the\\s+subject)\\s*,\\s*)?there\\s+(?:is|are)\\s+(?:an?|two|three|several|some)\\s+[^.]*?\\b(?:tables?|chairs?|lamps?|sofas?|couch|couches|beds?|shelf|shelves|cabinets?|dressers?|desks?|plants?|vases?|windows?|doors?|curtains?|paintings?|mirrors?|rugs?|pillows?|cushions?|stools?|benches?|nightstands?|wardrobes?|bookcases?|trees?|bushes|flowers?)\\b");
+  static final Pattern ROOM_THING = RX.p("(?i)^\\W*(?:(?:to|on|at)\\s+the\\s+(?:far\\s+)?(?:left|right)(?:\\s+(?:side|edge))?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*|in\\s+the\\s+(?:background|corner)\\s*,\\s*|behind\\s+(?:her|the\\s+subject)\\s*,\\s*)?there\\s+(?:is|are)\\s+(?:also\\s+)?(?:an?|two|three|several|some)\\s+[^.]*?\\b(?:tables?|chairs?|armchairs?|upholstery|lamps?|sofas?|couch|couches|beds?|shelf|shelves|cabinets?|dressers?|desks?|plants?|vases?|windows?|doors?|curtains?|paintings?|mirrors?|rugs?|pillows?|cushions?|stools?|benches?|nightstands?|wardrobes?|bookcases?|trees?|bushes|flowers?)\\b");
+
+  /** A section about a figure, a person or people ("Human Figure", "Background Figure", "Person"). */
+  static final Pattern FIGURE_HEADING = RX.p("(?i)\\b(?:figures?|persons?|people|individuals?|passers?-?by|bystanders?|crowd)\\b");
+
+  /** Where a thing stands beside her ("To the right of the woman, a large evergreen tree dominates the mid-ground"). */
+  static final Pattern BESIDE_HER = RX.p("(?i)^\\W*(?:(?:to|on)\\s+the\\s+(?:far\\s+)?(?:left|right)\\s+(?:side\\s+)?of|behind|beside|next\\s+to|above|beyond)\\s+(?:the\\s+(?:woman|subject|girl|model|figure)|her)\\s*,\\s*");
+
+  /** A thing beside her, said of itself (no more of her, nor her clothes): the background's. */
+  static boolean besideHer(String sentence) {
+    Matcher m = BESIDE_HER.matcher(sentence);
+    if (!m.lookingAt()) return false;
+    String rest = sentence.substring(m.end());
+    return !HER.matcher(rest).find() && !RESCUE_WEAR.matcher(rest).find() && !RX.p("(?i)\\b(?:woman|man|person|people|figure|subject)\\b").matcher(rest).find();
+  }
 
   /** A sentence about an object (the thing in her mouth or hands, "The object—which appears to be a thick stick"): not her look; the action text's with Create actions. */
   static final Pattern OBJECT_SENTENCE = RX.p("(?i)^\\W*(?:the|this|that|an?)\\s+(?:[\\w-]+\\s+)?object\\b|\\bobject\\b[^.]*\\b(?:mouth|lips|inside|between)\\b|\\b(?:mouth|lips)\\b[^.]*\\bobject\\b");
@@ -2030,7 +2048,9 @@ public final class AnswerParts {
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;
-        if (ROOM_THING.matcher(sentence).find() && !HER.matcher(sentence).find()) continue;
+        if (ROOM_THING.matcher(sentence).find() && !HER.matcher(sentence).find() || besideHer(sentence)) continue;
+        // (A figure's section said of "they" or "he", "**Human Figure:** They appear to be wearing dark clothing": someone else.)
+        if (!keepOthers && FIGURE_HEADING.matcher(last == null ? "" : last).find() && !HER.matcher(sentence).find() && RX.p("(?i)^\\W*(?:they|he|his|the\\s+(?:figure|person|man|individual))\\b").matcher(sentence).find()) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = RX.all(FRAME_WORDS.matcher(sentence).replaceAll(""), "\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);

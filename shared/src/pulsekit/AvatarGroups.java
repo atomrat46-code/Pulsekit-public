@@ -44,6 +44,74 @@ public final class AvatarGroups {
     return out;
   }
 
+  /**
+   * The Action table's texts of the groups named ("Standing; Sitting": only those; "!Oral sex": all but that one;
+   * "(no group)" the ones in none): Avatar_Randomizer's Action groups.
+   */
+  public static List<String> actions(String groups) throws Exception {
+    return tableTexts(PromptVault.ACTION_APP, groups);
+  }
+
+  /** The Background table's texts: Avatar_Randomizer's Add random backgrounds. */
+  public static List<String> backgrounds() throws Exception {
+    return tableTexts(PromptVault.BACKGROUND_APP, "");
+  }
+
+  /** The Background table's texts of the groups named (as actions(groups)): Avatar_Randomizer's Background groups. */
+  public static List<String> backgrounds(String groups) throws Exception {
+    return tableTexts(PromptVault.BACKGROUND_APP, groups);
+  }
+
+  /** The Background table's groups (and "(no group)"), A to Z: Background groups' check list. */
+  public static List<String> backgroundGroups() {
+    return tableGroups(PromptVault.BACKGROUND_APP);
+  }
+
+  /** A table's texts of the groups named ("A; B" only those, "!C" all but it, "(no group)" the ones in none; empty: all). */
+  static List<String> tableTexts(String tableApp, String groups) throws Exception {
+    java.util.Set<String> in = new java.util.HashSet<String>(), out = new java.util.HashSet<String>();
+    for (String g : (groups == null ? "" : groups).split("[;,]")) {
+      String t = g.trim();
+      if (t.isEmpty()) continue;
+      if (t.startsWith("!")) out.add(t.substring(1).trim().toLowerCase(java.util.Locale.ROOT));
+      else in.add(t.toLowerCase(java.util.Locale.ROOT));
+    }
+    List<String> res = new ArrayList<String>();
+    for (PromptVault.SogniSection s : open().sogniSections(tableApp)) {
+      String g = s.group == null || s.group.trim().isEmpty() ? NO_GROUP : s.group.trim();
+      String k = g.toLowerCase(java.util.Locale.ROOT);
+      if (out.contains(k) || !in.isEmpty() && !in.contains(k)) continue;
+      String text = SectionCollection.formOf(s).prompt.trim();
+      if (!text.isEmpty()) res.add(text);
+    }
+    return res;
+  }
+
+  /** Action groups' name for the actions in none. */
+  public static final String NO_GROUP = "(no group)";
+
+  /** The Action table's groups (and "(no group)" when some are in none), A to Z: Action groups' check list. */
+  public static List<String> actionGroups() {
+    return tableGroups(PromptVault.ACTION_APP);
+  }
+
+  static List<String> tableGroups(String tableApp) {
+    java.util.TreeMap<String, String> by = new java.util.TreeMap<String, String>();
+    boolean loose = false;
+    try {
+      for (PromptVault.SogniSection s : open().sogniSections(tableApp)) {
+        String g = s.group == null ? "" : s.group.trim();
+        if (g.isEmpty()) loose = true;
+        else by.put(g.toLowerCase(java.util.Locale.ROOT), g);
+      }
+    } catch (Exception ignored) {
+      // none
+    }
+    List<String> out = new ArrayList<String>(by.values());
+    if (loose) out.add(NO_GROUP);
+    return out;
+  }
+
   /** Avatar_Randomizer's random action of each avatar it made (its file's name -> the action), for the Avatar db's link. */
   public static final Map<String, String> ACTION_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
 

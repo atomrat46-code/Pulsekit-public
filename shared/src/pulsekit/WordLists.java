@@ -197,6 +197,16 @@ public final class WordLists {
     if (p == null) {
       if (PATTERNS.size() > 20000) PATTERNS.clear();
       // (A word with "-style", "-like", "-inspired" or "-type" after it is that word: "a turtleneck-style collar" is a turtleneck.)
+      // ("eye..green": the words in that order, at most six words between them, "her visible eye is a light shade of green".)
+      if (w.contains("..")) {
+        StringBuilder rx = new StringBuilder("(?<![\\w-])");
+        String[] parts = w.split("\\.\\.");
+        for (int i = 0; i < parts.length; i++) {
+          if (i > 0) rx.append("(?:[^\\w.!?;]+[\\w'-]+){0,6}?[^\\w.!?;]+");
+          rx.append(java.util.regex.Pattern.quote(parts[i].trim())).append("(?:-(?:style|styled|like|inspired|type))?");
+        }
+        p = java.util.regex.Pattern.compile(rx.append("(?![\\w-])").toString());
+      } else
       p = java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:-(?:style|styled|like|inspired|type))?(?![\\w-])");
       PATTERNS.put(w, p);
     }
@@ -316,7 +326,7 @@ public final class WordLists {
       if (outHere != null) in = without(low, outHere);
       for (int k = 1; k < e.length; k++) {
         String w = e[k].toLowerCase(Locale.ROOT);
-        if (w.isEmpty() || w.startsWith("-") || in.indexOf(w) < 0) continue;
+        if (w.isEmpty() || w.startsWith("-") || (w.contains("..") ? !allIn(in, w) : in.indexOf(w) < 0)) continue;
         if (pattern(w).matcher(in).find()) {
           out.add(e[0]);
           break;
@@ -324,6 +334,12 @@ public final class WordLists {
       }
     }
     return out;
+  }
+
+  /** Each word of a near rule ("eye..green") in the text (before any pattern). */
+  static boolean allIn(String in, String w) {
+    for (String p : w.split("\\.\\.")) if (!p.trim().isEmpty() && in.indexOf(p.trim()) < 0) return false;
+    return true;
   }
 
   /** Folder import's (and a group's) scan: one text read ({name, text}); null when it could not be. */

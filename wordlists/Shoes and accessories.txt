@@ -1,19 +1,21 @@
 -ring light
 -bags under
-Heels = high heels, heels, stilettos, pumps, platform heels
+Heels = high heels, high-heeled, heeled, heels, stilettos, pumps, platform heels
 Boots = boots, thigh-high boots, knee-high boots, ankle boots, combat boots
 Sneakers = sneakers, trainers, running shoes
 Sandals = sandals, flip-flops
 Hat = hat, cap, beanie, beret, fedora, cowboy hat, sun hat
-Glasses = glasses, eyeglasses, spectacles
+Glasses = glasses, eyeglasses, spectacles, eyewear, frames, lenses, bridge of her nose, hinges, hinge, nose pads, side arms, side arm, arm attachments, temples of the glasses
 Sunglasses = sunglasses
 Necklace = necklace, pendant, pearls
 Choker = choker
 Earrings = earrings, earring, hoop earrings
 Bracelet = bracelet, bracelets, bangle, bangles
-Ring = ring, rings
+Ring = ring, rings, band on, finger band
 Gloves = gloves, glove, mittens
 Belt = belt
 Scarf = scarf, shawl, stole
 Hair accessory = headband, hairband, hair band, hair clip, hair clips, barrette, scrunchie, hair tie, tiara
 Bag = handbag, purse, bag, backpack, clutch
+Shoes = shoe, shoes, footwear, flats, loafers
+Weapon = sword, weapon, dagger, knife, spear, shield, bow and arrow, gun, rifle

@@ -114,6 +114,8 @@ public final class ProgramParams {
     public boolean pickGroups;
     /** A long text written in its own window (Avatar_Randomizer's Additional text): the row a button and the text's start. */
     public boolean textWindow;
+    /** Its check list on a page of its own (a Config button and what is picked under it): Avatar_Randomizer's Action groups. */
+    public boolean checkListWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1928,6 +1930,27 @@ public final class ProgramParams {
     } else if (t.equals("--random_actions")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Add random actions: each avatar gets one of the Action table's texts (what she does, her pose; SogniChat's Process actions fills it). With no actions in the database yet, the run says so";
+    } else if (t.equals("--action_groups")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Action groups: the Action Collections' groups random actions come from";
+      p.hint = "none ticked: every action; \u2192 leaves a group out completely, \u2190 puts it back";
+      p.checkList = AvatarGroups.actionGroups().toArray(new String[0]);
+      p.checkListWindow = true;
+      p.showWhen = "--random_actions";
+    } else if (t.equals("--action_first")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Action first: the action written at the avatar's start (the render follows a prompt's start most, so the pose stays with a background added too); unticked: after the avatar's sections";
+      p.showWhen = "--random_actions";
+    } else if (t.equals("--random_backgrounds")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Add random backgrounds: each avatar gets one of the Background table's texts (a place, its light; Utils > Background Collections), after its action";
+    } else if (t.equals("--background_groups")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Background groups: the Background Collections' groups random backgrounds come from";
+      p.hint = "none ticked: every background; \u2192 leaves a group out completely, \u2190 puts it back";
+      p.checkList = AvatarGroups.backgroundGroups().toArray(new String[0]);
+      p.checkListWindow = true;
+      p.showWhen = "--random_backgrounds";
     } else if (t.equals("--variety")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Variety: a section's text used already in this run less likely (fewer look-alike avatars)";

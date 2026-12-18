@@ -99,12 +99,50 @@ public final class SectionCollectionWindow {
     go.setName("sc-search");
     go.addActionListener(e -> {
       this.searchTerm = term.getText().trim();
+      SectionCollection.rememberTerm(termsFile(), this.searchTerm);
       this.refresh();
     });
     term.addActionListener(e -> go.doClick());
+    // ▾: the recent search terms to pick.
+    JButton recent = new JButton("\u25be");
+    recent.setName("sc-search-recent");
+    recent.setToolTipText("Recent searches");
+    recent.addActionListener(e -> {
+      JPopupMenu pm = new JPopupMenu();
+      for (final String r : SectionCollection.recentTerms(termsFile())) {
+        JMenuItem it = new JMenuItem(r);
+        it.addActionListener(x -> {
+          term.setText(r);
+          go.doClick();
+        });
+        pm.add(it);
+      }
+      if (pm.getComponentCount() == 0) pm.add(new JMenuItem("No searches yet")).setEnabled(false);
+      pm.show(recent, 0, recent.getHeight());
+    });
     JPanel find = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
     find.add(term);
+    find.add(recent);
     find.add(go);
+    // Where the search looks: groups' names and sections, groups' names only (light), or sections only.
+    final JButton where = new JButton(SectionCollection.searchInLabel());
+    where.setName("sc-search-in");
+    where.addActionListener(e -> {
+      JPopupMenu pm = new JPopupMenu();
+      for (int k = 0; k < SectionCollection.SEARCH_IN.length; k++) {
+        final int in = k;
+        JMenuItem it = new JMenuItem(SectionCollection.SEARCH_IN[k]);
+        it.setName("sc-search-in:" + k);
+        it.addActionListener(x -> {
+          SectionCollection.searchIn = in;
+          where.setText(SectionCollection.searchInLabel());
+          if (!this.searchTerm.isEmpty()) this.refresh();
+        });
+        pm.add(it);
+      }
+      pm.show(where, 0, where.getHeight());
+    });
+    find.add(where);
     JPanel tops = new JPanel(new BorderLayout());
     tops.add(leftTop, BorderLayout.NORTH);
     tops.add(find, BorderLayout.SOUTH);
@@ -541,19 +579,21 @@ public final class SectionCollectionWindow {
       } catch (Exception ex) {
         sv = null;
       }
+      final int in = SectionCollection.searchIn;
+      final String key = SectionCollection.searchKey(this.app, this.searchTerm);
       Object[] kept = SectionCollection.lastSearch;
-      if (sv != null && kept != null && this.searchTerm.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
+      if (sv != null && kept != null && key.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
         groups = (List<SectionCollection.Group>) kept[3];
         loose = (List<PromptVault.SogniSection>) kept[4];
         this.searchOpen.addAll((java.util.Set<String>) kept[5]);
       } else {
-        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
-        loose = SectionCollection.search(loose, this.searchTerm);
-        if (sv != null) SectionCollection.lastSearch = new Object[] {this.searchTerm, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
+        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen, in);
+        loose = SectionCollection.search(loose, this.searchTerm, in);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {key, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
       }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
-      JLabel found = new JLabel("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; " + loose.size() + " in no group");
+      JLabel found = new JLabel(SectionCollection.searchSaid(this.searchTerm, groups.size(), secs, loose.size()));
       found.setName("sc-search-said");
       this.left.add(found);
     }
@@ -683,24 +723,74 @@ public final class SectionCollectionWindow {
     int at = -1;
     if (list != null) for (int i = 0; i < list.size(); i++) if (list.get(i).id == s.id) at = i;
     boolean nav = at >= 0 && list.size() > 1;
-    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE}
-        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE};
+    // (The page's own targets: a program's to Actions and Backgrounds, a table's to Avatar and the other table.)
+    final int[] tg = SectionCollection.targets(this.app);
+    Object[] options = nav ? new Object[] {"\u23ee", "\u25c0", "\u25b6", "\u23ed", SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.FULL_EDIT, SectionCollection.CLOSE}
+        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.FULL_EDIT, SectionCollection.CLOSE};
     String title = SogniSections.label(s) + (nav ? " (" + (at + 1) + "/" + list.size() + ")" : "");
     int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
     if (nav) {
-      if (pick == 0 || pick == 1) {
-        int to = at + (pick == 0 ? -1 : 1);
+      if (pick >= 0 && pick <= 3) {
+        int to = pick == 0 ? 0 : pick == 3 ? list.size() - 1 : at + (pick == 1 ? -1 : 1);
         if (to >= 0 && to < list.size()) this.showFull(list.get(to), list);
         else this.showFull(s, list);
         return;
       }
-      pick -= 2;
+      pick -= 4;
+    }
+    if (pick == 5) {
+      // Edit: the prompt in a box; Save keeps it, the section shown again.
+      JTextArea area = new JTextArea(SectionCollection.formOf(s).prompt, 10, 50);
+      area.setLineWrap(true);
+      area.setWrapStyleWord(true);
+      if (JOptionPane.showConfirmDialog(this.dialog, new JScrollPane(area), SectionCollection.FULL_EDIT, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+        try {
+          lastSaid = SectionCollection.savePrompt(this.vault(), s, area.getText());
+        } catch (Exception ex) {
+          lastSaid = "Could not save: " + ex.getMessage();
+        }
+        this.say(lastSaid);
+        this.refresh();
+      }
+      this.showFull(s, list);
+      return;
+    }
+    if (pick == 3) {
+      // Keep selected: only the text selected stays; shown again.
+      try {
+        lastSaid = SectionCollection.keepSelected(this.vault(), s, t.getSelectedText());
+      } catch (Exception ex) {
+        lastSaid = "Could not keep it: " + ex.getMessage();
+      }
+      this.say(lastSaid);
+      this.refresh();
+      this.showFull(s, list);
+      return;
+    }
+    if (pick == 4) {
+      if (!this.confirm(SectionCollection.deleteAsk(s), SectionCollection.DELETE)) {
+        this.showFull(s, list);
+        return;
+      }
+      try {
+        this.vault().deleteSogniSection(s.id);
+      } catch (Exception ex) {
+        this.say("Could not delete the section: " + ex.getMessage());
+      }
+      this.refresh();
+      if (nav) {
+        List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(list);
+        rest.remove(at);
+        this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+      }
+      return;
     }
     if (pick == 0) this.pickGroup(s);
     else if (pick == 1 || pick == 2) {
-      this.toPart(s, pick == 1 ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
-      // (The next one shown: going through a group one by one.)
-      if (nav) {
+      boolean moved = this.toPart(s, pick == 1 ? tg[0] : tg[1]);
+      // (The next one shown: going through a group one by one; the group's question cancelled: this one again.)
+      if (!moved) this.showFull(s, list);
+      else if (nav) {
         List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(list);
         rest.remove(at);
         this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
@@ -726,14 +816,142 @@ public final class SectionCollectionWindow {
   }
 
   /** Move to Actions / Backgrounds: the section's text into SogniChat's table, the section deleted. */
-  void toPart(PromptVault.SogniSection s, int kind) {
+  /** → Actions / → Backgrounds' group (the tests): a choice's text; null asks. */
+  static String partGroup;
+
+  /** The table's group asked first (by the word lists, none, or one of its groups); false when cancelled. */
+  boolean toPart(PromptVault.SogniSection s, int kind) {
     try {
-      lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+      PromptVault v = this.vault();
+      List<String> groups = new java.util.ArrayList<String>();
+      groups.add(SectionCollection.TO_AUTO);
+      groups.add(SectionCollection.TO_NO_GROUP);
+      groups.addAll(SectionCollection.targetGroups(v, kind));
+      Object got = partGroup != null ? partGroup : JOptionPane.showInputDialog(this.dialog, "Into which group?", SectionCollection.toLabel(kind),
+          JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
+      if (got == null) return false;
+      lastSaid = SectionCollection.moveTo(v, s, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
     } catch (Exception ex) {
       lastSaid = "Could not move: " + ex.getMessage();
     }
     this.say(lastSaid);
     this.refresh();
+    return true;
+  }
+
+  /** The moved ones out of the Search's list. */
+  void removeMoved(javax.swing.DefaultListModel<String> model, List<PromptVault.SogniSection> hits, int[] at) {
+    for (int k = at.length - 1; k >= 0; k--) {
+      if (at[k] < hits.size()) hits.remove(at[k]);
+      if (at[k] < model.size()) model.remove(at[k]);
+    }
+  }
+
+  /** The recent search terms' file. */
+  static File termsFile() {
+    return new File(lastProgramFile().getParentFile(), "search-terms.txt");
+  }
+
+  /** A group's Search's term (the tests); null asks. */
+  static String groupTerm;
+  /** What a group's Search found last (the tests). */
+  static List<PromptVault.SogniSection> groupFound;
+
+  /** A group's Search: a term (the recent ones to pick), then the group's texts with it listed; a double click shows one fully (◀ ▶ through those found). */
+  void groupSearch(String group) {
+    String t = groupTerm;
+    if (t == null) {
+      javax.swing.JComboBox<String> box = new javax.swing.JComboBox<String>(SectionCollection.recentTerms(termsFile()).toArray(new String[0]));
+      box.setEditable(true);
+      box.setSelectedItem("");
+      if (JOptionPane.showConfirmDialog(this.dialog, box, SectionCollection.GROUP_SEARCH + ": " + group, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+      Object o = box.getEditor().getItem();
+      t = o == null ? "" : o.toString().trim();
+    }
+    SectionCollection.rememberTerm(termsFile(), t);
+    List<PromptVault.SogniSection> all;
+    try {
+      all = SectionCollection.inGroup(this.vault(), this.app, group);
+    } catch (Exception ex) {
+      this.say("Could not read the sections: " + ex.getMessage());
+      return;
+    }
+    final List<PromptVault.SogniSection> hits = SectionCollection.search(all, t);
+    groupFound = hits;
+    lastSaid = hits.size() + " of " + all.size() + " in " + group + (t.isEmpty() ? "" : " with \"" + t + "\"");
+    if (answers != null) return;
+    javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<String>();
+    for (PromptVault.SogniSection x : hits) model.addElement(SectionCollection.shortLabel(x));
+    final javax.swing.JList<String> list = new javax.swing.JList<String>(model);
+    list.addMouseListener(new java.awt.event.MouseAdapter() {
+      @Override
+      public void mouseClicked(java.awt.event.MouseEvent e) {
+        int at = list.locationToIndex(e.getPoint());
+        if (e.getClickCount() == 2 && at >= 0 && at < hits.size()) SectionCollectionWindow.this.showFull(hits.get(at), hits);
+      }
+    });
+    list.setSelectionMode(javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+    JPanel p = new JPanel(new BorderLayout());
+    p.add(new JLabel(lastSaid + " (double click: shown fully; select several with Ctrl or Shift)"), BorderLayout.NORTH);
+    JScrollPane sp = new JScrollPane(list);
+    sp.setPreferredSize(new java.awt.Dimension(560, 380));
+    p.add(sp, BorderLayout.CENTER);
+    // The selected ones: → Actions, → Backgrounds, into one of the program's groups.
+    JPanel acts = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    JButton selAll = new JButton("Select all");
+    selAll.addActionListener(e -> list.setSelectionInterval(0, Math.max(0, model.size() - 1)));
+    acts.add(selAll);
+    for (final int kind : SectionCollection.targets(this.app)) {
+      JButton to = new JButton(SectionCollection.fullLabel(kind));
+      to.addActionListener(e -> {
+        List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
+        for (int i : list.getSelectedIndices()) picked.add(hits.get(i));
+        if (picked.isEmpty()) return;
+        try {
+          PromptVault v = this.vault();
+          List<String> groups = new java.util.ArrayList<String>();
+          groups.add(SectionCollection.TO_AUTO);
+          groups.add(SectionCollection.TO_NO_GROUP);
+          groups.addAll(SectionCollection.targetGroups(v, kind));
+          Object got = JOptionPane.showInputDialog(p, "Into which group?", SectionCollection.toLabel(kind) + " (" + picked.size() + ")",
+              JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
+          if (got == null) return;
+          lastSaid = SectionCollection.moveAllTo(v, picked, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
+        } catch (Exception ex) {
+          lastSaid = "Could not move: " + ex.getMessage();
+        }
+        JOptionPane.showMessageDialog(p, lastSaid);
+        this.removeMoved(model, hits, list.getSelectedIndices());
+        this.refresh();
+      });
+      acts.add(to);
+    }
+    JButton mv = new JButton(SectionCollection.FULL_MOVE);
+    mv.addActionListener(e -> {
+      List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
+      for (int i : list.getSelectedIndices()) picked.add(hits.get(i));
+      if (picked.isEmpty()) return;
+      List<String> names = new java.util.ArrayList<String>();
+      try {
+        for (PromptVault.SectionGroup sg : this.vault().sectionGroups(this.app)) if (!SectionCollection.same(sg.name, group)) names.add(sg.name);
+      } catch (Exception ignored) {
+        // none listed
+      }
+      names.add(SectionCollection.OUT_OF_GROUP);
+      Object got = JOptionPane.showInputDialog(p, SectionCollection.MOVE, SectionCollection.MOVE + " (" + picked.size() + ")", JOptionPane.PLAIN_MESSAGE, null, names.toArray(), names.get(0));
+      if (got == null) return;
+      try {
+        lastSaid = SectionCollection.moveAllToGroup(this.vault(), picked, SectionCollection.OUT_OF_GROUP.equals(got) ? "" : got.toString());
+      } catch (Exception ex) {
+        lastSaid = "Could not move: " + ex.getMessage();
+      }
+      JOptionPane.showMessageDialog(p, lastSaid);
+      this.removeMoved(model, hits, list.getSelectedIndices());
+      this.refresh();
+    });
+    acts.add(mv);
+    p.add(acts, BorderLayout.SOUTH);
+    JOptionPane.showMessageDialog(this.dialog, p, SectionCollection.GROUP_SEARCH + ": " + group, JOptionPane.PLAIN_MESSAGE);
   }
 
   /** Right click, or a hold of 0.6 s: the menu. */
@@ -916,9 +1134,9 @@ public final class SectionCollectionWindow {
     move.setEnabled(move.getItemCount() > 0);
     m.add(move);
     // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
-    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
-      JMenuItem to = new JMenuItem(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
-      to.setName(kind == PromptVault.ACTION_PART ? "sc-to-actions" : "sc-to-backgrounds");
+    for (final int kind : SectionCollection.targets(this.app)) {
+      JMenuItem to = new JMenuItem(SectionCollection.toLabel(kind));
+      to.setName("sc-to-" + SectionCollection.tagOf(kind));
       to.addActionListener(e -> this.toPart(s, kind));
       m.add(to);
     }
@@ -976,9 +1194,26 @@ public final class SectionCollectionWindow {
       this.say(lastSaid = "No word lists yet: File > Word lists makes one");
       return;
     }
+    lists.add(0, SectionCollection.rescanEveryLabel(this.app));
     Object got = rescanList != null ? rescanList
         : JOptionPane.showInputDialog(this.dialog, "Which word list?", SectionCollection.RESCAN + " " + group, JOptionPane.PLAIN_MESSAGE, null, lists.toArray(), lists.get(0));
     if (got == null) return;
+    if (SectionCollection.rescanEveryLabel(this.app).equals(got)) {
+      try {
+        PromptVault v = this.vault();
+        List<Object[]> plan = SectionCollection.rescanEveryPlan(v, this.app, group);
+        if (plan.isEmpty()) {
+          this.say(lastSaid = group + ": no entry has words of the word lists");
+          return;
+        }
+        if (!this.confirm(SectionCollection.rescanEveryAsk(this.app, group, SectionCollection.inGroup(v, this.app, group).size(), plan), SectionCollection.RESCAN)) return;
+        this.say(lastSaid = SectionCollection.rescanEvery(v, this.app, group, plan));
+      } catch (Exception ex) {
+        this.say(lastSaid = "Could not rescan: " + ex.getMessage());
+      }
+      this.refresh();
+      return;
+    }
     String list = WordLists.ALL_LABEL.equals(got) ? WordLists.ALL : got.toString();
     try {
       PromptVault v = this.vault();
@@ -1075,8 +1310,47 @@ public final class SectionCollectionWindow {
     m.add(clear);
     m.add(rename);
     m.add(rescan);
+    // Search: this group's texts only.
+    JMenuItem gsearch = new JMenuItem(SectionCollection.GROUP_SEARCH);
+    gsearch.setName("sc-group-search");
+    gsearch.addActionListener(e -> this.groupSearch(g.name));
+    m.add(gsearch);
+    // Send all to…: the group's every text to another page (picked, OK), then into which group (or by word lists).
+    JMenuItem sendAll = new JMenuItem(SectionCollection.SEND_ALL);
+    sendAll.setName("sc-group-send-all");
+    sendAll.addActionListener(e -> this.sendAll(g.name));
+    m.add(sendAll);
     MenuCancel.add(m);
     this.lastMenu = m;
     return m;
+  }
+
+  /** Send all to…: the page picked from a list (OK), then its group asked (Cancel still possible), all moved. */
+  void sendAll(String group) {
+    int[] tg = SectionCollection.targets(this.app);
+    String[] names = new String[tg.length];
+    for (int k = 0; k < tg.length; k++) names[k] = SectionCollection.pageName(tg[k]);
+    Object page = JOptionPane.showInputDialog(this.dialog, "Send all of " + group + " to:", SectionCollection.SEND_ALL, JOptionPane.PLAIN_MESSAGE, null, names, names[0]);
+    if (page == null) return;
+    int kind = tg[java.util.Arrays.asList(names).indexOf(page)];
+    try {
+      PromptVault v = this.vault();
+      List<PromptVault.SogniSection> secs = SectionCollection.inGroup(v, this.app, group);
+      if (secs.isEmpty()) {
+        JOptionPane.showMessageDialog(this.dialog, lastSaid = group + ": nothing to send");
+        return;
+      }
+      List<String> groups = new java.util.ArrayList<String>();
+      groups.add(SectionCollection.TO_AUTO);
+      groups.add(SectionCollection.TO_NO_GROUP);
+      groups.addAll(SectionCollection.targetGroups(v, kind));
+      Object got = JOptionPane.showInputDialog(this.dialog, "Into which group?", SectionCollection.toLabel(kind) + " (" + secs.size() + ")", JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
+      if (got == null) return;
+      lastSaid = SectionCollection.moveAllTo(v, secs, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
+    } catch (Exception ex) {
+      lastSaid = "Could not move: " + ex.getMessage();
+    }
+    JOptionPane.showMessageDialog(this.dialog, lastSaid);
+    this.refresh();
   }
 }

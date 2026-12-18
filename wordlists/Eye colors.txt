@@ -1,8 +1,8 @@
-Blue eyes = blue eyes, blue-eyed, eyes are blue, eyes are a bright blue, eyes are light blue, icy blue eyes
-Green eyes = green eyes, green-eyed, eyes are green
-Brown eyes = brown eyes, brown-eyed, eyes are brown, eyes are dark brown
-Hazel eyes = hazel eyes, hazel-eyed, eyes are hazel
-Grey eyes = grey eyes, gray eyes, grey-eyed, gray-eyed, eyes are grey, eyes are gray
-Amber eyes = amber eyes, eyes are amber
-Dark eyes = dark eyes, dark-eyed, eyes are dark
-Light eyes = light eyes, light-colored eyes, light-coloured eyes, pale eyes, eyes are light-colored, eyes are light-coloured, eyes are light, eyes are pale
+Blue eyes = blue eyes, blue-eyed, eyes are blue, eyes are a bright blue, eyes are light blue, icy blue eyes, eye..blue, eyes..blue
+Green eyes = green eyes, green-eyed, eyes are green, eye..green, eyes..green
+Brown eyes = brown eyes, brown-eyed, eyes are brown, eyes are dark brown, eye..brown, eyes..brown
+Hazel eyes = hazel eyes, hazel-eyed, eyes are hazel, eye..hazel, eyes..hazel
+Grey eyes = grey eyes, gray eyes, grey-eyed, gray-eyed, eyes are grey, eyes are gray, eye..grey, eyes..grey, eye..gray, eyes..gray
+Amber eyes = amber eyes, eyes are amber, eye..amber, eyes..amber
+Dark eyes = dark eyes, dark-eyed, eyes are dark, eyes are dark, eyes..dark brown, eyes..black
+Light eyes = light eyes, light-colored eyes, light-coloured eyes, pale eyes, eyes are light-colored, eyes are light-coloured, eyes are light, eyes are pale, eye..light-colored, eyes..light-colored, eyes..pale

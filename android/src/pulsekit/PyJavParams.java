@@ -590,7 +590,7 @@ public final class PyJavParams {
       fields[i] = field;
       if (p.checkList != null) {
         // A check list (Avatar_Randomizer's Config): a checkbox for each name; the row's value the ticked ones.
-        box.addView(checkListRow(activity, p, field));
+        box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
       if (p.textWindow) {
@@ -1449,6 +1449,59 @@ public final class PyJavParams {
   static AlertDialog lastTextWindow;
 
   /** The row: the button (a window with a long text area and OK) and the text's start; the field (hidden) has the text, on one line. */
+  /** A check list's own page (shown last: the tests). */
+  static AlertDialog lastCheckListWindow;
+
+  /** What a check list's value picks, in a line ("All", "Standing, Sitting", "All but Oral sex"). */
+  static String checkListSummary(String value) {
+    java.util.List<String> in = new java.util.ArrayList<String>(), out = new java.util.ArrayList<String>();
+    for (String n : (value == null ? "" : value).split("[;,]")) {
+      String t = n.trim();
+      if (t.isEmpty()) continue;
+      if (t.startsWith("!")) out.add(t.substring(1).trim());
+      else in.add(t);
+    }
+    String s = in.isEmpty() ? "All" : String.join(", ", in);
+    return out.isEmpty() ? s : s + (in.isEmpty() ? " but " : "; left out: ") + String.join(", ", out);
+  }
+
+  /** A check list on a page of its own: Config opens it (checkboxes, → / ←, Check all), OK keeps what is picked; the pick shown under the button. */
+  static View checkListWindowRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-checklist-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(checkListSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-checklist-config:" + p.token);
+    open.setOnClickListener(v -> {
+      final EditText tmp = new EditText(activity);
+      tmp.setText(field.getText().toString());
+      ScrollView sv = new ScrollView(activity);
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      in.addView(checkListRow(activity, p, tmp));
+      sv.addView(in);
+      lastCheckListWindow = new AlertDialog.Builder(activity).setTitle(p.label.replaceAll(":.*$", "")).setView(sv)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(tmp.getText().toString());
+            show.run();
+          })
+          .setNegativeButton("Cancel", null).show();
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
   static View textWindowRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
     LinearLayout col = new LinearLayout(activity);
     col.setOrientation(LinearLayout.VERTICAL);
