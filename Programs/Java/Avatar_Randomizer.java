@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
@@ -74,6 +74,9 @@ import java.util.regex.Pattern;
  *   --random_ethnicity    each avatar whose face does not name one gets a random ethnicity (East Asian, South Asian,
  *                         Black, Latina, White European...: the Ethnicity word list's groups, each as likely), in her
  *                         Distinct face line or a line of its own.
+ *   --fit_ethnicity       with a random ethnicity other than White European or Nordic: her face's sections fitted to it
+ *                         (her skin's section left out, light hair and eye colours made dark): the answer's
+ *                         "pale skin, blonde hair, blue eyes" made the render's face Caucasian whatever the ethnicity.
  *   --variety             a section's text used already in this run less likely: fewer look-alike avatars.
  *   --seed N              the same avatars again with the same texts.
  */
@@ -450,8 +453,51 @@ public final class Avatar_Randomizer {
     int age = 19 + random.nextInt(32);
     String[] p = new String[FACE_PARTS.length];
     for (int k = 0; k < p.length; k++) p[k] = FACE_PARTS[k][random.nextInt(FACE_PARTS[k].length)];
-    return "a " + age + "-year-old " + (ethnicity == null ? "" : ethnicity + " ") + "woman with a " + p[0] + " face, " + p[1] + " eyes, a " + p[2] + " nose, " + p[3] + " lips, " + p[4]
-        + " eyebrows, " + p[5] + ", " + p[6] + " and " + p[7];
+    return an(age + "-year-old " + (ethnicity == null ? "" : ethnicity + " ") + "woman") + " with " + an(p[0] + " face") + ", " + p[1] + " eyes, " + an(p[2] + " nose") + ", " + p[3]
+        + " lips, " + p[4] + " eyebrows, " + p[5] + ", " + p[6] + " and " + p[7];
+  }
+
+  /** "a" or "an" before the words ("an oval face", "an 18-year-old", "a upturned" no more). */
+  static String an(String w) {
+    String l = w.toLowerCase(Locale.ROOT);
+    boolean vowel = l.length() > 0 && ("aeiou".indexOf(l.charAt(0)) >= 0 || l.startsWith("8") || l.startsWith("11-") || l.startsWith("18-"));
+    return (vowel ? "an " : "a ") + w;
+  }
+
+  static final java.util.regex.Pattern LIGHT_SKIN = java.util.regex.Pattern.compile("(?i)\\b(?:fair|pale|porcelain|ivory|alabaster|milky|creamy|light|rosy|peachy|snow[- ]white)[- ](skinned|skin|complexion)\\b");
+  static final java.util.regex.Pattern LIGHT_HAIR = java.util.regex.Pattern.compile("(?i)\\b(?:platinum[- ]blonde?|strawberry[- ]blonde?|honey[- ]blonde?|ash[- ]blonde?|golden[- ]blonde?|dirty[- ]blonde?|sandy[- ]blonde?|light[- ]brown|blonde?|platinum|ginger|auburn|copper|strawberry|golden|flaxen|red)\\b");
+  static final java.util.regex.Pattern LIGHT_EYES = java.util.regex.Pattern.compile("(?i)\\b(?:icy[- ]blue|light[- ]blue|bright[- ]blue|blue[- ]green|grey[- ]blue|gray[- ]blue|blue|green|grey|gray|hazel|light-colou?red|pale)\\b");
+
+  /**
+   * Fit ethnicity: her face's sections made to fit the ethnicity drawn (White European and Nordic: left as they are). Her
+   * skin's section left out (the render gives the ethnicity's own); a light skin said elsewhere ("fair skin") "natural
+   * skin"; light hair colours made dark and light eyes dark brown (mixed-race: the skin only).
+   */
+  static String fitEthnicity(String avatar, String ethnicity) {
+    boolean light = ethnicity.equals("White European") || ethnicity.equals("Nordic");
+    boolean mixed = ethnicity.startsWith("mixed");
+    if (light) return avatar;
+    StringBuilder out = new StringBuilder();
+    for (String l : avatar.split("\n", -1)) {
+      if (l.startsWith("*   **")) {
+        int c = l.indexOf(":**");
+        String k = c > 6 ? l.substring(6, c).toLowerCase(Locale.ROOT) : "";
+        if (c > 6 && isFace(k)) {
+          if ((k.contains("skin") || k.contains("complexion")) && !k.contains("hair") && !k.contains("eye")) continue;
+          String head = l.substring(0, c + 3), body = l.substring(c + 3);
+          body = LIGHT_SKIN.matcher(body).replaceAll("natural $1");
+          if (!light && !mixed) {
+            if (k.contains("hair") || body.toLowerCase(Locale.ROOT).contains("hair")) body = LIGHT_HAIR.matcher(body).replaceAll("dark");
+            if (k.contains("eye") || body.toLowerCase(Locale.ROOT).contains("eyes")) body = LIGHT_EYES.matcher(body).replaceAll("dark brown");
+            body = body.replaceAll("(?i)\\bdark(?:[ -]dark)+\\b", "dark").replaceAll("(?i)\\bdark brown(?:[ -]dark brown)+\\b", "dark brown");
+          }
+          l = head + body;
+        }
+      }
+      out.append(l).append('\n');
+    }
+    String r = out.toString();
+    return r.endsWith("\n\n") ? r.substring(0, r.length() - 1) : r;
   }
 
   /** Her random face as the first section, right after the title. */
@@ -921,6 +967,7 @@ public final class Avatar_Randomizer {
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
         String ethnicity = randomEthnicity && !namesEthnicity(avatar) ? ETHNICITIES[random.nextInt(ETHNICITIES.length)] : null;
+        if (ethnicity != null && has(a, "--fit_ethnicity")) avatar = fitEthnicity(avatar, ethnicity);
         if (distinctFaces) avatar = withFace(avatar, randomFace(random, ethnicity));
         else if (ethnicity != null) avatar = withSection(avatar, "Ethnicity", ethnicity);
         if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
