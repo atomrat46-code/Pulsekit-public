@@ -82,6 +82,8 @@ public final class PromptVault {
     public String name = "", note = "";
     /** Its entries' key's fingerprint (findSogniSection), and the text it was made of (a changed text: made again). */
     transient String keyFp, keyOf;
+    /** As a Background or Action table's row: its prompt's fingerprint, and the text it was made of. */
+    transient String partFp, partOf;
   }
 
   /** A group of a Sogni program's sections (Section Collection's Add new): kept even while it has no sections. */
@@ -581,6 +583,7 @@ public final class PromptVault {
   /** Reads the file again into this same library (it changed on disk). */
   private synchronized void reload() throws Exception {
     changes++;
+    edits++;
     lastBlob = null;
     lastBlobBytes = null;
     categories.clear();
@@ -1576,7 +1579,11 @@ public final class PromptVault {
     }
   }
 
+  /** Each change counted (a save asked for, held or not): a screen's search kept while nothing changed. */
+  public volatile int edits;
+
   private synchronized void save() throws Exception {
+    edits++;
     if (held > 0) {
       dirty = true;
       return;
@@ -2008,60 +2015,133 @@ public final class PromptVault {
     return r.fp;
   }
 
+  /**
+   * The tables are kept as sections of their own programs ("Backgrounds", "Actions": Utils' Background and Action
+   * Collections give them groups, search, Rescan...). Their rows of before, the library's, moved there once.
+   */
+  public static final String BACKGROUND_APP = "Backgrounds", ACTION_APP = "Actions";
+
+  /** The table's program (BACKGROUND_PART or ACTION_PART). */
+  public static String partApp(int kind) {
+    return kind == ACTION_PART ? ACTION_APP : BACKGROUND_APP;
+  }
+
+  /** The library's table rows of before moved into the tables' sections (once; then none left there). */
+  private void partsNow() throws Exception {
+    ensureSections();
+    if (partRows.isEmpty()) return;
+    java.util.Set<Long> have = new java.util.HashSet<Long>();
+    for (SogniSection x : sogniSections) have.add(x.id);
+    for (PartRow r : partRows) {
+      if (have.contains(r.id)) continue;
+      SogniSection sec = new SogniSection();
+      sec.id = r.id;
+      sec.app = partApp(r.kind);
+      sec.text = partText(r.text);
+      sec.name = r.source == null ? "" : r.source;
+      sec.created = r.created;
+      sogniSections.add(sec);
+      if (r.id >= nextId) nextId = r.id + 1;
+    }
+    partRows.clear();
+    save();
+  }
+
+  /** The tables' rows of before moved (when there are any): any reading of the sections sees them. */
+  private void tablesMoved() {
+    if (partRows.isEmpty()) return;
+    try {
+      partsNow();
+    } catch (Exception ignored) {
+      // read as they are; moved at the next reading
+    }
+  }
+
+  /** A table row's text as its section's ("Prompt: ..."). */
+  static String partText(String text) {
+    SectionCollection.Form f = new SectionCollection.Form();
+    f.prompt = text == null ? "" : text.trim();
+    return SectionCollection.textOf(f);
+  }
+
+  /** The section as a table row. */
+  private static PartRow rowOf(SogniSection x, int kind) {
+    PartRow r = new PartRow();
+    r.id = x.id;
+    r.kind = kind;
+    r.source = x.name == null ? "" : x.name;
+    r.text = SectionCollection.formOf(x).prompt;
+    r.created = x.created;
+    return r;
+  }
+
+  private static String sectionPartFp(SogniSection x) {
+    if (x.partFp == null || x.partOf != x.text) {
+      x.partOf = x.text;
+      x.partFp = TextReady.fingerprint(SectionCollection.formOf(x).prompt.trim().replaceAll("\\s+", " "));
+    }
+    return x.partFp;
+  }
+
   /** The table's rows (BACKGROUND_PART or ACTION_PART), newest first. */
   public synchronized List<PartRow> parts(int kind) {
+    try {
+      partsNow();
+    } catch (Exception ignored) {
+      // as they are
+    }
     List<PartRow> out = new ArrayList<PartRow>();
-    for (int i = partRows.size() - 1; i >= 0; i--) if (partRows.get(i).kind == kind) out.add(partRows.get(i));
+    String app = partApp(kind);
+    for (int i = sogniSections.size() - 1; i >= 0; i--) if (sogniSections.get(i).app.equalsIgnoreCase(app)) out.add(rowOf(sogniSections.get(i), kind));
     return out;
   }
 
   /** How many rows the table has. */
   public synchronized int partCount(int kind) {
+    try {
+      partsNow();
+    } catch (Exception ignored) {
+      // as they are
+    }
     int n = 0;
-    for (PartRow r : partRows) if (r.kind == kind) n++;
+    String app = partApp(kind);
+    for (SogniSection x : sogniSections) if (x.app.equalsIgnoreCase(app)) n++;
     return n;
   }
 
   /** The text into the table, from the answer `source`; null when empty or the table has the same text already. */
   public synchronized PartRow addPart(int kind, String source, String text) throws Exception {
-    String t = text == null ? "" : text.trim();
+    partsNow();
+    String t = text == null ? "" : text.trim().replaceAll("\\s*\n\\s*", " ");
     if (t.isEmpty()) return null;
     String fp = TextReady.fingerprint(t.replaceAll("\\s+", " "));
-    for (PartRow r : partRows) if (r.kind == kind && fp.equals(partFp(r))) return null;
-    PartRow r = new PartRow();
-    r.id = nextId++;
-    r.kind = kind;
-    r.source = source == null ? "" : source;
-    r.text = t;
-    r.created = System.currentTimeMillis();
-    partRows.add(r);
+    String app = partApp(kind);
+    for (SogniSection x : sogniSections) if (x.app.equalsIgnoreCase(app) && fp.equals(sectionPartFp(x))) return null;
+    SogniSection sec = new SogniSection();
+    sec.id = nextId++;
+    sec.app = app;
+    sec.text = partText(t);
+    sec.name = source == null ? "" : source;
+    sec.created = System.currentTimeMillis();
+    sogniSections.add(sec);
     save();
-    return r;
+    return rowOf(sec, kind);
   }
 
   /** The row's text changed; false when it is gone. */
   public synchronized boolean updatePart(long id, String text) throws Exception {
-    for (PartRow r : partRows) {
-      if (r.id != id) continue;
-      r.text = text == null ? "" : text.trim();
-      r.fp = null;
-      save();
-      return true;
-    }
-    return false;
+    partsNow();
+    SogniSection x = sectionById(id);
+    if (x == null) return false;
+    x.text = partText(text);
+    save();
+    return true;
   }
 
   /** The rows deleted; how many went. */
   public synchronized int removeParts(java.util.Collection<Long> ids) throws Exception {
-    int n = 0;
-    for (java.util.Iterator<PartRow> it = partRows.iterator(); it.hasNext();) {
-      if (ids.contains(it.next().id)) {
-        it.remove();
-        n++;
-      }
-    }
-    if (n > 0) save();
-    return n;
+    partsNow();
+    return deleteSogniSections(ids);
   }
 
   // ------------------------------------------------------------ Sogni sections (Params > Save, Browse sections)
@@ -2069,6 +2149,7 @@ public final class PromptVault {
   /** A program's saved sections, newest first. */
   public synchronized List<SogniSection> sogniSections(String app) {
     ensureSections();
+    tablesMoved();
     List<SogniSection> out = new ArrayList<SogniSection>();
     for (int i = sogniSections.size() - 1; i >= 0; i--) if (sogniSections.get(i).app.equalsIgnoreCase(app)) out.add(sogniSections.get(i));
     return out;
@@ -2077,6 +2158,7 @@ public final class PromptVault {
   /** The programs that have sections saved (their names as sections keep them: "SogniPedit"), A to Z. */
   public synchronized List<String> sogniSectionApps() {
     ensureSections();
+    tablesMoved();
     java.util.TreeMap<String, String> by = new java.util.TreeMap<String, String>();
     for (SogniSection sec : sogniSections) by.put(sec.app.toLowerCase(java.util.Locale.ROOT), sec.app);
     for (SectionGroup g : sectionGroups) by.put(g.app.toLowerCase(java.util.Locale.ROOT), g.app);
@@ -2194,6 +2276,29 @@ public final class PromptVault {
     }
     save();
     return true;
+  }
+
+  /** Many sections into groups at once (id -> group), one pass and one save (Rescan all's thousands); how many moved. */
+  public synchronized int groupSogniSections(java.util.Map<Long, String> to) throws Exception {
+    ensureSections();
+    int n = 0;
+    java.util.Set<String> kept = new java.util.HashSet<String>();
+    for (SectionGroup g : sectionGroups) kept.add(g.app.toLowerCase(java.util.Locale.ROOT) + "\u0000" + g.name.toLowerCase(java.util.Locale.ROOT));
+    for (SogniSection sec : sogniSections) {
+      String g = to.get(sec.id);
+      if (g == null) continue;
+      sec.group = SPACES.matcher(g).replaceAll(" ").trim();
+      n++;
+      String k = sec.app.toLowerCase(java.util.Locale.ROOT) + "\u0000" + sec.group.toLowerCase(java.util.Locale.ROOT);
+      if (!sec.group.isEmpty() && kept.add(k)) {
+        SectionGroup sg = new SectionGroup();
+        sg.app = sec.app;
+        sg.name = sec.group;
+        sectionGroups.add(sg);
+      }
+    }
+    if (n > 0) save();
+    return n;
   }
 
   private static boolean empty(String s) {

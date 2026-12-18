@@ -1,0 +1,60 @@
+@background
+-depth of field
+-field of view
+-pool of light
+-pools of light
+-her temple
+-her temples
+-grab bar
+-sea green
+-ring light
+Bedroom = bedroom, bed, beds, headboard, bedsheets, bed sheets, duvet, comforter, bedspread, nightstand, bedside table, mattress
+Bathroom = bathroom, bathtub, bath tub, bath, shower, shower stall, toilet, sink, tiled wall, bathroom mirror, towel rack, jacuzzi, hot tub
+Kitchen = kitchen, countertop, countertops, kitchen counter, stove, oven, refrigerator, fridge, kitchen cabinets, cooking range
+Living room = living room, sofa, couch, sectional, armchair, coffee table, fireplace, lounge, television, tv, rug
+Office = office, desk, computer, monitor, keyboard, office chair, workspace, filing cabinet, cubicle
+Library = library, bookshelf, bookshelves, bookcase, bookcases, shelves of books
+Hotel = hotel, hotel room, suite, lobby
+Studio = studio, photo studio, studio backdrop, seamless backdrop, softbox, light stand, photography studio
+Classroom = classroom, school, lecture hall, chalkboard, blackboard, whiteboard, lockers
+Gym = gym, treadmill, weights, dumbbells, barbell, fitness center, exercise equipment, yoga mat
+Locker room = locker room, changing room, dressing room, fitting room
+Car interior = car interior, car seat, passenger seat, driver's seat, back seat, dashboard, steering wheel, windshield, inside a car, inside the car, in a car
+Vehicle = car, cars, vehicle, truck, van, motorcycle, motorbike, bus, train, tram, boat, yacht, ship, airplane, plane, jet
+Pool = pool, swimming pool, poolside, pool deck, pool edge, lounge chair, sun lounger, deck chair, infinity pool
+Beach = beach, sand, sandy, shore, shoreline, seashore, ocean, sea, waves, surf, coast, coastline, seaside, palm tree, palm trees, palms, dunes
+Lake = lake, lakeside, river, riverbank, stream, creek, pond, waterfall, water's edge, dock, pier, jetty
+Forest = forest, woods, woodland, wooded, jungle, rainforest, pine trees, tree trunks, tree trunk, trees, undergrowth, ferns, moss
+Garden = garden, gardens, park, flowers, flower bed, flower beds, flowerbed, blossoms, cherry blossoms, roses, tulips, hedges, hedge, lawn, grass, grassy, bushes, shrubs, greenery, foliage, vines, ivy
+Field = field, fields, meadow, meadows, wheat, farmland, pasture, wildflowers, sunflowers, lavender field
+Mountains = mountain, mountains, hills, hillside, cliff, cliffs, rocks, rocky, boulders, valley, canyon, peaks, alpine
+Desert = desert, sand dunes, cactus, cacti, arid
+Snow = snow, snowy, snow-covered, snowfall, winter landscape, ice, icy, frost, frosty
+City street = street, streets, city, cityscape, urban, sidewalk, pavement, crosswalk, alley, alleyway, road, traffic, storefronts, shopfronts, buildings, skyscrapers, skyline, downtown, neon signs, street lamps, streetlights
+Restaurant = restaurant, cafe, café, coffee shop, diner, bistro, dining table, dining room, booth
+Bar = bar, pub, nightclub, club, lounge bar, cocktail bar, bar counter, bottles on shelves, dance floor
+Shop = shop, store, boutique, mall, supermarket, market, market stall
+Historic = church, cathedral, chapel, castle, palace, temple, ruins, columns, pillars, arches, archway, stonework, stone walls, medieval, gothic, baroque, ornate, marble, mansion, villa
+Balcony = balcony, terrace, patio, porch, veranda, deck, rooftop, railing, balustrade
+Stairs = staircase, stairs, stairway, steps, hallway, corridor, doorway, entrance, foyer
+Stage = stage, concert, spotlight, spotlights, theater, theatre, auditorium, runway, catwalk
+Sky = sky, clouds, cloudy, blue sky, overcast, horizon
+Sunset = sunset, sunrise, dusk, dawn, golden hour, twilight
+Night = night, nighttime, night sky, at night, stars, starry, moon, moonlight, moonlit
+Window = window, windows, curtains, curtain, drapes, drapery, blinds, sheer curtains, windowsill, window frame
+Wall = wall, walls, wallpaper, painted wall, brick wall, bricks, exposed brick, wood paneling, panelling, paneling, concrete wall, plaster
+Door = door, doors, closet, wardrobe
+Plants = plant, plants, potted plant, potted plants, houseplant, houseplants, plant pot, vase, flowers in a vase
+Furniture = chair, chairs, table, tables, side table, lamp, lamps, floor lamp, table lamp, sconce, wall sconce, shelf, shelves, cabinet, cabinets, dresser, mirror, mirrors, stool, bench, ottoman, cushion, cushions, pillow, pillows
+Floor = floor, flooring, carpet, carpeted, hardwood, parquet, tiles, tiled floor, rug
+Art = painting, paintings, artwork, framed picture, framed print, poster, posters, mural, sculpture, statue, statues
+Neon light = neon, neon light, neon lights, neon glow, led lights, colored lights, colorful lights, rgb
+Candlelight = candle, candles, candlelight, candlelit, firelight, fire
+Window light = window light, light from the window, light through the window, light streaming, sunlight streaming
+Sunlight = sunlight, sunlit, sunny, sun, daylight, natural light, natural lighting, bright and natural, bright sunlight, dappled light, dappled sunlight
+Studio lighting = studio lighting, studio light, flash, ring light, key light, rim light, backlight, backlit, backlighting
+Soft light = soft light, soft lighting, diffused light, diffuse light, gentle light, warm light, warm lighting, warm glow
+Low light = dim, dimly lit, low light, low lighting, shadowy, shadows, moody lighting, dark room, darkness
+Bright light = bright lighting, brightly lit, bright light, even lighting, evenly lit, high-key, lighting is bright
+Plain background = plain background, solid background, white background, grey background, gray background, black background, neutral background, gradient background, plain wall, blank wall, simple background, minimalist background, backdrop
+Lighting = lighting, light, lights, lit, illuminated, illumination, glow, glowing

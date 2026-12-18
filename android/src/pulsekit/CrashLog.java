@@ -15,6 +15,11 @@ public final class CrashLog {
   private CrashLog() {}
 
   static final String FILE = "crash-log.txt";
+
+  /** Save crash log's name: dated (crash-log-20261218-094658.txt), not the same name each time (renamed by hand before). */
+  static String saveName() {
+    return "crash-log-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt";
+  }
   /** The crash shown already (its first line), so it is shown once. */
   static final String SEEN = "crash-seen.txt";
   static final int KEEP = 20000;
@@ -112,7 +117,7 @@ public final class CrashLog {
       String top = log.length() > 4000 ? log.substring(0, 4000) + "…" : log;
       return new AlertDialog.Builder(app).setTitle("Pulsekit stopped last time")
           .setMessage(top)
-          .setPositiveButton("Save crash-log.txt", (d, w) -> SaveText.save(app, FILE, log))
+          .setPositiveButton("Save crash log", (d, w) -> SaveText.save(app, saveName(), log))
           .setNegativeButton("Close", null).show();
     }
     // Android's reason: into the note, crash-log.txt and Logs.
@@ -134,7 +139,7 @@ public final class CrashLog {
       return new AlertDialog.Builder(app).setTitle("Pulsekit was closed")
           .setMessage(text)
           .setPositiveButton("OK", null)
-          .setNeutralButton("Save crash-log.txt", (d, w) -> SaveText.save(app, FILE, text(app.getFilesDir())))
+          .setNeutralButton("Save crash log", (d, w) -> SaveText.save(app, saveName(), text(app.getFilesDir())))
           .show();
     }
     return null;

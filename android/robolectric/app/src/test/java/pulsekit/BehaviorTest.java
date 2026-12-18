@@ -15955,7 +15955,7 @@ public class BehaviorTest {
     w.left.findViewWithTag("sc-group-name:Weather").performLongClick();
     idle();
     out.append("group menu: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
-    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(2);
     idle();
     ask = SectionCollectionScreen.lastAsk.getWindow().getDecorView();
     ((android.widget.EditText) ask.findViewWithTag("sc-ask-first")).setText("Sky");
@@ -16000,7 +16000,7 @@ public class BehaviorTest {
     w.left.findViewWithTag("sc-group-menu:Animals").performClick();
     idle();
     String gmenu = listItems(SectionCollectionScreen.lastMenu);
-    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(2);
     idle();
     out.append("pasted: group menu ").append(gmenu).append(" | left ").append(viewTexts(w.left)).append('\n');
     for (PromptVault.SogniSection x : sv.sogniSections("SogniVideo")) sv.deleteSogniSection(x.id);
@@ -16126,17 +16126,17 @@ public class BehaviorTest {
         "drop target: true",
         "dropped left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra at noon. \u00b7 <when> | Weather (1) | \u22ee | +",
         "dropped right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: A red kite.",
-        "section menu: Save | Cut | Copy | Send to other program\u2026 | Send to other program's group\u2026 | Delete | Move into group\u2026 | Edit data",
+        "section menu: Save | Cut | Copy | Send to other program\u2026 | Send to other program's group\u2026 | Delete | Move into group\u2026 | Edit data | Move to Actions | Move to Backgrounds",
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Rename | Remove duplicate entries | Keep newest version of each answer | Export",
+        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -18518,12 +18518,19 @@ public class BehaviorTest {
     java.util.TreeMap<String, Integer> groups = new java.util.TreeMap<String, Integer>();
     for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, 1, Integer::sum);
     out.append("groups: ").append(groups).append('\n');
+    // Sorted by hand out of Unsorted (into Brown hair): the same answers saved again leave it there, not into Unsorted again.
+    PromptVault moved = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection x : moved.sogniSections("SogniPadd")) if ("Unsorted".equals(x.group)) moved.groupSogniSection(x.id, "Brown hair");
+    TextOffer.saveAnswers(app, "SogniChat.java", argv, new JavaRun.Result("Succeeded", one, 0), null);
+    groups.clear();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, 1, Integer::sum);
+    out.append("again: ").append(groups).append('\n');
     // (Do not render and the word list off again: they are kept between scenarios.)
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>(java.util.Arrays.asList("--prompt", "x")));
     String r = out.toString();
     if (!r.equals("plugins button: false\nsearch: Search the Words and groups logs | 1 Glasses: added to SogniPadd's group Glasses 2 times\n"
         + "add: Added \"zzqword\" to the list (Save keeps it) | \"ZZQWORD\" is in the list already | \"ZZQWORD\" is in the list already\n"
-        + "sections: Hair; !Glasses truetrue | Hair true\nsaved: truetrue\ngroups: {Blonde=1, Unsorted=1}\n")) throw new AssertionError(r);
+        + "sections: Hair; !Glasses truetrue | Hair true\nsaved: truetrue\ngroups: {Blonde=1, Unsorted=1}\nagain: {Blonde=1, Brown hair=1}\n")) throw new AssertionError(r);
   }
 
   /** Utils menu's Plugin Browser; SogniChat's Stop at usage: its Params row, and its Auto render batch stopped at the limit. */
@@ -24016,5 +24023,331 @@ public class BehaviorTest {
     } finally {
       PyJav.PK_RUNNING.remove("SogniChat.java");
     }
+  }
+
+  /** Section collections: search without regular expressions (* and ? still); Clear group deletes the last save's entries or all, the group kept. */
+  @Test
+  public void s395_clear_group() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    long now = System.currentTimeMillis();
+    // Two older Unsorted entries (yesterday), then a save's three (now): two into Unsorted, one into Blonde.
+    String[][] made = {{"Old one: brown hair.", "Unsorted", "" + (now - 86400000L)}, {"Old two: grey eyes.", "Unsorted", "" + (now - 86000000L)},
+        {"New one: red hair.", "Unsorted", "" + (now - 60000L)}, {"New two: green eyes.", "Unsorted", "" + now}, {"Blonde: long blonde hair.", "Blonde", "" + (now - 30000L)}};
+    for (String[] m : made) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniPadd", "Prompt: " + m[0] + "\n");
+      vault.groupSogniSection(x.id, m[1]);
+      x.created = Long.parseLong(m[2]);
+    }
+    StringBuilder out = new StringBuilder();
+    java.util.List<SectionCollection.Group> groups = SectionCollection.groups(vault, "SogniPadd");
+    java.util.Set<String> by = new java.util.HashSet<String>();
+    out.append("search: ").append(SectionCollection.search(groups, "unsorted", by).size()).append(' ').append(SectionCollection.search(groups, "GREEN EYES", by).get(0).sections.size())
+        .append(' ').append(SectionCollection.search(groups, "red*hair", by).size()).append(' ').append(SectionCollection.search(groups, "gr?y", by).get(0).sections.size())
+        .append(' ').append(SectionCollection.search(groups, "zzz", by).size()).append('\n');
+    out.append("last: ").append(SectionCollection.lastBatch(vault, "SogniPadd", "Unsorted").size()).append(" of ").append(SectionCollection.inGroup(vault, "SogniPadd", "Unsorted").size()).append('\n');
+    // The screen: Unsorted's menu, Clear group, the last save's entries.
+    java.util.List<ProgramParams.Param> none = new java.util.ArrayList<ProgramParams.Param>();
+    PyJavParams.browseSections(app, "SogniPadd", none, new android.widget.EditText[0]);
+    idle();
+    PyJavParams.lastSections.getWindow().getDecorView().findViewWithTag("sections-collection").performClick();
+    idle();
+    SectionCollectionScreen w = SectionCollectionScreen.last;
+    w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+    idle();
+    out.append("menu: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    idle();
+    out.append("choices: ").append(listItems(SectionCollectionScreen.lastMenu).replaceAll("\\d\\d:\\d\\d", "<t>")).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(0);
+    idle();
+    SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    java.util.TreeMap<String, String> left = new java.util.TreeMap<String, String>();
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) left.merge(x.group, x.text.replaceAll("^Prompt: |:.*\\n?$", ""), (a, b) -> a + "," + b);
+    out.append("after last: ").append(left).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    // Clear group again: all (only one choice now that the last save's are gone from it); the group kept, empty.
+    w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(1);
+    idle();
+    out.append("choices: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(0);
+    idle();
+    SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    boolean kept = false;
+    for (SectionCollection.Group g : SectionCollection.groups(PromptVault.open(app.getFilesDir()), "SogniPadd")) if (g.name.equals("Unsorted")) kept = g.sections.isEmpty();
+    out.append("after all: ").append(SectionCollection.inGroup(PromptVault.open(app.getFilesDir()), "SogniPadd", "Unsorted").size()).append(" kept ").append(kept).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    // Many sections: searched off the screen's thread, "Searching..." meanwhile, then what it found ("BLONDE" in the text, case aside).
+    SectionCollectionScreen.SEARCH_OFF_SCREEN = 0;
+    try {
+      ((android.widget.EditText) w.root.findViewWithTag("sc-search-term")).setText("LONG BLONDE");
+      w.root.findViewWithTag("sc-search").performClick();
+      out.append("searching: ").append(w.root.findViewWithTag("sc-search-wait") != null);
+      for (int i = 0; i < 100 && w.root.findViewWithTag("sc-search-said") == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append(" | ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText()).append('\n');
+      // The group found tapped (selected), 🔍 again with the same term: the results shown at once, nothing searched again.
+      w.left.findViewWithTag("sc-group-name:Blonde").performClick();
+      idle();
+      boolean again = w.root.findViewWithTag("sc-search-wait") != null;
+      w.root.findViewWithTag("sc-search").performClick();
+      idle();
+      out.append("kept: ").append(!again && w.root.findViewWithTag("sc-search-wait") == null && w.root.findViewWithTag("sc-search-said") != null).append('\n');
+      // Its section's menu: Move to Actions (the Action table gets its prompt, the section gone); a change searches again.
+      PromptVault pv = PromptVault.open(app.getFilesDir());
+      PromptVault.SogniSection blonde = SectionCollection.inGroup(pv, "SogniPadd", "Blonde").get(0);
+      w.root.findViewWithTag("sc-section-menu:" + blonde.id).performClick();
+      idle();
+      String items = listItems(SectionCollectionScreen.lastMenu);
+      out.append("section menu ends: ").append(items.substring(items.lastIndexOf(" | ", items.lastIndexOf(" | ") - 1) + 3)).append('\n');
+      java.util.List<String> its = java.util.Arrays.asList(items.split(" \\| "));
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(its.indexOf(SectionCollection.TO_ACTIONS));
+      idle();
+      boolean inTable = false;
+      for (PromptVault.PartRow pr : pv.parts(PromptVault.ACTION_PART)) if ("Blonde: long blonde hair.".equals(pr.text)) inTable = true;
+      out.append("moved: ").append(inTable).append(' ').append(SectionCollection.inGroup(pv, "SogniPadd", "Blonde").size()).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+      for (int i = 0; i < 100 && w.root.findViewWithTag("sc-search-said") == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      // A section's full view: Move into group… (the groups to pick), → Backgrounds (into the Background table, the section gone).
+      PromptVault.SogniSection sea = pv.addSogniSection("SogniPadd", "Prompt: A calm sea at dawn.\n");
+      pv.groupSogniSection(sea.id, "Unsorted");
+      pv.addSectionGroup("SogniPadd", "Places", "");
+      w.showFull(sea);
+      idle();
+      View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append("full buttons: ").append(((TextView) fv.findViewWithTag("sc-full-move")).getText()).append(" | ").append(((TextView) fv.findViewWithTag("sc-full-actions")).getText())
+          .append(" | ").append(((TextView) fv.findViewWithTag("sc-full-backgrounds")).getText()).append('\n');
+      fv.findViewWithTag("sc-full-move").performClick();
+      idle();
+      out.append("full move: ").append(SectionCollectionScreen.lastFull.isShowing()).append(" ").append(listItems(SectionCollectionScreen.lastMenu).contains("Places")).append('\n');
+      SectionCollectionScreen.lastMenu.dismiss();
+      w.showFull(sea);
+      idle();
+      SectionCollectionScreen.lastFull.getWindow().getDecorView().findViewWithTag("sc-full-backgrounds").performClick();
+      idle();
+      boolean inBg = false;
+      for (PromptVault.PartRow pr : pv.parts(PromptVault.BACKGROUND_PART)) if ("A calm sea at dawn.".equals(pr.text)) inBg = true;
+      out.append("full to backgrounds: ").append(inBg).append(' ').append(SectionCollection.inGroup(pv, "SogniPadd", "Unsorted").size()).append('\n');
+      for (int i = 0; i < 100 && w.root.findViewWithTag("sc-search-said") == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append("searched again: ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText().toString().replaceAll(" \\(.*", "")).append('\n');
+    } finally {
+      SectionCollectionScreen.SEARCH_OFF_SCREEN = 3000;
+    }
+    out.append("crash log name: ").append(CrashLog.saveName().matches("crash-log-\\d{8}-\\d{6}\\.txt")).append('\n');
+    w.dialog.dismiss();
+    String r = out.toString();
+    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan\n"
+        + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
+        + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
+        + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\nkept: true\n"
+        + "section menu ends: Move to Actions | Move to Backgrounds\nmoved: true 0 | Moved to the Action table: Blonde: long blonde hair.\nfull buttons: Move into group\u2026 | \u2192 Actions | \u2192 Backgrounds\nfull move: false true\nfull to backgrounds: true 0\nsearched again: Search \"LONG BLONDE\": 0 groups, 0 sections in them; 0 in no group\ncrash log name: true\n")) throw new AssertionError(r);
+  }
+
+  /** A group's Rescan: the word list asked, its sections with the list's words moved into those groups (copied when its own group's words too), the others kept. */
+  @Test
+  public void s396_rescan_group() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    java.io.File old = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s396");
+    WordLists.save("Clothing", "Dress = dress, gown\nJeans = jeans\nUnsorted = unsortedword\n");
+    String[][] made = {{"A red dress and jeans.", "Unsorted"}, {"Her hair is brown.", "Unsorted"}, {"A gown, unsortedword too.", "Unsorted"}, {"Blue jeans.", "Jeans"}};
+    for (String[] m : made) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniPadd", "Prompt: " + m[0] + "\n");
+      vault.groupSogniSection(x.id, m[1]);
+    }
+    StringBuilder out = new StringBuilder();
+    try {
+      java.util.List<ProgramParams.Param> none = new java.util.ArrayList<ProgramParams.Param>();
+      PyJavParams.browseSections(app, "SogniPadd", none, new android.widget.EditText[0]);
+      idle();
+      PyJavParams.lastSections.getWindow().getDecorView().findViewWithTag("sections-collection").performClick();
+      idle();
+      SectionCollectionScreen w = SectionCollectionScreen.last;
+      w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+      idle();
+      String items = listItems(SectionCollectionScreen.lastMenu);
+      java.util.List<String> its = java.util.Arrays.asList(items.split(" \\| "));
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(its.indexOf(SectionCollection.RESCAN));
+      idle();
+      out.append("lists: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
+      String lists = listItems(SectionCollectionScreen.lastMenu);
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(lists.split(" \\| ")).indexOf("Clothing"));
+      for (int i = 0; i < 100 && (SectionCollectionScreen.lastAsk == null || !SectionCollectionScreen.lastAsk.isShowing()); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append("asks: ").append(((TextView) SectionCollectionScreen.lastAsk.findViewById(android.R.id.message)).getText().toString().replace("\n", " / ")).append('\n');
+      String before = SectionCollectionScreen.lastSaid;
+      SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      for (int i = 0; i < 100 && java.util.Objects.equals(before, SectionCollectionScreen.lastSaid); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      java.util.TreeMap<String, String> groups = new java.util.TreeMap<String, String>();
+      for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, x.text.replaceAll("^Prompt: |\\n$", ""), (a, b) -> a + "," + b);
+      out.append("after: ").append(groups).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+      // The full view's ◀ n/N ▶ through a group's sections; → Backgrounds shows the next one.
+      java.util.List<PromptVault.SogniSection> un = SectionCollection.inGroup(PromptVault.open(app.getFilesDir()), "SogniPadd", "Unsorted");
+      w.showFull(un.get(0), un);
+      idle();
+      View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append("full: ").append(((TextView) fv.findViewWithTag("sc-full-pos")).getText()).append(' ').append(fv.findViewWithTag("sc-full-prev").isEnabled()).append(' ').append(fv.findViewWithTag("sc-full-next").isEnabled());
+      fv.findViewWithTag("sc-full-next").performClick();
+      idle();
+      fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append(" | ").append(((TextView) fv.findViewWithTag("sc-full-pos")).getText()).append(' ').append(fv.findViewWithTag("sc-full-next").isEnabled());
+      fv.findViewWithTag("sc-full-prev").performClick();
+      idle();
+      SectionCollectionScreen.lastFull.getWindow().getDecorView().findViewWithTag("sc-full-backgrounds").performClick();
+      idle();
+      fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append(" | after move: ").append(SectionCollectionScreen.lastFull.isShowing()).append(' ').append(fv.findViewWithTag("sc-full-pos") == null).append('\n');
+      SectionCollectionScreen.lastFull.dismiss();
+      // A word with -style after it is that word; a room's thing under a clothing heading the background's; a background heading's sentence about her hers.
+      WordLists.save("Clothing", "Sweater = turtleneck\n");
+      String ans = "**Subject:**\nA woman stands on a stone path, wearing a white dress.\n\n**Clothing:**\nTo the right, there is a dark wooden side table with a patterned top.\n\n**Background:**\nShe is wearing a tan top.\n";
+      out.append("words: ").append(WordLists.matches("Clothing", "A pink turtleneck-style collar.")).append(" | avatar: ").append(AnswerParts.part(ans, true).replace("\n", " / "))
+          .append(" | background: ").append(AnswerParts.part(ans, false).replace("\n", " / ")).append('\n');
+      w.dialog.dismiss();
+    } finally {
+      WordLists.dir = old;
+    }
+    String r = out.toString();
+    if (!r.equals("lists: All word lists (every group; slower) | Clothing\n"
+        + "asks: 2 of 3 entries of Unsorted have words of Clothing: Dress 2, Jeans 1. /  / Move them into those groups? (One with words of Unsorted itself is copied there, not moved.) The others stay in Unsorted.\n"
+        + "after: {Dress=A red dress and jeans.,A gown, unsortedword too., Jeans=A red dress and jeans.,Blue jeans., Unsorted=A gown, unsortedword too.,Her hair is brown.} | Unsorted: 1 entry moved, 1 copied into 2 groups (3 added, 0 there already)\n"
+        + "full: 1/2 false true | 2/2 false | after move: true true\n"
+        + "words: [Sweater] | avatar: **Clothing** / A woman stands on a stone path, wearing a white dress. /  / **Appearance** / She is wearing a tan top. /  | background: **Background** / A dark wooden side table with a patterned top. / \n")) throw new AssertionError(r);
+  }
+
+  /** Utils' Action and Background Collections: the tables as Section Collections (groups, the table's rows still read); old rows moved there once. */
+  @Test
+  public void s397_table_collections() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : vault.parts(kind)) ids.add(r.id);
+      vault.removeParts(ids);
+    }
+    StringBuilder out = new StringBuilder();
+    // A row of before (in the library's own list): moved into the Actions sections when the table is read.
+    java.lang.reflect.Field f = PromptVault.class.getDeclaredField("partRows");
+    f.setAccessible(true);
+    PromptVault.PartRow old = new PromptVault.PartRow();
+    old.id = 990001;
+    old.kind = PromptVault.ACTION_PART;
+    old.source = "answer_old.txt";
+    old.text = "She sits on a bench.";
+    old.created = 1000;
+    ((java.util.List<PromptVault.PartRow>) f.get(vault)).add(old);
+    // (The collection's page reads the sections first: the rows of before there already.)
+    out.append("read first: ").append(vault.sogniSections(PromptVault.ACTION_APP).size()).append('\n');
+    PromptVault.PartRow added = vault.addPart(PromptVault.ACTION_PART, "answer_new.txt", "She walks along the shore.");
+    vault.addPart(PromptVault.BACKGROUND_PART, "answer_new.txt", "A sandy beach at dusk.");
+    out.append("again: ").append(vault.addPart(PromptVault.ACTION_PART, "x", "She  walks along the shore.") == null).append('\n');
+    java.util.List<String> secs = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.ACTION_APP)) secs.add(x.name + "=" + SectionCollection.formOf(x).prompt);
+    out.append("sections: ").append(secs).append(" | old list empty ").append(((java.util.List<?>) f.get(vault)).isEmpty()).append('\n');
+    // A group given in the collection: the table's rows the same.
+    vault.groupSogniSection(added.id, "Walking");
+    java.util.List<String> rows = new java.util.ArrayList<String>();
+    for (PromptVault.PartRow r : vault.parts(PromptVault.ACTION_PART)) rows.add(r.source + ":" + r.text);
+    out.append("rows: ").append(rows).append(" | count ").append(vault.partCount(PromptVault.ACTION_PART)).append(' ').append(vault.partCount(PromptVault.BACKGROUND_PART)).append('\n');
+    // Utils: Action Collections (the Actions program alone), not in Program Section Collections' list.
+    app.showUtilsMenu(app.getWindow().getDecorView());
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("menu: ").append(pop.getContentView().findViewWithTag("utils-action-collections") != null).append(' ').append(pop.getContentView().findViewWithTag("utils-background-collections") != null).append('\n');
+    ProgramCollectionsScreen.last = null;
+    pop.getContentView().findViewWithTag("utils-action-collections").performClick();
+    for (int i = 0; i < 100 && (ProgramCollectionsScreen.last == null || !ProgramCollectionsScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("title shown: ").append(ProgramCollectionsScreen.last != null).append('\n');
+    android.widget.Spinner pick = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+    out.append("page: ").append(pick.getCount()).append(' ').append(pick.getSelectedItem()).append(' ').append(SectionCollectionScreen.last.left.findViewWithTag("sc-group:Walking") != null).append('\n');
+    // Move to Actions in the Actions page: said, nothing deleted.
+    PromptVault.SogniSection mine = vault.sogniSections(PromptVault.ACTION_APP).get(0);
+    out.append("to itself: ").append(SectionCollection.moveToPart(vault, mine, PromptVault.ACTION_PART)).append(' ').append(vault.partCount(PromptVault.ACTION_PART)).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    ProgramCollectionsScreen.show(app);
+    idle();
+    out.append("program list has tables: ").append(ProgramCollectionsScreen.shownApps.contains(PromptVault.ACTION_APP) || ProgramCollectionsScreen.shownApps.contains(PromptVault.BACKGROUND_APP)).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    if (!r.equals("read first: 1\nagain: true\nsections: [answer_new.txt=She walks along the shore., answer_old.txt=She sits on a bench.] | old list empty true\n"
+        + "rows: [answer_new.txt:She walks along the shore., answer_old.txt:She sits on a bench.] | count 2 1\nmenu: true true\ntitle shown: true\npage: 1 Actions (1) true\n"
+        + "to itself: It is in the Action table already 2\nprogram list has tables: false\n")) throw new AssertionError(r);
+  }
+
+  /** Word lists' tabs (Avatar, Action, Background; a tab's Import makes its lists the tab's); the Action table's Rescan all into the Action lists' groups, the rest Unsorted. */
+  @Test
+  public void s398_word_tabs_rescan_all() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File oldDir = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s398");
+    StringBuilder out = new StringBuilder();
+    try {
+      WordLists.save("Hair colors", "Blonde = blonde\n");
+      // A zip of a plain list imported under Action: the list's main category Action.
+      java.io.ByteArrayOutputStream zb = new java.io.ByteArrayOutputStream();
+      try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(zb)) {
+        z.putNextEntry(new java.util.zip.ZipEntry("Acts.txt"));
+        z.write("Oral sex = blowjob, fellatio\nKneeling = kneeling, kneels\nStanding = standing, stands\n".getBytes("UTF-8"));
+        z.closeEntry();
+      }
+      out.append("import: ").append(WordLists.unzipInto(new java.io.ByteArrayInputStream(zb.toByteArray()), 1)).append(' ').append(WordLists.part("Acts")).append(" | tabs ")
+          .append(WordLists.namesIn(0)).append(WordLists.namesIn(1)).append(WordLists.namesIn(2)).append('\n');
+      // The screen: Avatar's tab first, then Action's.
+      WordListsScreen.tab = 0;
+      WordListsScreen.show(app);
+      idle();
+      View root = WordListsScreen.last.getWindow().getDecorView();
+      out.append("avatar tab: ").append(root.findViewWithTag("wordlist:Hair colors") != null).append(' ').append(root.findViewWithTag("wordlist:Acts") != null);
+      root.findViewWithTag("wordlists-tab:Action").performClick();
+      idle();
+      root = WordListsScreen.last.getWindow().getDecorView();
+      out.append(" | action tab: ").append(root.findViewWithTag("wordlist:Hair colors") != null).append(' ').append(root.findViewWithTag("wordlist:Acts") != null).append(' ').append(WordListsScreen.tab).append('\n');
+      WordListsScreen.last.dismiss();
+      WordListsScreen.tab = 0;
+      // The Action table: Rescan all.
+      PromptVault vault = PromptVault.open(app.getFilesDir());
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : vault.parts(PromptVault.ACTION_PART)) ids.add(r.id);
+      vault.removeParts(ids);
+      vault.addPart(PromptVault.ACTION_PART, "a", "**Pose:** She kneels on the bed, giving a blowjob.");
+      vault.addPart(PromptVault.ACTION_PART, "b", "**Pose:** She stands by the window.");
+      vault.addPart(PromptVault.ACTION_PART, "c", "Her hair is long and wavy.");
+      PromptVault.PartRow kept = vault.addPart(PromptVault.ACTION_PART, "d", "She stands, smiling.");
+      vault.groupSogniSection(kept.id, "Mine");
+      out.append("rescan: ").append(SectionCollection.rescanAll(vault, PromptVault.ACTION_APP)).append('\n');
+      java.util.TreeMap<String, String> groups = new java.util.TreeMap<String, String>();
+      for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.ACTION_APP)) groups.merge(x.group, x.name, (a, b) -> a + b);
+      out.append("groups: ").append(groups).append(" | table ").append(vault.partCount(PromptVault.ACTION_PART)).append('\n');
+      out.append("again: ").append(SectionCollection.rescanAll(vault, PromptVault.ACTION_APP)).append('\n');
+      out.append("backgrounds: ").append(SectionCollection.rescanAll(vault, PromptVault.BACKGROUND_APP)).append('\n');
+    } finally {
+      WordLists.dir = oldDir;
+    }
+    String r = out.toString();
+    if (!r.equals("import: [Acts] action | tabs [Hair colors][Acts][]\navatar tab: true false | action tab: false true 1\n"
+        + "rescan: Actions: 2 of 3 entries sorted into 2 groups (Oral sex 1, Standing 1); 1 into Unsorted; 1 already in other groups left as they are\n"
+        + "groups: {Mine=d, Oral sex=a, Standing=b, Unsorted=c} | table 4\n"
+        + "again: Actions: 0 of 1 entries sorted into 0 groups; 1 into Unsorted; 3 already in other groups left as they are\n"
+        + "backgrounds: No word lists under Word lists' Background tab: make or import some there first\n")) throw new AssertionError(r);
   }
 }

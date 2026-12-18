@@ -196,7 +196,8 @@ public final class WordLists {
     java.util.regex.Pattern p = PATTERNS.get(w);
     if (p == null) {
       if (PATTERNS.size() > 20000) PATTERNS.clear();
-      p = java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?![\\w-])");
+      // (A word with "-style", "-like", "-inspired" or "-type" after it is that word: "a turtleneck-style collar" is a turtleneck.)
+      p = java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:-(?:style|styled|like|inspired|type))?(?![\\w-])");
       PATTERNS.put(w, p);
     }
     return p;
@@ -454,6 +455,47 @@ public final class WordLists {
     }
     z.close();
     return bytes.toByteArray();
+  }
+
+  /** Word lists' tabs: Avatar (avatar and whole-answer lists), Action, Background; the main category a tab's new and imported lists get. */
+  public static final String[] TABS = {"Avatar", "Action", "Background"};
+  public static final String[] TAB_PARTS = {AVATAR, ACTION, BACKGROUND};
+
+  /** The tab a list is under (0 Avatar, 1 Action, 2 Background). */
+  public static int tabOf(String list) {
+    String p = part(list);
+    return ACTION.equals(p) ? 1 : BACKGROUND.equals(p) ? 2 : 0;
+  }
+
+  /** The lists under the tab, in order. */
+  public static List<String> namesIn(int tab) {
+    List<String> out = new ArrayList<String>();
+    for (String n : names()) if (tabOf(n) == tab) out.add(n);
+    return out;
+  }
+
+  /** Export of the tab's lists only. */
+  public static byte[] zipOf(List<String> lists) throws java.io.IOException {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bytes);
+    for (String n : lists) {
+      z.putNextEntry(new java.util.zip.ZipEntry(fileName(n)));
+      z.write(text(n).getBytes(StandardCharsets.UTF_8));
+      z.closeEntry();
+    }
+    z.close();
+    return bytes.toByteArray();
+  }
+
+  /** A tab's Import: the zip's lists saved, each under the tab (its main category the tab's; Avatar's keeps a whole-answer list's). */
+  public static List<String> unzipInto(java.io.InputStream in, int tab) throws java.io.IOException {
+    List<String> got = unzipAll(in);
+    for (String n : got) {
+      String want = TAB_PARTS[tab];
+      if (tab == 0 && WHOLE.equals(part(n))) continue;
+      if (!want.equals(part(n))) save(n, withPart(text(n), want));
+    }
+    return got;
   }
 
   /** Import: a zip's lists (<name>.txt each) saved, the ones of the same name replaced; their names. */

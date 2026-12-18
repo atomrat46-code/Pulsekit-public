@@ -500,7 +500,7 @@ public final class AnswerParts {
     }
   }
 
-  static final String[] AVATAR_WORDS = {"breasts", "breast", "nipples", "areolas", "proportions", "face", "facial", "hair", "hairline", "eye", "eyes", "eyebrow", "eyebrows", "eyelash", "eyelashes", "glasses", "nose", "mouth",
+  static final String[] AVATAR_WORDS = {"breasts", "breast", "nipples", "areolas", "proportions", "face", "facial", "hair", "hairline", "eye", "eyes", "eyebrow", "eyebrows", "eyelash", "eyelashes", "glasses", "nose", "nostril", "nostrils", "mouth",
       "lip", "lips", "smile", "teeth", "skin", "complexion", "forehead", "cheek", "cheeks", "chin", "jaw", "jawline", "ear", "ears", "expression", "makeup", "make-up",
       "clothing", "clothes", "outfit", "garment", "garments", "dress", "shirt", "top", "jacket", "coat", "jewelry", "jewellery", "earring", "earrings", "necklace",
       "accessories", "accessory", "hat", "subject", "person", "body", "pose", "posture", "age", "gender", "neck", "shoulders", "hands", "hand", "nails", "tattoo",
@@ -793,6 +793,8 @@ public final class AnswerParts {
     boolean strong = OP_STRONG_PLACE.matcher(t).find();
     if (OP_BACKDROP.matcher(t).find() && OP_PLAIN.matcher(t).find() && !strong) return true;
     if (RESCUE_SHOT.matcher(t).lookingAt()) return true;
+    // ("The image has square dimensions": the picture's shape.)
+    if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?(?:image|picture|photo)\\s+(?:has|is\\s+in|is)\\s+(?:an?\\s+)?(?:square|portrait|landscape|vertical|horizontal|wide|tall|[0-9]+:[0-9]+)\\s+(?:dimensions|format|orientation|aspect(?:\\s+ratio)?|shape|ratio|crop)\\s*[.!]?$").matcher(t).find()) return true;
     // ("The image is a tight headshot"; "black outlines ... stippling and hatched lines ... cel-shaded": how the picture is made.)
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?(?:image|picture|photo|shot)\\s+is\\s+an?\\s+(?:[\\w-]+\\s+){0,2}?(?:headshot|close-?up|portrait|selfie|bust(?:-up)?\\s+shot|full-body\\s+shot|medium\\s+shot|wide\\s+shot)\\s*[.!]?$").matcher(t).find()) return true;
     if (!strong && RX.p("(?i)\\b(?:stippl\\w*|cross-?hatch\\w*|hatch(?:ed|ing)\\s+lines|cel-shad\\w*|line\\s*work|line\\s+art|(?:black|bold|thick)\\s+outlines|brush\\s*strokes|smooth\\s+gradients)\\b").matcher(t).find()) return true;
@@ -955,6 +957,8 @@ public final class AnswerParts {
     if (name == null) return 0;
     String low = " " + RX.all(name.toLowerCase(Locale.ROOT), "[^a-z\\-]+", " ") + " ";
     int a = 0, b = 0;
+    // (A picture's panels ("Top Panel", "Bottom Panel") hold anything: each sentence goes where it fits.)
+    if (RX.matches(low, ".* panels? .*") && !RX.matches(low, ".* (?:background|setting|environment|subject|woman|clothing|outfit|action) .*")) return 0;
     for (String w : AVATAR_WORDS) if (low.contains(" " + w + " ")) a++;
     for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) b++;
     // About the picture (composition, style...): neither, unless it names the person too ("Expression and Composition", "Subject and Composition").
@@ -1047,6 +1051,20 @@ public final class AnswerParts {
     bare = RX.all(bare, "(?i)\\s+(?:(?:is|are)\\s+)?(?:visible\\s+|seen\\s+)?(?:over|past)\\s+her\\s+(?:left\\s+|right\\s+)?shoulders?\\b", "");
     bare = RX.all(RX.all(bare, "(?i)\\b(a)n\\s+(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))\\s*,?\\s+(?![aeiou])", "$1 "), "(?i)\\b(a)\\s+(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))\\s*,?\\s+(?=[aeiou])", "$1n ");
     bare = RX.all(bare, "(?i),?\\s*(?:which\\s+|that\\s+)?(?:creates?|creating|casts?|casting|produces?|producing)\\s+(?:an?\\s+)?(?:[\\w-]+\\s+){0,2}?bokeh(?:\\s+effects?)?", "");
+    // ("a stack of lined paper under her hand"; "on the desk, one under her left hand and another to her right"; "Behind the female
+    // subject, to the left, a dark, rounded shape (likely a chair or couch armrest) is partially visible" -> "a dark, rounded chair or
+    // couch armrest"; "The background is an out-of-focus, bokeh-heavy depiction of a natural setting" -> "a natural setting".)
+    bare = RX.all(bare, "(?i)\\s*[\u2014\u2013,]\\s*one\\s+(?:under|in|near|by|beside|beneath)\\s+her\\b[^.;]*", "");
+    bare = RX.all(bare, "(?i)\\s+(?:under|beneath|below|in|near|by|beside|between)\\s+her\\s+(?:left\\s+|right\\s+|two\\s+)?(?:hands?|fingers|palms?|arms?|elbows?)\\b", "");
+    bare = RX.first(bare, "(?i)^(?:directly\\s+)?behind\\s+(?:the\\s+(?:female\\s+|male\\s+|main\\s+)?(?:subject|woman|figure)|her)\\s*,\\s*(?:(?:to|on)\\s+the\\s+(?:left|right)\\s*,\\s*)?", "");
+    bare = RX.all(bare, "(?i)\\b([\\w,\\s-]{0,30}?)\\s*\\b(?:shape|form|silhouette)\\s*\\(\\s*(?:likely|probably|possibly|perhaps)\\s+(?:an?\\s+|the\\s+)?([^()]+?)\\s*\\)", "$1 $2");
+    bare = RX.all(bare, "(?i)\\s+(?:is|are)\\s+(?:only\\s+)?(?:partially|partly)\\s+(?:visible|seen|in\\s+view)\\b", "");
+    bare = RX.first(bare, "(?i)^(?:the\\s+)?background\\s+is\\s+an?\\s+(?:[\\w-]+,?\\s+){0,3}?(?:depiction|view|rendering|impression)\\s+of\\s+", "");
+    // ("To the left and right of her head are off-white walls"; "She appears to be outdoors, likely poolside" -> "Outdoors by a
+    // pool"; "..., but they are indistinguishable due to the depth of field" cut.)
+    bare = RX.first(bare, "(?i)^(?:to|on)\\s+the\\s+(?:left|right)(?:\\s+and\\s+(?:left|right))?(?:\\s+sides?)?\\s+of\\s+(?:her|the\\s+subject'?s?|the\\s+woman'?s?)\\s+(?:head|face|body|shoulders?|torso)\\s*(?:,\\s*(?:there\\s+(?:is|are)\\s+)?|(?:is|are)\\s+)", "");
+    bare = RX.first(bare, "(?i)^(?:she|the\\s+subject|the\\s+woman)\\s+(?:is|appears\\s+to\\s+be|seems\\s+to\\s+be)\\s+(?:outdoors|outside)\\s*,?\\s*(?:likely|probably|possibly)?\\s*poolside\\b", "Outdoors by a pool");
+    bare = RX.all(bare, "(?i),?\\s*but\\s+(?:they|it|these|those|the\\s+details)\\s+(?:are|is)\\s+(?:largely\\s+|mostly\\s+)?(?:indistinguishable|unclear|hard\\s+to\\s+(?:make\\s+out|see|discern)|blurred|blurry|not\\s+clear|indistinct)\\b[^.;]*", "");
     String place = RESCUE_THROUGH_HER.matcher(bare).replaceFirst("");
     place = RX.all(place, "(?i)\\bbetween\\s+the\\s+(?:woman|subject|girl)\\s+and\\s+", "in front of ");
     place = RESCUE_AND_HER.matcher(place).replaceAll("");
@@ -1188,7 +1206,7 @@ public final class AnswerParts {
   /** A sentence about her by its start: "She ...", "Her ...". */
   static final Pattern RESCUE_SHE = RX.p("(?i)^\\W*(?:she|her|(?:a|the)\\s+(?:young\\s+)?(?:adult\\s+)?woman|the\\s+hair)\\b");
   /** Her look and gaze: what makes a "She ..." sentence hers though the camera is in it. */
-  static final Pattern RESCUE_LOOK = RX.p("(?i)\\b(?:teeth|canines|nude|naked|bare-chested|bare-breasted|[1-9]0'?s|texture|ears?|braids?|braided|forehead|temples?|profile|areolas?|nipples?|appearance|glamou?r|glamorous|barefoot|bare\\s+feet|feet|foot|thighs?|legs|stomach|waist|midriff|abdomen|navel|breasts|windblown|tousled|messy|wavy|curly|teens|twenties|thirties|forties|fifties|years\\s+old|aged|happy|relaxed|calm|serene|confident|playful|content|joyful|cheerful|serious|pensive|thoughtful|stoic|styled|demeanou?r|bearing|composure|poise|attitude|hair|eyes?|eyebrows?|gaze|gazes|gazing|looking|looks|facing|faces|expression|smil(?:e|es|ing)|head|chin|tilt(?:ed|ing)?|makeup|lips?|lip\\s+colou?r|skin|face|posture|stance|freckles|eyeliner|mascara|dressed|warrior|knight|princess|queen|noble|facial|features|topless|nude|naked|unclothed|areolas?|nipples?|breasts?|torso|chest|body|figure|build|curves|shoulders?|bare-shouldered|clavicles?|collarbones?|neck|damp|wet|windswept)\\b");
+  static final Pattern RESCUE_LOOK = RX.p("(?i)\\b(?:teeth|canines|nostrils?|nude|naked|bare-chested|bare-breasted|[1-9]0'?s|texture|ears?|braids?|braided|forehead|temples?|profile|areolas?|nipples?|appearance|glamou?r|glamorous|barefoot|bare\\s+feet|feet|foot|thighs?|legs|stomach|waist|midriff|abdomen|navel|breasts|windblown|tousled|messy|wavy|curly|teens|twenties|thirties|forties|fifties|years\\s+old|aged|happy|relaxed|calm|serene|confident|playful|content|joyful|cheerful|serious|pensive|thoughtful|stoic|styled|demeanou?r|bearing|composure|poise|attitude|hair|eyes?|eyebrows?|gaze|gazes|gazing|looking|looks|facing|faces|expression|smil(?:e|es|ing)|head|chin|tilt(?:ed|ing)?|makeup|lips?|lip\\s+colou?r|skin|face|posture|stance|freckles|eyeliner|mascara|dressed|warrior|knight|princess|queen|noble|facial|features|topless|nude|naked|unclothed|areolas?|nipples?|breasts?|torso|chest|body|figure|build|curves|shoulders?|bare-shouldered|clavicles?|collarbones?|neck|damp|wet|windswept)\\b");
   /** What she wears or holds: "draped over her arms is a fur wrap". */
   static final Pattern RESCUE_WEAR = RX.p("(?i)\\b(?:wrap|stole|fur|boa|cape|cloak|dress|gown|skirt|top|jacket|coat|garment|clothing|attire|armou?r|hoops?|earrings?|necklace|jewel(?:le)?ry|hairpiece|hat|scarf|gloves?|breastplate|belt|cincher|corset|bodice|emblem|crest|shield|sword|wings?|tiara|crown|veil|boots?|bracelets?|rings?|buttons?|gown|velvet|surcoat|tunic|blouse|sweater|vest|lace|panel|neckline|sleeves?|collar|trim|fabric|straps?|sheath|scabbard|glasses|eyeglasses|spectacles|sunglasses|lenses|endpieces|bikini|bottoms|swimwear|swimsuit|lingerie|panties|bra|underwear|thong|material|zipper|zip|suit|jumpsuit|bodysuit|swimsuit|bracers|gauntlets|vambraces|detailing|metal|steel|scrollwork|filigree|rivets?|accents|hinges|embellishments|beads|seams?|stitching|styled|sneakers?|shoes?|heels|sandals|trainers|socks|stockings|tights|leggings|jeans|trousers|pants|shorts)\\b");
   /** The frame's words before her look: "In the foreground, ", "Visible in the lower left of the frame is ". */
@@ -1228,7 +1246,7 @@ public final class AnswerParts {
     for (String line : text.replace("\r", "").split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
-        if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+        if (heading != null && mine.length() > 0) add.append("\n**").append(avatar && kind(heading) == 2 ? "Appearance" : !avatar && kind(heading) == 1 ? "Background" : heading).append("**\n").append(mine.toString().trim()).append('\n');
         heading = RX.all(h.group(1), "[:\\s]+$", "").trim();
         mine.setLength(0);
         continue;
@@ -1305,6 +1323,11 @@ public final class AnswerParts {
             && RX.p("(?i)^\\W*(?:the\\s+[\\w-]+\\s+(?:on|of)\\s+her|her|the\\s+subject\\s+(?:has|wears|is|looks|appears)|the\\s+woman\\s+(?:has|wears|is|looks|appears)|she\\s+(?:has|wears|is|looks|appears))\\b").matcher(bare).find() && !onPurpose(bare);
         if (herLabel || herPart) toBackground = false;
         boolean toAvatar = !toBackground && (her || itsHers || hersByHeading || wornAlone || herLabel || herPart);
+        // (A thing of the room said where it stands, "To the right, there is a side table with a patterned top": never hers.)
+        if (ROOM_THING.matcher(bare).find() && !HER.matcher(bare).find()) {
+          toAvatar = false;
+          toBackground = true;
+        }
         if (avatar ? !toAvatar : !toBackground) continue;
         // The parts' own choices stay: the background never about her or anyone ("draws the eye to the woman"), nor light alone
         // with Only backgrounds with a place; the avatar only a sentence that says what the picture is of ("The image is a
@@ -1351,7 +1374,7 @@ public final class AnswerParts {
         mine.append(mine.length() == 0 ? "" : " ").append(put);
       }
     }
-    if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+    if (heading != null && mine.length() > 0) add.append("\n**").append(avatar && kind(heading) == 2 ? "Appearance" : !avatar && kind(heading) == 1 ? "Background" : heading).append("**\n").append(mine.toString().trim()).append('\n');
     if (add.length() == 0) return base;
     if (!avatar) {
       // (Through the background's own cuts, its blur words, its people: as its own sentences are; and its own checks after.)
@@ -1617,7 +1640,7 @@ public final class AnswerParts {
   }
 
   static final String[][] SENTENCE_SECTIONS = {
-      {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles|nails?|fingernails?|manicured?|manicure|nail\\s+polish)\\b"},
+      {"Appearance", "\\b(fairy|fairies|elf|elven|mermaid|angel|angelic|witch|princess|nymph|goddess|vampire|hair|hairs|blonde|brunette|redhead|auburn|skin|complexion|eyes?|eyebrows?|eyelashes|lashes|nose|nostrils?|lips|mouth|smile|smiling|smirk|teeth|cheeks?|chin|jaw|jawline|face|expression|makeup|eyeshadow|eyeliner|mascara|lipstick|blush|young|adult|aged?|woman|man|girl|boy|lady|freckles|nails?|fingernails?|manicured?|manicure|nail\\s+polish)\\b"},
       {"Accessories", "\\b(earrings?|necklaces?|jewell?ery|bracelets?|rings?|glasses|eyeglasses|sunglasses|watch|piercings?|pendant|choker|bag|handbag|purse|clutch|scarf|crown|tiara|headband|headpiece|accessori[sz]ed|accessories)\\b"},
       {"Clothing", "\\b(wear|wears|wearing|worn|dressed|costume|gown|dress|shirt|top|blouse|jacket|coat|hat|cap|beanie|skirt|jeans|trousers|pants|shorts|bikini|swimsuit|outfit|attire|clothing|clothes|garment|sweater|turtleneck|cardigan|hoodie|suit|gown|shoes|boots|sneakers|heels|sleeves?|stole|wrap|cloak|cape|shawl|mantle|robe|bodysuit|armor|armour|corset|camisole|bralette|lingerie|stockings|leggings|fur|lace|satin|silk|denim)\\b"},
       {"Pose", "\\b(positioned|position|reclining|reclines|reclined|perched|crouch|crouches|crouching|squat|squats|squatting|bending|bends|bent|straddling|stand|stands|standing|sit|sits|sitting|seated|pose|poses|posing|posture|lean|leans|leaning|kneel|kneels|kneeling|lying|lies|walking|walks|arms?|hands?|legs?|crossed|hips?|angled|tilted|gaze)\\b"},
@@ -1664,6 +1687,9 @@ public final class AnswerParts {
 
   /** "The image features a young woman...": the photo's lead, cut so the sentence about her stays. */
   static final Pattern PHOTO_LEAD = RX.p("(?i)^(?:the|this)\\s+(?:image|picture|photo(?:graph)?|portrait|shot)\\s+(?:features|shows|depicts|portrays|presents|captures|displays|is\\s+of)\\s+");
+
+  /** A thing of the room said where it stands ("To the right, there is a dark wooden side table with a patterned top"): the background's, under any heading. */
+  static final Pattern ROOM_THING = RX.p("(?i)^\\W*(?:(?:to|on|at)\\s+the\\s+(?:far\\s+)?(?:left|right)(?:\\s+(?:side|edge))?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*|in\\s+the\\s+(?:background|corner)\\s*,\\s*|behind\\s+(?:her|the\\s+subject)\\s*,\\s*)?there\\s+(?:is|are)\\s+(?:an?|two|three|several|some)\\s+[^.]*?\\b(?:tables?|chairs?|lamps?|sofas?|couch|couches|beds?|shelf|shelves|cabinets?|dressers?|desks?|plants?|vases?|windows?|doors?|curtains?|paintings?|mirrors?|rugs?|pillows?|cushions?|stools?|benches?|nightstands?|wardrobes?|bookcases?|trees?|bushes|flowers?)\\b");
 
   /** A sentence about an object (the thing in her mouth or hands, "The object—which appears to be a thick stick"): not her look; the action text's with Create actions. */
   static final Pattern OBJECT_SENTENCE = RX.p("(?i)^\\W*(?:the|this|that|an?)\\s+(?:[\\w-]+\\s+)?object\\b|\\bobject\\b[^.]*\\b(?:mouth|lips|inside|between)\\b|\\b(?:mouth|lips)\\b[^.]*\\bobject\\b");
@@ -1976,6 +2002,8 @@ public final class AnswerParts {
         last = name;
         otherHere = keepOthers && otherHeading(hm.group(1));
         headings.add(name);
+        // (A background heading's sentence about her, "**Background** She is wearing a tan top": hers under Appearance, not Background.)
+        if (kind(hm.group(1)) == 2 && !otherHere) line = "**Appearance**";
         out.append(line).append('\n');
         continue;
       }
@@ -2002,6 +2030,7 @@ public final class AnswerParts {
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;
+        if (ROOM_THING.matcher(sentence).find() && !HER.matcher(sentence).find()) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = RX.all(FRAME_WORDS.matcher(sentence).replaceAll(""), "\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);

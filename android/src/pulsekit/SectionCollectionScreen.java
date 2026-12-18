@@ -421,6 +421,7 @@ final class SectionCollectionScreen {
 
 
   /** Both sides drawn again from the library. */
+  @SuppressWarnings("unchecked")
   void refresh() {
     this.left.removeAllViews();
     this.right.removeAllViews();
@@ -435,11 +436,56 @@ final class SectionCollectionScreen {
       this.left.addView(t);
       return;
     }
-    // A search: the groups and sections found, the groups found by their sections open.
+    // A search: the groups and sections found, the groups found by their sections open. (Many sections: looked through
+    // off the screen's thread, "Searching..." meanwhile; searching them on it held the screen until Android closed Pulsekit.)
     this.searchOpen.clear();
     if (!this.searchTerm.isEmpty()) {
-      groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
-      loose = SectionCollection.search(loose, this.searchTerm);
+      int all = loose.size();
+      for (SectionCollection.Group g : groups) all += g.sections.size();
+      Object[] had = this.searched;
+      PromptVault sv;
+      try {
+        sv = this.vault();
+      } catch (Exception ex) {
+        sv = null;
+      }
+      // (The term and the sections as they were: the last search's results again, nothing searched.)
+      Object[] kept = SectionCollection.lastSearch;
+      if (sv != null && kept != null && this.searchTerm.equals(kept[0]) && kept[1] == sv && ((Integer) kept[2]).intValue() == sv.edits) {
+        groups = (List<SectionCollection.Group>) kept[3];
+        loose = (List<PromptVault.SogniSection>) kept[4];
+        this.searchOpen.addAll((java.util.Set<String>) kept[5]);
+      } else if (had != null && this.searchTerm.equals(had[0]) && ((Integer) had[1]).intValue() == this.searchGen) {
+        groups = (List<SectionCollection.Group>) had[2];
+        loose = (List<PromptVault.SogniSection>) had[3];
+        this.searchOpen.addAll((java.util.Set<String>) had[4]);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {had[0], sv, had[5], groups, loose, had[4]};
+        this.searched = null;
+      } else if (all > SEARCH_OFF_SCREEN) {
+        final String term = this.searchTerm;
+        final Integer gen = Integer.valueOf(++this.searchGen);
+        final List<SectionCollection.Group> g0 = groups;
+        final List<PromptVault.SogniSection> l0 = loose;
+        final Integer stamp = Integer.valueOf(sv == null ? -1 : sv.edits);
+        TextView wait = note("Searching \"" + term + "\" in " + all + " sections\u2026");
+        wait.setTag("sc-search-wait");
+        this.left.addView(wait);
+        new Thread(() -> {
+          java.util.Set<String> open = new java.util.HashSet<String>();
+          List<SectionCollection.Group> g1 = SectionCollection.search(g0, term, open);
+          List<PromptVault.SogniSection> l1 = SectionCollection.search(l0, term);
+          this.activity.runOnUiThread(() -> {
+            if (!term.equals(this.searchTerm) || gen.intValue() != this.searchGen) return;
+            this.searched = new Object[] {term, gen, g1, l1, open, stamp};
+            this.refresh();
+          });
+        }, "pulsekit-section-search").start();
+        return;
+      } else {
+        groups = SectionCollection.search(groups, this.searchTerm, this.searchOpen);
+        loose = SectionCollection.search(loose, this.searchTerm);
+        if (sv != null) SectionCollection.lastSearch = new Object[] {this.searchTerm, sv, Integer.valueOf(sv.edits), groups, loose, new java.util.HashSet<String>(this.searchOpen)};
+      }
       int secs = 0;
       for (SectionCollection.Group g : groups) secs += g.sections.size();
       TextView found = note("Search \"" + this.searchTerm + "\": " + groups.size() + (groups.size() == 1 ? " group" : " groups") + ", " + secs + " sections in them; "
@@ -470,6 +516,11 @@ final class SectionCollectionScreen {
   final java.util.Set<String> searchOpen = new java.util.HashSet<String>();
   final java.util.Map<String, Integer> groupShown = new java.util.HashMap<String, Integer>();
   int looseShown = LOOSE_PAGE;
+  /** More sections than this: searched off the screen's thread. */
+  static int SEARCH_OFF_SCREEN = 3000;
+  /** The search made off the screen's thread, for the refresh it asked for: {term, its number, groups, loose, groups open}. */
+  Object[] searched;
+  int searchGen;
 
   TextView note(String text) {
     TextView t = new TextView(this.activity);
@@ -557,7 +608,7 @@ final class SectionCollectionScreen {
           return true;
         });
         // A tap: the section shown fully (its row may be cut short).
-        label.setOnClickListener(v -> this.showFull(s));
+        label.setOnClickListener(v -> this.showFull(s, g.sections));
         android.widget.Button more2 = this.small("\u22ee", "sc-section-menu:" + s.id);
         more2.setOnClickListener(v -> this.sectionMenu(v, s, null));
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
@@ -646,6 +697,15 @@ final class SectionCollectionScreen {
 
   /** A section shown fully (its name, description, when it was saved, its entries). */
   void showFull(PromptVault.SogniSection s) {
+    this.showFull(s, null);
+  }
+
+  /** The sections ◀ ▶ go through (the group's shown), and where the full view is in them. */
+  List<PromptVault.SogniSection> fullList;
+
+  /** A section shown fully, ◀ ▶ to the one before and after it in `list` (null: none). */
+  void showFull(final PromptVault.SogniSection s, final List<PromptVault.SogniSection> list) {
+    this.fullList = list == null ? null : new java.util.ArrayList<PromptVault.SogniSection>(list);
     TextView t = new TextView(this.activity);
     t.setTag("sc-full-text");
     t.setText(SogniSections.full(s));
@@ -653,7 +713,74 @@ final class SectionCollectionScreen {
     t.setPadding(dp(20), dp(8), dp(20), 0);
     ScrollView sv = new ScrollView(this.activity);
     sv.addView(t);
-    lastFull = new AlertDialog.Builder(this.activity).setTitle(SogniSections.label(s)).setView(sv).setPositiveButton(SectionCollection.CLOSE, null).show();
+    // Its move buttons under the text: into another group, or into SogniChat's Action or Background table.
+    LinearLayout box = new LinearLayout(this.activity);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+    LinearLayout row = new LinearLayout(this.activity);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setPadding(dp(12), dp(6), dp(12), 0);
+    android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this.activity);
+    hs.addView(row);
+    box.addView(hs, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    final AlertDialog[] shown = new AlertDialog[1];
+    // ◀ n/N ▶: the group's section before or after this one.
+    final List<PromptVault.SogniSection> around = this.fullList;
+    final int at = around == null ? -1 : indexOf(around, s);
+    if (at >= 0 && around.size() > 1) {
+      for (final int step : new int[] {-1, 1}) {
+        android.widget.Button nb = this.small(step < 0 ? "\u25c0" : "\u25b6", step < 0 ? "sc-full-prev" : "sc-full-next");
+        nb.setEnabled(at + step >= 0 && at + step < around.size());
+        nb.setOnClickListener(v -> {
+          if (shown[0] != null) shown[0].dismiss();
+          this.showFull(around.get(at + step), around);
+        });
+        row.addView(nb);
+        if (step < 0) {
+          TextView pos = new TextView(this.activity);
+          pos.setTag("sc-full-pos");
+          pos.setText((at + 1) + "/" + around.size());
+          pos.setPadding(dp(6), 0, dp(6), 0);
+          pos.setGravity(android.view.Gravity.CENTER_VERTICAL);
+          row.addView(pos, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        }
+      }
+    }
+    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.FULL_ACTIONS, "sc-full-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-full-backgrounds"}};
+    for (final String[] b : bs) {
+      android.widget.Button mb = this.small(b[0], b[1]);
+      mb.setOnClickListener(v -> {
+        if (shown[0] != null) shown[0].dismiss();
+        if (b[1].equals("sc-full-move")) this.moveMenu(s);
+        else {
+          this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+          // (The next one shown: going through a group one by one.)
+          if (at >= 0 && around.size() > 1) {
+            List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(around);
+            rest.remove(at);
+            this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+          }
+        }
+      });
+      row.addView(mb);
+    }
+    lastFull = shown[0] = new AlertDialog.Builder(this.activity).setTitle(SogniSections.label(s)).setView(box).setPositiveButton(SectionCollection.CLOSE, null).show();
+  }
+
+  static int indexOf(List<PromptVault.SogniSection> list, PromptVault.SogniSection s) {
+    for (int i = 0; i < list.size(); i++) if (list.get(i).id == s.id) return i;
+    return -1;
+  }
+
+  /** Move to Actions / Backgrounds: the section's text into SogniChat's table, the section deleted. */
+  void toPart(PromptVault.SogniSection s, int kind) {
+    try {
+      lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+    } catch (Exception ex) {
+      lastSaid = "Could not move: " + ex.getMessage();
+    }
+    this.say(lastSaid);
+    this.refresh();
   }
 
   /** A list of items as a menu, each with what it does. */
@@ -709,6 +836,11 @@ final class SectionCollectionScreen {
     if (this.activity instanceof MainActivity && AvatarScan.looksAvatar(prompt)) {
       items.add(LogsScreen.AVATAR_EDITOR);
       does.add(() -> AvatarEditorScreen.show((MainActivity) this.activity, AvatarScan.fromSection(s, prompt)));
+    }
+    // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
+    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      items.add(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
+      does.add(() -> this.toPart(s, kind));
     }
     this.menu(SogniSections.label(s), items, does);
   }
@@ -802,6 +934,45 @@ final class SectionCollectionScreen {
   }
 
   static final String REMOVE_DUPLICATES = "Remove duplicate entries", EXPORT = "Export";
+
+  /** Clear group: the entries added in the program's last save of answers, or all of them, deleted (asked first); the group kept. */
+  void clearGroup(final String name) {
+    final PromptVault v;
+    try {
+      v = this.vault();
+    } catch (Exception ex) {
+      this.say("Could not read the sections: " + ex.getMessage());
+      return;
+    }
+    final List<PromptVault.SogniSection> all = SectionCollection.inGroup(v, this.app, name);
+    if (all.isEmpty()) {
+      this.say(name + ": no entries");
+      return;
+    }
+    final List<PromptVault.SogniSection> last = SectionCollection.lastBatch(v, this.app, name);
+    List<String> items = new java.util.ArrayList<String>();
+    List<Runnable> does = new java.util.ArrayList<Runnable>();
+    if (!last.isEmpty() && last.size() < all.size()) {
+      items.add(SectionCollection.CLEAR_LAST + " (" + last.size() + ", " + SectionCollection.addedWhen(last) + ")");
+      does.add(() -> this.confirm(SectionCollection.clearAsk(name, last, true), () -> this.cleared(v, name, last)));
+    }
+    items.add(SectionCollection.CLEAR_ALL + " (" + all.size() + ")");
+    does.add(() -> this.confirm(SectionCollection.clearAsk(name, all, false), () -> this.cleared(v, name, all)));
+    this.menu(SectionCollection.CLEAR + ": " + name, items, does);
+  }
+
+  void cleared(PromptVault v, String name, List<PromptVault.SogniSection> secs) {
+    int gone;
+    try {
+      gone = SectionCollection.clear(v, this.app, name, secs);
+    } catch (Exception ex) {
+      this.say("Could not delete: " + ex.getMessage());
+      return;
+    }
+    lastSaid = name + ": " + gone + (gone == 1 ? " entry" : " entries") + " deleted";
+    this.say(lastSaid);
+    this.refresh();
+  }
   static final String OLDER_VERSIONS = "Keep newest version of each answer";
 
   /** The sections deleted with one save; how many went. */
@@ -857,6 +1028,9 @@ final class SectionCollectionScreen {
       }
       this.refresh();
     }));
+    // Clear group: its entries deleted, the group kept (those of the last save of answers, or all).
+    items.add(SectionCollection.CLEAR);
+    does.add(() -> this.clearGroup(g.name));
     if (SectionCollection.clip != null) {
       items.add(SectionCollection.PASTE);
       does.add(() -> this.pasteInto(g.name));
@@ -927,6 +1101,72 @@ final class SectionCollectionScreen {
     // Export: the group's sections as text files in a zip (Download).
     items.add(EXPORT);
     does.add(() -> this.exportZip(g.name, g.sections));
+    // Rescan: the group's sections looked through with a word list (or all), those with its words moved into their groups.
+    items.add(SectionCollection.RESCAN);
+    does.add(() -> this.rescan(g.name));
     this.menu(g.name, items, does);
+  }
+
+  /** Rescan: which word list (All word lists first), then the plan looked for off the screen's thread, asked, done. */
+  void rescan(final String group) {
+    final List<String> lists = new java.util.ArrayList<String>();
+    lists.add(WordLists.ALL);
+    lists.addAll(WordLists.names());
+    if (lists.size() == 1) {
+      this.say("No word lists yet: File > Word lists makes one");
+      return;
+    }
+    List<String> items = new java.util.ArrayList<String>();
+    List<Runnable> does = new java.util.ArrayList<Runnable>();
+    for (final String l : lists) {
+      items.add(WordLists.ALL.equals(l) ? WordLists.ALL_LABEL : l);
+      does.add(() -> this.rescanWith(group, l));
+    }
+    this.menu(SectionCollection.RESCAN + " " + group + ": which word list?", items, does);
+  }
+
+  void rescanWith(final String group, final String list) {
+    this.say("Rescanning " + group + "\u2026");
+    new Thread(() -> {
+      String bad = null;
+      List<Object[]> plan = null;
+      int all = 0;
+      PromptVault v = null;
+      try {
+        v = this.vault();
+        all = SectionCollection.inGroup(v, this.app, group).size();
+        plan = SectionCollection.rescanPlan(v, this.app, group, list);
+      } catch (Exception ex) {
+        bad = "Could not rescan: " + ex.getMessage();
+      }
+      final String fbad = bad;
+      final List<Object[]> fplan = plan;
+      final int fall = all;
+      final PromptVault fv = v;
+      this.activity.runOnUiThread(() -> {
+        if (fbad != null) {
+          this.say(lastSaid = fbad);
+          return;
+        }
+        if (fplan.isEmpty()) {
+          this.say(lastSaid = group + ": no entry has words of " + WordLists.shown(list) + " (other than " + group + "'s own)");
+          return;
+        }
+        lastAsk = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.RESCAN + " " + group).setMessage(SectionCollection.rescanAsk(group, list, fall, fplan))
+            .setPositiveButton("Move", (d, w) -> new Thread(() -> {
+              String said;
+              try {
+                said = SectionCollection.rescan(fv, this.app, group, fplan);
+              } catch (Exception ex) {
+                said = "Could not rescan: " + ex.getMessage();
+              }
+              final String fs = said;
+              this.activity.runOnUiThread(() -> {
+                this.say(lastSaid = fs);
+                this.refresh();
+              });
+            }, "pulsekit-rescan").start()).setNegativeButton("Cancel", null).show();
+      });
+    }, "pulsekit-rescan-plan").start();
   }
 }

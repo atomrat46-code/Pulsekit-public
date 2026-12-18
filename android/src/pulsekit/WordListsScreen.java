@@ -16,13 +16,40 @@ final class WordListsScreen {
     /** What Export or Import said last (the tests). */
     static volatile String listsSaid;
 
+    /** The tab shown (0 Avatar, 1 Action, 2 Background): kept while Pulsekit runs. */
+    static int tab;
+    static final String[] TAB_ABOUT = {
+        "Words a text is looked through for, one per line. SogniChat's Group by word list (its Batch tab) puts each avatar text with one of them into the group named after the word.",
+        "Words of what she does (poses, acts). Action Collections' Rescan all sorts the Action table into the groups of these lists.",
+        "Words of places, things and light. Background Collections' Rescan all sorts the Background table into the groups of these lists."};
+
+    static void show(final MainActivity app, int which) {
+        tab = which;
+        show(app);
+    }
+
     static void show(final MainActivity app) {
         LinearLayout col = app.col();
         col.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
-        TextView about = app.text("Words a text is looked through for, one per line. SogniChat's Group by word list (its Batch tab) puts each avatar text with one of them into the group named after the word.", 12, false);
+        // Tabs: Avatar (avatar and whole-answer lists), Action, Background; each with its own lists, New list, Export and Import.
+        LinearLayout tabs = app.row();
+        for (int i = 0; i < WordLists.TABS.length; i++) {
+            final int t = i;
+            TextView tb = app.outline(WordLists.TABS[i] + " (" + WordLists.namesIn(i).size() + ")", i == tab, v -> {
+                if (t == tab) return;
+                if (last != null) last.dismiss();
+                show(app, t);
+            });
+            tb.setTag("wordlists-tab:" + WordLists.TABS[i]);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+            tl.rightMargin = app.dp(6);
+            tabs.addView(tb, tl);
+        }
+        col.addView(tabs);
+        TextView about = app.text(TAB_ABOUT[tab], 12, false);
         col.addView(about);
-        java.util.List<String> names = WordLists.names();
-        if (names.isEmpty()) col.addView(app.text("No word lists yet.", 14, false));
+        java.util.List<String> names = WordLists.namesIn(tab);
+        if (names.isEmpty()) col.addView(app.text("No word lists under " + WordLists.TABS[tab] + " yet: New list makes one, Import brings a zip's.", 14, false));
         for (final String n : names) {
             TextView b = app.outline(n + "  (" + WordLists.count(n) + ") \u00b7 " + WordLists.category(n), false, v -> {
                 if (last != null) last.dismiss();
@@ -46,7 +73,7 @@ final class WordListsScreen {
         ScrollView sv = new ScrollView(app);
         sv.addView(col);
         // Export (all the lists in a zip, Download) and Import (such a zip: the lists of the same name replaced): bottom left.
-        last = new AlertDialog.Builder(app).setTitle(WordLists.TITLE).setView(sv)
+        last = new AlertDialog.Builder(app).setTitle(WordLists.TITLE + " \u00b7 " + WordLists.TABS[tab]).setView(sv)
             .setPositiveButton("New list", (d, w) -> edit(app, null))
             .setNeutralButton("Export", null)
             .setNegativeButton("Close", null).create();
@@ -55,8 +82,9 @@ final class WordListsScreen {
             export.setTag("wordlists-export");
             export.setOnClickListener(v -> {
                 try {
-                    String at = ArtJava.publish(app, "word-lists.zip", WordLists.zipAll(), null);
-                    listsSaid = at == null ? "Could not save word-lists.zip" : WordLists.names().size() + " word lists exported: " + at;
+                    String zn = "word-lists-" + WordLists.TABS[tab].toLowerCase(java.util.Locale.ROOT) + ".zip";
+                    String at = ArtJava.publish(app, zn, WordLists.zipOf(WordLists.namesIn(tab)), null);
+                    listsSaid = at == null ? "Could not save " + zn : WordLists.namesIn(tab).size() + " " + WordLists.TABS[tab] + " word lists exported: " + at;
                 } catch (Exception ex) {
                     listsSaid = "Could not export: " + ex.getMessage();
                 }
@@ -69,8 +97,9 @@ final class WordListsScreen {
                 imp.setTag("wordlists-import");
                 imp.setOnClickListener(v -> MediaBrowser.choose(app, (n, f) -> {
                     try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-                        java.util.List<String> got = WordLists.unzipAll(in);
-                        listsSaid = got.size() + " word lists imported: " + String.join(", ", got);
+                        // (Into this tab: the lists' main category the tab's.)
+                        java.util.List<String> got = WordLists.unzipInto(in, tab);
+                        listsSaid = got.size() + " word lists imported under " + WordLists.TABS[tab] + ": " + String.join(", ", got);
                     } catch (Exception ex) {
                         listsSaid = "Could not import " + n + ": " + ex.getMessage();
                     }
@@ -583,7 +612,7 @@ final class WordListsScreen {
         col.addView(app.text(WordLists.CATEGORY + ": the part its words are looked for in", 12, false));
         final java.util.List<String> partLabels = java.util.Arrays.asList(WordLists.PART_LABELS);
         final android.widget.Spinner part = spinner(app, partLabels, "wordlist-part");
-        part.setSelection(java.util.Arrays.asList(WordLists.PARTS).indexOf(name == null ? WordLists.AVATAR : WordLists.part(name)));
+        part.setSelection(java.util.Arrays.asList(WordLists.PARTS).indexOf(name == null ? WordLists.TAB_PARTS[tab] : WordLists.part(name)));
         col.addView(part, new LinearLayout.LayoutParams(-1, -2));
         final EditText words = new EditText(app);
         words.setHint("One word per line:\nblond\nbrunette\nredhead\n\nA phrase left out, \"-\" before it:\nBow = bow, hair bow, -cupid's bow");

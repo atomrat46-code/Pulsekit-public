@@ -46,6 +46,15 @@ final class ProgramCollectionsScreen {
         }, "pulsekit-sections-import").start();
     }
 
+    /** Action Collections / Background Collections (Utils): the table's own page, its program alone. */
+    static void showTable(final MainActivity app, final String table) {
+        only = table;
+        show(app);
+    }
+
+    /** The one program shown (a table's page), or null: every program. */
+    static String only;
+
     static void show(final MainActivity app) {
         // (The database opened off the screen's thread: another thread opening or saving a big library held it, and the
         // screen waiting made Android close Pulsekit. Opened in time: shown at once; else when it is open.)
@@ -78,8 +87,11 @@ final class ProgramCollectionsScreen {
     }
 
     static void showNow(final MainActivity app) {
+        final String table = only;
+        only = null;
+        final String title = table == null ? TITLE : PromptVault.ACTION_APP.equals(table) ? SectionCollection.ACTION_COLLECTIONS : SectionCollection.BACKGROUND_COLLECTIONS;
         java.util.List<String> apps = new java.util.ArrayList<String>();
-        for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
+        if (table == null) for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
             String a = SogniSections.app(p);
             if (!apps.contains(a)) apps.add(a);
         }
@@ -87,12 +99,15 @@ final class ProgramCollectionsScreen {
         PromptVault vault = null;
         try {
             vault = PromptVault.open(app.getFilesDir());
-            for (String a : vault.sogniSectionApps()) if (!apps.contains(a)) apps.add(a);
+            // (The Action and Background tables: their own pages under Utils.)
+            if (table == null) for (String a : vault.sogniSectionApps()) if (!apps.contains(a) && !SectionCollection.isTable(a)) apps.add(a);
         } catch (Exception ignored) {
             // the recent ones
         }
         // The virtual programs (Autosend, Autosend2): their sections and groups too.
-        for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
+        if (table == null) {
+            for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
+        } else apps.add(table);
         shownApps = apps;
         final java.util.List<String> labels = new java.util.ArrayList<String>();
         final java.util.List<Integer> groupCounts = new java.util.ArrayList<Integer>();
@@ -110,7 +125,7 @@ final class ProgramCollectionsScreen {
         col.setPadding(app.dp(8), app.dp(4), app.dp(8), 0);
         if (apps.isEmpty()) {
             col.addView(app.text("No programs yet: PyJav's recent programs are listed here.", 14, false));
-            last = new AlertDialog.Builder(app).setTitle(TITLE).setView(col).setPositiveButton("Close", null).show();
+            last = new AlertDialog.Builder(app).setTitle(title).setView(col).setPositiveButton("Close", null).show();
             return;
         }
         final android.widget.Spinner pick = new android.widget.Spinner(app);
@@ -119,7 +134,7 @@ final class ProgramCollectionsScreen {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         pick.setAdapter(adapter);
         // The program picked last here; none yet (or gone): the first one with groups.
-        pick.setSelection(startAt(apps, groupCounts, app.getSharedPreferences("pulsekit", 0).getString(LAST_PROGRAM, null)));
+        pick.setSelection(table != null ? 0 : startAt(apps, groupCounts, app.getSharedPreferences("pulsekit", 0).getString(LAST_PROGRAM, null)));
         col.addView(pick, new LinearLayout.LayoutParams(-1, -2));
         // Extract all groups: each group of the program picked in a zip of its own, into a folder.
         final java.util.List<String> appsE = apps;
@@ -149,6 +164,17 @@ final class ProgramCollectionsScreen {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
         dl.leftMargin = app.dp(6);
         tools.addView(dupl, dl);
+        // The Action and Background tables: Rescan all (their entries in no group or Unsorted sorted by the tab's word lists).
+        if (table != null) {
+            android.widget.TextView all = app.outline(SectionCollection.RESCAN_ALL, false, v -> rescanAll(app, table, () -> {
+                if (refill[0] != null) refill[0].run();
+            }));
+            all.setTag("program-collections-rescan-all");
+            // (Its own row: the three above fill the width.)
+            LinearLayout tools2 = app.row();
+            tools2.addView(all);
+            col.addView(tools2, new LinearLayout.LayoutParams(-2, -2));
+        }
         under.setTag("program-collections-view");
         col.addView(under, new LinearLayout.LayoutParams(-1, 0, 1f));
         final java.util.List<String> appsF = apps;
@@ -164,7 +190,7 @@ final class ProgramCollectionsScreen {
         pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                if (position >= 0 && position < appsF.size()) app.getSharedPreferences("pulsekit", 0).edit().putString(LAST_PROGRAM, appsF.get(position)).apply();
+                if (table == null && position >= 0 && position < appsF.size()) app.getSharedPreferences("pulsekit", 0).edit().putString(LAST_PROGRAM, appsF.get(position)).apply();
                 fill[0].run();
             }
 
@@ -174,7 +200,7 @@ final class ProgramCollectionsScreen {
         });
         fill[0].run();
         // Export (all the program's sections, a folder for each group, in a zip) and Import (such a zip back): bottom left.
-        last = new AlertDialog.Builder(app).setTitle(TITLE).setView(col).setPositiveButton("Close", null)
+        last = new AlertDialog.Builder(app).setTitle(title).setView(col).setPositiveButton("Close", null)
             .setNeutralButton("Export", null).create();
         last.setOnShowListener(d -> {
             android.widget.Button export = last.getButton(AlertDialog.BUTTON_NEUTRAL);
@@ -199,6 +225,44 @@ final class ProgramCollectionsScreen {
         last.show();
         android.util.DisplayMetrics m = app.getResources().getDisplayMetrics();
         if (last.getWindow() != null) last.getWindow().setLayout((int) (m.widthPixels * 0.98), (int) (m.heightPixels * 0.9));
+    }
+
+    /** What Rescan all said last, and its question (the tests). */
+    static volatile String rescanSaid;
+    static AlertDialog rescanAsk;
+
+    /** Rescan all: asked, then off the screen's thread the table's entries in no group or Unsorted sorted into the groups of the tab's word lists. */
+    static void rescanAll(final MainActivity app, final String table, final Runnable after) {
+        java.util.List<String> lists = SectionCollection.rescanLists(table);
+        if (lists.isEmpty()) {
+            try {
+                rescanSaid = SectionCollection.rescanAll(PromptVault.open(app.getFilesDir()), table);
+            } catch (Exception ex) {
+                rescanSaid = "Could not rescan: " + ex.getMessage();
+            }
+            app.setNow(rescanSaid);
+            android.widget.Toast.makeText(app, rescanSaid, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        rescanAsk = new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL + ": " + table).setMessage(SectionCollection.rescanAllAsk(table, lists))
+            .setPositiveButton(SectionCollection.RESCAN_ALL, (d, w) -> {
+                app.setNow("Rescanning " + table + "\u2026");
+                new Thread(() -> {
+                    String said;
+                    try {
+                        said = SectionCollection.rescanAll(PromptVault.open(app.getFilesDir()), table);
+                    } catch (Exception ex) {
+                        said = "Could not rescan: " + ex.getMessage();
+                    }
+                    final String line = said;
+                    app.runOnUiThread(() -> {
+                        rescanSaid = line;
+                        app.setNow(line);
+                        new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL).setMessage(line).setPositiveButton("OK", null).show();
+                        if (after != null) after.run();
+                    });
+                }, "pulsekit-rescan-all").start();
+            }).setNegativeButton("Cancel", null).show();
     }
 
     static final String EXTRACT = "Extract all";

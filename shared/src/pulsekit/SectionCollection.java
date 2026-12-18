@@ -36,6 +36,13 @@ public final class SectionCollection {
   /** A group as the left side shows it: its name, description and sections (the newest first). */
   /** File > Utils' Program Section Collections (each program's groups and sections). */
   public static final String PROGRAM_COLLECTIONS = "Program Section Collections";
+  /** Utils' Action and Background Collections: the Action and Background tables as a Section Collection (PromptVault.ACTION_APP, BACKGROUND_APP). */
+  public static final String ACTION_COLLECTIONS = "Action Collections", BACKGROUND_COLLECTIONS = "Background Collections";
+
+  /** Whether the program is one of the tables (listed under its own Utils item, not Program Section Collections'). */
+  public static boolean isTable(String app) {
+    return PromptVault.ACTION_APP.equalsIgnoreCase(app) || PromptVault.BACKGROUND_APP.equalsIgnoreCase(app);
+  }
 
   public static final class Group {
     public String name = "", note = "";
@@ -54,11 +61,11 @@ public final class SectionCollection {
    * matches (only those sections); `bySection` gets the names of the latter.
    */
   public static List<Group> search(List<Group> groups, String term, java.util.Set<String> bySection) {
-    java.util.regex.Pattern p = searchPattern(term);
-    if (p == null) return groups;
+    String p = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
+    if (p.isEmpty()) return groups;
     List<Group> out = new ArrayList<Group>();
     for (Group g : groups) {
-      if (p.matcher(g.name.toLowerCase(java.util.Locale.ROOT)).matches()) {
+      if (termIn(p, g.name.toLowerCase(java.util.Locale.ROOT))) {
         out.add(g);
         continue;
       }
@@ -76,16 +83,314 @@ public final class SectionCollection {
 
   /** The sections whose text, name or note matches the search. */
   public static List<PromptVault.SogniSection> search(List<PromptVault.SogniSection> secs, String term) {
-    java.util.regex.Pattern p = searchPattern(term);
-    if (p == null) return secs;
+    String p = term == null ? "" : term.trim().toLowerCase(java.util.Locale.ROOT);
+    if (p.isEmpty()) return secs;
     List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
     for (PromptVault.SogniSection sec : secs) if (sectionMatches(p, sec)) out.add(sec);
     return out;
   }
 
-  static boolean sectionMatches(java.util.regex.Pattern p, PromptVault.SogniSection sec) {
+  static boolean sectionMatches(String p, PromptVault.SogniSection sec) {
+    // (Without * or ?: each of name, note and text looked through as it is, nothing joined.)
+    // (Case aside where it is compared, nothing made lower case: each long text copied at every search held the screen.)
+    if (p.indexOf('*') < 0 && p.indexOf('?') < 0) return hasIgnoreCase(sec.name, p) || hasIgnoreCase(sec.note, p) || hasIgnoreCase(sec.text, p);
     String hay = ((sec.name == null ? "" : sec.name) + "\n" + (sec.note == null ? "" : sec.note) + "\n" + (sec.text == null ? "" : sec.text)).toLowerCase(java.util.Locale.ROOT);
-    return p.matcher(hay).matches();
+    return termIn(p, hay);
+  }
+
+  /**
+   * The search term (lower case) in the text: * any characters, ? any one, anywhere in it. Without regular expressions: a
+   * ".*term.*" pattern over thousands of long sections kept the screen busy until Android closed Pulsekit.
+   */
+  static boolean termIn(String term, String hay) {
+    int at = 0;
+    for (String part : term.split("\\*", -1)) {
+      if (part.isEmpty()) continue;
+      int i = indexOfQ(hay, part, at);
+      if (i < 0) return false;
+      at = i + part.length();
+    }
+    return true;
+  }
+
+  /** The lower case term in the text, case aside, without copying it. */
+  static boolean hasIgnoreCase(String hay, String term) {
+    if (hay == null) return false;
+    int n = term.length();
+    if (n == 0) return true;
+    char first = term.charAt(0), up = Character.toUpperCase(first);
+    for (int i = 0, last = hay.length() - n; i <= last; i++) {
+      char c = hay.charAt(i);
+      if (c != first && c != up && Character.toLowerCase(c) != first) continue;
+      if (hay.regionMatches(true, i, term, 0, n)) return true;
+    }
+    return false;
+  }
+
+  static int indexOfQ(String hay, String part, int from) {
+    if (part.indexOf('?') < 0) return hay.indexOf(part, from);
+    outer:
+    for (int i = from; i + part.length() <= hay.length(); i++) {
+      for (int j = 0; j < part.length(); j++) {
+        char c = part.charAt(j);
+        if (c != '?' && hay.charAt(i + j) != c) continue outer;
+      }
+      return i;
+    }
+    return -1;
+  }
+
+  /** A section's menu: its text into SogniChat's Action or Background table, out of the program's sections. */
+  public static final String TO_ACTIONS = "Move to Actions", TO_BACKGROUNDS = "Move to Backgrounds";
+  /** A section's full view: its move buttons. */
+  public static final String FULL_MOVE = "Move into group\u2026", FULL_ACTIONS = "\u2192 Actions", FULL_BACKGROUNDS = "\u2192 Backgrounds";
+
+  /** The section's prompt (its whole text when it has no Prompt field) into the table (PromptVault.ACTION_PART or BACKGROUND_PART), the section deleted; what was done. */
+  public static String moveToPart(PromptVault vault, PromptVault.SogniSection s, int kind) throws Exception {
+    java.util.Map<String, String> f = SogniSections.read(s.text == null ? "" : s.text);
+    String text = (f.containsKey("--prompt") ? f.get("--prompt") : s.text == null ? "" : s.text).trim();
+    String table = kind == PromptVault.ACTION_PART ? "Action" : "Background";
+    if (text.isEmpty()) return "Nothing to move: the section has no text";
+    if (PromptVault.partApp(kind).equalsIgnoreCase(s.app)) return "It is in the " + table + " table already";
+    String source = s.name != null && !s.name.trim().isEmpty() ? s.name.trim() : heading(s);
+    vault.holdSaves();
+    try {
+      PromptVault.PartRow r = vault.addPart(kind, source, text);
+      vault.deleteSogniSection(s.id);
+      return (r == null ? "The " + table + " table had this text already; the section deleted: " : "Moved to the " + table + " table: ") + (text.length() > 50 ? text.substring(0, 47) + "..." : text);
+    } finally {
+      vault.releaseSaves();
+    }
+  }
+
+  /** The search made last: {term, the database, its changes, groups found, loose found, groups found by their sections}. */
+  public static Object[] lastSearch;
+
+  /** The Action and Background pages' Rescan all, and the group the texts with no word go to. */
+  public static final String RESCAN_ALL = "Rescan all", UNSORTED = "Unsorted";
+
+  /** A text as its words are looked for in: its headings ("**Background and Setting**") and bullets out. */
+  static String wordsText(String prompt) {
+    return prompt == null ? "" : prompt.replaceAll("\\*\\*[^*]{1,60}\\*\\*:?", " ").replaceAll("(?m)^\\s*[*\\-+]\\s+", " ").replaceAll("\\s\\*\\s", " ");
+  }
+
+  /** Rescan all's question. */
+  public static String rescanAllAsk(String app, List<String> lists) {
+    return "Sort " + app + "' entries in no group or in " + UNSORTED + " with the " + lists.size() + " word lists of Word lists' " + WordLists.TABS[PromptVault.ACTION_APP.equalsIgnoreCase(app) ? 1 : 2]
+        + " tab (" + String.join(", ", lists) + ")?\n\nEach goes into the group of the first word it has (made when there is none); the rest into " + UNSORTED + ". Entries in other groups stay.";
+  }
+
+  /** The word lists a program's Rescan all uses: the Action table's the Action tab's, the Background table's the Background tab's, any other's the Avatar tab's. */
+  public static List<String> rescanLists(String app) {
+    int tab = PromptVault.ACTION_APP.equalsIgnoreCase(app) ? 1 : PromptVault.BACKGROUND_APP.equalsIgnoreCase(app) ? 2 : 0;
+    return WordLists.namesIn(tab);
+  }
+
+  /**
+   * Rescan all: each of the program's sections in no group or in Unsorted into the group of the first word of its lists it
+   * has (the lists A to Z, each list's groups in their order; a group made when there is none), the others into Unsorted.
+   * Sections in other groups stay where they are. What was done.
+   */
+  public static String rescanAll(PromptVault vault, String app) throws Exception {
+    List<String> lists = rescanLists(app);
+    int tab = PromptVault.ACTION_APP.equalsIgnoreCase(app) ? 1 : PromptVault.BACKGROUND_APP.equalsIgnoreCase(app) ? 2 : 0;
+    if (lists.isEmpty()) return "No word lists under Word lists' " + WordLists.TABS[tab] + " tab: make or import some there first";
+    java.util.Map<Long, String> to = new java.util.HashMap<Long, String>();
+    java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();
+    int looked = 0, stayed = 0;
+    for (PromptVault.SogniSection x : vault.sogniSections(app)) {
+      String g = x.group == null ? "" : x.group.trim();
+      if (!g.isEmpty() && !key(g).equals(key(UNSORTED))) {
+        stayed++;
+        continue;
+      }
+      looked++;
+      String text = wordsText(formOf(x).prompt);
+      String into = null;
+      for (String l : lists) {
+        List<String> m = WordLists.matches(l, text);
+        if (!m.isEmpty()) {
+          into = m.get(0);
+          break;
+        }
+      }
+      if (into == null) into = UNSORTED;
+      counts.merge(into, 1, Integer::sum);
+      if (!key(into).equals(key(g))) to.put(Long.valueOf(x.id), into);
+    }
+    vault.holdSaves();
+    try {
+      vault.groupSogniSections(to);
+    } finally {
+      vault.releaseSaves();
+    }
+    int unsorted = counts.containsKey(UNSORTED) ? counts.remove(UNSORTED).intValue() : 0;
+    int sorted = looked - unsorted;
+    List<java.util.Map.Entry<String, Integer>> es = new ArrayList<java.util.Map.Entry<String, Integer>>(counts.entrySet());
+    java.util.Collections.sort(es, (a, b) -> b.getValue().intValue() != a.getValue().intValue() ? b.getValue().intValue() - a.getValue().intValue() : a.getKey().compareToIgnoreCase(b.getKey()));
+    StringBuilder top = new StringBuilder();
+    for (int i = 0; i < es.size() && i < 10; i++) top.append(i == 0 ? "" : ", ").append(es.get(i).getKey()).append(' ').append(es.get(i).getValue());
+    return app + ": " + sorted + " of " + looked + " entries sorted into " + es.size() + (es.size() == 1 ? " group" : " groups") + (top.length() > 0 ? " (" + top + (es.size() > 10 ? ", ..." : "") + ")" : "")
+        + "; " + unsorted + " into " + UNSORTED + (stayed > 0 ? "; " + stayed + " already in other groups left as they are" : "");
+  }
+
+  /** Rescan: the group's menu item. */
+  public static final String RESCAN = "Rescan";
+
+  /**
+   * Rescan's plan: the group's sections with words of `list` (File > Word lists; WordLists.ALL every list), each
+   * {section, its prompt, the other groups it belongs in (List of String), whether it belongs in this group too}. A
+   * backgrounds group's sections are looked through as backgrounds (a landscape's red roofs are no red hair).
+   */
+  public static List<Object[]> rescanPlan(PromptVault vault, String app, String group, String list) {
+    List<Object[]> out = new ArrayList<Object[]>();
+    // (The Background table's sections are backgrounds, the Action table's actions: each looked through as that part only.)
+    boolean actions = PromptVault.ACTION_APP.equalsIgnoreCase(app);
+    boolean bg = PromptVault.BACKGROUND_APP.equalsIgnoreCase(app) || !actions && key(group).contains("background");
+    boolean wantsBg = WordLists.wantsBackground(list), wantsAc = WordLists.wantsAction(list);
+    for (PromptVault.SogniSection x : inGroup(vault, app, group)) {
+      String prompt = formOf(x).prompt;
+      if (prompt == null || prompt.trim().isEmpty()) continue;
+      String background = actions ? null : bg ? prompt : wantsBg ? AnswerParts.partWith(prompt, false, false) : null;
+      String action = actions ? prompt : wantsAc && !bg ? AnswerParts.actionPart(prompt) : null;
+      List<String> into = new ArrayList<String>();
+      boolean here = false;
+      for (String[] f : WordLists.matchParts(list, bg || actions ? null : prompt, background, prompt, action)) {
+        if (key(f[0]).equals(key(group))) here = true;
+        else into.add(f[0]);
+      }
+      if (!into.isEmpty()) out.add(new Object[] {x, prompt, into, Boolean.valueOf(here)});
+    }
+    return out;
+  }
+
+  /** The plan's groups with how many sections go into each ("Dress 12, Jeans 3"), the most first. */
+  public static String rescanGroups(List<Object[]> plan) {
+    java.util.Map<String, Integer> n = new java.util.LinkedHashMap<String, Integer>();
+    for (Object[] p : plan) for (Object g : (List<?>) p[2]) n.merge(g.toString(), 1, Integer::sum);
+    List<java.util.Map.Entry<String, Integer>> es = new ArrayList<java.util.Map.Entry<String, Integer>>(n.entrySet());
+    java.util.Collections.sort(es, (a, b) -> b.getValue().intValue() - a.getValue().intValue());
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < es.size(); i++) {
+      if (i == 12) {
+        sb.append(", and ").append(es.size() - 12).append(" more");
+        break;
+      }
+      sb.append(i == 0 ? "" : ", ").append(es.get(i).getKey()).append(' ').append(es.get(i).getValue());
+    }
+    return sb.toString();
+  }
+
+  /** Rescan's question. */
+  public static String rescanAsk(String group, String list, int all, List<Object[]> plan) {
+    return plan.size() + " of " + all + (all == 1 ? " entry" : " entries") + " of " + group + " have words of " + WordLists.shown(list) + ": " + rescanGroups(plan)
+        + ".\n\nMove them into those groups? (One with words of " + group + " itself is copied there, not moved.) The others stay in " + group + ".";
+  }
+
+  /** Rescan: each planned section into its groups (the same text there already: not again), out of `group` unless it belongs there too; what was done. */
+  public static String rescan(PromptVault vault, String app, String group, List<Object[]> plan) throws Exception {
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, app);
+    int moved = 0, copied = 0, added = 0, there = 0;
+    java.util.Set<String> into = new java.util.HashSet<String>();
+    java.util.List<Long> gone = new java.util.ArrayList<Long>();
+    vault.holdSaves();
+    try {
+      for (Object[] p : plan) {
+        PromptVault.SogniSection x = (PromptVault.SogniSection) p[0];
+        // (Its own name, or none: a section without one named from its text there, never taking another's place.)
+        String name = x.name == null ? "" : x.name.trim();
+        for (Object g : (List<?>) p[2]) {
+          String said = index.send(vault, name, (String) p[1], g.toString());
+          if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) added++;
+          else there++;
+          into.add(key(g.toString()));
+        }
+        if (((Boolean) p[3]).booleanValue()) copied++;
+        else {
+          gone.add(Long.valueOf(x.id));
+          moved++;
+        }
+      }
+      if (!gone.isEmpty()) vault.deleteSogniSections(gone);
+    } finally {
+      vault.releaseSaves();
+    }
+    return group + ": " + moved + (moved == 1 ? " entry" : " entries") + " moved" + (copied > 0 ? ", " + copied + " copied" : "") + " into " + into.size() + (into.size() == 1 ? " group" : " groups")
+        + " (" + added + " added, " + there + " there already)";
+  }
+
+  /** Clear group: the group's menu item; its choices. */
+  public static final String CLEAR = "Clear group", CLEAR_LAST = "Entries added in the last save", CLEAR_ALL = "All its entries";
+
+  /** A batch's sections are added within this of each other (a save of answers). */
+  static final long BATCH_GAP = 10 * 60 * 1000L;
+
+  /** The program's sections in the group (all of them, a search aside). */
+  public static List<PromptVault.SogniSection> inGroup(PromptVault vault, String app, String group) {
+    List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
+    String k = key(group);
+    for (PromptVault.SogniSection s : vault.sogniSections(app)) if (key(s.group).equals(k)) out.add(s);
+    return out;
+  }
+
+  /**
+   * When the program's last batch of sections began (the last save of answers): from its newest section back, as long as
+   * each was added within BATCH_GAP of the next; 0 when it has none.
+   */
+  public static long lastBatchStart(List<PromptVault.SogniSection> all) {
+    long[] t = new long[all.size()];
+    for (int i = 0; i < t.length; i++) t[i] = all.get(i).created;
+    java.util.Arrays.sort(t);
+    if (t.length == 0) return 0;
+    int i = t.length - 1;
+    while (i > 0 && t[i] - t[i - 1] <= BATCH_GAP) i--;
+    return t[i];
+  }
+
+  /** The group's sections added in the program's last batch (its last save of answers). */
+  public static List<PromptVault.SogniSection> lastBatch(PromptVault vault, String app, String group) {
+    long from = lastBatchStart(vault.sogniSections(app));
+    List<PromptVault.SogniSection> out = new ArrayList<PromptVault.SogniSection>();
+    for (PromptVault.SogniSection s : inGroup(vault, app, group)) if (from > 0 && s.created >= from) out.add(s);
+    return out;
+  }
+
+  /** "09:05–09:18" (the day too when not today): when the sections were added. */
+  public static String addedWhen(List<PromptVault.SogniSection> secs) {
+    long a = Long.MAX_VALUE, b = 0;
+    for (PromptVault.SogniSection s : secs) {
+      a = Math.min(a, s.created);
+      b = Math.max(b, s.created);
+    }
+    if (b == 0) return "";
+    java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
+    java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
+    String d = day.format(new java.util.Date(b));
+    return (d.equals(day.format(new java.util.Date())) ? "" : d + " ") + hm.format(new java.util.Date(a)) + (hm.format(new java.util.Date(a)).equals(hm.format(new java.util.Date(b))) ? "" : "\u2013" + hm.format(new java.util.Date(b)));
+  }
+
+  /** Clear group: the sections deleted with one save, the group kept (an empty group of its own); how many went. */
+  public static int clear(PromptVault vault, String app, String group, List<PromptVault.SogniSection> secs) throws Exception {
+    boolean kept = false;
+    for (Group g : groups(vault, app)) if (key(g.name).equals(key(group))) kept = true;
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    for (PromptVault.SogniSection x : secs) ids.add(x.id);
+    vault.holdSaves();
+    try {
+      int gone = vault.deleteSogniSections(ids);
+      boolean still = false;
+      for (Group g : groups(vault, app)) if (key(g.name).equals(key(group))) still = true;
+      if (kept && !still) vault.addSectionGroup(app, group, "");
+      return gone;
+    } finally {
+      vault.releaseSaves();
+    }
+  }
+
+  /** Clear group's question for the entries chosen. */
+  public static String clearAsk(String group, List<PromptVault.SogniSection> secs, boolean last) {
+    return "Delete " + secs.size() + (secs.size() == 1 ? " entry" : " entries") + " of " + group + (last ? " added in the last save (" + addedWhen(secs) + ")" : "")
+        + "? The group itself is kept.";
   }
 
   /** The program's groups, A to Z, with their sections. */
