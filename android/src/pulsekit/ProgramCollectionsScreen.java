@@ -164,9 +164,9 @@ final class ProgramCollectionsScreen {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
         dl.leftMargin = app.dp(6);
         tools.addView(dupl, dl);
-        // The Action and Background tables: Rescan all (their entries in no group or Unsorted sorted by the tab's word lists).
-        if (table != null) {
-            android.widget.TextView all = app.outline(SectionCollection.RESCAN_ALL, false, v -> rescanAll(app, table, () -> {
+        // Rescan all (every page: a program's with the Avatar tab's lists, the tables' with their tab's): its entries sorted by word lists.
+        {
+            android.widget.TextView all = app.outline(SectionCollection.RESCAN_ALL, false, v -> rescanAll(app, appsE.get(Math.max(0, pick.getSelectedItemPosition())), () -> {
                 if (refill[0] != null) refill[0].run();
             }));
             all.setTag("program-collections-rescan-all");
@@ -231,9 +231,12 @@ final class ProgramCollectionsScreen {
     static volatile String rescanSaid;
     static AlertDialog rescanAsk;
 
-    /** Rescan all: asked, then off the screen's thread the table's entries in no group or Unsorted sorted into the groups of the tab's word lists. */
+    /** Rescan all's choice dialogs (the tests): the word list, then where. */
+    static AlertDialog rescanPick;
+
+    /** Rescan all: the word list (all the tab's or one), where (Unsorted only or every group), asked, then sorted off the screen's thread. */
     static void rescanAll(final MainActivity app, final String table, final Runnable after) {
-        java.util.List<String> lists = SectionCollection.rescanLists(table);
+        final java.util.List<String> lists = SectionCollection.rescanLists(table);
         if (lists.isEmpty()) {
             try {
                 rescanSaid = SectionCollection.rescanAll(PromptVault.open(app.getFilesDir()), table);
@@ -244,25 +247,35 @@ final class ProgramCollectionsScreen {
             android.widget.Toast.makeText(app, rescanSaid, android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        rescanAsk = new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL + ": " + table).setMessage(SectionCollection.rescanAllAsk(table, lists))
-            .setPositiveButton(SectionCollection.RESCAN_ALL, (d, w) -> {
-                app.setNow("Rescanning " + table + "\u2026");
-                new Thread(() -> {
-                    String said;
-                    try {
-                        said = SectionCollection.rescanAll(PromptVault.open(app.getFilesDir()), table);
-                    } catch (Exception ex) {
-                        said = "Could not rescan: " + ex.getMessage();
-                    }
-                    final String line = said;
-                    app.runOnUiThread(() -> {
-                        rescanSaid = line;
-                        app.setNow(line);
-                        new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL).setMessage(line).setPositiveButton("OK", null).show();
-                        if (after != null) after.run();
-                    });
-                }, "pulsekit-rescan-all").start();
+        final java.util.List<String> choices = new java.util.ArrayList<String>();
+        choices.add(SectionCollection.allListsLabel(table));
+        choices.addAll(lists);
+        rescanPick = new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL + ": " + table + " \u00b7 which word list?").setItems(choices.toArray(new String[0]), (d, w) -> {
+            final java.util.List<String> use = w == 0 ? lists : java.util.Collections.singletonList(choices.get(w));
+            final String[] where = {SectionCollection.RESCAN_UNSORTED, SectionCollection.RESCAN_EVERY_GROUP};
+            rescanPick = new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL + ": which entries?").setItems(where, (d2, w2) -> {
+                final boolean every = w2 == 1;
+                rescanAsk = new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL + ": " + table).setMessage(SectionCollection.rescanAllAsk(table, use, every))
+                    .setPositiveButton(SectionCollection.RESCAN_ALL, (d3, w3) -> {
+                        app.setNow("Rescanning " + table + "\u2026");
+                        new Thread(() -> {
+                            String said;
+                            try {
+                                said = SectionCollection.rescanAll(PromptVault.open(app.getFilesDir()), table, use, every);
+                            } catch (Exception ex) {
+                                said = "Could not rescan: " + ex.getMessage();
+                            }
+                            final String line = said;
+                            app.runOnUiThread(() -> {
+                                rescanSaid = line;
+                                app.setNow(line);
+                                new AlertDialog.Builder(app).setTitle(SectionCollection.RESCAN_ALL).setMessage(line).setPositiveButton("OK", null).show();
+                                if (after != null) after.run();
+                            });
+                        }, "pulsekit-rescan-all").start();
+                    }).setNegativeButton("Cancel", null).show();
             }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Cancel", null).show();
     }
 
     static final String EXTRACT = "Extract all";
