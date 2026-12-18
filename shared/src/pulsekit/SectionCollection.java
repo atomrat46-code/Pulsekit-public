@@ -223,6 +223,14 @@ public final class SectionCollection {
   }
 
   /** A target's word in tags ("avatar", "actions", "backgrounds"). */
+  /** A group's Send all to…: its every text moved to another page (picked from a list), into a group of it or by word lists. */
+  public static final String SEND_ALL = "Send all to\u2026";
+
+  /** The page's name in Send all to's list. */
+  public static String pageName(int kind) {
+    return kind == AVATAR_PART ? "Avatar (" + avatarApp() + ")" : kind == PromptVault.ACTION_PART ? "Actions" : "Backgrounds";
+  }
+
   public static String tagOf(int kind) {
     return kind == AVATAR_PART ? "avatar" : kind == PromptVault.ACTION_PART ? "actions" : "backgrounds";
   }

@@ -1315,8 +1315,42 @@ public final class SectionCollectionWindow {
     gsearch.setName("sc-group-search");
     gsearch.addActionListener(e -> this.groupSearch(g.name));
     m.add(gsearch);
+    // Send all to…: the group's every text to another page (picked, OK), then into which group (or by word lists).
+    JMenuItem sendAll = new JMenuItem(SectionCollection.SEND_ALL);
+    sendAll.setName("sc-group-send-all");
+    sendAll.addActionListener(e -> this.sendAll(g.name));
+    m.add(sendAll);
     MenuCancel.add(m);
     this.lastMenu = m;
     return m;
+  }
+
+  /** Send all to…: the page picked from a list (OK), then its group asked (Cancel still possible), all moved. */
+  void sendAll(String group) {
+    int[] tg = SectionCollection.targets(this.app);
+    String[] names = new String[tg.length];
+    for (int k = 0; k < tg.length; k++) names[k] = SectionCollection.pageName(tg[k]);
+    Object page = JOptionPane.showInputDialog(this.dialog, "Send all of " + group + " to:", SectionCollection.SEND_ALL, JOptionPane.PLAIN_MESSAGE, null, names, names[0]);
+    if (page == null) return;
+    int kind = tg[java.util.Arrays.asList(names).indexOf(page)];
+    try {
+      PromptVault v = this.vault();
+      List<PromptVault.SogniSection> secs = SectionCollection.inGroup(v, this.app, group);
+      if (secs.isEmpty()) {
+        JOptionPane.showMessageDialog(this.dialog, lastSaid = group + ": nothing to send");
+        return;
+      }
+      List<String> groups = new java.util.ArrayList<String>();
+      groups.add(SectionCollection.TO_AUTO);
+      groups.add(SectionCollection.TO_NO_GROUP);
+      groups.addAll(SectionCollection.targetGroups(v, kind));
+      Object got = JOptionPane.showInputDialog(this.dialog, "Into which group?", SectionCollection.toLabel(kind) + " (" + secs.size() + ")", JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
+      if (got == null) return;
+      lastSaid = SectionCollection.moveAllTo(v, secs, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
+    } catch (Exception ex) {
+      lastSaid = "Could not move: " + ex.getMessage();
+    }
+    JOptionPane.showMessageDialog(this.dialog, lastSaid);
+    this.refresh();
   }
 }

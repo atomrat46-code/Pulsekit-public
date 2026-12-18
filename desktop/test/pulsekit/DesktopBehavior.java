@@ -10274,7 +10274,7 @@ public final class DesktopBehavior {
         "full: Saved <when> /  / Prompt: Zebra at noon.", "add group button: Add new group",
         "section menu: Save, Cut, Copy, Send to other program\u2026, Send to other program's group\u2026, Delete, Move into group, Move to Actions, Move to Backgrounds, Edit data, Cancel | move to: Animals, Weather",
         "named: Animals (1) [-] Four legs Zebra: Zebra at noon. \u00b7 <when> Weather (1) [+]",
-        "group menu: Delete, Clear group, Rename, Rescan, Search, Cancel",
+        "group menu: Delete, Clear group, Rename, Rescan, Search, Send all to\u2026, Cancel",
         "renamed: Animals (1) [-] Four legs Zebra: Zebra at noon. \u00b7 <when> Sky (1) [+] Up there",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "group deleted left: Animals (1) [-] Four legs Zebra: Zebra at noon. \u00b7 <when>",

@@ -1403,7 +1403,36 @@ final class SectionCollectionScreen {
     // Search: this group's texts only, in a window of its own.
     items.add(SectionCollection.GROUP_SEARCH);
     does.add(() -> this.groupSearch(g.name));
+    // Send all to…: the group's every text to another page (picked, OK), then into which group (or by word lists).
+    items.add(SectionCollection.SEND_ALL);
+    does.add(() -> this.sendAll(g.name));
     this.menu(g.name, items, does);
+  }
+
+  /** Send all to…: the page picked from a list (OK), then its group asked (Cancel still possible), all moved off the screen's thread. */
+  void sendAll(final String group) {
+    final int[] tg = SectionCollection.targets(this.app);
+    String[] names = new String[tg.length];
+    for (int k = 0; k < tg.length; k++) names[k] = SectionCollection.pageName(tg[k]);
+    final int[] pick = {0};
+    lastMenu = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.SEND_ALL.replace("\u2026", "") + " (" + group + ")")
+        .setSingleChoiceItems(names, 0, (d, w) -> pick[0] = w)
+        .setPositiveButton("OK", (d, w) -> {
+          final List<PromptVault.SogniSection> secs;
+          try {
+            secs = SectionCollection.inGroup(this.vault(), this.app, group);
+          } catch (Exception ex) {
+            this.say(lastSaid = "Could not move: " + ex.getMessage());
+            return;
+          }
+          if (secs.isEmpty()) {
+            this.say(lastSaid = group + ": nothing to send");
+            return;
+          }
+          final int kind = tg[pick[0]];
+          this.askPartGroup(kind, secs.size(), g -> this.inBackground("Moving " + secs.size() + "\u2026", () -> SectionCollection.moveAllTo(this.vault(), secs, kind, g), null), null);
+        })
+        .setNegativeButton("Cancel", null).show();
   }
 
   /** Rescan: which word list (All word lists first), then the plan looked for off the screen's thread, asked, done. */
