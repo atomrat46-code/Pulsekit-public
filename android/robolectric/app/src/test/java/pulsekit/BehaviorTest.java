@@ -24555,4 +24555,51 @@ public class BehaviorTest {
   static String Avatar_RandomizerUsage() throws Exception {
     return new String(java.nio.file.Files.readAllBytes(new java.io.File("../../../Programs/Java/Avatar_Randomizer.java").toPath()), "UTF-8");
   }
+
+  /** The Action table's page moves to Avatar and Backgrounds, the Background table's to Avatar and Actions (→ Avatar: into SogniPadd's group picked). */
+  @Test
+  public void s402_table_targets() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : vault.parts(kind)) ids.add(r.id);
+      vault.removeParts(ids);
+    }
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: Red hair.\n").id, "Armor");
+    vault.addPart(PromptVault.ACTION_PART, "img911.txt", "**Armor** A thick, brown leather strap runs across the breastplate.");
+    vault.addPart(PromptVault.BACKGROUND_PART, "x", "A red brick wall.");
+    StringBuilder out = new StringBuilder();
+    SectionCollectionScreen w = SectionCollectionScreen.show(app, PromptVault.ACTION_APP, null);
+    idle();
+    PromptVault.SogniSection act = vault.sogniSections(PromptVault.ACTION_APP).get(0);
+    w.showFull(act, null);
+    idle();
+    View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+    out.append("actions page: ").append(fv.findViewWithTag("sc-full-avatar") != null).append(fv.findViewWithTag("sc-full-backgrounds") != null).append(fv.findViewWithTag("sc-full-actions") != null)
+        .append(' ').append(((TextView) fv.findViewWithTag("sc-full-avatar")).getText()).append('\n');
+    fv.findViewWithTag("sc-full-avatar").performClick();
+    idle();
+    String choices = listItems(SectionCollectionScreen.lastMenu);
+    out.append("choices: ").append(choices).append('\n');
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(choices.split(" \\| ")).indexOf("Armor"));
+    idle();
+    java.util.List<String> pad = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) pad.add(x.group + ":" + x.name + ":" + SectionCollection.formOf(x).prompt);
+    out.append("SogniPadd: ").append(pad).append(" | actions ").append(vault.partCount(PromptVault.ACTION_PART)).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    w.dialog.dismiss();
+    SectionCollectionScreen b = SectionCollectionScreen.show(app, PromptVault.BACKGROUND_APP, null);
+    idle();
+    b.showFull(vault.sogniSections(PromptVault.BACKGROUND_APP).get(0), null);
+    idle();
+    fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+    out.append("backgrounds page: ").append(fv.findViewWithTag("sc-full-avatar") != null).append(fv.findViewWithTag("sc-full-actions") != null).append(fv.findViewWithTag("sc-full-backgrounds") != null).append('\n');
+    SectionCollectionScreen.lastFull.dismiss();
+    b.dialog.dismiss();
+    String r = out.toString();
+    if (!r.equals("actions page: truetruefalse \u2192 Avatar\nchoices: By word lists (automatic) | No group | Armor\n"
+        + "SogniPadd: [Armor:img911.txt:**Armor** A thick, brown leather strap runs across the breastplate., Armor::Red hair.] | actions 0 | Moved to SogniPadd: **Armor** A thick, brown leather strap runs acr... (group Armor)\n"
+        + "backgrounds page: truetruefalse\n")) throw new AssertionError(r);
+  }
 }

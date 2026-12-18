@@ -753,7 +753,9 @@ final class SectionCollectionScreen {
         this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
       }
     };
-    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.FULL_ACTIONS, "sc-full-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-full-backgrounds"},
+    // (The page's own targets: a program's to Actions and Backgrounds, the Action table's to Avatar and Backgrounds, the Background table's to Avatar and Actions.)
+    final int[] tg = SectionCollection.targets(this.app);
+    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.fullLabel(tg[0]), "sc-full-" + SectionCollection.tagOf(tg[0])}, {SectionCollection.fullLabel(tg[1]), "sc-full-" + SectionCollection.tagOf(tg[1])},
         {SectionCollection.FULL_KEEP, "sc-full-keep"}, {SectionCollection.FULL_DELETE, "sc-full-delete"}};
     for (final String[] b : bs) {
       android.widget.Button mb = this.small(b[0], b[1]);
@@ -792,7 +794,7 @@ final class SectionCollectionScreen {
         if (b[1].equals("sc-full-move")) this.moveMenu(s);
         else {
           // (Moved: the next one shown, going through a group one by one; the group's question cancelled: this one again.)
-          this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART, () -> {
+          this.toPart(s, b[1].equals("sc-full-" + SectionCollection.tagOf(tg[0])) ? tg[0] : tg[1], () -> {
             if (at >= 0 && around.size() > 1) {
               List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(around);
               rest.remove(at);
@@ -820,7 +822,7 @@ final class SectionCollectionScreen {
   void toPart(final PromptVault.SogniSection s, final int kind, final Runnable after, final Runnable cancelled) {
     this.askPartGroup(kind, 1, g -> {
       try {
-        lastSaid = SectionCollection.moveToPart(this.vault(), s, kind, g);
+        lastSaid = SectionCollection.moveTo(this.vault(), s, kind, g);
       } catch (Exception ex) {
         lastSaid = "Could not move: " + ex.getMessage();
       }
@@ -917,7 +919,8 @@ final class SectionCollectionScreen {
       run[0].run();
     });
     acts.addView(all);
-    String[][] bs = {{SectionCollection.FULL_ACTIONS, "sc-gs-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-gs-backgrounds"}, {SectionCollection.FULL_MOVE, "sc-gs-move"}};
+    final int[] tg = SectionCollection.targets(this.app);
+    String[][] bs = {{SectionCollection.fullLabel(tg[0]), "sc-gs-" + SectionCollection.tagOf(tg[0])}, {SectionCollection.fullLabel(tg[1]), "sc-gs-" + SectionCollection.tagOf(tg[1])}, {SectionCollection.FULL_MOVE, "sc-gs-move"}};
     for (final String[] b : bs) {
       android.widget.Button mb = this.small(b[0], b[1]);
       mb.setOnClickListener(v -> {
@@ -929,8 +932,8 @@ final class SectionCollectionScreen {
         }
         if (b[1].equals("sc-gs-move")) this.moveAllMenu(picked, run[0]);
         else {
-          final int kind = b[1].equals("sc-gs-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART;
-          this.askPartGroup(kind, picked.size(), g -> this.inBackground("Moving " + picked.size() + "\u2026", () -> SectionCollection.moveAllToPart(this.vault(), picked, kind, g), run[0]), null);
+          final int kind = b[1].equals("sc-gs-" + SectionCollection.tagOf(tg[0])) ? tg[0] : tg[1];
+          this.askPartGroup(kind, picked.size(), g -> this.inBackground("Moving " + picked.size() + "\u2026", () -> SectionCollection.moveAllTo(this.vault(), picked, kind, g), run[0]), null);
         }
       });
       acts.addView(mb);
@@ -954,12 +957,12 @@ final class SectionCollectionScreen {
     List<String> groups = new java.util.ArrayList<String>();
     groups.add(SectionCollection.TO_AUTO);
     groups.add(SectionCollection.TO_NO_GROUP);
-    groups.addAll(SectionCollection.tableGroups(v, kind));
+    groups.addAll(SectionCollection.targetGroups(v, kind));
     for (final String g : groups) {
       items.add(g);
       does.add(() -> picked.accept(SectionCollection.TO_NO_GROUP.equals(g) ? null : g));
     }
-    AlertDialog m = this.menu((kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS) + (count > 1 ? " (" + count + ")" : "") + ": into which group?", items, does);
+    AlertDialog m = this.menu(SectionCollection.toLabel(kind) + (count > 1 ? " (" + count + ")" : "") + ": into which group?", items, does);
     if (cancelled != null) m.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(x -> {
       m.dismiss();
       cancelled.run();
@@ -1088,8 +1091,8 @@ final class SectionCollectionScreen {
       does.add(() -> AvatarEditorScreen.show((MainActivity) this.activity, AvatarScan.fromSection(s, prompt)));
     }
     // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
-    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
-      items.add(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
+    for (final int kind : SectionCollection.targets(this.app)) {
+      items.add(SectionCollection.toLabel(kind));
       does.add(() -> this.toPart(s, kind));
     }
     this.menu(SogniSections.label(s), items, does);

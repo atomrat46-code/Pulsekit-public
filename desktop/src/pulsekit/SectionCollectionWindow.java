@@ -702,8 +702,10 @@ public final class SectionCollectionWindow {
     int at = -1;
     if (list != null) for (int i = 0; i < list.size(); i++) if (list.get(i).id == s.id) at = i;
     boolean nav = at >= 0 && list.size() > 1;
-    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE}
-        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE};
+    // (The page's own targets: a program's to Actions and Backgrounds, a table's to Avatar and the other table.)
+    final int[] tg = SectionCollection.targets(this.app);
+    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE}
+        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE};
     String title = SogniSections.label(s) + (nav ? " (" + (at + 1) + "/" + list.size() + ")" : "");
     int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
     if (nav) {
@@ -747,7 +749,7 @@ public final class SectionCollectionWindow {
     }
     if (pick == 0) this.pickGroup(s);
     else if (pick == 1 || pick == 2) {
-      boolean moved = this.toPart(s, pick == 1 ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+      boolean moved = this.toPart(s, pick == 1 ? tg[0] : tg[1]);
       // (The next one shown: going through a group one by one; the group's question cancelled: this one again.)
       if (!moved) this.showFull(s, list);
       else if (nav) {
@@ -786,11 +788,11 @@ public final class SectionCollectionWindow {
       List<String> groups = new java.util.ArrayList<String>();
       groups.add(SectionCollection.TO_AUTO);
       groups.add(SectionCollection.TO_NO_GROUP);
-      groups.addAll(SectionCollection.tableGroups(v, kind));
-      Object got = partGroup != null ? partGroup : JOptionPane.showInputDialog(this.dialog, "Into which group?", kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS,
+      groups.addAll(SectionCollection.targetGroups(v, kind));
+      Object got = partGroup != null ? partGroup : JOptionPane.showInputDialog(this.dialog, "Into which group?", SectionCollection.toLabel(kind),
           JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
       if (got == null) return false;
-      lastSaid = SectionCollection.moveToPart(v, s, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
+      lastSaid = SectionCollection.moveTo(v, s, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
     } catch (Exception ex) {
       lastSaid = "Could not move: " + ex.getMessage();
     }
@@ -861,8 +863,8 @@ public final class SectionCollectionWindow {
     JButton selAll = new JButton("Select all");
     selAll.addActionListener(e -> list.setSelectionInterval(0, Math.max(0, model.size() - 1)));
     acts.add(selAll);
-    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
-      JButton to = new JButton(kind == PromptVault.ACTION_PART ? SectionCollection.FULL_ACTIONS : SectionCollection.FULL_BACKGROUNDS);
+    for (final int kind : SectionCollection.targets(this.app)) {
+      JButton to = new JButton(SectionCollection.fullLabel(kind));
       to.addActionListener(e -> {
         List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
         for (int i : list.getSelectedIndices()) picked.add(hits.get(i));
@@ -872,11 +874,11 @@ public final class SectionCollectionWindow {
           List<String> groups = new java.util.ArrayList<String>();
           groups.add(SectionCollection.TO_AUTO);
           groups.add(SectionCollection.TO_NO_GROUP);
-          groups.addAll(SectionCollection.tableGroups(v, kind));
-          Object got = JOptionPane.showInputDialog(p, "Into which group?", (kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS) + " (" + picked.size() + ")",
+          groups.addAll(SectionCollection.targetGroups(v, kind));
+          Object got = JOptionPane.showInputDialog(p, "Into which group?", SectionCollection.toLabel(kind) + " (" + picked.size() + ")",
               JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
           if (got == null) return;
-          lastSaid = SectionCollection.moveAllToPart(v, picked, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
+          lastSaid = SectionCollection.moveAllTo(v, picked, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
         } catch (Exception ex) {
           lastSaid = "Could not move: " + ex.getMessage();
         }
@@ -1094,9 +1096,9 @@ public final class SectionCollectionWindow {
     move.setEnabled(move.getItemCount() > 0);
     m.add(move);
     // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
-    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
-      JMenuItem to = new JMenuItem(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
-      to.setName(kind == PromptVault.ACTION_PART ? "sc-to-actions" : "sc-to-backgrounds");
+    for (final int kind : SectionCollection.targets(this.app)) {
+      JMenuItem to = new JMenuItem(SectionCollection.toLabel(kind));
+      to.setName("sc-to-" + SectionCollection.tagOf(kind));
       to.addActionListener(e -> this.toPart(s, kind));
       m.add(to);
     }
