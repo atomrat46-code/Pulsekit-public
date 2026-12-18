@@ -608,7 +608,7 @@ final class SectionCollectionScreen {
           return true;
         });
         // A tap: the section shown fully (its row may be cut short).
-        label.setOnClickListener(v -> this.showFull(s));
+        label.setOnClickListener(v -> this.showFull(s, g.sections));
         android.widget.Button more2 = this.small("\u22ee", "sc-section-menu:" + s.id);
         more2.setOnClickListener(v -> this.sectionMenu(v, s, null));
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
@@ -697,6 +697,15 @@ final class SectionCollectionScreen {
 
   /** A section shown fully (its name, description, when it was saved, its entries). */
   void showFull(PromptVault.SogniSection s) {
+    this.showFull(s, null);
+  }
+
+  /** The sections ◀ ▶ go through (the group's shown), and where the full view is in them. */
+  List<PromptVault.SogniSection> fullList;
+
+  /** A section shown fully, ◀ ▶ to the one before and after it in `list` (null: none). */
+  void showFull(final PromptVault.SogniSection s, final List<PromptVault.SogniSection> list) {
+    this.fullList = list == null ? null : new java.util.ArrayList<PromptVault.SogniSection>(list);
     TextView t = new TextView(this.activity);
     t.setTag("sc-full-text");
     t.setText(SogniSections.full(s));
@@ -715,17 +724,52 @@ final class SectionCollectionScreen {
     hs.addView(row);
     box.addView(hs, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     final AlertDialog[] shown = new AlertDialog[1];
+    // ◀ n/N ▶: the group's section before or after this one.
+    final List<PromptVault.SogniSection> around = this.fullList;
+    final int at = around == null ? -1 : indexOf(around, s);
+    if (at >= 0 && around.size() > 1) {
+      for (final int step : new int[] {-1, 1}) {
+        android.widget.Button nb = this.small(step < 0 ? "\u25c0" : "\u25b6", step < 0 ? "sc-full-prev" : "sc-full-next");
+        nb.setEnabled(at + step >= 0 && at + step < around.size());
+        nb.setOnClickListener(v -> {
+          if (shown[0] != null) shown[0].dismiss();
+          this.showFull(around.get(at + step), around);
+        });
+        row.addView(nb);
+        if (step < 0) {
+          TextView pos = new TextView(this.activity);
+          pos.setTag("sc-full-pos");
+          pos.setText((at + 1) + "/" + around.size());
+          pos.setPadding(dp(6), 0, dp(6), 0);
+          pos.setGravity(android.view.Gravity.CENTER_VERTICAL);
+          row.addView(pos, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        }
+      }
+    }
     String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.FULL_ACTIONS, "sc-full-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-full-backgrounds"}};
     for (final String[] b : bs) {
       android.widget.Button mb = this.small(b[0], b[1]);
       mb.setOnClickListener(v -> {
         if (shown[0] != null) shown[0].dismiss();
         if (b[1].equals("sc-full-move")) this.moveMenu(s);
-        else this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+        else {
+          this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+          // (The next one shown: going through a group one by one.)
+          if (at >= 0 && around.size() > 1) {
+            List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(around);
+            rest.remove(at);
+            this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+          }
+        }
       });
       row.addView(mb);
     }
     lastFull = shown[0] = new AlertDialog.Builder(this.activity).setTitle(SogniSections.label(s)).setView(box).setPositiveButton(SectionCollection.CLOSE, null).show();
+  }
+
+  static int indexOf(List<PromptVault.SogniSection> list, PromptVault.SogniSection s) {
+    for (int i = 0; i < list.size(); i++) if (list.get(i).id == s.id) return i;
+    return -1;
   }
 
   /** Move to Actions / Backgrounds: the section's text into SogniChat's table, the section deleted. */

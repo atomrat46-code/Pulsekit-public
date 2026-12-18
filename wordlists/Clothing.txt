@@ -4,6 +4,7 @@ Skirt = skirt, skirts, miniskirt, mini skirt, pencil skirt, pleated skirt
 Blouse = blouse
 Shirt = shirt, button-up shirt, button-down shirt, dress shirt, flannel shirt, -t-shirt, -sweatshirt
 T-shirt = t-shirt, t shirt, tshirt, tee
+Top = top, tops, -on top, -top of, -the top, -tops of, -top left, -top right, -top corner, -top half, -top edge, -crop top, -tank top, -tube top, -halter top, -bikini top, -tabletop, -patterned top, -top hat
 Crop top = crop top, cropped top
 Tank top = tank top, camisole, cami, spaghetti strap top, halter top
 Tube top = tube top, bandeau

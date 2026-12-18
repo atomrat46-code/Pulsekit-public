@@ -1246,7 +1246,7 @@ public final class AnswerParts {
     for (String line : text.replace("\r", "").split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
-        if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+        if (heading != null && mine.length() > 0) add.append("\n**").append(avatar && kind(heading) == 2 ? "Appearance" : !avatar && kind(heading) == 1 ? "Background" : heading).append("**\n").append(mine.toString().trim()).append('\n');
         heading = RX.all(h.group(1), "[:\\s]+$", "").trim();
         mine.setLength(0);
         continue;
@@ -1323,6 +1323,11 @@ public final class AnswerParts {
             && RX.p("(?i)^\\W*(?:the\\s+[\\w-]+\\s+(?:on|of)\\s+her|her|the\\s+subject\\s+(?:has|wears|is|looks|appears)|the\\s+woman\\s+(?:has|wears|is|looks|appears)|she\\s+(?:has|wears|is|looks|appears))\\b").matcher(bare).find() && !onPurpose(bare);
         if (herLabel || herPart) toBackground = false;
         boolean toAvatar = !toBackground && (her || itsHers || hersByHeading || wornAlone || herLabel || herPart);
+        // (A thing of the room said where it stands, "To the right, there is a side table with a patterned top": never hers.)
+        if (ROOM_THING.matcher(bare).find() && !HER.matcher(bare).find()) {
+          toAvatar = false;
+          toBackground = true;
+        }
         if (avatar ? !toAvatar : !toBackground) continue;
         // The parts' own choices stay: the background never about her or anyone ("draws the eye to the woman"), nor light alone
         // with Only backgrounds with a place; the avatar only a sentence that says what the picture is of ("The image is a
@@ -1369,7 +1374,7 @@ public final class AnswerParts {
         mine.append(mine.length() == 0 ? "" : " ").append(put);
       }
     }
-    if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
+    if (heading != null && mine.length() > 0) add.append("\n**").append(avatar && kind(heading) == 2 ? "Appearance" : !avatar && kind(heading) == 1 ? "Background" : heading).append("**\n").append(mine.toString().trim()).append('\n');
     if (add.length() == 0) return base;
     if (!avatar) {
       // (Through the background's own cuts, its blur words, its people: as its own sentences are; and its own checks after.)
@@ -1683,6 +1688,9 @@ public final class AnswerParts {
   /** "The image features a young woman...": the photo's lead, cut so the sentence about her stays. */
   static final Pattern PHOTO_LEAD = RX.p("(?i)^(?:the|this)\\s+(?:image|picture|photo(?:graph)?|portrait|shot)\\s+(?:features|shows|depicts|portrays|presents|captures|displays|is\\s+of)\\s+");
 
+  /** A thing of the room said where it stands ("To the right, there is a dark wooden side table with a patterned top"): the background's, under any heading. */
+  static final Pattern ROOM_THING = RX.p("(?i)^\\W*(?:(?:to|on|at)\\s+the\\s+(?:far\\s+)?(?:left|right)(?:\\s+(?:side|edge))?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*|in\\s+the\\s+(?:background|corner)\\s*,\\s*|behind\\s+(?:her|the\\s+subject)\\s*,\\s*)?there\\s+(?:is|are)\\s+(?:an?|two|three|several|some)\\s+[^.]*?\\b(?:tables?|chairs?|lamps?|sofas?|couch|couches|beds?|shelf|shelves|cabinets?|dressers?|desks?|plants?|vases?|windows?|doors?|curtains?|paintings?|mirrors?|rugs?|pillows?|cushions?|stools?|benches?|nightstands?|wardrobes?|bookcases?|trees?|bushes|flowers?)\\b");
+
   /** A sentence about an object (the thing in her mouth or hands, "The object—which appears to be a thick stick"): not her look; the action text's with Create actions. */
   static final Pattern OBJECT_SENTENCE = RX.p("(?i)^\\W*(?:the|this|that|an?)\\s+(?:[\\w-]+\\s+)?object\\b|\\bobject\\b[^.]*\\b(?:mouth|lips|inside|between)\\b|\\b(?:mouth|lips)\\b[^.]*\\bobject\\b");
 
@@ -1994,6 +2002,8 @@ public final class AnswerParts {
         last = name;
         otherHere = keepOthers && otherHeading(hm.group(1));
         headings.add(name);
+        // (A background heading's sentence about her, "**Background** She is wearing a tan top": hers under Appearance, not Background.)
+        if (kind(hm.group(1)) == 2 && !otherHere) line = "**Appearance**";
         out.append(line).append('\n');
         continue;
       }
@@ -2020,6 +2030,7 @@ public final class AnswerParts {
         // Another person in the picture (a man beside her): his sentences not hers.
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;
+        if (ROOM_THING.matcher(sentence).find() && !HER.matcher(sentence).find()) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = RX.all(FRAME_WORDS.matcher(sentence).replaceAll(""), "\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);

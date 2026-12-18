@@ -24198,6 +24198,28 @@ public class BehaviorTest {
       java.util.TreeMap<String, String> groups = new java.util.TreeMap<String, String>();
       for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, x.text.replaceAll("^Prompt: |\\n$", ""), (a, b) -> a + "," + b);
       out.append("after: ").append(groups).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+      // The full view's ◀ n/N ▶ through a group's sections; → Backgrounds shows the next one.
+      java.util.List<PromptVault.SogniSection> un = SectionCollection.inGroup(PromptVault.open(app.getFilesDir()), "SogniPadd", "Unsorted");
+      w.showFull(un.get(0), un);
+      idle();
+      View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append("full: ").append(((TextView) fv.findViewWithTag("sc-full-pos")).getText()).append(' ').append(fv.findViewWithTag("sc-full-prev").isEnabled()).append(' ').append(fv.findViewWithTag("sc-full-next").isEnabled());
+      fv.findViewWithTag("sc-full-next").performClick();
+      idle();
+      fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append(" | ").append(((TextView) fv.findViewWithTag("sc-full-pos")).getText()).append(' ').append(fv.findViewWithTag("sc-full-next").isEnabled());
+      fv.findViewWithTag("sc-full-prev").performClick();
+      idle();
+      SectionCollectionScreen.lastFull.getWindow().getDecorView().findViewWithTag("sc-full-backgrounds").performClick();
+      idle();
+      fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append(" | after move: ").append(SectionCollectionScreen.lastFull.isShowing()).append(' ').append(fv.findViewWithTag("sc-full-pos") == null).append('\n');
+      SectionCollectionScreen.lastFull.dismiss();
+      // A word with -style after it is that word; a room's thing under a clothing heading the background's; a background heading's sentence about her hers.
+      WordLists.save("Clothing", "Sweater = turtleneck\n");
+      String ans = "**Subject:**\nA woman stands on a stone path, wearing a white dress.\n\n**Clothing:**\nTo the right, there is a dark wooden side table with a patterned top.\n\n**Background:**\nShe is wearing a tan top.\n";
+      out.append("words: ").append(WordLists.matches("Clothing", "A pink turtleneck-style collar.")).append(" | avatar: ").append(AnswerParts.part(ans, true).replace("\n", " / "))
+          .append(" | background: ").append(AnswerParts.part(ans, false).replace("\n", " / ")).append('\n');
       w.dialog.dismiss();
     } finally {
       WordLists.dir = old;
@@ -24205,6 +24227,8 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("lists: All word lists (every group; slower) | Clothing\n"
         + "asks: 2 of 3 entries of Unsorted have words of Clothing: Dress 2, Jeans 1. /  / Move them into those groups? (One with words of Unsorted itself is copied there, not moved.) The others stay in Unsorted.\n"
-        + "after: {Dress=A red dress and jeans.,A gown, unsortedword too., Jeans=A red dress and jeans.,Blue jeans., Unsorted=A gown, unsortedword too.,Her hair is brown.} | Unsorted: 1 entry moved, 1 copied into 2 groups (3 added, 0 there already)\n")) throw new AssertionError(r);
+        + "after: {Dress=A red dress and jeans.,A gown, unsortedword too., Jeans=A red dress and jeans.,Blue jeans., Unsorted=A gown, unsortedword too.,Her hair is brown.} | Unsorted: 1 entry moved, 1 copied into 2 groups (3 added, 0 there already)\n"
+        + "full: 1/2 false true | 2/2 false | after move: true true\n"
+        + "words: [Sweater] | avatar: **Clothing** / A woman stands on a stone path, wearing a white dress. /  / **Appearance** / She is wearing a tan top. /  | background: **Background** / A dark wooden side table with a patterned top. / \n")) throw new AssertionError(r);
   }
 }

@@ -196,7 +196,8 @@ public final class WordLists {
     java.util.regex.Pattern p = PATTERNS.get(w);
     if (p == null) {
       if (PATTERNS.size() > 20000) PATTERNS.clear();
-      p = java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?![\\w-])");
+      // (A word with "-style", "-like", "-inspired" or "-type" after it is that word: "a turtleneck-style collar" is a turtleneck.)
+      p = java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(w) + "(?:-(?:style|styled|like|inspired|type))?(?![\\w-])");
       PATTERNS.put(w, p);
     }
     return p;

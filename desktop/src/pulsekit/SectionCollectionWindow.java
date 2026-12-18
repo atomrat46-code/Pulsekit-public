@@ -624,7 +624,7 @@ public final class SectionCollectionWindow {
         one.addMouseListener(new java.awt.event.MouseAdapter() {
           @Override
           public void mouseClicked(java.awt.event.MouseEvent e) {
-            if (SwingUtilities.isLeftMouseButton(e)) SectionCollectionWindow.this.showFull(s);
+            if (SwingUtilities.isLeftMouseButton(e)) SectionCollectionWindow.this.showFull(s, g.sections);
           }
         });
         row.add(one);
@@ -661,6 +661,11 @@ public final class SectionCollectionWindow {
 
   /** A section shown fully: its name, description, when it was saved and its entries. */
   void showFull(PromptVault.SogniSection s) {
+    this.showFull(s, null);
+  }
+
+  /** A section shown fully, ◀ ▶ to the one before and after it in `list` (null: none). */
+  void showFull(PromptVault.SogniSection s, List<PromptVault.SogniSection> list) {
     this.lastFull = SogniSections.full(s);
     if (answers != null) return;
     JTextArea t = new JTextArea(this.lastFull, Math.min(16, this.lastFull.split("\n").length + 1), 50);
@@ -668,10 +673,32 @@ public final class SectionCollectionWindow {
     t.setLineWrap(true);
     t.setWrapStyleWord(true);
     // Its move buttons: into another group, or into SogniChat's Action or Background table.
-    Object[] options = {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE};
-    int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), SogniSections.label(s), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[3]);
+    int at = -1;
+    if (list != null) for (int i = 0; i < list.size(); i++) if (list.get(i).id == s.id) at = i;
+    boolean nav = at >= 0 && list.size() > 1;
+    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE}
+        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE};
+    String title = SogniSections.label(s) + (nav ? " (" + (at + 1) + "/" + list.size() + ")" : "");
+    int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
+    if (nav) {
+      if (pick == 0 || pick == 1) {
+        int to = at + (pick == 0 ? -1 : 1);
+        if (to >= 0 && to < list.size()) this.showFull(list.get(to), list);
+        else this.showFull(s, list);
+        return;
+      }
+      pick -= 2;
+    }
     if (pick == 0) this.pickGroup(s);
-    else if (pick == 1 || pick == 2) this.toPart(s, pick == 1 ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+    else if (pick == 1 || pick == 2) {
+      this.toPart(s, pick == 1 ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+      // (The next one shown: going through a group one by one.)
+      if (nav) {
+        List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(list);
+        rest.remove(at);
+        this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+      }
+    }
   }
 
   /** Move into group from the full view: the program's other groups to pick from (and out of its group). */
