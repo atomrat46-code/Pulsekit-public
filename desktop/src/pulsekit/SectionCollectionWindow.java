@@ -82,6 +82,13 @@ public final class SectionCollectionWindow {
     JPanel leftTop = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
     leftTop.add(addGroup);
     leftTop.add(importDirButton);
+    // The Action and Background tables: Rescan all (their entries in no group or Unsorted sorted by the tab's word lists).
+    if (SectionCollection.isTable(this.app)) {
+      JButton all = new JButton(SectionCollection.RESCAN_ALL);
+      all.setName("sc-rescan-all");
+      all.addActionListener(e -> this.rescanAll());
+      leftTop.add(all);
+    }
     JPanel rightTop = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
     rightTop.add(addSection);
     // Search: the groups whose name has the words, and the groups with sections that have them (only those shown).
@@ -943,6 +950,18 @@ public final class SectionCollectionWindow {
       this.said = "Could not send it: " + ex.getMessage();
     }
     this.say(this.said);
+  }
+
+  /** Rescan all: asked, then the program's entries in no group or Unsorted sorted into the groups of the tab's word lists. */
+  void rescanAll() {
+    List<String> lists = SectionCollection.rescanLists(this.app);
+    if (!lists.isEmpty() && !this.confirm(SectionCollection.rescanAllAsk(this.app, lists), SectionCollection.RESCAN_ALL)) return;
+    try {
+      this.say(lastSaid = SectionCollection.rescanAll(this.vault(), this.app));
+    } catch (Exception ex) {
+      this.say(lastSaid = "Could not rescan: " + ex.getMessage());
+    }
+    this.refresh();
   }
 
   /** Rescan's word list (the tests); null asks. */

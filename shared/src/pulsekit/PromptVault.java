@@ -2278,6 +2278,29 @@ public final class PromptVault {
     return true;
   }
 
+  /** Many sections into groups at once (id -> group), one pass and one save (Rescan all's thousands); how many moved. */
+  public synchronized int groupSogniSections(java.util.Map<Long, String> to) throws Exception {
+    ensureSections();
+    int n = 0;
+    java.util.Set<String> kept = new java.util.HashSet<String>();
+    for (SectionGroup g : sectionGroups) kept.add(g.app.toLowerCase(java.util.Locale.ROOT) + "\u0000" + g.name.toLowerCase(java.util.Locale.ROOT));
+    for (SogniSection sec : sogniSections) {
+      String g = to.get(sec.id);
+      if (g == null) continue;
+      sec.group = SPACES.matcher(g).replaceAll(" ").trim();
+      n++;
+      String k = sec.app.toLowerCase(java.util.Locale.ROOT) + "\u0000" + sec.group.toLowerCase(java.util.Locale.ROOT);
+      if (!sec.group.isEmpty() && kept.add(k)) {
+        SectionGroup sg = new SectionGroup();
+        sg.app = sec.app;
+        sg.name = sec.group;
+        sectionGroups.add(sg);
+      }
+    }
+    if (n > 0) save();
+    return n;
+  }
+
   private static boolean empty(String s) {
     return s == null || s.isEmpty();
   }

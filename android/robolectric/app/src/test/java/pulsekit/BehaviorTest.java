@@ -24293,4 +24293,61 @@ public class BehaviorTest {
         + "rows: [answer_new.txt:She walks along the shore., answer_old.txt:She sits on a bench.] | count 2 1\nmenu: true true\ntitle shown: true\npage: 1 Actions (1) true\n"
         + "to itself: It is in the Action table already 2\nprogram list has tables: false\n")) throw new AssertionError(r);
   }
+
+  /** Word lists' tabs (Avatar, Action, Background; a tab's Import makes its lists the tab's); the Action table's Rescan all into the Action lists' groups, the rest Unsorted. */
+  @Test
+  public void s398_word_tabs_rescan_all() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File oldDir = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s398");
+    StringBuilder out = new StringBuilder();
+    try {
+      WordLists.save("Hair colors", "Blonde = blonde\n");
+      // A zip of a plain list imported under Action: the list's main category Action.
+      java.io.ByteArrayOutputStream zb = new java.io.ByteArrayOutputStream();
+      try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(zb)) {
+        z.putNextEntry(new java.util.zip.ZipEntry("Acts.txt"));
+        z.write("Oral sex = blowjob, fellatio\nKneeling = kneeling, kneels\nStanding = standing, stands\n".getBytes("UTF-8"));
+        z.closeEntry();
+      }
+      out.append("import: ").append(WordLists.unzipInto(new java.io.ByteArrayInputStream(zb.toByteArray()), 1)).append(' ').append(WordLists.part("Acts")).append(" | tabs ")
+          .append(WordLists.namesIn(0)).append(WordLists.namesIn(1)).append(WordLists.namesIn(2)).append('\n');
+      // The screen: Avatar's tab first, then Action's.
+      WordListsScreen.tab = 0;
+      WordListsScreen.show(app);
+      idle();
+      View root = WordListsScreen.last.getWindow().getDecorView();
+      out.append("avatar tab: ").append(root.findViewWithTag("wordlist:Hair colors") != null).append(' ').append(root.findViewWithTag("wordlist:Acts") != null);
+      root.findViewWithTag("wordlists-tab:Action").performClick();
+      idle();
+      root = WordListsScreen.last.getWindow().getDecorView();
+      out.append(" | action tab: ").append(root.findViewWithTag("wordlist:Hair colors") != null).append(' ').append(root.findViewWithTag("wordlist:Acts") != null).append(' ').append(WordListsScreen.tab).append('\n');
+      WordListsScreen.last.dismiss();
+      WordListsScreen.tab = 0;
+      // The Action table: Rescan all.
+      PromptVault vault = PromptVault.open(app.getFilesDir());
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : vault.parts(PromptVault.ACTION_PART)) ids.add(r.id);
+      vault.removeParts(ids);
+      vault.addPart(PromptVault.ACTION_PART, "a", "**Pose:** She kneels on the bed, giving a blowjob.");
+      vault.addPart(PromptVault.ACTION_PART, "b", "**Pose:** She stands by the window.");
+      vault.addPart(PromptVault.ACTION_PART, "c", "Her hair is long and wavy.");
+      PromptVault.PartRow kept = vault.addPart(PromptVault.ACTION_PART, "d", "She stands, smiling.");
+      vault.groupSogniSection(kept.id, "Mine");
+      out.append("rescan: ").append(SectionCollection.rescanAll(vault, PromptVault.ACTION_APP)).append('\n');
+      java.util.TreeMap<String, String> groups = new java.util.TreeMap<String, String>();
+      for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.ACTION_APP)) groups.merge(x.group, x.name, (a, b) -> a + b);
+      out.append("groups: ").append(groups).append(" | table ").append(vault.partCount(PromptVault.ACTION_PART)).append('\n');
+      out.append("again: ").append(SectionCollection.rescanAll(vault, PromptVault.ACTION_APP)).append('\n');
+      out.append("backgrounds: ").append(SectionCollection.rescanAll(vault, PromptVault.BACKGROUND_APP)).append('\n');
+    } finally {
+      WordLists.dir = oldDir;
+    }
+    String r = out.toString();
+    if (!r.equals("import: [Acts] action | tabs [Hair colors][Acts][]\navatar tab: true false | action tab: false true 1\n"
+        + "rescan: Actions: 2 of 3 entries sorted into 2 groups (Oral sex 1, Standing 1); 1 into Unsorted; 1 already in other groups left as they are\n"
+        + "groups: {Mine=d, Oral sex=a, Standing=b, Unsorted=c} | table 4\n"
+        + "again: Actions: 0 of 1 entries sorted into 0 groups; 1 into Unsorted; 3 already in other groups left as they are\n"
+        + "backgrounds: No word lists under Word lists' Background tab: make or import some there first\n")) throw new AssertionError(r);
+  }
 }

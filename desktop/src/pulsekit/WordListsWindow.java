@@ -38,6 +38,9 @@ final class WordListsWindow {
 
   static final String IMPORT_KEY = "wordscan:";
 
+  /** The tab shown (0 Avatar, 1 Action, 2 Background). */
+  static int tab;
+
   static void show(final Pulsekit app) {
     if (last != null) last.dispose();
     final JDialog d = new JDialog(app, WordLists.TITLE, false);
@@ -50,11 +53,27 @@ final class WordListsWindow {
     final Runnable fill = () -> {
       model.clear();
       names.clear();
-      names.addAll(WordLists.names());
+      names.addAll(WordLists.namesIn(tab));
       for (String n : names) model.addElement(n + "  (" + WordLists.count(n) + ") · " + WordLists.category(n));
-      if (names.isEmpty()) model.addElement("No word lists yet.");
+      if (names.isEmpty()) model.addElement("No word lists under " + WordLists.TABS[tab] + " yet: New list makes one, Import brings a zip's.");
+      d.setTitle(WordLists.TITLE + " · " + WordLists.TABS[tab]);
     };
     fill.run();
+    // Tabs: Avatar (avatar and whole-answer lists), Action, Background; each with its own lists, New list, Export and Import.
+    JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    javax.swing.ButtonGroup bg = new javax.swing.ButtonGroup();
+    for (int i = 0; i < WordLists.TABS.length; i++) {
+      final int t = i;
+      javax.swing.JToggleButton tb = new javax.swing.JToggleButton(WordLists.TABS[i], i == tab);
+      tb.setName("wordlists-tab:" + WordLists.TABS[i]);
+      tb.addActionListener(e -> {
+        tab = t;
+        fill.run();
+      });
+      bg.add(tb);
+      tabs.add(tb);
+    }
+    d.getContentPane().add(tabs, BorderLayout.NORTH);
     list.addMouseListener(new java.awt.event.MouseAdapter() {
       @Override
       public void mouseClicked(java.awt.event.MouseEvent e) {
@@ -78,11 +97,11 @@ final class WordListsWindow {
       fill.run();
     });
     JButton export = button("Export", "wordlists-export", () -> {
-      File to = pickFile != null ? pickFile : saveTo(d, "word-lists.zip");
+      File to = pickFile != null ? pickFile : saveTo(d, "word-lists-" + WordLists.TABS[tab].toLowerCase(java.util.Locale.ROOT) + ".zip");
       if (to == null) return;
       try {
-        java.nio.file.Files.write(to.toPath(), WordLists.zipAll());
-        said = WordLists.names().size() + " word lists exported: " + to.getPath();
+        java.nio.file.Files.write(to.toPath(), WordLists.zipOf(WordLists.namesIn(tab)));
+        said = WordLists.namesIn(tab).size() + " " + WordLists.TABS[tab] + " word lists exported: " + to.getPath();
       } catch (Exception ex) {
         said = "Could not export: " + ex.getMessage();
       }
@@ -96,8 +115,9 @@ final class WordListsWindow {
         from = fc.getSelectedFile();
       }
       try (java.io.InputStream in = new java.io.FileInputStream(from)) {
-        List<String> got = WordLists.unzipAll(in);
-        said = got.size() + " word lists imported: " + String.join(", ", got);
+        // (Into this tab: the lists' main category the tab's.)
+        List<String> got = WordLists.unzipInto(in, tab);
+        said = got.size() + " word lists imported under " + WordLists.TABS[tab] + ": " + String.join(", ", got);
       } catch (Exception ex) {
         said = "Could not import " + from.getName() + ": " + ex.getMessage();
       }
@@ -147,7 +167,7 @@ final class WordListsWindow {
     col.add(label(WordLists.CATEGORY + ": the part its words are looked for in"));
     final JComboBox<String> part = new JComboBox<String>(WordLists.PART_LABELS);
     part.setName("wordlist-part");
-    part.setSelectedIndex(Math.max(0, java.util.Arrays.asList(WordLists.PARTS).indexOf(name == null ? WordLists.AVATAR : WordLists.part(name))));
+    part.setSelectedIndex(Math.max(0, java.util.Arrays.asList(WordLists.PARTS).indexOf(name == null ? WordLists.TAB_PARTS[tab] : WordLists.part(name))));
     col.add(part);
     col.add(label("One word per line (blond, brunette...); a phrase left out: \"-\" before it (Bow = bow, hair bow, -cupid's bow)"));
     final JTextArea words = new JTextArea(name == null ? "" : WordLists.withPart(WordLists.text(name), WordLists.AVATAR), 16, 40);
