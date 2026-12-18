@@ -955,6 +955,8 @@ public final class AnswerParts {
     if (name == null) return 0;
     String low = " " + RX.all(name.toLowerCase(Locale.ROOT), "[^a-z\\-]+", " ") + " ";
     int a = 0, b = 0;
+    // (A picture's panels ("Top Panel", "Bottom Panel") hold anything: each sentence goes where it fits.)
+    if (RX.matches(low, ".* panels? .*") && !RX.matches(low, ".* (?:background|setting|environment|subject|woman|clothing|outfit|action) .*")) return 0;
     for (String w : AVATAR_WORDS) if (low.contains(" " + w + " ")) a++;
     for (String w : BACKGROUND_WORDS) if (low.contains(" " + w + " ")) b++;
     // About the picture (composition, style...): neither, unless it names the person too ("Expression and Composition", "Subject and Composition").
@@ -1047,6 +1049,15 @@ public final class AnswerParts {
     bare = RX.all(bare, "(?i)\\s+(?:(?:is|are)\\s+)?(?:visible\\s+|seen\\s+)?(?:over|past)\\s+her\\s+(?:left\\s+|right\\s+)?shoulders?\\b", "");
     bare = RX.all(RX.all(bare, "(?i)\\b(a)n\\s+(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))\\s*,?\\s+(?![aeiou])", "$1 "), "(?i)\\b(a)\\s+(?:out[\\s-]+of[\\s-]+focus|blurr?(?:ed|y))\\s*,?\\s+(?=[aeiou])", "$1n ");
     bare = RX.all(bare, "(?i),?\\s*(?:which\\s+|that\\s+)?(?:creates?|creating|casts?|casting|produces?|producing)\\s+(?:an?\\s+)?(?:[\\w-]+\\s+){0,2}?bokeh(?:\\s+effects?)?", "");
+    // ("a stack of lined paper under her hand"; "on the desk, one under her left hand and another to her right"; "Behind the female
+    // subject, to the left, a dark, rounded shape (likely a chair or couch armrest) is partially visible" -> "a dark, rounded chair or
+    // couch armrest"; "The background is an out-of-focus, bokeh-heavy depiction of a natural setting" -> "a natural setting".)
+    bare = RX.all(bare, "(?i)\\s*[\u2014\u2013,]\\s*one\\s+(?:under|in|near|by|beside|beneath)\\s+her\\b[^.;]*", "");
+    bare = RX.all(bare, "(?i)\\s+(?:under|beneath|below|in|near|by|beside|between)\\s+her\\s+(?:left\\s+|right\\s+|two\\s+)?(?:hands?|fingers|palms?|arms?|elbows?)\\b", "");
+    bare = RX.first(bare, "(?i)^(?:directly\\s+)?behind\\s+(?:the\\s+(?:female\\s+|male\\s+|main\\s+)?(?:subject|woman|figure)|her)\\s*,\\s*(?:(?:to|on)\\s+the\\s+(?:left|right)\\s*,\\s*)?", "");
+    bare = RX.all(bare, "(?i)\\b([\\w,\\s-]{0,30}?)\\s*\\b(?:shape|form|silhouette)\\s*\\(\\s*(?:likely|probably|possibly|perhaps)\\s+(?:an?\\s+|the\\s+)?([^()]+?)\\s*\\)", "$1 $2");
+    bare = RX.all(bare, "(?i)\\s+(?:is|are)\\s+(?:only\\s+)?(?:partially|partly)\\s+(?:visible|seen|in\\s+view)\\b", "");
+    bare = RX.first(bare, "(?i)^(?:the\\s+)?background\\s+is\\s+an?\\s+(?:[\\w-]+,?\\s+){0,3}?(?:depiction|view|rendering|impression)\\s+of\\s+", "");
     String place = RESCUE_THROUGH_HER.matcher(bare).replaceFirst("");
     place = RX.all(place, "(?i)\\bbetween\\s+the\\s+(?:woman|subject|girl)\\s+and\\s+", "in front of ");
     place = RESCUE_AND_HER.matcher(place).replaceAll("");
