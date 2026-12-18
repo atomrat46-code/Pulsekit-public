@@ -24501,6 +24501,20 @@ public class BehaviorTest {
     PromptVault.SogniSection after = null;
     for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if (x.id == a.id) after = x;
     out.append("kept: ").append(SectionCollection.formOf(after).prompt).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    // Edit: the prompt in its box, changed, Save: kept, the section shown again.
+    SectionCollectionScreen.lastFull.dismiss();
+    w.showFull(after, un);
+    idle();
+    SectionCollectionScreen.lastFull.getWindow().getDecorView().findViewWithTag("sc-full-edit").performClick();
+    idle();
+    android.widget.EditText area = (android.widget.EditText) SectionCollectionScreen.lastEdit.getWindow().getDecorView().findViewWithTag("sc-edit-text");
+    out.append("edit: ").append(area.getText());
+    area.setText("The real text, edited.");
+    SectionCollectionScreen.lastEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if (x.id == a.id) after = x;
+    out.append(" | ").append(SectionCollection.formOf(after).prompt).append(' ').append(SectionCollectionScreen.lastFull.isShowing()).append('\n');
+    SectionCollectionScreen.lastFull.dismiss();
     // Delete in the full view: asked, then gone (the next one shown).
     w.showFull(b, SectionCollection.inGroup(vault, "SogniPadd", "Unsorted"));
     idle();
@@ -24513,7 +24527,7 @@ public class BehaviorTest {
     w.dialog.dismiss();
     String r = out.toString();
     if (!r.equals("head: **Background:** A red wall.\nnear: [Green eyes][]\nbeside: **Background** / A large, mature evergreen tree dominates the mid-ground. / \n"
-        + "kept: The real text here. | Kept: The real text here.\ndeleted: 1 true\n")) throw new AssertionError(r);
+        + "kept: The real text here. | Kept: The real text here.\nedit: The real text here. | The real text, edited. true\ndeleted: 1 true\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Action groups (the Action Collections' groups ticked, "!" ones left out); a figure's "they" sentence and an armchair behind her not hers. */

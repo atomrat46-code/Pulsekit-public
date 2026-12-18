@@ -704,8 +704,8 @@ public final class SectionCollectionWindow {
     boolean nav = at >= 0 && list.size() > 1;
     // (The page's own targets: a program's to Actions and Backgrounds, a table's to Avatar and the other table.)
     final int[] tg = SectionCollection.targets(this.app);
-    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE}
-        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE};
+    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.FULL_EDIT, SectionCollection.CLOSE}
+        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.fullLabel(tg[0]), SectionCollection.fullLabel(tg[1]), SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.FULL_EDIT, SectionCollection.CLOSE};
     String title = SogniSections.label(s) + (nav ? " (" + (at + 1) + "/" + list.size() + ")" : "");
     int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
     if (nav) {
@@ -716,6 +716,23 @@ public final class SectionCollectionWindow {
         return;
       }
       pick -= 2;
+    }
+    if (pick == 5) {
+      // Edit: the prompt in a box; Save keeps it, the section shown again.
+      JTextArea area = new JTextArea(SectionCollection.formOf(s).prompt, 10, 50);
+      area.setLineWrap(true);
+      area.setWrapStyleWord(true);
+      if (JOptionPane.showConfirmDialog(this.dialog, new JScrollPane(area), SectionCollection.FULL_EDIT, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+        try {
+          lastSaid = SectionCollection.savePrompt(this.vault(), s, area.getText());
+        } catch (Exception ex) {
+          lastSaid = "Could not save: " + ex.getMessage();
+        }
+        this.say(lastSaid);
+        this.refresh();
+      }
+      this.showFull(s, list);
+      return;
     }
     if (pick == 3) {
       // Keep selected: only the text selected stays; shown again.

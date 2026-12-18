@@ -40,7 +40,7 @@ final class SectionCollectionScreen {
   /** The window shown last, its menu and the question asked last (the tests). */
   static SectionCollectionScreen last;
   /** The menu shown last (a list: a section's or a group's, or Move into group's groups), the full view shown last. */
-  static AlertDialog lastMenu, lastFull;
+  static AlertDialog lastMenu, lastFull, lastEdit;
   static AlertDialog lastAsk;
 
   /** The program's other rows a section keeps (Aspect, Width, Height...), from its Params; may be none. */
@@ -756,10 +756,32 @@ final class SectionCollectionScreen {
     // (The page's own targets: a program's to Actions and Backgrounds, the Action table's to Avatar and Backgrounds, the Background table's to Avatar and Actions.)
     final int[] tg = SectionCollection.targets(this.app);
     String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.fullLabel(tg[0]), "sc-full-" + SectionCollection.tagOf(tg[0])}, {SectionCollection.fullLabel(tg[1]), "sc-full-" + SectionCollection.tagOf(tg[1])},
-        {SectionCollection.FULL_KEEP, "sc-full-keep"}, {SectionCollection.FULL_DELETE, "sc-full-delete"}};
+        {SectionCollection.FULL_EDIT, "sc-full-edit"}, {SectionCollection.FULL_KEEP, "sc-full-keep"}, {SectionCollection.FULL_DELETE, "sc-full-delete"}};
     for (final String[] b : bs) {
       android.widget.Button mb = this.small(b[0], b[1]);
       mb.setOnClickListener(v -> {
+        if (b[1].equals("sc-full-edit")) {
+          // Edit: the prompt in a box of its own; Save keeps it, the section shown again.
+          if (shown[0] != null) shown[0].dismiss();
+          final EditText area = new EditText(this.activity);
+          area.setTag("sc-edit-text");
+          area.setText(SectionCollection.formOf(s).prompt);
+          area.setMinLines(6);
+          area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+          lastEdit = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.FULL_EDIT + ": " + SogniSections.label(s)).setView(area)
+              .setPositiveButton(SectionCollection.SAVE, (d, w) -> {
+                try {
+                  lastSaid = SectionCollection.savePrompt(this.vault(), s, area.getText().toString());
+                } catch (Exception ex) {
+                  lastSaid = "Could not save: " + ex.getMessage();
+                }
+                this.say(lastSaid);
+                this.refresh();
+                this.showFull(s, around);
+              })
+              .setNegativeButton("Cancel", (d, w) -> this.showFull(s, around)).show();
+          return;
+        }
         if (b[1].equals("sc-full-keep")) {
           // Keep selected: only the text selected stays (the rest of the prompt cut); shown again.
           int a0 = Math.max(0, Math.min(t.getSelectionStart(), t.getSelectionEnd())), a1 = Math.max(t.getSelectionStart(), t.getSelectionEnd());

@@ -323,7 +323,17 @@ public final class SectionCollection {
   }
 
   /** A section's full view: Delete (asked first) and Keep selected (the section's prompt made only the text selected). */
-  public static final String FULL_DELETE = "Delete", FULL_KEEP = "Keep selected";
+  public static final String FULL_DELETE = "Delete", FULL_KEEP = "Keep selected", FULL_EDIT = "Edit";
+
+  /** Edit's Save: the section's prompt the text given (its other entries kept); what was done. */
+  public static String savePrompt(PromptVault vault, PromptVault.SogniSection s, String text) throws Exception {
+    String t = text == null ? "" : text.trim();
+    if (t.isEmpty()) return "Empty: nothing saved (Delete removes the section)";
+    Form f = formOf(s);
+    f.prompt = t;
+    vault.updateSogniSection(s.id, textOf(f));
+    return "Saved: " + (t.length() > 60 ? t.substring(0, 57) + "..." : t);
+  }
 
   /** Keep selected: the section's prompt only `selected` now (its other entries kept); what was done. */
   public static String keepSelected(PromptVault vault, PromptVault.SogniSection s, String selected) throws Exception {
