@@ -1330,6 +1330,8 @@ public final class AnswerParts {
           toBackground = true;
         }
         if (avatar && placeFirst && RX.matches(low, "^(?:the\\s+)?(?:background|backdrop|setting|scene)\\b.*")) toAvatar = false;
+        // (A figure's sentence said of "they" or "he": someone else's, not hers.)
+        if (heading != null && FIGURE_HEADING.matcher(heading).find() && !HER.matcher(bare).find() && RX.p("(?i)^\\W*(?:they|he|his|the\\s+(?:figure|person|man|individual))\\b").matcher(bare).find()) toAvatar = false;
         if (avatar ? !toAvatar : !toBackground) continue;
         // The parts' own choices stay: the background never about her or anyone ("draws the eye to the woman"), nor light alone
         // with Only backgrounds with a place; the avatar only a sentence that says what the picture is of ("The image is a
@@ -1691,7 +1693,10 @@ public final class AnswerParts {
   static final Pattern PHOTO_LEAD = RX.p("(?i)^(?:the|this)\\s+(?:image|picture|photo(?:graph)?|portrait|shot)\\s+(?:features|shows|depicts|portrays|presents|captures|displays|is\\s+of)\\s+");
 
   /** A thing of the room said where it stands ("To the right, there is a dark wooden side table with a patterned top"): the background's, under any heading. */
-  static final Pattern ROOM_THING = RX.p("(?i)^\\W*(?:(?:to|on|at)\\s+the\\s+(?:far\\s+)?(?:left|right)(?:\\s+(?:side|edge))?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*|in\\s+the\\s+(?:background|corner)\\s*,\\s*|behind\\s+(?:her|the\\s+subject)\\s*,\\s*)?there\\s+(?:is|are)\\s+(?:an?|two|three|several|some)\\s+[^.]*?\\b(?:tables?|chairs?|lamps?|sofas?|couch|couches|beds?|shelf|shelves|cabinets?|dressers?|desks?|plants?|vases?|windows?|doors?|curtains?|paintings?|mirrors?|rugs?|pillows?|cushions?|stools?|benches?|nightstands?|wardrobes?|bookcases?|trees?|bushes|flowers?)\\b");
+  static final Pattern ROOM_THING = RX.p("(?i)^\\W*(?:(?:to|on|at)\\s+the\\s+(?:far\\s+)?(?:left|right)(?:\\s+(?:side|edge))?(?:\\s+of\\s+the\\s+(?:frame|image|picture))?\\s*,\\s*|in\\s+the\\s+(?:background|corner)\\s*,\\s*|behind\\s+(?:her|the\\s+subject)\\s*,\\s*)?there\\s+(?:is|are)\\s+(?:also\\s+)?(?:an?|two|three|several|some)\\s+[^.]*?\\b(?:tables?|chairs?|armchairs?|upholstery|lamps?|sofas?|couch|couches|beds?|shelf|shelves|cabinets?|dressers?|desks?|plants?|vases?|windows?|doors?|curtains?|paintings?|mirrors?|rugs?|pillows?|cushions?|stools?|benches?|nightstands?|wardrobes?|bookcases?|trees?|bushes|flowers?)\\b");
+
+  /** A section about a figure, a person or people ("Human Figure", "Background Figure", "Person"). */
+  static final Pattern FIGURE_HEADING = RX.p("(?i)\\b(?:figures?|persons?|people|individuals?|passers?-?by|bystanders?|crowd)\\b");
 
   /** Where a thing stands beside her ("To the right of the woman, a large evergreen tree dominates the mid-ground"). */
   static final Pattern BESIDE_HER = RX.p("(?i)^\\W*(?:(?:to|on)\\s+the\\s+(?:far\\s+)?(?:left|right)\\s+(?:side\\s+)?of|behind|beside|next\\s+to|above|beyond)\\s+(?:the\\s+(?:woman|subject|girl|model|figure)|her)\\s*,\\s*");
@@ -2044,6 +2049,8 @@ public final class AnswerParts {
         if (twoPeople && (OTHER_PERSON.matcher(sentence).find() && !HER.matcher(sentence).find() || HIS_SENTENCE.matcher(sentence).find())) continue;
         if (!keepOthers && (THIRD.matcher(sentence).find() || OBJECT_SENTENCE.matcher(sentence).find())) continue;
         if (ROOM_THING.matcher(sentence).find() && !HER.matcher(sentence).find() || besideHer(sentence)) continue;
+        // (A figure's section said of "they" or "he", "**Human Figure:** They appear to be wearing dark clothing": someone else.)
+        if (!keepOthers && FIGURE_HEADING.matcher(last == null ? "" : last).find() && !HER.matcher(sentence).find() && RX.p("(?i)^\\W*(?:they|he|his|the\\s+(?:figure|person|man|individual))\\b").matcher(sentence).find()) continue;
         if (!keepNudity && NUDITY.matcher(sentence).find()) continue;
         sentence = RX.all(FRAME_WORDS.matcher(sentence).replaceAll(""), "\\s+([.,;])", "$1");
         kept.append(kept.length() == 0 ? "" : " ").append(sentence);

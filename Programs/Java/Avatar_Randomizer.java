@@ -19,9 +19,10 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--random_actions] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--random_actions] [--action_groups <names>] [--seed N]
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
+ *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
  *                         (SogniChat's Process actions fills it; empty: said so, avatars made without).
  *   --from_program P      the program whose groups the avatar texts come from (default SogniPadd).
  *   --pool N              at most N of the groups' answers drawn from, picked at random (default 2000; 0: all): a big
@@ -783,7 +784,9 @@ public final class Avatar_Randomizer {
       else {
         boolean read = true;
         try {
-          actions = call(pk, "actions");
+          // (Only the Action Collections' groups ticked; "!" ones left out.)
+          String ag = arg(a, "--action_groups", "");
+          actions = ag.trim().isEmpty() ? call(pk, "actions") : call(pk, "actions", ag);
         } catch (Exception ex) {
           read = false;
           System.out.println("Random actions: the Action table could not be read (" + ex.getMessage() + "): avatars made without actions");

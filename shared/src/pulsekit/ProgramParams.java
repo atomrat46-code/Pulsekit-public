@@ -1928,6 +1928,12 @@ public final class ProgramParams {
     } else if (t.equals("--random_actions")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Add random actions: each avatar gets one of the Action table's texts (what she does, her pose; SogniChat's Process actions fills it). With no actions in the database yet, the run says so";
+    } else if (t.equals("--action_groups")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Action groups: the Action Collections' groups random actions come from";
+      p.hint = "none ticked: every action; \u2192 leaves a group out completely, \u2190 puts it back";
+      p.checkList = AvatarGroups.actionGroups().toArray(new String[0]);
+      p.showWhen = "--random_actions";
     } else if (t.equals("--variety")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Variety: a section's text used already in this run less likely (fewer look-alike avatars)";

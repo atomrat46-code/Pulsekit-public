@@ -18087,7 +18087,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n--action_groups true\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
@@ -24514,5 +24514,35 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("head: **Background:** A red wall.\nnear: [Green eyes][]\nbeside: **Background** / A large, mature evergreen tree dominates the mid-ground. / \n"
         + "kept: The real text here. | Kept: The real text here.\ndeleted: 1 true\n")) throw new AssertionError(r);
+  }
+
+  /** Avatar_Randomizer's Action groups (the Action Collections' groups ticked, "!" ones left out); a figure's "they" sentence and an armchair behind her not hers. */
+  @Test
+  public void s401_action_groups_figure() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    java.util.List<Long> ids = new java.util.ArrayList<Long>();
+    for (PromptVault.PartRow r : vault.parts(PromptVault.ACTION_PART)) ids.add(r.id);
+    vault.removeParts(ids);
+    vault.groupSogniSection(vault.addPart(PromptVault.ACTION_PART, "a", "She stands by the door.").id, "Standing");
+    vault.groupSogniSection(vault.addPart(PromptVault.ACTION_PART, "b", "She sits on a bench.").id, "Sitting");
+    vault.addPart(PromptVault.ACTION_PART, "c", "She waves.");
+    StringBuilder out = new StringBuilder();
+    java.util.List<String> all = AvatarGroups.actions(), only = AvatarGroups.actions("Standing"), but = AvatarGroups.actions("!Standing; !(no group)");
+    java.util.Collections.sort(all);
+    out.append("actions: ").append(all.size()).append(' ').append(only).append(' ').append(but).append(" | groups ").append(AvatarGroups.actionGroups()).append('\n');
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--action_groups")) p = q;
+    out.append("param: ").append(p != null && java.util.Arrays.asList(p.checkList).contains("Sitting")).append(' ').append(p == null ? "" : p.showWhen).append('\n');
+    out.append("figure: ").append(AnswerParts.part("**Subject:**\nA woman with red hair stands by a street.\n\n**Human Figure:**\nThey appear to be wearing dark clothing.\n", true).replace("\n", " / ")).append('\n');
+    out.append("armchair: ").append(AnswerParts.part("**Appearance:**\nShe has long hair. There is also a partially visible armchair with patterned upholstery behind the woman.\n", false).replace("\n", " / ")).append('\n');
+    String r = out.toString();
+    if (!r.equals("actions: 3 [She stands by the door.] [She sits on a bench.] | groups [Sitting, Standing, (no group)]\nparam: true --random_actions\n"
+        + "figure: **Appearance** / A woman with red hair stands by a street.\narmchair: **Background** / There is also a partially visible armchair with patterned upholstery. / \n")) throw new AssertionError(r);
+  }
+
+  /** Avatar_Randomizer's usage line (its Params are made from it). */
+  static String Avatar_RandomizerUsage() throws Exception {
+    return new String(java.nio.file.Files.readAllBytes(new java.io.File("../../../Programs/Java/Avatar_Randomizer.java").toPath()), "UTF-8");
   }
 }
