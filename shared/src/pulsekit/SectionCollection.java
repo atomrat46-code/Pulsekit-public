@@ -158,6 +158,89 @@ public final class SectionCollection {
   /** The search made last: {term, the database, its changes, groups found, loose found, groups found by their sections}. */
   public static Object[] lastSearch;
 
+  /** Rescan: the group's menu item. */
+  public static final String RESCAN = "Rescan";
+
+  /**
+   * Rescan's plan: the group's sections with words of `list` (File > Word lists; WordLists.ALL every list), each
+   * {section, its prompt, the other groups it belongs in (List of String), whether it belongs in this group too}. A
+   * backgrounds group's sections are looked through as backgrounds (a landscape's red roofs are no red hair).
+   */
+  public static List<Object[]> rescanPlan(PromptVault vault, String app, String group, String list) {
+    List<Object[]> out = new ArrayList<Object[]>();
+    boolean bg = key(group).contains("background");
+    boolean wantsBg = WordLists.wantsBackground(list), wantsAc = WordLists.wantsAction(list);
+    for (PromptVault.SogniSection x : inGroup(vault, app, group)) {
+      String prompt = formOf(x).prompt;
+      if (prompt == null || prompt.trim().isEmpty()) continue;
+      String background = bg ? prompt : wantsBg ? AnswerParts.partWith(prompt, false, false) : null;
+      String action = wantsAc && !bg ? AnswerParts.actionPart(prompt) : null;
+      List<String> into = new ArrayList<String>();
+      boolean here = false;
+      for (String[] f : WordLists.matchParts(list, bg ? null : prompt, background, prompt, action)) {
+        if (key(f[0]).equals(key(group))) here = true;
+        else into.add(f[0]);
+      }
+      if (!into.isEmpty()) out.add(new Object[] {x, prompt, into, Boolean.valueOf(here)});
+    }
+    return out;
+  }
+
+  /** The plan's groups with how many sections go into each ("Dress 12, Jeans 3"), the most first. */
+  public static String rescanGroups(List<Object[]> plan) {
+    java.util.Map<String, Integer> n = new java.util.LinkedHashMap<String, Integer>();
+    for (Object[] p : plan) for (Object g : (List<?>) p[2]) n.merge(g.toString(), 1, Integer::sum);
+    List<java.util.Map.Entry<String, Integer>> es = new ArrayList<java.util.Map.Entry<String, Integer>>(n.entrySet());
+    java.util.Collections.sort(es, (a, b) -> b.getValue().intValue() - a.getValue().intValue());
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < es.size(); i++) {
+      if (i == 12) {
+        sb.append(", and ").append(es.size() - 12).append(" more");
+        break;
+      }
+      sb.append(i == 0 ? "" : ", ").append(es.get(i).getKey()).append(' ').append(es.get(i).getValue());
+    }
+    return sb.toString();
+  }
+
+  /** Rescan's question. */
+  public static String rescanAsk(String group, String list, int all, List<Object[]> plan) {
+    return plan.size() + " of " + all + (all == 1 ? " entry" : " entries") + " of " + group + " have words of " + WordLists.shown(list) + ": " + rescanGroups(plan)
+        + ".\n\nMove them into those groups? (One with words of " + group + " itself is copied there, not moved.) The others stay in " + group + ".";
+  }
+
+  /** Rescan: each planned section into its groups (the same text there already: not again), out of `group` unless it belongs there too; what was done. */
+  public static String rescan(PromptVault vault, String app, String group, List<Object[]> plan) throws Exception {
+    TextReady.GroupIndex index = new TextReady.GroupIndex(vault, app);
+    int moved = 0, copied = 0, added = 0, there = 0;
+    java.util.Set<String> into = new java.util.HashSet<String>();
+    java.util.List<Long> gone = new java.util.ArrayList<Long>();
+    vault.holdSaves();
+    try {
+      for (Object[] p : plan) {
+        PromptVault.SogniSection x = (PromptVault.SogniSection) p[0];
+        // (Its own name, or none: a section without one named from its text there, never taking another's place.)
+        String name = x.name == null ? "" : x.name.trim();
+        for (Object g : (List<?>) p[2]) {
+          String said = index.send(vault, name, (String) p[1], g.toString());
+          if (said.startsWith("Sent") || said.startsWith(TextReady.REPLACED)) added++;
+          else there++;
+          into.add(key(g.toString()));
+        }
+        if (((Boolean) p[3]).booleanValue()) copied++;
+        else {
+          gone.add(Long.valueOf(x.id));
+          moved++;
+        }
+      }
+      if (!gone.isEmpty()) vault.deleteSogniSections(gone);
+    } finally {
+      vault.releaseSaves();
+    }
+    return group + ": " + moved + (moved == 1 ? " entry" : " entries") + " moved" + (copied > 0 ? ", " + copied + " copied" : "") + " into " + into.size() + (into.size() == 1 ? " group" : " groups")
+        + " (" + added + " added, " + there + " there already)";
+  }
+
   /** Clear group: the group's menu item; its choices. */
   public static final String CLEAR = "Clear group", CLEAR_LAST = "Entries added in the last save", CLEAR_ALL = "All its entries";
 

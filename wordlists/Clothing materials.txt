@@ -1,0 +1,15 @@
+-silky hair
+-silky smooth
+Leather = leather, faux leather, pleather
+Latex = latex, vinyl, pvc
+Lace = lace, lacy, lace-trimmed
+Denim = denim
+Silk = silk, silky
+Satin = satin
+Velvet = velvet
+Knit = knit, knitted, ribbed knit, cable-knit, crochet
+Fur = fur, faux fur
+Sequins = sequins, sequined, sequinned
+Mesh = mesh, fishnet
+Cotton = cotton
+Wool = wool, woolen, woollen

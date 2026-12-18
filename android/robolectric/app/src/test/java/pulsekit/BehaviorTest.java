@@ -16130,13 +16130,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export",
+        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -24146,10 +24146,65 @@ public class BehaviorTest {
     out.append("crash log name: ").append(CrashLog.saveName().matches("crash-log-\\d{8}-\\d{6}\\.txt")).append('\n');
     w.dialog.dismiss();
     String r = out.toString();
-    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export\n"
+    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan\n"
         + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
         + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
         + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\nkept: true\n"
         + "section menu ends: Move to Actions | Move to Backgrounds\nmoved: true 0 | Moved to the Action table: Blonde: long blonde hair.\nfull buttons: Move into group\u2026 | \u2192 Actions | \u2192 Backgrounds\nfull move: false true\nfull to backgrounds: true 0\nsearched again: Search \"LONG BLONDE\": 0 groups, 0 sections in them; 0 in no group\ncrash log name: true\n")) throw new AssertionError(r);
+  }
+
+  /** A group's Rescan: the word list asked, its sections with the list's words moved into those groups (copied when its own group's words too), the others kept. */
+  @Test
+  public void s396_rescan_group() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    java.io.File old = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s396");
+    WordLists.save("Clothing", "Dress = dress, gown\nJeans = jeans\nUnsorted = unsortedword\n");
+    String[][] made = {{"A red dress and jeans.", "Unsorted"}, {"Her hair is brown.", "Unsorted"}, {"A gown, unsortedword too.", "Unsorted"}, {"Blue jeans.", "Jeans"}};
+    for (String[] m : made) {
+      PromptVault.SogniSection x = vault.addSogniSection("SogniPadd", "Prompt: " + m[0] + "\n");
+      vault.groupSogniSection(x.id, m[1]);
+    }
+    StringBuilder out = new StringBuilder();
+    try {
+      java.util.List<ProgramParams.Param> none = new java.util.ArrayList<ProgramParams.Param>();
+      PyJavParams.browseSections(app, "SogniPadd", none, new android.widget.EditText[0]);
+      idle();
+      PyJavParams.lastSections.getWindow().getDecorView().findViewWithTag("sections-collection").performClick();
+      idle();
+      SectionCollectionScreen w = SectionCollectionScreen.last;
+      w.left.findViewWithTag("sc-group-menu:Unsorted").performClick();
+      idle();
+      String items = listItems(SectionCollectionScreen.lastMenu);
+      java.util.List<String> its = java.util.Arrays.asList(items.split(" \\| "));
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(its.indexOf(SectionCollection.RESCAN));
+      idle();
+      out.append("lists: ").append(listItems(SectionCollectionScreen.lastMenu)).append('\n');
+      String lists = listItems(SectionCollectionScreen.lastMenu);
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(lists.split(" \\| ")).indexOf("Clothing"));
+      for (int i = 0; i < 100 && (SectionCollectionScreen.lastAsk == null || !SectionCollectionScreen.lastAsk.isShowing()); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      out.append("asks: ").append(((TextView) SectionCollectionScreen.lastAsk.findViewById(android.R.id.message)).getText().toString().replace("\n", " / ")).append('\n');
+      String before = SectionCollectionScreen.lastSaid;
+      SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      for (int i = 0; i < 100 && java.util.Objects.equals(before, SectionCollectionScreen.lastSaid); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      java.util.TreeMap<String, String> groups = new java.util.TreeMap<String, String>();
+      for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) groups.merge(x.group, x.text.replaceAll("^Prompt: |\\n$", ""), (a, b) -> a + "," + b);
+      out.append("after: ").append(groups).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+      w.dialog.dismiss();
+    } finally {
+      WordLists.dir = old;
+    }
+    String r = out.toString();
+    if (!r.equals("lists: All word lists (every group; slower) | Clothing\n"
+        + "asks: 2 of 3 entries of Unsorted have words of Clothing: Dress 2, Jeans 1. /  / Move them into those groups? (One with words of Unsorted itself is copied there, not moved.) The others stay in Unsorted.\n"
+        + "after: {Dress=A red dress and jeans.,A gown, unsortedword too., Jeans=A red dress and jeans.,Blue jeans., Unsorted=A gown, unsortedword too.,Her hair is brown.} | Unsorted: 1 entry moved, 1 copied into 2 groups (3 added, 0 there already)\n")) throw new AssertionError(r);
   }
 }

@@ -1057,6 +1057,72 @@ final class SectionCollectionScreen {
     // Export: the group's sections as text files in a zip (Download).
     items.add(EXPORT);
     does.add(() -> this.exportZip(g.name, g.sections));
+    // Rescan: the group's sections looked through with a word list (or all), those with its words moved into their groups.
+    items.add(SectionCollection.RESCAN);
+    does.add(() -> this.rescan(g.name));
     this.menu(g.name, items, does);
+  }
+
+  /** Rescan: which word list (All word lists first), then the plan looked for off the screen's thread, asked, done. */
+  void rescan(final String group) {
+    final List<String> lists = new java.util.ArrayList<String>();
+    lists.add(WordLists.ALL);
+    lists.addAll(WordLists.names());
+    if (lists.size() == 1) {
+      this.say("No word lists yet: File > Word lists makes one");
+      return;
+    }
+    List<String> items = new java.util.ArrayList<String>();
+    List<Runnable> does = new java.util.ArrayList<Runnable>();
+    for (final String l : lists) {
+      items.add(WordLists.ALL.equals(l) ? WordLists.ALL_LABEL : l);
+      does.add(() -> this.rescanWith(group, l));
+    }
+    this.menu(SectionCollection.RESCAN + " " + group + ": which word list?", items, does);
+  }
+
+  void rescanWith(final String group, final String list) {
+    this.say("Rescanning " + group + "\u2026");
+    new Thread(() -> {
+      String bad = null;
+      List<Object[]> plan = null;
+      int all = 0;
+      PromptVault v = null;
+      try {
+        v = this.vault();
+        all = SectionCollection.inGroup(v, this.app, group).size();
+        plan = SectionCollection.rescanPlan(v, this.app, group, list);
+      } catch (Exception ex) {
+        bad = "Could not rescan: " + ex.getMessage();
+      }
+      final String fbad = bad;
+      final List<Object[]> fplan = plan;
+      final int fall = all;
+      final PromptVault fv = v;
+      this.activity.runOnUiThread(() -> {
+        if (fbad != null) {
+          this.say(lastSaid = fbad);
+          return;
+        }
+        if (fplan.isEmpty()) {
+          this.say(lastSaid = group + ": no entry has words of " + WordLists.shown(list) + " (other than " + group + "'s own)");
+          return;
+        }
+        lastAsk = new AlertDialog.Builder(this.activity).setTitle(SectionCollection.RESCAN + " " + group).setMessage(SectionCollection.rescanAsk(group, list, fall, fplan))
+            .setPositiveButton("Move", (d, w) -> new Thread(() -> {
+              String said;
+              try {
+                said = SectionCollection.rescan(fv, this.app, group, fplan);
+              } catch (Exception ex) {
+                said = "Could not rescan: " + ex.getMessage();
+              }
+              final String fs = said;
+              this.activity.runOnUiThread(() -> {
+                this.say(lastSaid = fs);
+                this.refresh();
+              });
+            }, "pulsekit-rescan").start()).setNegativeButton("Cancel", null).show();
+      });
+    }, "pulsekit-rescan-plan").start();
   }
 }

@@ -918,6 +918,37 @@ public final class SectionCollectionWindow {
     this.say(this.said);
   }
 
+  /** Rescan's word list (the tests); null asks. */
+  static String rescanList;
+
+  /** Rescan: which word list (All word lists first), the plan, asked, done. */
+  void rescan(String group) {
+    List<String> lists = new java.util.ArrayList<String>();
+    lists.add(WordLists.ALL_LABEL);
+    lists.addAll(WordLists.names());
+    if (lists.size() == 1) {
+      this.say(lastSaid = "No word lists yet: File > Word lists makes one");
+      return;
+    }
+    Object got = rescanList != null ? rescanList
+        : JOptionPane.showInputDialog(this.dialog, "Which word list?", SectionCollection.RESCAN + " " + group, JOptionPane.PLAIN_MESSAGE, null, lists.toArray(), lists.get(0));
+    if (got == null) return;
+    String list = WordLists.ALL_LABEL.equals(got) ? WordLists.ALL : got.toString();
+    try {
+      PromptVault v = this.vault();
+      List<Object[]> plan = SectionCollection.rescanPlan(v, this.app, group, list);
+      if (plan.isEmpty()) {
+        this.say(lastSaid = group + ": no entry has words of " + WordLists.shown(list) + " (other than " + group + "'s own)");
+        return;
+      }
+      if (!this.confirm(SectionCollection.rescanAsk(group, list, SectionCollection.inGroup(v, this.app, group).size(), plan), SectionCollection.RESCAN)) return;
+      this.say(lastSaid = SectionCollection.rescan(v, this.app, group, plan));
+    } catch (Exception ex) {
+      this.say(lastSaid = "Could not rescan: " + ex.getMessage());
+    }
+    this.refresh();
+  }
+
   /** Clear group's choice (the tests): 0 the last save's entries, 1 all; null asks. */
   static Integer clearPick;
   /** What Clear group said last (the tests). */
@@ -990,9 +1021,14 @@ public final class SectionCollectionWindow {
     JMenuItem clear = new JMenuItem(SectionCollection.CLEAR);
     clear.setName("sc-group-clear");
     clear.addActionListener(e -> this.clearGroup(g.name));
+    // Rescan: the group's sections looked through with a word list (or all), those with its words moved into their groups.
+    JMenuItem rescan = new JMenuItem(SectionCollection.RESCAN);
+    rescan.setName("sc-group-rescan");
+    rescan.addActionListener(e -> this.rescan(g.name));
     m.add(delete);
     m.add(clear);
     m.add(rename);
+    m.add(rescan);
     MenuCancel.add(m);
     this.lastMenu = m;
     return m;
