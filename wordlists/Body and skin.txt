@@ -1,6 +1,8 @@
 Wet skin = wet, glossy, glistening, oiled, oily, shiny skin, dewy, sweat, sweaty, moist, skin..wet, skin..glossy
 Bare shoulders = bare shoulder, bare shoulders, shoulders are bare, shoulder is bare, shoulder..bare, shoulders..bare, off-shoulder
-Shot framing = mid-thigh up, from the mid-thigh, waist up, from the waist up, chest up, from the chest up, knees up, shown from, framed from, full body, full-body, full-length, head to toe, cropped at, close-up of
-Body shape = stomach, belly, tummy, folds, softness, curves, curvy, slim, slender, petite, athletic, muscular, toned, plus-size, chubby, voluptuous, hourglass, waist, hips, thighs
-Skin tone = pale skin, fair skin, light skin, light-skinned, tan, tanned, olive skin, dark skin, dark-skinned, porcelain, freckles, freckled
+Bare skin = bare legs, legs are bare, arms are bare, bare arms, legs..bare, arms..bare, hairless, bare knee, bare leg
+Shot framing = crop cuts off, cuts off just below, out of the frame, depth of field, mid-thigh up, from the mid-thigh, waist up, from the waist up, chest up, from the chest up, knees up, shown from, framed from, full body, full-body, full-length, head to toe, cropped at, close-up of, partially visible, part of a hand, a glimpse of, glimpse of her, visible from the, perspective emphasizes, view emphasizes, emphasizes the female form, upper arm are visible, are visible
+Body shape = stomach, belly, tummy, folds, softness, curves, curvy, slim, slender, petite, athletic, muscular, toned, plus-size, chubby, voluptuous, hourglass, waist, hips, thighs, collarbones, collarbone, cleavage, décolletage, decolletage, physique, muscles, muscle definition, muscular definition, pectorals, abdominals, abs, defined
+Skin tone = pale skin, fair skin, light skin, light-skinned, tan, tanned, olive skin, dark skin, dark-skinned, porcelain, freckles, freckled, redness, flecks, smooth and fair-skinned, fair-skinned
+Face details = nose, straight nose, narrow nose, eyebrows, forehead, cheekbones, jawline, chin, ears
 Tattoos = tattoo, tattoos, tattooed, ink
