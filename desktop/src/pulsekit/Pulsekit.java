@@ -820,7 +820,14 @@ public final class Pulsekit extends UiKit {
             JMenuItem plugins = new JMenuItem("Plugin Browser");
             plugins.setName("utils-plugin-browser");
             plugins.addActionListener(e -> PluginBrowser.show(this));
-            for (JMenuItem m : new JMenuItem[] {words, collections, chaining, avatars, exclude, plugins}) menu.add(m);
+            // The Action and Background tables as Section Collections of their own.
+            JMenuItem actionCols = new JMenuItem(SectionCollection.ACTION_COLLECTIONS);
+            actionCols.setName("utils-action-collections");
+            actionCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.ACTION_APP));
+            JMenuItem backgroundCols = new JMenuItem(SectionCollection.BACKGROUND_COLLECTIONS);
+            backgroundCols.setName("utils-background-collections");
+            backgroundCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.BACKGROUND_APP));
+            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, chaining, avatars, exclude, plugins}) menu.add(m);
             MenuCancel.add(menu);
             menu.show(jButton, 0, jButton.getHeight());
         });

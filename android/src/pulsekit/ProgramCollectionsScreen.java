@@ -46,6 +46,15 @@ final class ProgramCollectionsScreen {
         }, "pulsekit-sections-import").start();
     }
 
+    /** Action Collections / Background Collections (Utils): the table's own page, its program alone. */
+    static void showTable(final MainActivity app, final String table) {
+        only = table;
+        show(app);
+    }
+
+    /** The one program shown (a table's page), or null: every program. */
+    static String only;
+
     static void show(final MainActivity app) {
         // (The database opened off the screen's thread: another thread opening or saving a big library held it, and the
         // screen waiting made Android close Pulsekit. Opened in time: shown at once; else when it is open.)
@@ -78,8 +87,11 @@ final class ProgramCollectionsScreen {
     }
 
     static void showNow(final MainActivity app) {
+        final String table = only;
+        only = null;
+        final String title = table == null ? TITLE : PromptVault.ACTION_APP.equals(table) ? SectionCollection.ACTION_COLLECTIONS : SectionCollection.BACKGROUND_COLLECTIONS;
         java.util.List<String> apps = new java.util.ArrayList<String>();
-        for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
+        if (table == null) for (String p : PyJavRecent.programs(PyJavRecent.load(app.getFilesDir()))) {
             String a = SogniSections.app(p);
             if (!apps.contains(a)) apps.add(a);
         }
@@ -87,12 +99,15 @@ final class ProgramCollectionsScreen {
         PromptVault vault = null;
         try {
             vault = PromptVault.open(app.getFilesDir());
-            for (String a : vault.sogniSectionApps()) if (!apps.contains(a)) apps.add(a);
+            // (The Action and Background tables: their own pages under Utils.)
+            if (table == null) for (String a : vault.sogniSectionApps()) if (!apps.contains(a) && !SectionCollection.isTable(a)) apps.add(a);
         } catch (Exception ignored) {
             // the recent ones
         }
         // The virtual programs (Autosend, Autosend2): their sections and groups too.
-        for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
+        if (table == null) {
+            for (String a : VirtualPrograms.ALL) if (!apps.contains(a)) apps.add(a);
+        } else apps.add(table);
         shownApps = apps;
         final java.util.List<String> labels = new java.util.ArrayList<String>();
         final java.util.List<Integer> groupCounts = new java.util.ArrayList<Integer>();
@@ -110,7 +125,7 @@ final class ProgramCollectionsScreen {
         col.setPadding(app.dp(8), app.dp(4), app.dp(8), 0);
         if (apps.isEmpty()) {
             col.addView(app.text("No programs yet: PyJav's recent programs are listed here.", 14, false));
-            last = new AlertDialog.Builder(app).setTitle(TITLE).setView(col).setPositiveButton("Close", null).show();
+            last = new AlertDialog.Builder(app).setTitle(title).setView(col).setPositiveButton("Close", null).show();
             return;
         }
         final android.widget.Spinner pick = new android.widget.Spinner(app);
@@ -119,7 +134,7 @@ final class ProgramCollectionsScreen {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         pick.setAdapter(adapter);
         // The program picked last here; none yet (or gone): the first one with groups.
-        pick.setSelection(startAt(apps, groupCounts, app.getSharedPreferences("pulsekit", 0).getString(LAST_PROGRAM, null)));
+        pick.setSelection(table != null ? 0 : startAt(apps, groupCounts, app.getSharedPreferences("pulsekit", 0).getString(LAST_PROGRAM, null)));
         col.addView(pick, new LinearLayout.LayoutParams(-1, -2));
         // Extract all groups: each group of the program picked in a zip of its own, into a folder.
         final java.util.List<String> appsE = apps;
@@ -164,7 +179,7 @@ final class ProgramCollectionsScreen {
         pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                if (position >= 0 && position < appsF.size()) app.getSharedPreferences("pulsekit", 0).edit().putString(LAST_PROGRAM, appsF.get(position)).apply();
+                if (table == null && position >= 0 && position < appsF.size()) app.getSharedPreferences("pulsekit", 0).edit().putString(LAST_PROGRAM, appsF.get(position)).apply();
                 fill[0].run();
             }
 
@@ -174,7 +189,7 @@ final class ProgramCollectionsScreen {
         });
         fill[0].run();
         // Export (all the program's sections, a folder for each group, in a zip) and Import (such a zip back): bottom left.
-        last = new AlertDialog.Builder(app).setTitle(TITLE).setView(col).setPositiveButton("Close", null)
+        last = new AlertDialog.Builder(app).setTitle(title).setView(col).setPositiveButton("Close", null)
             .setNeutralButton("Export", null).create();
         last.setOnShowListener(d -> {
             android.widget.Button export = last.getButton(AlertDialog.BUTTON_NEUTRAL);

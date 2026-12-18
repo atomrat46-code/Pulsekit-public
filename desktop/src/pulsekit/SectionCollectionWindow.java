@@ -309,7 +309,7 @@ public final class SectionCollectionWindow {
   static void pickAndShow(Component owner, String answer) {
     java.util.List<String> apps = new java.util.ArrayList<String>();
     try {
-      apps.addAll(PromptDb.vault().sogniSectionApps());
+      for (String a : PromptDb.vault().sogniSectionApps()) if (!SectionCollection.isTable(a)) apps.add(a);
     } catch (Exception ignored) {
       // none
     }

@@ -36,6 +36,13 @@ public final class SectionCollection {
   /** A group as the left side shows it: its name, description and sections (the newest first). */
   /** File > Utils' Program Section Collections (each program's groups and sections). */
   public static final String PROGRAM_COLLECTIONS = "Program Section Collections";
+  /** Utils' Action and Background Collections: the Action and Background tables as a Section Collection (PromptVault.ACTION_APP, BACKGROUND_APP). */
+  public static final String ACTION_COLLECTIONS = "Action Collections", BACKGROUND_COLLECTIONS = "Background Collections";
+
+  /** Whether the program is one of the tables (listed under its own Utils item, not Program Section Collections'). */
+  public static boolean isTable(String app) {
+    return PromptVault.ACTION_APP.equalsIgnoreCase(app) || PromptVault.BACKGROUND_APP.equalsIgnoreCase(app);
+  }
 
   public static final class Group {
     public String name = "", note = "";
@@ -144,6 +151,7 @@ public final class SectionCollection {
     String text = (f.containsKey("--prompt") ? f.get("--prompt") : s.text == null ? "" : s.text).trim();
     String table = kind == PromptVault.ACTION_PART ? "Action" : "Background";
     if (text.isEmpty()) return "Nothing to move: the section has no text";
+    if (PromptVault.partApp(kind).equalsIgnoreCase(s.app)) return "It is in the " + table + " table already";
     String source = s.name != null && !s.name.trim().isEmpty() ? s.name.trim() : heading(s);
     vault.holdSaves();
     try {
@@ -168,16 +176,18 @@ public final class SectionCollection {
    */
   public static List<Object[]> rescanPlan(PromptVault vault, String app, String group, String list) {
     List<Object[]> out = new ArrayList<Object[]>();
-    boolean bg = key(group).contains("background");
+    // (The Background table's sections are backgrounds, the Action table's actions: each looked through as that part only.)
+    boolean actions = PromptVault.ACTION_APP.equalsIgnoreCase(app);
+    boolean bg = PromptVault.BACKGROUND_APP.equalsIgnoreCase(app) || !actions && key(group).contains("background");
     boolean wantsBg = WordLists.wantsBackground(list), wantsAc = WordLists.wantsAction(list);
     for (PromptVault.SogniSection x : inGroup(vault, app, group)) {
       String prompt = formOf(x).prompt;
       if (prompt == null || prompt.trim().isEmpty()) continue;
-      String background = bg ? prompt : wantsBg ? AnswerParts.partWith(prompt, false, false) : null;
-      String action = wantsAc && !bg ? AnswerParts.actionPart(prompt) : null;
+      String background = actions ? null : bg ? prompt : wantsBg ? AnswerParts.partWith(prompt, false, false) : null;
+      String action = actions ? prompt : wantsAc && !bg ? AnswerParts.actionPart(prompt) : null;
       List<String> into = new ArrayList<String>();
       boolean here = false;
-      for (String[] f : WordLists.matchParts(list, bg ? null : prompt, background, prompt, action)) {
+      for (String[] f : WordLists.matchParts(list, bg || actions ? null : prompt, background, prompt, action)) {
         if (key(f[0]).equals(key(group))) here = true;
         else into.add(f[0]);
       }

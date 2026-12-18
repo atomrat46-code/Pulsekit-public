@@ -24231,4 +24231,64 @@ public class BehaviorTest {
         + "full: 1/2 false true | 2/2 false | after move: true true\n"
         + "words: [Sweater] | avatar: **Clothing** / A woman stands on a stone path, wearing a white dress. /  / **Appearance** / She is wearing a tan top. /  | background: **Background** / A dark wooden side table with a patterned top. / \n")) throw new AssertionError(r);
   }
+
+  /** Utils' Action and Background Collections: the tables as Section Collections (groups, the table's rows still read); old rows moved there once. */
+  @Test
+  public void s397_table_collections() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      java.util.List<Long> ids = new java.util.ArrayList<Long>();
+      for (PromptVault.PartRow r : vault.parts(kind)) ids.add(r.id);
+      vault.removeParts(ids);
+    }
+    StringBuilder out = new StringBuilder();
+    // A row of before (in the library's own list): moved into the Actions sections when the table is read.
+    java.lang.reflect.Field f = PromptVault.class.getDeclaredField("partRows");
+    f.setAccessible(true);
+    PromptVault.PartRow old = new PromptVault.PartRow();
+    old.id = 990001;
+    old.kind = PromptVault.ACTION_PART;
+    old.source = "answer_old.txt";
+    old.text = "She sits on a bench.";
+    old.created = 1000;
+    ((java.util.List<PromptVault.PartRow>) f.get(vault)).add(old);
+    PromptVault.PartRow added = vault.addPart(PromptVault.ACTION_PART, "answer_new.txt", "She walks along the shore.");
+    vault.addPart(PromptVault.BACKGROUND_PART, "answer_new.txt", "A sandy beach at dusk.");
+    out.append("again: ").append(vault.addPart(PromptVault.ACTION_PART, "x", "She  walks along the shore.") == null).append('\n');
+    java.util.List<String> secs = new java.util.ArrayList<String>();
+    for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.ACTION_APP)) secs.add(x.name + "=" + SectionCollection.formOf(x).prompt);
+    out.append("sections: ").append(secs).append(" | old list empty ").append(((java.util.List<?>) f.get(vault)).isEmpty()).append('\n');
+    // A group given in the collection: the table's rows the same.
+    vault.groupSogniSection(added.id, "Walking");
+    java.util.List<String> rows = new java.util.ArrayList<String>();
+    for (PromptVault.PartRow r : vault.parts(PromptVault.ACTION_PART)) rows.add(r.source + ":" + r.text);
+    out.append("rows: ").append(rows).append(" | count ").append(vault.partCount(PromptVault.ACTION_PART)).append(' ').append(vault.partCount(PromptVault.BACKGROUND_PART)).append('\n');
+    // Utils: Action Collections (the Actions program alone), not in Program Section Collections' list.
+    app.showUtilsMenu(app.getWindow().getDecorView());
+    idle();
+    android.widget.PopupWindow pop = org.robolectric.shadows.ShadowApplication.getInstance().getLatestPopupWindow();
+    out.append("menu: ").append(pop.getContentView().findViewWithTag("utils-action-collections") != null).append(' ').append(pop.getContentView().findViewWithTag("utils-background-collections") != null).append('\n');
+    ProgramCollectionsScreen.last = null;
+    pop.getContentView().findViewWithTag("utils-action-collections").performClick();
+    for (int i = 0; i < 100 && (ProgramCollectionsScreen.last == null || !ProgramCollectionsScreen.last.isShowing()); i++) {
+      Thread.sleep(20);
+      idle();
+    }
+    out.append("title shown: ").append(ProgramCollectionsScreen.last != null).append('\n');
+    android.widget.Spinner pick = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+    out.append("page: ").append(pick.getCount()).append(' ').append(pick.getSelectedItem()).append(' ').append(SectionCollectionScreen.last.left.findViewWithTag("sc-group:Walking") != null).append('\n');
+    // Move to Actions in the Actions page: said, nothing deleted.
+    PromptVault.SogniSection mine = vault.sogniSections(PromptVault.ACTION_APP).get(0);
+    out.append("to itself: ").append(SectionCollection.moveToPart(vault, mine, PromptVault.ACTION_PART)).append(' ').append(vault.partCount(PromptVault.ACTION_PART)).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    ProgramCollectionsScreen.show(app);
+    idle();
+    out.append("program list has tables: ").append(ProgramCollectionsScreen.shownApps.contains(PromptVault.ACTION_APP) || ProgramCollectionsScreen.shownApps.contains(PromptVault.BACKGROUND_APP)).append('\n');
+    ProgramCollectionsScreen.last.dismiss();
+    String r = out.toString();
+    if (!r.equals("again: true\nsections: [answer_new.txt=She walks along the shore., answer_old.txt=She sits on a bench.] | old list empty true\n"
+        + "rows: [answer_new.txt:She walks along the shore., answer_old.txt:She sits on a bench.] | count 2 1\nmenu: true true\ntitle shown: true\npage: 1 Actions (1) true\n"
+        + "to itself: It is in the Action table already 2\nprogram list has tables: false\n")) throw new AssertionError(r);
+  }
 }
