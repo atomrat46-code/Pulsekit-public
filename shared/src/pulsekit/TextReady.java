@@ -978,7 +978,10 @@ public final class TextReady {
     if (end < 0) return text;
     String t = text.substring(end + 1).replaceFirst("^\\s+", "");
     // (A nested one: its own head out too.)
-    return t.contains("[Answer file:") ? withoutChatHead(t) : t;
+    if (t.contains("[Answer file:")) return withoutChatHead(t);
+    // (Its "=== Sogni ===" line out too: the answer file's text is no Sogni reply. Left in, Sogni cut took the line and
+    // the text after it to the first blank line: a whole avatar, every answer file empty once processed.)
+    return t.startsWith(SOGNI_REPLY) ? t.substring(SOGNI_REPLY.length()).replaceFirst("^[ \\t]*\\r?\\n", "").replaceFirst("^\\s+", "") : t;
   }
 
   public static String result(String text, String[] set) {

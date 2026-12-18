@@ -24846,6 +24846,24 @@ public class BehaviorTest {
     if (!r.equals(want)) throw new AssertionError(r);
   }
 
+  /** An answer file's conversation (a Random_Avatar text read again): with Sogni cut on, its avatar kept (not taken as a Sogni block). */
+  @Test
+  public void s408_answer_file_sogni_cut() throws Exception {
+    String av = "**Randomized character**\n*   **Hair:** long dark wavy hair\n*   **Clothing:** a red dress\n";
+    String tr = "SogniChat conversation\nModel: none (answer file, not sent to Sogni)\n\n=== You ===\nBe precise.\n\n[Answer file: Random_Avatar5063.txt]\n\n=== Sogni ===\n" + av;
+    String[] set = new String[TextReady.FIELDS];
+    java.util.Arrays.fill(set, "");
+    set[TextReady.F_MODE] = TextReady.NO_CUT;
+    set[TextReady.F_ADD] = TextReady.OFF;
+    set[TextReady.F_SOGNI] = TextReady.ON;
+    set[TextReady.F_CUSTOM_ADD] = TextReady.OFF;
+    String r = TextReady.result(tr, set);
+    // A Sogni reply's own block still cut by Sogni cut.
+    String reply = TextReady.result("Intro line\n\n=== Sogni ===\nHere is the description:\n\nShe has red hair.\n", set);
+    String out = "kept: " + r.replace("\n", " / ") + " | empty " + TextReady.emptyAnswer(tr, set) + " | reply: " + reply.replace("\n", " / ");
+    if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
+  }
+
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */
   @Test
   public void s403_rescan_every_tab() throws Exception {
