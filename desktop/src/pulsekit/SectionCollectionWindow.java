@@ -83,7 +83,7 @@ public final class SectionCollectionWindow {
     leftTop.add(addGroup);
     leftTop.add(importDirButton);
     // The Action and Background tables: Rescan all (their entries in no group or Unsorted sorted by the tab's word lists).
-    if (SectionCollection.isTable(this.app)) {
+    {
       JButton all = new JButton(SectionCollection.RESCAN_ALL);
       all.setName("sc-rescan-all");
       all.addActionListener(e -> this.rescanAll());
@@ -1217,9 +1217,23 @@ public final class SectionCollectionWindow {
   /** Rescan all: asked, then the program's entries in no group or Unsorted sorted into the groups of the tab's word lists. */
   void rescanAll() {
     List<String> lists = SectionCollection.rescanLists(this.app);
-    if (!lists.isEmpty() && !this.confirm(SectionCollection.rescanAllAsk(this.app, lists), SectionCollection.RESCAN_ALL)) return;
+    List<String> use = lists;
+    boolean every = false;
+    if (!lists.isEmpty()) {
+      List<String> choices = new java.util.ArrayList<String>();
+      choices.add(SectionCollection.allListsLabel(this.app));
+      choices.addAll(lists);
+      Object got = JOptionPane.showInputDialog(this.dialog, "Which word list?", SectionCollection.RESCAN_ALL + ": " + this.app, JOptionPane.PLAIN_MESSAGE, null, choices.toArray(), choices.get(0));
+      if (got == null) return;
+      if (!choices.get(0).equals(got)) use = java.util.Collections.singletonList(got.toString());
+      String[] where = {SectionCollection.RESCAN_UNSORTED, SectionCollection.RESCAN_EVERY_GROUP};
+      Object w = JOptionPane.showInputDialog(this.dialog, "Which entries?", SectionCollection.RESCAN_ALL, JOptionPane.PLAIN_MESSAGE, null, where, where[0]);
+      if (w == null) return;
+      every = where[1].equals(w);
+      if (!this.confirm(SectionCollection.rescanAllAsk(this.app, use, every), SectionCollection.RESCAN_ALL)) return;
+    }
     try {
-      this.say(lastSaid = SectionCollection.rescanAll(this.vault(), this.app));
+      this.say(lastSaid = SectionCollection.rescanAll(this.vault(), this.app, use, every));
     } catch (Exception ex) {
       this.say(lastSaid = "Could not rescan: " + ex.getMessage());
     }

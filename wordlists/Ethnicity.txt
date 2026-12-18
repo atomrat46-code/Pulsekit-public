@@ -1,0 +1,10 @@
+East Asian = east asian, asian woman, asian features, asian descent, asian heritage, asian ethnicity, chinese, japanese, korean, taiwanese, mongolian, of asian
+Southeast Asian = southeast asian, south-east asian, filipina, filipino, thai, vietnamese, indonesian, malaysian, cambodian, burmese
+South Asian = south asian, indian woman, indian features, indian descent, indian heritage, pakistani, bangladeshi, sri lankan, nepali, desi
+Middle Eastern = middle eastern, arab, arabic features, persian, iranian, turkish, lebanese, north african, mediterranean features
+Black and African = black woman, black women, african descent, african heritage, african features, african american, african-american, afro-caribbean, nigerian, ethiopian, somali, kenyan, ghanaian
+Hispanic and Latina = hispanic, latina, latino, latinx, mexican, brazilian, colombian, puerto rican, cuban, argentinian, peruvian
+White and European = caucasian, white woman, white women, european descent, european features, european heritage, nordic, scandinavian, slavic, eastern european, northern european, irish, italian features, german features, finnish, russian
+Indigenous and Pacific = indigenous, native american, first nations, inuit, polynesian, pacific islander, maori, hawaiian, aboriginal
+Mixed heritage = mixed race, mixed-race, biracial, multiracial, mixed ethnicity, mixed heritage, ambiguous ethnicity
+Ethnicity mentioned = ethnicity, ethnic, descent, heritage, of..origin

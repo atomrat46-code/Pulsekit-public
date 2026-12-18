@@ -18087,7 +18087,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--random_actions false\n--action_groups true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--distinct_faces false\n--random_ethnicity false\n--fit_ethnicity false\n--random_actions false\n--action_groups true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
@@ -24793,6 +24793,57 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("menu starts: Edit | Cut\nsaved: A sunny beach. | Beach\nedit first in its row: true | moves in another: true\nsaved 2: A calm blue bay. | shown again true\n"
         + "none ticked: Tick the texts to delete first\nasks: Delete the 1 selected entry from Beach? This cannot be undone.\nsaid: 1 entry deleted from Beach | left: 1\n")) throw new AssertionError(r);
+  }
+
+  /** Program Section Collections' Rescan all: one word list (Ethnicity) over every group: matches moved, the rest left where they are. */
+  @Test
+  public void s407_program_rescan_all() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File oldDir = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s407");
+    StringBuilder out = new StringBuilder();
+    try {
+      WordLists.save("Ethnicity", "East Asian = east asian, asian descent\nWhite and European = caucasian, nordic\n");
+      WordLists.save("Hair", "Black hair = black hair\n");
+      PromptVault vault = PromptVault.open(app.getFilesDir());
+      for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: She is of East Asian descent.\n").id, "Hair");
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: A Caucasian woman.\n").id, "Unsorted");
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: A red dress.\n").id, "Clothing");
+      vault.groupSogniSection(vault.addSogniSection("SogniPadd", "Prompt: Long black hair.\n").id, "Unsorted");
+      ProgramCollectionsScreen.show(app);
+      idle();
+      android.widget.Spinner pick = (android.widget.Spinner) ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-pick");
+      pick.setSelection(ProgramCollectionsScreen.shownApps.indexOf("SogniPadd"));
+      idle();
+      ProgramCollectionsScreen.last.getWindow().getDecorView().findViewWithTag("program-collections-rescan-all").performClick();
+      idle();
+      String lists = listItems(ProgramCollectionsScreen.rescanPick);
+      out.append("lists: ").append(lists).append('\n');
+      org.robolectric.Shadows.shadowOf(ProgramCollectionsScreen.rescanPick).clickOnItem(java.util.Arrays.asList(lists.split(" \\| ")).indexOf("Ethnicity"));
+      idle();
+      out.append("where: ").append(listItems(ProgramCollectionsScreen.rescanPick)).append('\n');
+      org.robolectric.Shadows.shadowOf(ProgramCollectionsScreen.rescanPick).clickOnItem(1);
+      idle();
+      ProgramCollectionsScreen.rescanSaid = null;
+      ProgramCollectionsScreen.rescanAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      for (int k = 0; k < 100 && ProgramCollectionsScreen.rescanSaid == null; k++) {
+        Thread.sleep(30);
+        idle();
+      }
+      out.append("said: ").append(ProgramCollectionsScreen.rescanSaid).append('\n');
+      java.util.TreeMap<String, String> by = new java.util.TreeMap<String, String>();
+      for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) by.put(SectionCollection.formOf(x).prompt, x.group);
+      out.append("groups: ").append(by).append('\n');
+      ProgramCollectionsScreen.last.dismiss();
+    } finally {
+      WordLists.dir = oldDir;
+    }
+    String r = out.toString();
+    String want = "lists: All Avatar word lists | Ethnicity | Hair\nwhere: Unsorted and no group only | Every group (matches move, the rest stay)\n"
+        + "said: SogniPadd: 2 of 4 entries sorted into 2 groups (East Asian 1, White and European 1); 1 into Unsorted; 1 in other groups without the words left as they are\n"
+        + "groups: {A Caucasian woman.=White and European, A red dress.=Clothing, Long black hair.=Unsorted, She is of East Asian descent.=East Asian}\n";
+    if (!r.equals(want)) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

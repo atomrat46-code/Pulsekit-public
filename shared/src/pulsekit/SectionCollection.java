@@ -456,8 +456,26 @@ public final class SectionCollection {
 
   /** Rescan all's question. */
   public static String rescanAllAsk(String app, List<String> lists) {
-    return "Sort " + app + "' entries in no group or in " + UNSORTED + " with the " + lists.size() + " word lists of Word lists' " + WordLists.TABS[PromptVault.ACTION_APP.equalsIgnoreCase(app) ? 1 : 2]
-        + " tab (" + String.join(", ", lists) + ")?\n\nEach goes into the group of the first word it has (made when there is none); the rest into " + UNSORTED + ". Entries in other groups stay.";
+    return rescanAllAsk(app, lists, false);
+  }
+
+  /** Rescan all's places: only the entries in no group or Unsorted (the rest stay), or every group's (matches move). */
+  public static final String RESCAN_UNSORTED = "Unsorted and no group only", RESCAN_EVERY_GROUP = "Every group (matches move, the rest stay)";
+
+  /** The page's word list tab: Avatar 0, Action 1, Background 2. */
+  static int tabOf(String app) {
+    return PromptVault.ACTION_APP.equalsIgnoreCase(app) ? 1 : PromptVault.BACKGROUND_APP.equalsIgnoreCase(app) ? 2 : 0;
+  }
+
+  /** Rescan all's first choice: every list of the page's tab. */
+  public static String allListsLabel(String app) {
+    return "All " + WordLists.TABS[tabOf(app)] + " word lists";
+  }
+
+  public static String rescanAllAsk(String app, List<String> lists, boolean every) {
+    return "Sort " + app + "'s entries " + (every ? "in every group" : "in no group or in " + UNSORTED) + " with " + (lists.size() == 1 ? "the word list " + lists.get(0)
+        : "the " + lists.size() + " word lists of Word lists' " + WordLists.TABS[tabOf(app)] + " tab (" + String.join(", ", lists) + ")") + "?\n\nEach goes into the group of the first word it has (made when there is none); "
+        + (every ? "entries with none of the words stay where they are." : "the rest into " + UNSORTED + ". Entries in other groups stay.");
   }
 
   /** The word lists a program's Rescan all uses: the Action table's the Action tab's, the Background table's the Background tab's, any other's the Avatar tab's. */
@@ -472,15 +490,20 @@ public final class SectionCollection {
    * Sections in other groups stay where they are. What was done.
    */
   public static String rescanAll(PromptVault vault, String app) throws Exception {
-    List<String> lists = rescanLists(app);
-    int tab = PromptVault.ACTION_APP.equalsIgnoreCase(app) ? 1 : PromptVault.BACKGROUND_APP.equalsIgnoreCase(app) ? 2 : 0;
+    return rescanAll(vault, app, rescanLists(app), false);
+  }
+
+  /** As rescanAll(vault, app), with these lists; `every`: every group's entries looked at too (those with a word moved, the rest stay). */
+  public static String rescanAll(PromptVault vault, String app, List<String> lists, boolean every) throws Exception {
+    int tab = tabOf(app);
     if (lists.isEmpty()) return "No word lists under Word lists' " + WordLists.TABS[tab] + " tab: make or import some there first";
     java.util.Map<Long, String> to = new java.util.HashMap<Long, String>();
     java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();
-    int looked = 0, stayed = 0;
+    int looked = 0, stayed = 0, kept = 0;
     for (PromptVault.SogniSection x : vault.sogniSections(app)) {
       String g = x.group == null ? "" : x.group.trim();
-      if (!g.isEmpty() && !key(g).equals(key(UNSORTED))) {
+      boolean loose = g.isEmpty() || key(g).equals(key(UNSORTED));
+      if (!loose && !every) {
         stayed++;
         continue;
       }
@@ -494,6 +517,10 @@ public final class SectionCollection {
           break;
         }
       }
+      if (into == null && !loose) {
+        kept++;
+        continue;
+      }
       if (into == null) into = UNSORTED;
       counts.merge(into, 1, Integer::sum);
       if (!key(into).equals(key(g))) to.put(Long.valueOf(x.id), into);
@@ -505,13 +532,14 @@ public final class SectionCollection {
       vault.releaseSaves();
     }
     int unsorted = counts.containsKey(UNSORTED) ? counts.remove(UNSORTED).intValue() : 0;
-    int sorted = looked - unsorted;
+    int sorted = looked - unsorted - kept;
     List<java.util.Map.Entry<String, Integer>> es = new ArrayList<java.util.Map.Entry<String, Integer>>(counts.entrySet());
     java.util.Collections.sort(es, (a, b) -> b.getValue().intValue() != a.getValue().intValue() ? b.getValue().intValue() - a.getValue().intValue() : a.getKey().compareToIgnoreCase(b.getKey()));
     StringBuilder top = new StringBuilder();
     for (int i = 0; i < es.size() && i < 10; i++) top.append(i == 0 ? "" : ", ").append(es.get(i).getKey()).append(' ').append(es.get(i).getValue());
     return app + ": " + sorted + " of " + looked + " entries sorted into " + es.size() + (es.size() == 1 ? " group" : " groups") + (top.length() > 0 ? " (" + top + (es.size() > 10 ? ", ..." : "") + ")" : "")
-        + "; " + unsorted + " into " + UNSORTED + (stayed > 0 ? "; " + stayed + " already in other groups left as they are" : "");
+        + "; " + unsorted + " into " + UNSORTED + (stayed > 0 ? "; " + stayed + " already in other groups left as they are" : "")
+        + (kept > 0 ? "; " + kept + " in other groups without the words left as they are" : "");
   }
 
   /** Rescan: the group's menu item. */

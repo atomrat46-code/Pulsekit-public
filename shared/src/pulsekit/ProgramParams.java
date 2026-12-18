@@ -1927,6 +1927,16 @@ public final class ProgramParams {
     } else if (t.equals("--mixed_faces")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Mixed faces: the face's sections (face, eyes, nose, lips, hair, skin) from different answers too. Unticked: each avatar's face, hair and skin from one answer, a different one for each avatar (mixed, the render model filled in the same face for many)";
+    } else if (t.equals("--distinct_faces")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Distinct faces: each avatar gets a random face of her own first (age, face shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature such as a high forehead). The answers' faces are much alike, and the render model filled them in with its usual face";
+    } else if (t.equals("--random_ethnicity")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Random ethnicity: an avatar whose face does not name one gets a random ethnicity (East Asian, South Asian, Black, Latina, White European...; each as likely), in her Distinct face line or a line of its own. It can clash with the answer's skin or hair";
+    } else if (t.equals("--fit_ethnicity")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Fit skin, hair and eyes to it: with a random ethnicity other than White European or Nordic, her skin's section left out (the render gives the ethnicity's own) and light hair and eye colours made dark. The answer's pale skin, blonde hair and blue eyes made the faces Caucasian whatever the ethnicity";
+      p.showWhen = "--random_ethnicity";
     } else if (t.equals("--random_actions")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Add random actions: each avatar gets one of the Action table's texts (what she does, her pose; SogniChat's Process actions fills it). With no actions in the database yet, the run says so";
