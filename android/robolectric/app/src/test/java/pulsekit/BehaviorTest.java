@@ -24460,4 +24460,59 @@ public class BehaviorTest {
         + "choices: By word lists (automatic) | No group | Kneeling\nactions: {Kneeling=She kneels by the window.,She kneels on the rug.}\n"
         + "ticked: 2 of 2 in Unsorted; 2 ticked\nmoved: [A red dress., Blue jeans.] 0 | 2 entries moved to the Background table | list: 0 of 0 in Unsorted\n")) throw new AssertionError(r);
   }
+
+  /** An answer file's conversation head left out; the full view's Keep selected and Delete; a word list's near rule ("eye..green"); a thing beside her the background's. */
+  @Test
+  public void s400_head_keep_delete_near() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    out.append("head: ").append(TextReady.withoutChatHead("SogniChat conversation\nModel: none (answer file, not sent to Sogni)\n\n=== You ===\nBe precise.\n\n[Answer file: x.txt]\n**Background:** A red wall.")).append('\n');
+    java.io.File oldDir = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s400");
+    try {
+      WordLists.save("Eyes", "Green eyes = green eyes, eye..green\n");
+      out.append("near: ").append(WordLists.matches("Eyes", "Her visible eye is a light shade of green.")).append(WordLists.matches("Eyes", "Her eye is closed. A green wall.")).append('\n');
+    } finally {
+      WordLists.dir = oldDir;
+    }
+    out.append("beside: ").append(AnswerParts.part("**Appearance:**\nShe has long brown hair. To the right of the woman, a large, mature evergreen tree dominates the mid-ground.\n", false).replace("\n", " / ")).append('\n');
+    PromptVault vault = PromptVault.open(app.getFilesDir());
+    for (PromptVault.SogniSection old : vault.sogniSections("SogniPadd")) vault.deleteSogniSection(old.id);
+    PromptVault.SogniSection a = vault.addSogniSection("SogniPadd", "Prompt: Junk before. The real text here.\n");
+    PromptVault.SogniSection b = vault.addSogniSection("SogniPadd", "Prompt: A text to delete.\n");
+    vault.groupSogniSection(a.id, "Unsorted");
+    vault.groupSogniSection(b.id, "Unsorted");
+    java.util.List<ProgramParams.Param> none = new java.util.ArrayList<ProgramParams.Param>();
+    PyJavParams.browseSections(app, "SogniPadd", none, new android.widget.EditText[0]);
+    idle();
+    PyJavParams.lastSections.getWindow().getDecorView().findViewWithTag("sections-collection").performClick();
+    idle();
+    SectionCollectionScreen w = SectionCollectionScreen.last;
+    java.util.List<PromptVault.SogniSection> un = SectionCollection.inGroup(vault, "SogniPadd", "Unsorted");
+    w.showFull(a, un);
+    idle();
+    View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+    TextView ft = (TextView) fv.findViewWithTag("sc-full-text");
+    String full = ft.getText().toString();
+    int from = full.indexOf("The real text here.");
+    android.text.Selection.setSelection((android.text.Spannable) ft.getText(), from, from + "The real text here.".length());
+    fv.findViewWithTag("sc-full-keep").performClick();
+    idle();
+    PromptVault.SogniSection after = null;
+    for (PromptVault.SogniSection x : vault.sogniSections("SogniPadd")) if (x.id == a.id) after = x;
+    out.append("kept: ").append(SectionCollection.formOf(after).prompt).append(" | ").append(SectionCollectionScreen.lastSaid).append('\n');
+    // Delete in the full view: asked, then gone (the next one shown).
+    w.showFull(b, SectionCollection.inGroup(vault, "SogniPadd", "Unsorted"));
+    idle();
+    SectionCollectionScreen.lastFull.getWindow().getDecorView().findViewWithTag("sc-full-delete").performClick();
+    idle();
+    SectionCollectionScreen.lastAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("deleted: ").append(SectionCollection.inGroup(vault, "SogniPadd", "Unsorted").size()).append(' ').append(SectionCollectionScreen.lastFull.isShowing()).append('\n');
+    SectionCollectionScreen.lastFull.dismiss();
+    w.dialog.dismiss();
+    String r = out.toString();
+    if (!r.equals("head: **Background:** A red wall.\nnear: [Green eyes][]\nbeside: **Background** / A large, mature evergreen tree dominates the mid-ground. / \n"
+        + "kept: The real text here. | Kept: The real text here.\ndeleted: 1 true\n")) throw new AssertionError(r);
+  }
 }

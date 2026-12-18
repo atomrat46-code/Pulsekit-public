@@ -227,6 +227,21 @@ public final class SectionCollection {
     return n + (n == 1 ? " entry" : " entries") + " moved " + (group == null || group.isEmpty() ? "out of their group" : "into " + group);
   }
 
+  /** A section's full view: Delete (asked first) and Keep selected (the section's prompt made only the text selected). */
+  public static final String FULL_DELETE = "Delete", FULL_KEEP = "Keep selected";
+
+  /** Keep selected: the section's prompt only `selected` now (its other entries kept); what was done. */
+  public static String keepSelected(PromptVault vault, PromptVault.SogniSection s, String selected) throws Exception {
+    String sel = selected == null ? "" : selected.trim();
+    // (The full view's own lines and the "Prompt:" label are not the text.)
+    sel = sel.replaceFirst("^(?i)prompt:\\s*", "").trim();
+    if (sel.isEmpty()) return "Select the text to keep first (hold on it in the text)";
+    Form f = formOf(s);
+    f.prompt = sel;
+    vault.updateSogniSection(s.id, textOf(f));
+    return "Kept: " + (sel.length() > 60 ? sel.substring(0, 57) + "..." : sel);
+  }
+
   /** Recent search terms (the newest first), kept in `file` (one a line). */
   public static List<String> recentTerms(java.io.File file) {
     List<String> out = new ArrayList<String>();

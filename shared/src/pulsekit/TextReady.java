@@ -967,7 +967,22 @@ public final class TextReady {
     return result(text, bare).trim().isEmpty();
   }
 
+  /**
+   * An answer that is itself a whole SogniChat conversation (an answer file read again: "SogniChat conversation / Model: ... /
+   * === You === / Be precise. / [Answer file: ...]"): the conversation's lines before its answer left out.
+   */
+  public static String withoutChatHead(String text) {
+    if (text == null || !text.contains("[Answer file:")) return text;
+    int at = text.lastIndexOf("[Answer file:");
+    int end = text.indexOf(']', at);
+    if (end < 0) return text;
+    String t = text.substring(end + 1).replaceFirst("^\\s+", "");
+    // (A nested one: its own head out too.)
+    return t.contains("[Answer file:") ? withoutChatHead(t) : t;
+  }
+
   public static String result(String text, String[] set) {
+    text = withoutChatHead(text);
     // Sogni cut first: SogniChat's "=== Sogni ===" blocks (the line, the lines after it, to a blank line) out of the text.
     if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(text);
     String cut = withoutRefusals(cut(text, set[1], set[0]));

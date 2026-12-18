@@ -705,7 +705,7 @@ final class SectionCollectionScreen {
   /** A section shown fully, ◀ ▶ to the one before and after it in `list` (null: none). */
   void showFull(final PromptVault.SogniSection s, final List<PromptVault.SogniSection> list) {
     this.fullList = list == null ? null : new java.util.ArrayList<PromptVault.SogniSection>(list);
-    TextView t = new TextView(this.activity);
+    final TextView t = new TextView(this.activity);
     t.setTag("sc-full-text");
     t.setText(SogniSections.full(s));
     t.setTextIsSelectable(true);
@@ -745,11 +745,50 @@ final class SectionCollectionScreen {
         }
       }
     }
-    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.FULL_ACTIONS, "sc-full-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-full-backgrounds"}};
+    // (After a Delete: the next one shown, as after a move.)
+    final Runnable next = () -> {
+      if (at >= 0 && around.size() > 1) {
+        List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(around);
+        rest.remove(at);
+        this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+      }
+    };
+    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.FULL_ACTIONS, "sc-full-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-full-backgrounds"},
+        {SectionCollection.FULL_KEEP, "sc-full-keep"}, {SectionCollection.FULL_DELETE, "sc-full-delete"}};
     for (final String[] b : bs) {
       android.widget.Button mb = this.small(b[0], b[1]);
       mb.setOnClickListener(v -> {
+        if (b[1].equals("sc-full-keep")) {
+          // Keep selected: only the text selected stays (the rest of the prompt cut); shown again.
+          int a0 = Math.max(0, Math.min(t.getSelectionStart(), t.getSelectionEnd())), a1 = Math.max(t.getSelectionStart(), t.getSelectionEnd());
+          String sel = a1 > a0 ? t.getText().toString().substring(a0, a1) : "";
+          try {
+            lastSaid = SectionCollection.keepSelected(this.vault(), s, sel);
+          } catch (Exception ex) {
+            lastSaid = "Could not keep it: " + ex.getMessage();
+          }
+          this.say(lastSaid);
+          if (!sel.trim().isEmpty()) {
+            if (shown[0] != null) shown[0].dismiss();
+            this.refresh();
+            this.showFull(s, around);
+          }
+          return;
+        }
         if (shown[0] != null) shown[0].dismiss();
+        if (b[1].equals("sc-full-delete")) {
+          this.confirm(SectionCollection.deleteAsk(s), () -> {
+            try {
+              this.vault().deleteSogniSection(s.id);
+              lastSaid = "Deleted";
+            } catch (Exception ex) {
+              lastSaid = "Could not delete the section: " + ex.getMessage();
+            }
+            this.refresh();
+            next.run();
+          });
+          return;
+        }
         if (b[1].equals("sc-full-move")) this.moveMenu(s);
         else {
           // (Moved: the next one shown, going through a group one by one; the group's question cancelled: this one again.)

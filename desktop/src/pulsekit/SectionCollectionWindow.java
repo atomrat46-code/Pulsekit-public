@@ -702,8 +702,8 @@ public final class SectionCollectionWindow {
     int at = -1;
     if (list != null) for (int i = 0; i < list.size(); i++) if (list.get(i).id == s.id) at = i;
     boolean nav = at >= 0 && list.size() > 1;
-    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE}
-        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE};
+    Object[] options = nav ? new Object[] {"\u25c0", "\u25b6", SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE}
+        : new Object[] {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.FULL_KEEP, SectionCollection.FULL_DELETE, SectionCollection.CLOSE};
     String title = SogniSections.label(s) + (nav ? " (" + (at + 1) + "/" + list.size() + ")" : "");
     int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[options.length - 1]);
     if (nav) {
@@ -714,6 +714,36 @@ public final class SectionCollectionWindow {
         return;
       }
       pick -= 2;
+    }
+    if (pick == 3) {
+      // Keep selected: only the text selected stays; shown again.
+      try {
+        lastSaid = SectionCollection.keepSelected(this.vault(), s, t.getSelectedText());
+      } catch (Exception ex) {
+        lastSaid = "Could not keep it: " + ex.getMessage();
+      }
+      this.say(lastSaid);
+      this.refresh();
+      this.showFull(s, list);
+      return;
+    }
+    if (pick == 4) {
+      if (!this.confirm(SectionCollection.deleteAsk(s), SectionCollection.DELETE)) {
+        this.showFull(s, list);
+        return;
+      }
+      try {
+        this.vault().deleteSogniSection(s.id);
+      } catch (Exception ex) {
+        this.say("Could not delete the section: " + ex.getMessage());
+      }
+      this.refresh();
+      if (nav) {
+        List<PromptVault.SogniSection> rest = new java.util.ArrayList<PromptVault.SogniSection>(list);
+        rest.remove(at);
+        this.showFull(rest.get(Math.min(at, rest.size() - 1)), rest);
+      }
+      return;
     }
     if (pick == 0) this.pickGroup(s);
     else if (pick == 1 || pick == 2) {
