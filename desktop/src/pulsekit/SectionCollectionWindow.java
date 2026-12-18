@@ -769,6 +769,14 @@ public final class SectionCollectionWindow {
     return true;
   }
 
+  /** The moved ones out of the Search's list. */
+  void removeMoved(javax.swing.DefaultListModel<String> model, List<PromptVault.SogniSection> hits, int[] at) {
+    for (int k = at.length - 1; k >= 0; k--) {
+      if (at[k] < hits.size()) hits.remove(at[k]);
+      if (at[k] < model.size()) model.remove(at[k]);
+    }
+  }
+
   /** The recent search terms' file. */
   static File termsFile() {
     return new File(lastProgramFile().getParentFile(), "search-terms.txt");
@@ -812,11 +820,67 @@ public final class SectionCollectionWindow {
         if (e.getClickCount() == 2 && at >= 0 && at < hits.size()) SectionCollectionWindow.this.showFull(hits.get(at), hits);
       }
     });
+    list.setSelectionMode(javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
     JPanel p = new JPanel(new BorderLayout());
-    p.add(new JLabel(lastSaid + " (double click: shown fully)"), BorderLayout.NORTH);
+    p.add(new JLabel(lastSaid + " (double click: shown fully; select several with Ctrl or Shift)"), BorderLayout.NORTH);
     JScrollPane sp = new JScrollPane(list);
     sp.setPreferredSize(new java.awt.Dimension(560, 380));
     p.add(sp, BorderLayout.CENTER);
+    // The selected ones: → Actions, → Backgrounds, into one of the program's groups.
+    JPanel acts = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+    JButton selAll = new JButton("Select all");
+    selAll.addActionListener(e -> list.setSelectionInterval(0, Math.max(0, model.size() - 1)));
+    acts.add(selAll);
+    for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
+      JButton to = new JButton(kind == PromptVault.ACTION_PART ? SectionCollection.FULL_ACTIONS : SectionCollection.FULL_BACKGROUNDS);
+      to.addActionListener(e -> {
+        List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
+        for (int i : list.getSelectedIndices()) picked.add(hits.get(i));
+        if (picked.isEmpty()) return;
+        try {
+          PromptVault v = this.vault();
+          List<String> groups = new java.util.ArrayList<String>();
+          groups.add(SectionCollection.TO_AUTO);
+          groups.add(SectionCollection.TO_NO_GROUP);
+          groups.addAll(SectionCollection.tableGroups(v, kind));
+          Object got = JOptionPane.showInputDialog(p, "Into which group?", (kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS) + " (" + picked.size() + ")",
+              JOptionPane.PLAIN_MESSAGE, null, groups.toArray(), groups.get(0));
+          if (got == null) return;
+          lastSaid = SectionCollection.moveAllToPart(v, picked, kind, SectionCollection.TO_NO_GROUP.equals(got) ? null : got.toString());
+        } catch (Exception ex) {
+          lastSaid = "Could not move: " + ex.getMessage();
+        }
+        JOptionPane.showMessageDialog(p, lastSaid);
+        this.removeMoved(model, hits, list.getSelectedIndices());
+        this.refresh();
+      });
+      acts.add(to);
+    }
+    JButton mv = new JButton(SectionCollection.FULL_MOVE);
+    mv.addActionListener(e -> {
+      List<PromptVault.SogniSection> picked = new java.util.ArrayList<PromptVault.SogniSection>();
+      for (int i : list.getSelectedIndices()) picked.add(hits.get(i));
+      if (picked.isEmpty()) return;
+      List<String> names = new java.util.ArrayList<String>();
+      try {
+        for (PromptVault.SectionGroup sg : this.vault().sectionGroups(this.app)) if (!SectionCollection.same(sg.name, group)) names.add(sg.name);
+      } catch (Exception ignored) {
+        // none listed
+      }
+      names.add(SectionCollection.OUT_OF_GROUP);
+      Object got = JOptionPane.showInputDialog(p, SectionCollection.MOVE, SectionCollection.MOVE + " (" + picked.size() + ")", JOptionPane.PLAIN_MESSAGE, null, names.toArray(), names.get(0));
+      if (got == null) return;
+      try {
+        lastSaid = SectionCollection.moveAllToGroup(this.vault(), picked, SectionCollection.OUT_OF_GROUP.equals(got) ? "" : got.toString());
+      } catch (Exception ex) {
+        lastSaid = "Could not move: " + ex.getMessage();
+      }
+      JOptionPane.showMessageDialog(p, lastSaid);
+      this.removeMoved(model, hits, list.getSelectedIndices());
+      this.refresh();
+    });
+    acts.add(mv);
+    p.add(acts, BorderLayout.SOUTH);
     JOptionPane.showMessageDialog(this.dialog, p, SectionCollection.GROUP_SEARCH + ": " + group, JOptionPane.PLAIN_MESSAGE);
   }
 

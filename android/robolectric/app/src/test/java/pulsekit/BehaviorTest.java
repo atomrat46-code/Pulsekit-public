@@ -24426,6 +24426,29 @@ public class BehaviorTest {
       groups.clear();
       for (PromptVault.SogniSection x : vault.sogniSections(PromptVault.ACTION_APP)) groups.merge(x.group, SectionCollection.formOf(x).prompt, (a, b) -> a + "," + b);
       out.append("actions: ").append(groups).append('\n');
+      // The rest of Unsorted (nothing typed: all), all ticked, → Backgrounds, no group: moved at once.
+      SectionCollectionScreen.lastFull.dismiss();
+      gs = SectionCollectionScreen.lastGroupSearch.getWindow().getDecorView();
+      ((android.widget.EditText) gs.findViewWithTag("sc-gs-term")).setText("");
+      gs.findViewWithTag("sc-gs-go").performClick();
+      idle();
+      gs.findViewWithTag("sc-gs-all").performClick();
+      idle();
+      out.append("ticked: ").append(((TextView) gs.findViewWithTag("sc-gs-said")).getText()).append('\n');
+      String before = SectionCollectionScreen.lastSaid;
+      gs.findViewWithTag("sc-gs-backgrounds").performClick();
+      idle();
+      choices = listItems(SectionCollectionScreen.lastMenu);
+      org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(choices.split(" \\| ")).indexOf(SectionCollection.TO_NO_GROUP));
+      for (int i = 0; i < 100 && java.util.Objects.equals(before, SectionCollectionScreen.lastSaid); i++) {
+        Thread.sleep(20);
+        idle();
+      }
+      java.util.List<String> bgs = new java.util.ArrayList<String>();
+      for (PromptVault.PartRow pr : vault.parts(PromptVault.BACKGROUND_PART)) bgs.add(pr.text);
+      java.util.Collections.sort(bgs);
+      out.append("moved: ").append(bgs).append(' ').append(SectionCollection.inGroup(vault, "SogniPadd", "Unsorted").size()).append(" | ").append(SectionCollectionScreen.lastSaid)
+          .append(" | list: ").append(((TextView) gs.findViewWithTag("sc-gs-said")).getText()).append('\n');
       SectionCollectionScreen.lastGroupSearch.dismiss();
       w.dialog.dismiss();
     } finally {
@@ -24434,6 +24457,7 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("recent: [kneels, dress] 2\nmenu ends: Rescan | Search\ngroup search: 2 of 4 in Unsorted with \"kneels\"\nfull: 2/2\n"
         + "choices: By word lists (automatic) | No group\nactions: {Kneeling=She kneels on the rug.} | Moved to the Action table: She kneels on the rug. (group Kneeling) | next shown true\n"
-        + "choices: By word lists (automatic) | No group | Kneeling\nactions: {Kneeling=She kneels by the window.,She kneels on the rug.}\n")) throw new AssertionError(r);
+        + "choices: By word lists (automatic) | No group | Kneeling\nactions: {Kneeling=She kneels by the window.,She kneels on the rug.}\n"
+        + "ticked: 2 of 2 in Unsorted; 2 ticked\nmoved: [A red dress., Blue jeans.] 0 | 2 entries moved to the Background table | list: 0 of 0 in Unsorted\n")) throw new AssertionError(r);
   }
 }

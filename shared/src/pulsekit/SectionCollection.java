@@ -188,6 +188,45 @@ public final class SectionCollection {
     }
   }
 
+  /** Many sections into the table at once (each as moveToPart, `group` the same for all), one save; what was done. */
+  public static String moveAllToPart(PromptVault vault, List<PromptVault.SogniSection> secs, int kind, String group) throws Exception {
+    int moved = 0, there = 0, other = 0;
+    java.util.Map<String, Integer> into = new java.util.TreeMap<String, Integer>(String.CASE_INSENSITIVE_ORDER);
+    vault.holdSaves();
+    try {
+      for (PromptVault.SogniSection s : secs) {
+        String said = moveToPart(vault, s, kind, group);
+        if (said.startsWith("Moved")) {
+          moved++;
+          java.util.regex.Matcher gm = java.util.regex.Pattern.compile("\\(group (.*)\\)$").matcher(said);
+          if (gm.find()) into.merge(gm.group(1), 1, Integer::sum);
+        } else if (said.contains("had this text already")) there++;
+        else other++;
+      }
+    } finally {
+      vault.releaseSaves();
+    }
+    String table = kind == PromptVault.ACTION_PART ? "Action" : "Background";
+    StringBuilder g = new StringBuilder();
+    for (java.util.Map.Entry<String, Integer> e : into.entrySet()) g.append(g.length() == 0 ? "" : ", ").append(e.getKey()).append(' ').append(e.getValue());
+    return moved + (moved == 1 ? " entry" : " entries") + " moved to the " + table + " table" + (g.length() > 0 ? " (" + g + ")" : "")
+        + (there > 0 ? "; " + there + " it had already (deleted here)" : "") + (other > 0 ? "; " + other + " not moved" : "");
+  }
+
+  /** Many sections into one group of their program at once; what was done. */
+  public static String moveAllToGroup(PromptVault vault, List<PromptVault.SogniSection> secs, String group) throws Exception {
+    java.util.Map<Long, String> to = new java.util.HashMap<Long, String>();
+    for (PromptVault.SogniSection s : secs) to.put(Long.valueOf(s.id), group == null ? "" : group);
+    vault.holdSaves();
+    int n;
+    try {
+      n = vault.groupSogniSections(to);
+    } finally {
+      vault.releaseSaves();
+    }
+    return n + (n == 1 ? " entry" : " entries") + " moved " + (group == null || group.isEmpty() ? "out of their group" : "into " + group);
+  }
+
   /** Recent search terms (the newest first), kept in `file` (one a line). */
   public static List<String> recentTerms(java.io.File file) {
     List<String> out = new ArrayList<String>();
