@@ -135,6 +135,8 @@ public final class SectionCollection {
 
   /** A section's menu: its text into SogniChat's Action or Background table, out of the program's sections. */
   public static final String TO_ACTIONS = "Move to Actions", TO_BACKGROUNDS = "Move to Backgrounds";
+  /** A section's full view: its move buttons. */
+  public static final String FULL_MOVE = "Move into group\u2026", FULL_ACTIONS = "\u2192 Actions", FULL_BACKGROUNDS = "\u2192 Backgrounds";
 
   /** The section's prompt (its whole text when it has no Prompt field) into the table (PromptVault.ACTION_PART or BACKGROUND_PART), the section deleted; what was done. */
   public static String moveToPart(PromptVault vault, PromptVault.SogniSection s, int kind) throws Exception {

@@ -667,7 +667,39 @@ public final class SectionCollectionWindow {
     t.setEditable(false);
     t.setLineWrap(true);
     t.setWrapStyleWord(true);
-    JOptionPane.showMessageDialog(this.dialog, new JScrollPane(t), SogniSections.label(s), JOptionPane.PLAIN_MESSAGE);
+    // Its move buttons: into another group, or into SogniChat's Action or Background table.
+    Object[] options = {SectionCollection.FULL_MOVE, SectionCollection.FULL_ACTIONS, SectionCollection.FULL_BACKGROUNDS, SectionCollection.CLOSE};
+    int pick = JOptionPane.showOptionDialog(this.dialog, new JScrollPane(t), SogniSections.label(s), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[3]);
+    if (pick == 0) this.pickGroup(s);
+    else if (pick == 1 || pick == 2) this.toPart(s, pick == 1 ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+  }
+
+  /** Move into group from the full view: the program's other groups to pick from (and out of its group). */
+  void pickGroup(PromptVault.SogniSection s) {
+    List<String> names = new java.util.ArrayList<String>();
+    try {
+      for (PromptVault.SectionGroup g : this.vault().sectionGroups(this.app)) if (!SectionCollection.same(g.name, s.group)) names.add(g.name);
+    } catch (Exception ignored) {
+      // none listed
+    }
+    if (s.group != null && !s.group.trim().isEmpty()) names.add(SectionCollection.OUT_OF_GROUP);
+    if (names.isEmpty()) {
+      this.say(SectionCollection.NO_GROUPS);
+      return;
+    }
+    Object got = JOptionPane.showInputDialog(this.dialog, SectionCollection.MOVE, SectionCollection.MOVE, JOptionPane.PLAIN_MESSAGE, null, names.toArray(), names.get(0));
+    if (got != null) this.moveTo(s, SectionCollection.OUT_OF_GROUP.equals(got) ? "" : got.toString());
+  }
+
+  /** Move to Actions / Backgrounds: the section's text into SogniChat's table, the section deleted. */
+  void toPart(PromptVault.SogniSection s, int kind) {
+    try {
+      lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+    } catch (Exception ex) {
+      lastSaid = "Could not move: " + ex.getMessage();
+    }
+    this.say(lastSaid);
+    this.refresh();
   }
 
   /** Right click, or a hold of 0.6 s: the menu. */
@@ -853,15 +885,7 @@ public final class SectionCollectionWindow {
     for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
       JMenuItem to = new JMenuItem(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
       to.setName(kind == PromptVault.ACTION_PART ? "sc-to-actions" : "sc-to-backgrounds");
-      to.addActionListener(e -> {
-        try {
-          lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
-        } catch (Exception ex) {
-          lastSaid = "Could not move: " + ex.getMessage();
-        }
-        this.say(lastSaid);
-        this.refresh();
-      });
+      to.addActionListener(e -> this.toPart(s, kind));
       m.add(to);
     }
     JMenuItem edit = new JMenuItem(SectionCollection.EDIT_NAME);

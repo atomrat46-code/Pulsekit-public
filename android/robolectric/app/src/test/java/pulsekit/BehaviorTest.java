@@ -24115,6 +24115,30 @@ public class BehaviorTest {
         Thread.sleep(20);
         idle();
       }
+      // A section's full view: Move into group… (the groups to pick), → Backgrounds (into the Background table, the section gone).
+      PromptVault.SogniSection sea = pv.addSogniSection("SogniPadd", "Prompt: A calm sea at dawn.\n");
+      pv.groupSogniSection(sea.id, "Unsorted");
+      pv.addSectionGroup("SogniPadd", "Places", "");
+      w.showFull(sea);
+      idle();
+      View fv = SectionCollectionScreen.lastFull.getWindow().getDecorView();
+      out.append("full buttons: ").append(((TextView) fv.findViewWithTag("sc-full-move")).getText()).append(" | ").append(((TextView) fv.findViewWithTag("sc-full-actions")).getText())
+          .append(" | ").append(((TextView) fv.findViewWithTag("sc-full-backgrounds")).getText()).append('\n');
+      fv.findViewWithTag("sc-full-move").performClick();
+      idle();
+      out.append("full move: ").append(SectionCollectionScreen.lastFull.isShowing()).append(" ").append(listItems(SectionCollectionScreen.lastMenu).contains("Places")).append('\n');
+      SectionCollectionScreen.lastMenu.dismiss();
+      w.showFull(sea);
+      idle();
+      SectionCollectionScreen.lastFull.getWindow().getDecorView().findViewWithTag("sc-full-backgrounds").performClick();
+      idle();
+      boolean inBg = false;
+      for (PromptVault.PartRow pr : pv.parts(PromptVault.BACKGROUND_PART)) if ("A calm sea at dawn.".equals(pr.text)) inBg = true;
+      out.append("full to backgrounds: ").append(inBg).append(' ').append(SectionCollection.inGroup(pv, "SogniPadd", "Unsorted").size()).append('\n');
+      for (int i = 0; i < 100 && w.root.findViewWithTag("sc-search-said") == null; i++) {
+        Thread.sleep(20);
+        idle();
+      }
       out.append("searched again: ").append(((TextView) w.root.findViewWithTag("sc-search-said")).getText().toString().replaceAll(" \\(.*", "")).append('\n');
     } finally {
       SectionCollectionScreen.SEARCH_OFF_SCREEN = 3000;
@@ -24126,6 +24150,6 @@ public class BehaviorTest {
         + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
         + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
         + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\nkept: true\n"
-        + "section menu ends: Move to Actions | Move to Backgrounds\nmoved: true 0 | Moved to the Action table: Blonde: long blonde hair.\nsearched again: Search \"LONG BLONDE\": 0 groups, 0 sections in them; 0 in no group\ncrash log name: true\n")) throw new AssertionError(r);
+        + "section menu ends: Move to Actions | Move to Backgrounds\nmoved: true 0 | Moved to the Action table: Blonde: long blonde hair.\nfull buttons: Move into group\u2026 | \u2192 Actions | \u2192 Backgrounds\nfull move: false true\nfull to backgrounds: true 0\nsearched again: Search \"LONG BLONDE\": 0 groups, 0 sections in them; 0 in no group\ncrash log name: true\n")) throw new AssertionError(r);
   }
 }

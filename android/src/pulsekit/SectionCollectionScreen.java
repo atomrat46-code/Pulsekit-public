@@ -704,7 +704,39 @@ final class SectionCollectionScreen {
     t.setPadding(dp(20), dp(8), dp(20), 0);
     ScrollView sv = new ScrollView(this.activity);
     sv.addView(t);
-    lastFull = new AlertDialog.Builder(this.activity).setTitle(SogniSections.label(s)).setView(sv).setPositiveButton(SectionCollection.CLOSE, null).show();
+    // Its move buttons under the text: into another group, or into SogniChat's Action or Background table.
+    LinearLayout box = new LinearLayout(this.activity);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+    LinearLayout row = new LinearLayout(this.activity);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setPadding(dp(12), dp(6), dp(12), 0);
+    android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this.activity);
+    hs.addView(row);
+    box.addView(hs, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    final AlertDialog[] shown = new AlertDialog[1];
+    String[][] bs = {{SectionCollection.FULL_MOVE, "sc-full-move"}, {SectionCollection.FULL_ACTIONS, "sc-full-actions"}, {SectionCollection.FULL_BACKGROUNDS, "sc-full-backgrounds"}};
+    for (final String[] b : bs) {
+      android.widget.Button mb = this.small(b[0], b[1]);
+      mb.setOnClickListener(v -> {
+        if (shown[0] != null) shown[0].dismiss();
+        if (b[1].equals("sc-full-move")) this.moveMenu(s);
+        else this.toPart(s, b[1].equals("sc-full-actions") ? PromptVault.ACTION_PART : PromptVault.BACKGROUND_PART);
+      });
+      row.addView(mb);
+    }
+    lastFull = shown[0] = new AlertDialog.Builder(this.activity).setTitle(SogniSections.label(s)).setView(box).setPositiveButton(SectionCollection.CLOSE, null).show();
+  }
+
+  /** Move to Actions / Backgrounds: the section's text into SogniChat's table, the section deleted. */
+  void toPart(PromptVault.SogniSection s, int kind) {
+    try {
+      lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
+    } catch (Exception ex) {
+      lastSaid = "Could not move: " + ex.getMessage();
+    }
+    this.say(lastSaid);
+    this.refresh();
   }
 
   /** A list of items as a menu, each with what it does. */
@@ -764,15 +796,7 @@ final class SectionCollectionScreen {
     // Move to Actions / Backgrounds: its text into SogniChat's tables, out of the sections.
     for (final int kind : new int[] {PromptVault.ACTION_PART, PromptVault.BACKGROUND_PART}) {
       items.add(kind == PromptVault.ACTION_PART ? SectionCollection.TO_ACTIONS : SectionCollection.TO_BACKGROUNDS);
-      does.add(() -> {
-        try {
-          lastSaid = SectionCollection.moveToPart(this.vault(), s, kind);
-        } catch (Exception ex) {
-          lastSaid = "Could not move: " + ex.getMessage();
-        }
-        this.say(lastSaid);
-        this.refresh();
-      });
+      does.add(() -> this.toPart(s, kind));
     }
     this.menu(SogniSections.label(s), items, does);
   }
