@@ -1,6 +1,6 @@
 -ring light
 -bags under
-Heels = high heels, heels, stilettos, pumps, platform heels
+Heels = high heels, high-heeled, heeled, heels, stilettos, pumps, platform heels
 Boots = boots, thigh-high boots, knee-high boots, ankle boots, combat boots
 Sneakers = sneakers, trainers, running shoes
 Sandals = sandals, flip-flops
@@ -17,3 +17,4 @@ Belt = belt
 Scarf = scarf, shawl, stole
 Hair accessory = headband, hairband, hair band, hair clip, hair clips, barrette, scrunchie, hair tie, tiara
 Bag = handbag, purse, bag, backpack, clutch
+Shoes = shoe, shoes, footwear, flats, loafers

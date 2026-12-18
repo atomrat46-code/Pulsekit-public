@@ -1,0 +1,10 @@
+Red hair = red hair, redhead, auburn, ginger, copper, reddish, reddish-copper, reddish-brown, strawberry blonde, strawberry-blonde, titian, hair..red
+Long hair = long hair, long..hair, waist-length, hip-length
+Short hair = short hair, short..hair, pixie, bob, cropped hair
+Straight hair = straight hair, straight..hair, sleek hair
+Wavy hair = wavy, waves, wavy..hair
+Curly hair = curly, curls, ringlets, coily
+Bangs = bangs, fringe
+Ponytail = ponytail, pony tail
+Bun = bun, updo, topknot, chignon
+Braids = braid, braids, braided, plait, plaits
