@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
@@ -71,6 +71,9 @@ import java.util.regex.Pattern;
  *   --distinct_faces      each avatar gets a random face of her own first (age, face shape, eyes, nose, lips, brows,
  *                         cheekbones, jaw, one more feature such as a high forehead): the answers' faces are alike ("oval face,
  *                         full lips") and the render model filled them with its usual face.
+ *   --random_ethnicity    each avatar whose face does not name one gets a random ethnicity (East Asian, South Asian,
+ *                         Black, Latina, White European...: the Ethnicity word list's groups, each as likely), in her
+ *                         Distinct face line or a line of its own.
  *   --variety             a section's text used already in this run less likely: fewer look-alike avatars.
  *   --seed N              the same avatars again with the same texts.
  */
@@ -422,16 +425,43 @@ public final class Avatar_Randomizer {
 
   /** A random face of her own: "a 34-year-old with a square face, hooded eyes, a broad nose, ..." */
   static String randomFace(Random random) {
+    return randomFace(random, null);
+  }
+
+  /** Random ethnicity: the Ethnicity word list's groups, as a prompt says them. */
+  static final String[] ETHNICITIES = {"East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic",
+      "Indigenous", "Pacific Islander", "mixed-race"};
+  static final java.util.regex.Pattern ETHNIC_WORDS = java.util.regex.Pattern.compile("(?i)\\b(?:asian|caucasian|african|black woman|latina|latino|hispanic|"
+      + "european|nordic|scandinavian|slavic|middle eastern|arab|persian|indian|pakistani|filipina|thai|vietnamese|chinese|japanese|korean|indigenous|"
+      + "native american|polynesian|pacific islander|maori|mixed[- ]race|biracial|multiracial|ethnicity|ethnic|descent|heritage)\\b");
+
+  /** Whether her face's sections (or the title's line) already name an ethnicity. */
+  static boolean namesEthnicity(String avatar) {
+    for (String l : avatar.split("\n")) {
+      if (!l.startsWith("*   **")) continue;
+      int c = l.indexOf(":**");
+      if (c > 6 && (isFace(l.substring(6, c)) || l.substring(6, c).toLowerCase(Locale.ROOT).contains("ethnic")) && ETHNIC_WORDS.matcher(l).find()) return true;
+    }
+    return false;
+  }
+
+  /** As randomFace(random), with her ethnicity in it (null: none said). */
+  static String randomFace(Random random, String ethnicity) {
     int age = 19 + random.nextInt(32);
     String[] p = new String[FACE_PARTS.length];
     for (int k = 0; k < p.length; k++) p[k] = FACE_PARTS[k][random.nextInt(FACE_PARTS[k].length)];
-    return "a " + age + "-year-old woman with a " + p[0] + " face, " + p[1] + " eyes, a " + p[2] + " nose, " + p[3] + " lips, " + p[4]
+    return "a " + age + "-year-old " + (ethnicity == null ? "" : ethnicity + " ") + "woman with a " + p[0] + " face, " + p[1] + " eyes, a " + p[2] + " nose, " + p[3] + " lips, " + p[4]
         + " eyebrows, " + p[5] + ", " + p[6] + " and " + p[7];
   }
 
   /** Her random face as the first section, right after the title. */
   static String withFace(String avatar, String face) {
-    String line = "*   **Distinct face:** " + face + "\n";
+    return withSection(avatar, "Distinct face", face);
+  }
+
+  /** A section of its own right after the title. */
+  static String withSection(String avatar, String key, String value) {
+    String line = "*   **" + key + ":** " + value + "\n";
     int nl = avatar.indexOf('\n');
     return nl < 0 ? avatar + "\n" + line : avatar.substring(0, nl + 1) + line + avatar.substring(nl + 1);
   }
@@ -882,14 +912,17 @@ public final class Avatar_Randomizer {
         String avatar = null;
         boolean actionFirst = has(a, "--action_first");
         boolean distinctFaces = has(a, "--distinct_faces");
+        boolean randomEthnicity = has(a, "--random_ethnicity");
         // (A draw with no section in it: drawn again.)
         // (The additional text's room kept: it comes last, after the random sections.)
         String action = actions.isEmpty() ? "" : actions.get(random.nextInt(actions.size()));
         String background = backgrounds.isEmpty() ? "" : backgrounds.get(random.nextInt(backgrounds.size()));
-        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2) - (distinctFaces ? FACE_ROOM : 0));
+        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2) - (distinctFaces ? FACE_ROOM : randomEthnicity ? 40 : 0));
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
-        if (distinctFaces) avatar = withFace(avatar, randomFace(random));
+        String ethnicity = randomEthnicity && !namesEthnicity(avatar) ? ETHNICITIES[random.nextInt(ETHNICITIES.length)] : null;
+        if (distinctFaces) avatar = withFace(avatar, randomFace(random, ethnicity));
+        else if (ethnicity != null) avatar = withSection(avatar, "Ethnicity", ethnicity);
         if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
         else if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
