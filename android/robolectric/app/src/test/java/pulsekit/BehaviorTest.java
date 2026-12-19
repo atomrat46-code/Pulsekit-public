@@ -16130,13 +16130,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026",
+        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | Add new section",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | Add new section | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -18087,7 +18087,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--distinct_faces false\n--random_ethnicity false\n--ethnicity_mix true\n--fit_ethnicity false\n--random_actions false\n--action_groups true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--distinct_faces false\n--random_ethnicity false\n--ethnicity_mix true\n--fit_ethnicity false\n--random_actions false\n--action_groups true\n--custom_action false\n--custom_actions true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
@@ -23972,9 +23972,28 @@ public class BehaviorTest {
     boolean clipped = false;
     for (PromptVault.PartRow r : PromptVault.open(app.getFilesDir()).parts(PromptVault.ACTION_PART)) clipped |= r.text.equals("The sky is clear.") && r.source.equals("answer_s391-a.txt");
     out.append("copied: ").append(clipped).append('\n');
+    // A long press: the selection into an Action tab word list (only those listed), its group picked.
+    java.io.File oldWl = WordLists.dir;
+    WordLists.dir = new java.io.File(new java.io.File(app.getFilesDir(), "sogni"), "wordlists-s391");
+    try {
+      WordLists.save("Poses", WordLists.withPart("Kneeling = kneels\nCrouching = crouches\n", WordLists.ACTION));
+      WordLists.save("Hair", "Red hair = redhead\n");
+      android.text.Selection.setSelection((android.text.Spannable) body.getText(), shown.indexOf("crouching low"), shown.indexOf("crouching low") + "crouching low".length());
+      button.performLongClick();
+      idle();
+      out.append("lists: ").append(listItems(LogsScreen.bookAsk)).append('\n');
+      org.robolectric.Shadows.shadowOf(LogsScreen.bookAsk).clickOnItem(0);
+      idle();
+      String gs = listItems(LogsScreen.bookGroupAsk);
+      org.robolectric.Shadows.shadowOf(LogsScreen.bookGroupAsk).clickOnItem(java.util.Arrays.asList(gs.split(" \\| ")).indexOf("Crouching"));
+      idle();
+      out.append("word: ").append(LogsScreen.exclSaid).append(" | ").append(WordLists.text("Poses").contains("Crouching = crouches, crouching low")).append('\n');
+    } finally {
+      WordLists.dir = oldWl;
+    }
     LogsScreen.entry.dismiss();
     String r = out.toString();
-    if (!r.equals("button: true\nnone: true\nasks: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt | said group true\nagain: true\ncopied: true\n")) throw new AssertionError(r + "\n" + app.now.getText());
+    if (!r.equals("button: true\nnone: true\nasks: true\nadded: true She is crouching low beside a wooden crate, one knee on the ground. | answer_s391-b.txt | said group true\nagain: true\ncopied: true\nlists: Poses | New list\u2026\nword: crouching low added to Poses's group Crouching | true\n")) throw new AssertionError(r + "\n" + app.now.getText());
   }
 
   /** Strict duplicate rule: a "name (n)" file is a copy only when it is the size of the one it copies ("Testi_1% (142).png" are other pictures). */
@@ -24155,7 +24174,7 @@ public class BehaviorTest {
     out.append("crash log name: ").append(CrashLog.saveName().matches("crash-log-\\d{8}-\\d{6}\\.txt")).append('\n');
     w.dialog.dismiss();
     String r = out.toString();
-    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026\n"
+    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | Add new section\n"
         + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
         + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
         + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\nkept: true\n"
@@ -24463,7 +24482,7 @@ public class BehaviorTest {
       WordLists.dir = oldDir;
     }
     String r = out.toString();
-    if (!r.equals("recent: [kneels, dress] 2\nmenu ends: Search | Send all to\u2026\ngroup search: 2 of 4 in Unsorted with \"kneels\"\nfull: 2/2\n"
+    if (!r.equals("recent: [kneels, dress] 2\nmenu ends: Send all to\u2026 | Add new section\ngroup search: 2 of 4 in Unsorted with \"kneels\"\nfull: 2/2\n"
         + "choices: By word lists (automatic) | No group\nactions: {Kneeling=She kneels on the rug.} | Moved to the Action table: She kneels on the rug. (group Kneeling) | next shown true\n"
         + "choices: By word lists (automatic) | No group | Kneeling\nactions: {Kneeling=She kneels by the window.,She kneels on the rug.}\n"
         + "ticked: 2 of 2 in Unsorted; 2 ticked\nmoved: [A red dress., Blue jeans.] 0 | 2 entries moved to the Background table | list: 0 of 0 in Unsorted\n")) throw new AssertionError(r);
@@ -24716,8 +24735,16 @@ public class BehaviorTest {
         out.append("left: ").append(SectionCollection.inGroup(vault, "SogniPadd", "Places").size()).append(", backgrounds: ").append(vault.sogniSections(PromptVault.BACKGROUND_APP).size()).append('\n');
       }
     }
+    // Add new section from the group's menu: the form with the group picked.
+    w.root.findViewWithTag("sc-group-menu:Places").performClick();
+    idle();
+    String items2 = listItems(SectionCollectionScreen.lastMenu);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(items2.split(" \\| ")).indexOf(SectionCollection.ADD_SECTION));
+    idle();
+    out.append("add here: ").append(((android.widget.Spinner) SectionCollectionScreen.lastNew.getWindow().getDecorView().findViewWithTag("sc-new-group")).getSelectedItem()).append('\n');
+    SectionCollectionScreen.lastNew.dismiss();
     String r = out.toString();
-    if (!r.contains("menu ends:  | Search | Send all to\u2026\n") || !r.contains("pages: Actions, Backgrounds\n") || !r.contains("ask: Move to Backgrounds (2): into which group?\n")
+    if (!r.contains("menu ends:  | Search | Send all to\u2026 | Add new section\n") || !r.contains("add here: Places\n") || !r.contains("pages: Actions, Backgrounds\n") || !r.contains("ask: Move to Backgrounds (2): into which group?\n")
         || !r.contains("after cancel: 2\n") || !r.contains("left: 0, backgrounds: 2\n")) throw new AssertionError(r);
   }
 
@@ -24869,6 +24896,37 @@ public class BehaviorTest {
     String reply = TextReady.result("Intro line\n\n=== Sogni ===\nHere is the description:\n\nShe has red hair.\n", set);
     String out = "kept: " + r.replace("\n", " / ") + " | empty " + TextReady.emptyAnswer(tr, set) + " | reply: " + reply.replace("\n", " / ");
     if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
+  }
+
+  /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */
+  @Test
+  public void s409_custom_action() throws Exception {
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--custom_actions")) p = q;
+    StringBuilder out = new StringBuilder("param: " + (p != null && p.customActionWindow) + " " + (p == null ? "" : p.showWhen) + "\n");
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.customActionRow(app, p, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    View w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("She smiles at the viewer.");
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text2")).setText("She waves | happily.");
+    ((android.widget.Spinner) w.findViewWithTag("params-custom-at")).setSelection(0);
+    out.append("random ticked first: ").append(((android.widget.CheckBox) w.findViewWithTag("params-custom-random")).isChecked()).append('\n');
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("value: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // Opened again: what was set.
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    out.append("again: ").append(((android.widget.EditText) w.findViewWithTag("params-custom-text1")).getText()).append(" | ").append(((android.widget.Spinner) w.findViewWithTag("params-custom-at")).getSelectedItem()).append('\n');
+    PyJavParams.lastCustomAction.dismiss();
+    String r = out.toString();
+    if (!r.equals("param: true --custom_action\nbefore: No texts yet\nrandom ticked first: true\n"
+        + "value: beginning|random|She smiles at the viewer.|She waves / happily. | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
+        + "again: She smiles at the viewer. | Beginning\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

@@ -495,6 +495,11 @@ public final class SectionCollectionWindow {
 
   /** Add new section: the form, empty (the Params' LoRAs listed first). */
   void addSection() {
+    addSection(null);
+  }
+
+  /** Add new section, its group picked already (a group's menu: that group; null: none). */
+  void addSection(String group) {
     List<String> loras, groups;
     try {
       loras = SectionCollection.recentLoras(this.vault(), this.app, this.lorasNow);
@@ -515,7 +520,11 @@ public final class SectionCollectionWindow {
       f.prompt = got[2];
       f.loras = got[3];
       f.group = got[4];
-    } else f = form(this.dialog, SectionCollection.ADD_SECTION, new SectionCollection.Form(), loras, groups, this.extras);
+    } else {
+      SectionCollection.Form init = new SectionCollection.Form();
+      if (group != null) init.group = group;
+      f = form(this.dialog, SectionCollection.ADD_SECTION, init, loras, groups, this.extras);
+    }
     if (f == null) return;
     try {
       String bad = SectionCollection.add(this.vault(), this.app, f);
@@ -1378,6 +1387,11 @@ public final class SectionCollectionWindow {
     sendAll.setName("sc-group-send-all");
     sendAll.addActionListener(e -> this.sendAll(g.name));
     m.add(sendAll);
+    // Add new section: the form with this group picked.
+    JMenuItem addHere = new JMenuItem(SectionCollection.ADD_SECTION);
+    addHere.setName("sc-group-add-section");
+    addHere.addActionListener(e -> this.addSection(g.name));
+    m.add(addHere);
     MenuCancel.add(m);
     this.lastMenu = m;
     return m;

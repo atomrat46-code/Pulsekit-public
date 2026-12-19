@@ -116,6 +116,8 @@ public final class ProgramParams {
     public boolean textWindow;
     /** Its check list on a page of its own (a Config button and what is picked under it): Avatar_Randomizer's Action groups. */
     public boolean checkListWindow;
+    /** Avatar_Randomizer's Custom actions: "end|random|text 1|text 2", set in a window of its own (two texts, where, random). */
+    public boolean customActionWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1956,6 +1958,15 @@ public final class ProgramParams {
       p.tab = RANDOM_CHARACTER;
       p.label = "Action first: the action written early, right after her face's sections (face, eyes, hair, skin) and before the others, so the render keeps both her face and the pose with a background added too; unticked: after all her sections";
       p.showWhen = "--random_actions";
+    } else if (t.equals("--custom_action")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Custom action: one or two texts of your own with each avatar's random action (Config: the texts, beginning or end, one of the two at random)";
+    } else if (t.equals("--custom_actions")) {
+      p.tab = RANDOM_CHARACTER;
+      p.label = "Custom actions: where (beginning or end), random or both, and the two texts";
+      p.hint = "end|random|She smiles at the viewer.|She waves.";
+      p.customActionWindow = true;
+      p.showWhen = "--custom_action";
     } else if (t.equals("--random_backgrounds")) {
       p.tab = RANDOM_CHARACTER;
       p.label = "Add random backgrounds: each avatar gets one of the Background table's texts (a place, its light; Utils > Background Collections), after its action";
@@ -2496,11 +2507,36 @@ public final class ProgramParams {
   }
 
   /** A switch that takes a sentence or more (a prompt, a system text, lyrics), shown as a field of several lines. */
+  /** Custom actions' window: where the texts go, and its setting's parts. */
+  public static final String[] CUSTOM_AT = {"Beginning", "End"};
+
+  /** "end|random|a|b" as {at, random ("random" or "both"), text 1, text 2}. */
+  public static String[] customParts(String v) {
+    String[] f = (v == null ? "" : v).split("\\|", -1);
+    return new String[] {f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end", f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random",
+        f.length > 2 ? f[2].trim() : "", f.length > 3 ? f[3].trim() : ""};
+  }
+
+  /** The setting from the window's fields ("|" in a text made "/": it separates the parts). */
+  public static String customValue(boolean beginning, boolean random, String t1, String t2) {
+    return (beginning ? "beginning" : "end") + "|" + (random ? "random" : "both") + "|" + t1.replace("|", "/").trim() + "|" + t2.replace("|", "/").trim();
+  }
+
+  /** Under the Config button: what is set. */
+  public static String customSummary(String v) {
+    String[] c = customParts(v);
+    if (c[2].isEmpty() && c[3].isEmpty()) return "No texts yet";
+    String texts = c[2].isEmpty() || c[3].isEmpty() ? "\"" + (c[2].isEmpty() ? c[3] : c[2]) + "\"" : "\"" + c[2] + "\" " + ("random".equals(c[1]) ? "or" : "and") + " \"" + c[3] + "\"";
+    return texts + " at the " + c[0] + " of the action";
+  }
+
   public static boolean longText(Param p) {
     if (p == null || !p.flag || !p.takesValue || p.choices != null) return false;
     String t = p.token;
     // A LoRA list (SogniVideo, SogniPedit, SogniPadd) too: wrapped so the whole list shows.
-    return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT);
+    return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT)
+        // (Avatar_Randomizer's lists: the whole mix seen and edited without sliding along one line.)
+        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid");
   }
 
   /** Whether the field is a program's prompt (--prompt): Params offers Select file and Browse DB for a text file to fill it. */

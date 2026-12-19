@@ -14,6 +14,7 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -240,6 +241,53 @@ final class LogsScreen {
             });
             top.add(b);
         }
+        // The phone's other tools, on a row of their own: ☆/★, 🔍 (find; found, Add to word list), Send to program, Send to
+        // program's group, Avatar editor and Background editor, Cut into model, Add to Avatars, Excl and 📖 (the selection).
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        {
+            final long size = content == null ? 0 : content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            final JButton star = new JButton(MarkFile.isFavourite(name, size) ? "\u2605" : "\u2606");
+            star.setName("text-favourite");
+            star.setToolTipText("The text a favourite file (or not)");
+            star.addActionListener(e -> {
+                try {
+                    MarkFile.toggleFavourite(PromptDb.vault(), name, size);
+                } catch (Exception ex) {
+                    app.setNow("Could not mark it: " + ex.getMessage());
+                }
+                star.setText(MarkFile.isFavourite(name, size) ? "\u2605" : "\u2606");
+            });
+            tools.add(star);
+        }
+        JButton find = new JButton("\uD83D\uDD0D");
+        find.setName("text-find");
+        find.setToolTipText("Find a word in the text; found, Add to word list");
+        find.addActionListener(e -> findIn(app, d, t));
+        tools.add(find);
+        JButton send = new JButton("Send to program");
+        send.setName("text-send");
+        send.addActionListener(e -> {
+            String target = app.pyJav.sendText(t.getText());
+            if (target == null) return;
+            d.dispose();
+            app.showView("py");
+            app.programMenus.selectListedProgram("Java", target);
+        });
+        tools.add(send);
+        JButton toGroup = new JButton("Send to program's group");
+        toGroup.setName("text-group");
+        toGroup.addActionListener(e -> app.pyJav.sendToGroup(name, t.getText()));
+        tools.add(toGroup);
+        // Avatar editor and Background editor: the person's fields, or the background's, in an editor of their own (an avatar
+        // file has no Avatar editor, a background file no Background editor).
+        boolean isAction = name.matches("(?i).*_Action\\d*\\.txt$");
+        boolean isAvatar = name.matches("(?i).*_Avatar\\d*\\.txt$") || isAction, isBackground = name.matches("(?i).*_Background\\d*\\.txt$") || isAction;
+        if (!isAvatar) tools.add(button("Avatar editor", "text-avatar", () -> partEditor(app, name, t.getText(), true)));
+        if (!isBackground) tools.add(button("Background editor", "text-background", () -> partEditor(app, name, t.getText(), false)));
+        tools.add(button(AnswerParts.CUT_INTO_MODEL, "text-cut-model", () -> AvatarEditorWindow.cutIntoModel(app, name, t.getText(), null)));
+        if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") && f.isFile()) tools.add(button("Add to Avatars", "text-avatars", () -> AvatarEditorWindow.addToAvatars(app, f, null)));
+        tools.add(button("Excl", "text-exclude", () -> excludeSelected(d, app, selectedIn(t))));
+        tools.add(button("\uD83D\uDCD6", "text-wordlist", () -> JOptionPane.showMessageDialog(d, wordToList(d, selectedIn(t), -1))));
         JButton save = new JButton("Save");
         save.setName("text-save");
         save.addActionListener(e -> saveText(app, f, t.getText()));
@@ -265,6 +313,7 @@ final class LogsScreen {
         JPanel north = new JPanel(new BorderLayout());
         north.add(about, BorderLayout.NORTH);
         north.add(top, BorderLayout.CENTER);
+        north.add(tools, BorderLayout.SOUTH);
         content2.add(north, BorderLayout.NORTH);
         content2.add(new JScrollPane(t), BorderLayout.CENTER);
         content2.add(south, BorderLayout.SOUTH);
@@ -272,6 +321,59 @@ final class LogsScreen {
         d.pack();
         d.setLocationRelativeTo(app);
         d.setVisible(true);
+    }
+
+    static JButton button(String text, String name, Runnable run) {
+        JButton b = new JButton(text);
+        b.setName(name);
+        b.addActionListener(e -> run.run());
+        return b;
+    }
+
+    /** The text selected in `t`, its spaces made one ("" when none). */
+    static String selectedIn(JTextArea t) {
+        String s = t.getSelectedText();
+        return s == null ? "" : s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** Avatar editor or Background editor: the text's avatar part (or background part) in the editor, as the phone's. */
+    static void partEditor(Pulsekit app, String name, String text, boolean avatar) {
+        AvatarDb.Entry e = new AvatarDb.Entry();
+        e.name = name.replaceAll("(?i)\\.txt$", "").replaceFirst("^answer_", "");
+        String part = AnswerParts.part(text, avatar);
+        if (part.trim().isEmpty()) {
+            app.setNow("No " + (avatar ? "avatar" : "background") + " in this text");
+            return;
+        }
+        e.text.put(avatar ? "avatar" : "background", part);
+        AvatarEditorWindow.show(app, e);
+    }
+
+    /** What Excl said last (the tests); its answer (0: the sentence, 1: to its end; null: asked). */
+    static String exclSaid;
+    static Integer exclAnswer;
+
+    /** Excl: the selection into Auto-exclude's list, asked first: its whole sentence left out, or it and the rest of its sentence. */
+    static void excludeSelected(java.awt.Component at, Pulsekit app, String text) {
+        if (text.isEmpty()) {
+            JOptionPane.showMessageDialog(at, exclSaid = "Select the text to exclude first");
+            return;
+        }
+        String[] ways = {"Remove the whole sentence", "Remove it and the rest of its sentence"};
+        int w = exclAnswer != null ? exclAnswer.intValue()
+            : JOptionPane.showOptionDialog(at, "Exclude \"" + (text.length() > 60 ? text.substring(0, 60) + "\u2026" : text) + "\"", "Excl", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, ways, ways[0]);
+        if (w < 0) return;
+        String item = w == 0 ? text : text + "=";
+        boolean there = false;
+        for (String x : TextReady.ADDED_WORDS) there |= x.equalsIgnoreCase(item);
+        if (!there) {
+            TextReady.ADDED_WORDS.add(item);
+            AutoExcludeWindow.save();
+        }
+        exclSaid = there ? "\"" + text + "\" is in the excluded list already"
+            : "Excluded: \"" + text + "\" (" + (w == 0 ? "its whole sentence" : "it and the rest of its sentence") + " left out from now on)";
+        app.setNow(exclSaid);
+        if (exclAnswer == null) JOptionPane.showMessageDialog(at, exclSaid);
     }
 
     static void saveText(Pulsekit app, File to, String text) {
@@ -542,9 +644,14 @@ final class LogsScreen {
             text.getHighlighter().removeAllHighlights();
             d.dispose();
         });
+        // Add to word list: the word looked for into a word list (as the phone's 🔍).
+        JButton add = new JButton("Add to word list");
+        add.setName("logs-find-add");
+        add.addActionListener(e -> JOptionPane.showMessageDialog(d, wordToList(d, field.getText().trim(), -1)));
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
         p.add(field);
         p.add(next);
+        p.add(add);
         p.add(close);
         d.setContentPane(p);
         d.pack();
@@ -801,6 +908,21 @@ final class LogsScreen {
             if (g == null) return;
             javax.swing.JOptionPane.showMessageDialog(dialog, Logs.addAction(got, g.toString()));
         });
+        // A right click (or long press): the selection (or the text copied) into one of the Action tab's word lists.
+        toActions.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger() && !javax.swing.SwingUtilities.isRightMouseButton(e)) return;
+                if (shownEntry == null || !Logs.UNSORTED.equals(shownEntry.type)) return;
+                String clip = null;
+                try {
+                    clip = (String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                } catch (Exception ignored) {
+                }
+                String[] got = Logs.selectedForActions(text.getText(), text.getSelectionStart(), text.getSelectionEnd(), clip);
+                javax.swing.JOptionPane.showMessageDialog(dialog, actionWord(dialog, got == null ? "" : got[1].replaceAll("\\s+", " ").trim()));
+            }
+        });
         row2.add(toActions);
         row2.add(find);
         // ▲ ▼: the entry's text a page up or down.
@@ -1008,5 +1130,40 @@ final class LogsScreen {
         JFileChooser fc = new JFileChooser();
         fc.setSelectedFile(new File(new File(System.getProperty("user.home", ".")), name));
         return fc.showSaveDialog(parent) == JFileChooser.APPROVE_OPTION ? fc.getSelectedFile() : null;
+    }
+
+    /** The word into one of the Action tab's word lists: the list (or a new one), then its synonym group (or a word of its own, or a new group). What was done. */
+    static String actionWord(java.awt.Component at, String word) {
+        return wordToList(at, word, 1);
+    }
+
+    /** 📖: the word into a word list of Word lists' tab `tab` (-1: any list): the list (or a new one), then its synonym group. */
+    static String wordToList(java.awt.Component at, String word, int tab) {
+        if (word.isEmpty()) return "Select the text to add first";
+        java.util.List<String> names = tab < 0 ? WordLists.names() : WordLists.namesIn(tab);
+        java.util.List<String> items = new java.util.ArrayList<String>(names);
+        items.add("New list\u2026");
+        Object l = javax.swing.JOptionPane.showInputDialog(at, "Add \"" + word + "\" to which " + (tab < 0 ? "" : WordLists.TABS[tab] + " ") + "word list?", tab == 1 ? Logs.TO_ACTIONS : WordLists.TITLE, javax.swing.JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+        if (l == null) return "Nothing added";
+        if (!names.contains(l)) {
+            String list = javax.swing.JOptionPane.showInputDialog(at, "List name, e.g. Poses", "New word list", javax.swing.JOptionPane.PLAIN_MESSAGE);
+            if (list == null || list.trim().isEmpty()) return "Nothing added";
+            WordLists.save(list.trim(), tab == 1 ? WordLists.withPart(word + "\n", WordLists.ACTION) : tab == 2 ? WordLists.withPart(word + "\n", WordLists.BACKGROUND) : word + "\n");
+            return word + " added to the new word list " + list.trim();
+        }
+        String list = l.toString();
+        java.util.List<String> groups = WordLists.groups(list);
+        java.util.List<String> rows = new java.util.ArrayList<String>(groups);
+        rows.add("A word of its own");
+        rows.add("New synonym group\u2026");
+        Object g = javax.swing.JOptionPane.showInputDialog(at, list + ": which synonym group?", WordLists.TITLE, javax.swing.JOptionPane.PLAIN_MESSAGE, null, rows.toArray(), rows.get(0));
+        if (g == null) return "Nothing added";
+        String group = groups.contains(g) ? g.toString() : null;
+        if ("New synonym group\u2026".equals(g)) {
+            group = javax.swing.JOptionPane.showInputDialog(at, "Group name, e.g. Kneeling", "New synonym group in " + list, javax.swing.JOptionPane.PLAIN_MESSAGE);
+            if (group == null || group.trim().isEmpty()) return "Nothing added";
+        }
+        String said = WordLists.add(list, group, word);
+        return said == null ? word + " is in " + list + " already" : said;
     }
 }

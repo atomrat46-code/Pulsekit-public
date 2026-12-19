@@ -769,7 +769,7 @@ public final class AnswerParts {
       + "aesthetic, depth of field), light or shadows on her, nudity (unless Keep nudity descriptions), other people, empty field names.";
   static final Pattern OP_PLAIN = RX.p("(?i)\\b(?:plain|solid|neutral|seamless|simple|uniform|flat|mottled|muted|gradient|out[- ]of[- ]focus|blurr?(?:ed|y)|bokeh|vignette|depth\\s+of\\s+field|backdrop)\\b");
   static final Pattern OP_BACKDROP = RX.p("(?i)\\b(?:background|backdrop|wall|studio|focus|bokeh|depth\\s+of\\s+field)\\b");
-  static final Pattern OP_STRONG_PLACE = RX.p("(?i)\\b(?:castle|tower|mountains?|building|mansion|chateau|trees?|street|road|car|aircraft|plane|windows?|staircase|flag|garden|park|city|beach|sea|ocean|sky|forest|fields|lake|river|bridge|room|furniture|sofa|bed|door|stairs|balcony|battlements?|aircraft|airplane|vehicle|flags?|standards?|griffin|heraldic|carvings?|stonework|railings?|handrails?|staircase|interior|lawn|surfboard|flowers?|roses?|lavender|palms?|pillow|velvet|grass|foliage|hedges?|cabin|doorway|path|pathway|parapet|alley|alleyway|avenue|facade|fa\\u00e7ade|balconies|chairs?|armrests?|plants?|leaves|vegetation|greenery|trellis|poles?|floor|shoreline|pillar|plaza|banners?|ivy|vines?|moss|structure|roof|entrance|niches?|arch(?:es|way)?|columns?|dome|fountain|statues?|vehicles|cars|road|railing|aircraft|sedan|airplane|fuselage|fence|gate|seats?|bench|chandelier|fixtures?|desert|tropical|jungle|meadow|climate|sunny\\s+day|pipe|wooden\\s+surface|table|desk|cloth|office|supermarket|drugstore|store|shop|retail|kitchen|bathroom|bedroom|living\\s+room|gym|cafe|restaurant|hotel|library|classroom|marina|harbou?r|dock|pier|horses|sandy|counter|springtime|spring|summer|autumn|winter|hedges?|greenery|brick\\s+wall|high-rise|cart|linens|pillars|columns|event|exhibition|gallery|museum|party|ballroom|gala|corridor|hallway|snowflakes|towels?|slat|fronds|cushions?|couch|armchair|banister|balustrade|spindles|water|waves|pool|shelving|sconces?|framed\\s+(?:[\\w-]+\\s+){0,3}?print|curtains?|drapes|monitor|keyboard|computer|shelf|shelves|bookshelf|papers|balloon|cobblestones?|cobblestone)\\b");
+  static final Pattern OP_STRONG_PLACE = RX.p("(?i)\\b(?:castle|tower|mountains?|building|mansion|chateau|trees?|street|road|car|aircraft|plane|windows?|staircase|flag|garden|park|city|beach|sea|ocean|sky|forest|fields|lake|river|bridge|room|furniture|sofa|bed|door|stairs|balcony|battlements?|aircraft|airplane|vehicle|flags?|standards?|griffin|heraldic|carvings?|stonework|railings?|handrails?|staircase|interior|lawn|surfboard|flowers?|roses?|lavender|palms?|pillow|velvet|grass|foliage|hedges?|cabin|doorway|path|pathway|parapet|alley|alleyway|avenue|facade|fa\\u00e7ade|balconies|chairs?|armrests?|plants?|leaves|vegetation|greenery|trellis|poles?|floor|shoreline|pillar|plaza|banners?|ivy|vines?|moss|structure|roof|entrance|niches?|arch(?:es|way)?|columns?|dome|fountain|statues?|vehicles|cars|road|railing|aircraft|sedan|airplane|fuselage|jets?|helicopters?|yachts?|fence|gate|seats?|bench|chandelier|fixtures?|desert|tropical|jungle|meadow|climate|sunny\\s+day|pipe|wooden\\s+surface|table|desk|cloth|office|supermarket|drugstore|store|shop|retail|kitchen|bathroom|bedroom|living\\s+room|gym|cafe|restaurant|hotel|library|classroom|marina|harbou?r|dock|pier|horses|sandy|counter|springtime|spring|summer|autumn|winter|hedges?|greenery|brick\\s+wall|high-rise|cart|linens|pillars|columns|event|exhibition|gallery|museum|party|ballroom|gala|corridor|hallway|snowflakes|towels?|slat|fronds|cushions?|couch|armchair|banister|balustrade|spindles|water|waves|pool|shelving|sconces?|framed\\s+(?:[\\w-]+\\s+){0,3}?print|curtains?|drapes|monitor|keyboard|computer|shelf|shelves|bookshelf|papers|balloon|cobblestones?|cobblestone)\\b");
   static final Pattern OP_PICTURE = RX.p("(?i)\\b(?:aesthetic|composition|rule\\s+of\\s+thirds|catchlights?|editorial|advertisement|juxtaposition|photograph(?:y|ed|er)?|studio[- ](?:style|quality)|portrait|vertically\\s+oriented|framed|framing|frame|quadrant|off-center|off-frame|viewer'?s?|focal\\s+point|sharp\\s+focus|in\\s+focus|lens|shot|look\\s+(?:is|of))\\b");
   static final Pattern OP_LIGHT = RX.p("(?i)\\b(?:lighting|light|lit|shadows?|shadowed|glow|glowing|glints?|highlight\\w*|catchlights?|illuminat\\w*|halo|rim\\s+lighting|casts?|sun|sunlight|daylight|sunny|backlit|backlighting|tones?|palette|hues?|reflections?|reflection\\s+dot)\\b");
   /** The picture's look, its cut or its camera: "The overall mood is serious", "The image cuts off at her chest". */
@@ -822,6 +822,8 @@ public final class AnswerParts {
     // (A selfie or the camera's angle; a person's shadow, "the outlines of what might be a sleeve and an arm".)
     if (RX.p("(?i)\\b(?:selfie|(?:high|low|slightly\\s+high|slightly\\s+low|eye[\\s-]level)\\s+angle)\\b").matcher(t).find()) return true;
     if (shadowOfPerson(t)) return true;
+    // (Someone else, "a flight attendant in a dark uniform at the top of the stairs": other people, not hers nor the place's.)
+    if (THIRD.matcher(t).find() && !HER.matcher(t).find()) return true;
     // ("The image is explicit"; "The image has a high color saturation": the picture's, nothing to draw.)
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*the\\s+(?:image|picture|photo)\\s+is\\s+(?:sexually\\s+|very\\s+|highly\\s+)?explicit\\s*[.!]?$").matcher(t).find()) return true;
     if (RX.p("(?i)\\b(?:image|picture|photo)\\s+has\\s+(?:a\\s+|an\\s+)?(?:[\\w-]+\\s+){0,2}?(?:colou?r\\s+)?(?:saturation|contrast|grain|exposure|sharpness|resolution|white\\s+balance)\\b").matcher(t).find()) return true;
@@ -1045,7 +1047,13 @@ public final class AnswerParts {
     bare = RX.all(bare, "(?i)\\b(?:soft[\\s-]focus|bokeh-style|blurred|out-of-focus)\\s*,\\s*(?=[\\w-]+)", "");
     bare = RX.all(bare, "(?i)\\bbokeh-style\\s+", "");
     bare = RX.first(bare, "(?i)^(?:she|the\\s+subject|the\\s+woman)\\s+(?:occupies|fills|dominates)\\s+[^,.]*,\\s*with\\s+", "");
-    bare = RX.all(bare, "(?i),?\\s*(?:similar\\s+to|matching|like|echoing)\\s+(?:that\\s+of\\s+)?her\\s+[\\w-]+", "");
+    bare = RX.all(bare, "(?i),?\\s*(?:similar\\s+to|matching|like|echoing|mirroring|reflecting)\\s+(?:that\\s+of\\s+)?her\\s+[\\w-]+(?:\\s+(?!and\\b|or\\b)[\\w-]+)?", "");
+    // ("The setting suggests she is standing outside near a small plane" -> "Outdoors near a small plane"; "Directly behind her is a
+    // large private jet" -> "a large private jet"; "To the viewer's left and right, there are lush bushes" -> "lush bushes".)
+    bare = RX.first(bare, "(?i)^(?:the\\s+)?(?:setting|scene|background)\\s+(?:suggests|indicates|implies)\\s+(?:that\\s+)?(?:she|the\\s+subject|the\\s+woman)\\s+is\\s+(?:(?:standing|sitting|seated|posing|waiting|located)\\s+)?(?:outside|outdoors)\\b\\s*,?\\s*", "Outdoors ");
+    bare = RX.first(bare, "(?i)^(?:the\\s+)?(?:setting|scene|background)\\s+(?:suggests|indicates|implies)\\s+(?:that\\s+)?(?:she|the\\s+subject|the\\s+woman)\\s+is\\s+(?:(?:standing|sitting|seated|posing|waiting|located)\\s+)?(?:inside|indoors)\\b\\s*,?\\s*", "Indoors ");
+    bare = RX.first(bare, "(?i)^(?:directly\\s+|just\\s+|immediately\\s+)?behind\\s+(?:the\\s+(?:female\\s+|main\\s+)?(?:subject|woman|figure)|her)\\s+(?:is|are|stands|stand|sits|sit|looms|rises)\\s+", "");
+    bare = RX.first(bare, "(?i)^(?:to|on|at)\\s+the\\s+viewer'?s\\s+(?:far\\s+)?(?:left|right)(?:\\s+and\\s+(?:left|right))?(?:\\s+sides?)?\\s*,\\s*(?:there\\s+(?:is|are)\\s+)?", "");
     bare = RX.all(bare, "(?i),?\\s*to\\s+(?:emphasi[sz]e|highlight|isolate|draw\\s+attention\\s+to|focus\\s+on)\\s+(?:the\\s+subject|her|the\\s+woman)\\b", "");
     // ("the heads of two horses are visible over her shoulder" -> "the heads of two horses"; "an out-of-focus glowing light" -> "a glowing light"; "which creates a warm bokeh effect" cut.)
     bare = RX.all(bare, "(?i)\\s+(?:(?:is|are)\\s+)?(?:visible\\s+|seen\\s+)?(?:over|past)\\s+her\\s+(?:left\\s+|right\\s+)?shoulders?\\b", "");
@@ -1255,7 +1263,7 @@ public final class AnswerParts {
       // (A background heading's sentences: the background part chose them already, a blurred one cut, a plain room left out;
       // only a place it left out because she or the picture was named with it is taken, see below.)
       // (A heading that names the setting with her, "Pose and Environment", "Setting and Props": its places the background's too.)
-      boolean bgHeading = !avatar && (kind(heading) == 2 || RX.matches(heading, "(?i).*\\b(?:setting|background|environment|surroundings|location|scenery|foreground|midground|vehicle|car|boat|aircraft|airplane|building|architecture|interior|room|furniture)\\b.*"));
+      boolean bgHeading0 = !avatar && (kind(heading) == 2 || RX.matches(heading, "(?i).*\\b(?:setting|background|environment|surroundings|location|scenery|foreground|midground|vehicle|car|boat|aircraft|airplane|building|architecture|interior|room|furniture)\\b.*"));
       String body = RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
       Matcher m = UNSORTED_SENTENCE.matcher(body);
       while (m.find()) {
@@ -1266,6 +1274,9 @@ public final class AnswerParts {
         // (A field's name before it, "Background: The background is ...", is not the sentence's.)
         String bare = RX.all(RX.first(RX.first(sentence, "^(?:[A-Z][A-Za-z /&-]{0,30}:\\s+)+", ""), "(?i)^(?:overall|in\\s+general|altogether),\\s*(?=she\\b|her\\b)", ""),
             "(?i)\\bthe\\s+background\\s+of\\s+(the|her)\\s+(?=(?:sweater|dress|shirt|top|blouse|jacket|coat|skirt|fabric|garment|outfit|print|pattern)\\b)", "the base of $1 ");
+        // (A field named after a thing of the place, "The Aircraft:" or "Flag:" under "Attire and Accessories": its sentence the place's.)
+        Matcher fieldName = RX.p("^([A-Z][A-Za-z /&-]{0,30}):\\s+").matcher(sentence);
+        boolean bgHeading = bgHeading0 || !avatar && fieldName.lookingAt() && OP_STRONG_PLACE.matcher(fieldName.group(1)).find() && kind(fieldName.group(1)) != 1 && !HER_HEADING.matcher(fieldName.group(1)).find();
         // The place said through her or the picture: "She appears to be standing on a high balcony of a stone castle" -> "A high
         // balcony of a stone castle"; "The main subject is a castle tower" -> "A castle tower". For the background only, a real place.
         if (!avatar) {
@@ -1699,7 +1710,9 @@ public final class AnswerParts {
   static final Pattern FIGURE_HEADING = RX.p("(?i)\\b(?:figures?|persons?|people|individuals?|passers?-?by|bystanders?|crowd)\\b");
 
   /** Where a thing stands beside her ("To the right of the woman, a large evergreen tree dominates the mid-ground"). */
-  static final Pattern BESIDE_HER = RX.p("(?i)^\\W*(?:(?:to|on)\\s+the\\s+(?:far\\s+)?(?:left|right)\\s+(?:side\\s+)?of|behind|beside|next\\s+to|above|beyond)\\s+(?:the\\s+(?:woman|subject|girl|model|figure)|her)\\s*,\\s*");
+  static final Pattern BESIDE_HER = RX.p("(?i)^\\W*(?:(?:directly|just|immediately)\\s+)?(?:(?:to|on)\\s+the\\s+(?:far\\s+)?(?:left|right)\\s+(?:side\\s+)?of|behind|beside|next\\s+to|above|beyond)\\s+(?:the\\s+(?:woman|subject|girl|model|figure)|her)"
+      // ("Directly behind her is a large private jet": the thing said straight after, no comma.)
+      + "(?:\\s*,\\s*|\\s+(?:is|are|stands|stand|sits|looms|rises|hangs)\\s+)");
 
   /** A thing beside her, said of itself (no more of her, nor her clothes): the background's. */
   static boolean besideHer(String sentence) {

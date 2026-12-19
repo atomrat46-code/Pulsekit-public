@@ -1095,15 +1095,20 @@ final class LogsScreen {
 
     /** 📖: the selected text into a word list: the list, then its synonym group (or a new one, or a word of its own). */
     static void toWordList(final MainActivity app, final String text) {
+        toWordList(app, text, -1);
+    }
+
+    /** As toWordList(app, text), only the lists of Word lists' tab `tab` (-1: every list); a new list made in that tab. */
+    static void toWordList(final MainActivity app, final String text, final int tab) {
         if (text.isEmpty()) {
             exclSaid = "Select the text to add first";
             android.widget.Toast.makeText(app, exclSaid, 0).show();
             return;
         }
-        final java.util.List<String> names = WordLists.names();
+        final java.util.List<String> names = tab < 0 ? WordLists.names() : WordLists.namesIn(tab);
         final java.util.List<String> items = new java.util.ArrayList<String>(names);
         items.add("New list\u2026");
-        bookAsk = new AlertDialog.Builder(app).setTitle("Add \"" + text + "\" to which word list?").setItems(items.toArray(new String[0]), (d, w) -> {
+        bookAsk = new AlertDialog.Builder(app).setTitle("Add \"" + text + "\" to which " + (tab < 0 ? "" : WordLists.TABS[tab] + " ") + "word list?").setItems(items.toArray(new String[0]), (d, w) -> {
             if (w >= names.size()) {
                 final android.widget.EditText n = new android.widget.EditText(app);
                 n.setHint("List name, e.g. Hair colours");
@@ -1111,7 +1116,7 @@ final class LogsScreen {
                 new AlertDialog.Builder(app).setTitle("New word list").setView(n).setPositiveButton("Save", (d2, w2) -> {
                     String list = n.getText().toString().trim();
                     if (list.isEmpty()) return;
-                    WordLists.save(list, text + "\n");
+                    WordLists.save(list, tab == 1 ? WordLists.withPart(text + "\n", WordLists.ACTION) : tab == 2 ? WordLists.withPart(text + "\n", WordLists.BACKGROUND) : text + "\n");
                     exclSaid = text + " added to the new word list " + list;
                     app.setNow(exclSaid);
                 }).setNegativeButton("Cancel", null).show();
@@ -1342,7 +1347,10 @@ final class LogsScreen {
                 said = "Could not save " + name + ": " + ex.getMessage() + " (use Save as)";
             }
             final String line = said;
-            app.runOnUiThread(() -> app.setNow(line));
+            app.runOnUiThread(() -> {
+                app.setNow(line);
+                android.widget.Toast.makeText(app, line.startsWith("Saved") ? "Saved" : line, android.widget.Toast.LENGTH_SHORT).show();
+            });
         }, "pulsekit-log-save").start();
     }
 
@@ -2328,9 +2336,22 @@ final class LogsScreen {
                 android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
             }).setNegativeButton("Cancel", null).show();
         };
+        // A long press: the selection (or the text copied) into one of the Action tab's word lists (its group asked).
+        final android.view.View.OnLongClickListener wordActions = v -> {
+            String clip = null;
+            android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (clips != null && clips.hasPrimaryClip() && clips.getPrimaryClip().getItemCount() > 0) {
+                CharSequence c = clips.getPrimaryClip().getItemAt(0).getText();
+                clip = c == null ? null : c.toString();
+            }
+            String[] got = Logs.selectedForActions(shown, picked.getSelectionStart(), picked.getSelectionEnd(), clip);
+            toWordList(app, got == null ? "" : got[1].replaceAll("\\s+", " ").trim(), 1);
+            return true;
+        };
         if (unsorted) {
             TextView toActions = app.outline(Logs.TO_ACTIONS, false, putActions);
             toActions.setTag("logs-to-actions");
+            toActions.setOnLongClickListener(wordActions);
             second.add(toActions);
         }
         final ScrollView[] scrolledFind = scrolled;
@@ -2362,6 +2383,7 @@ final class LogsScreen {
             TextView acts = app.outline("\u2192A", false, putActions);
             acts.setTag("logs-to-actions-float");
             acts.setContentDescription(Logs.TO_ACTIONS);
+            acts.setOnLongClickListener(wordActions);
             floating.add(0, acts);
         }
         for (TextView b : floating) {
