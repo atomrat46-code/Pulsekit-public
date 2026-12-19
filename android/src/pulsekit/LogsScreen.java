@@ -1622,6 +1622,19 @@ final class LogsScreen {
         return hit == null ? null : fromFile(hit);
     }
 
+    /** A text a log names, read from its own addresses and path only (no search by name: another batch's file); null when not there. */
+    static byte[] readLogged(MainActivity app, String name, String where) {
+        for (int k = 0; k < 4; k++) {
+            try {
+                java.io.InputStream in = open(app, name, where, k);
+                if (in != null) return readAll(in);
+            } catch (Exception ignored) {
+                // the next place
+            }
+        }
+        return null;
+    }
+
     static java.io.InputStream open(MainActivity app, String name, String where, int k) throws Exception {
         if (k == 0) return where.startsWith("content:") ? in(app, android.net.Uri.parse(where)) : null;
         if (k == 1) {

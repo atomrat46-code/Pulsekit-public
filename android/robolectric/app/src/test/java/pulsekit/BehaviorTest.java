@@ -24956,6 +24956,42 @@ public class BehaviorTest {
         + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n")) throw new AssertionError(r);
   }
 
+  /** SogniChat's Input folder from a batch log: its text files (Random avatars) copied into a folder of their own, that folder the input. */
+  @Test
+  public void s410_input_from_batch_log() throws Exception {
+    java.io.File dir = new java.io.File(app.getFilesDir(), "s410");
+    dir.mkdirs();
+    java.io.File a1 = new java.io.File(dir, "Random_Avatar_1.txt"), a2 = new java.io.File(dir, "Random_Avatar_2.txt"), pic = new java.io.File(dir, "Random_Avatar_1_img.png");
+    java.nio.file.Files.write(a1.toPath(), "**Randomized character**\n*   **Hair:** red hair\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(a2.toPath(), "**Randomized character**\n*   **Hair:** black hair\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2});
+    BatchLog.Entry b = BatchLog.begin("Avatar_Randomizer: s410", java.util.Arrays.asList("Random_Avatar_1.txt", "Random_Avatar_2.txt"), null);
+    b.file(a1.getName(), a1.getAbsolutePath());
+    b.file(a2.getName(), a2.getAbsolutePath());
+    b.file(pic.getName(), pic.getAbsolutePath());
+    b.state("finished", true);
+    StringBuilder out = new StringBuilder();
+    java.util.List<Object[]> logs = ChatFolder.batchTexts();
+    out.append("listed: ").append(ChatFolder.batchLabel(logs.get(0)).replaceAll("\\d+\\.\\d+\\. \\d+:\\d+", "<when>")).append('\n');
+    String[] values = {""};
+    TextView chosen = new TextView(app);
+    PyJavParams.fromBatchSaid = null;
+    PyJavParams.fromBatchLog(app, values, 0, chosen, null);
+    idle();
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(0);
+    for (int k = 0; k < 100 && PyJavParams.fromBatchSaid == null; k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    java.io.File in = new java.io.File(values[0]);
+    String[] names = in.list();
+    java.util.Arrays.sort(names);
+    out.append("said: ").append(PyJavParams.fromBatchSaid).append(" | folder ").append(in.getParentFile().getName()).append(" | ").append(java.util.Arrays.toString(names)).append('\n');
+    out.append("text: ").append(new String(java.nio.file.Files.readAllBytes(new java.io.File(in, "Random_Avatar_2.txt").toPath()), "UTF-8").contains("black hair")).append('\n');
+    String r = out.toString();
+    if (!r.equals("listed: Batch 1: Avatar_Randomizer: s410 \u00b7 <when> \u00b7 2 texts\nsaid: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | folder from-batch | [Random_Avatar_1.txt, Random_Avatar_2.txt]\ntext: true\n")) throw new AssertionError(r);
+  }
+
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */
   @Test
   public void s403_rescan_every_tab() throws Exception {

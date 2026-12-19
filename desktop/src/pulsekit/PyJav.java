@@ -1633,6 +1633,10 @@ final class PyJav {
     }
 
     /** A row's value now (its text area, else its field). */
+    /** Batch log's last word, and the tests' pick (the row's number; null: asked). */
+    static volatile String fromBatchSaid;
+    static Integer fromBatchAnswer;
+
     /** A Config window's contents, and the value it makes when OK is pressed. */
     static final class ConfigPane {
         JPanel panel;
@@ -6153,6 +6157,40 @@ final class PyJav {
                     JPanel picks = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
                     picks.add(browse);
                     picks.add(playlistButton(p, values, index, chosen));
+                    row.add(picks, BorderLayout.WEST);
+                } else if (p.token.equals("--input_dir") && "SogniChat.java".equals(program)) {
+                    // Batch log: a batch log's text files (Random avatars, answers) copied into a folder of their own, that folder the input.
+                    JPanel picks = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                    picks.add(browse);
+                    JButton fromBatch = new JButton(ChatFolder.FROM_BATCH);
+                    fromBatch.setName("params-from-batch:" + p.token);
+                    fromBatch.addActionListener(e -> {
+                        java.util.List<Object[]> logs = ChatFolder.batchTexts();
+                        if (logs.isEmpty()) {
+                            JOptionPane.showMessageDialog(fromBatch, fromBatchSaid = "No batch log has text files");
+                            return;
+                        }
+                        String[] rows = new String[logs.size()];
+                        for (int k = 0; k < rows.length; k++) rows[k] = ChatFolder.batchLabel(logs.get(k));
+                        Object got = fromBatchAnswer != null ? rows[fromBatchAnswer.intValue()]
+                            : JOptionPane.showInputDialog(fromBatch, "Input: which batch log's texts?", ChatFolder.FROM_BATCH, JOptionPane.PLAIN_MESSAGE, null, rows, rows[0]);
+                        if (got == null) return;
+                        Object[] b = logs.get(java.util.Arrays.asList(rows).indexOf(got));
+                        File dir = ChatFolder.batchFolder(new File(System.getProperty("user.home"), ".pulsekit"), (Logs.Entry) b[0]);
+                        fromBatchSaid = ChatFolder.copyBatch(b, dir, (n, where) -> {
+                            try {
+                                File f = new File(where == null ? "" : where);
+                                return f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
+                            } catch (Exception ex) {
+                                return null;
+                            }
+                        });
+                        values[index] = dir.getAbsolutePath();
+                        chosen.setText(MediaDir.label(values[index]));
+                        app.setNow(fromBatchSaid);
+                        if (fromBatchAnswer == null) JOptionPane.showMessageDialog(fromBatch, fromBatchSaid);
+                    });
+                    picks.add(fromBatch);
                     row.add(picks, BorderLayout.WEST);
                 } else row.add(browse, BorderLayout.WEST);
                 row.add(used != null ? used : chosen, BorderLayout.CENTER);

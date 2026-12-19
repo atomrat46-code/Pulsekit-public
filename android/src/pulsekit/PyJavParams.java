@@ -389,6 +389,15 @@ public final class PyJavParams {
           });
           row.addView(reset);
         }
+        // Batch log (SogniChat): a batch log's text files (Random avatars, answers) copied into a folder of their own, that folder the input.
+        if (p.token.equals("--input_dir") && "SogniChat.java".equals(name) && activity instanceof MainActivity) {
+          android.widget.Button fromBatch = new android.widget.Button(activity);
+          fromBatch.setText(ChatFolder.FROM_BATCH);
+          fromBatch.setTag("params-from-batch:" + p.token);
+          fromBatch.setAllCaps(false);
+          fromBatch.setOnClickListener(v -> fromBatchLog((MainActivity) activity, values, index, chosen, recount));
+          row.addView(fromBatch);
+        }
         useBox(activity, p, i, row, chosen, uses, off);
         spaced(activity, row);
         box.addView(row);
@@ -1505,6 +1514,38 @@ public final class PyJavParams {
     col.addView(open, new LinearLayout.LayoutParams(-2, -2));
     col.addView(shown);
     return col;
+  }
+
+  /** Batch log's list shown last, and what it said (the tests). */
+  static AlertDialog lastFromBatch;
+  static volatile String fromBatchSaid;
+
+  /** Batch log: the batch logs with texts listed (newest first); the one picked has its texts copied, its folder the input folder. */
+  static void fromBatchLog(final MainActivity app, final String[] values, final int index, final TextView chosen, final Runnable recount) {
+    final List<Object[]> logs = ChatFolder.batchTexts();
+    if (logs.isEmpty()) {
+      fromBatchSaid = "No batch log has text files";
+      android.widget.Toast.makeText(app, fromBatchSaid, 0).show();
+      return;
+    }
+    String[] rows = new String[logs.size()];
+    for (int k = 0; k < rows.length; k++) rows[k] = ChatFolder.batchLabel(logs.get(k));
+    lastFromBatch = new AlertDialog.Builder(app).setTitle("Input: which batch log's texts?").setItems(rows, (d, w) -> {
+      final Object[] b = logs.get(w);
+      final java.io.File dir = ChatFolder.batchFolder(new java.io.File(app.getFilesDir(), "sogni"), (Logs.Entry) b[0]);
+      app.setNow("Copying the texts of " + ((Logs.Entry) b[0]).title + "\u2026");
+      new Thread(() -> {
+        final String said = ChatFolder.copyBatch(b, dir, (n, where) -> LogsScreen.readLogged(app, n, where));
+        app.runOnUiThread(() -> {
+          values[index] = dir.getAbsolutePath();
+          chosen.setText(MediaDir.label(values[index]));
+          fromBatchSaid = said;
+          app.setNow(said);
+          android.widget.Toast.makeText(app, said, android.widget.Toast.LENGTH_LONG).show();
+          if (recount != null) recount.run();
+        });
+      }, "pulsekit-from-batch").start();
+    }).setNegativeButton("Cancel", null).show();
   }
 
   /** Custom actions' window shown last (the tests). */

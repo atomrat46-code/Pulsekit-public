@@ -773,4 +773,64 @@ public final class ChatFolder {
     String how = TextReady.NO_CUT.equals(setting[0]) || setting[1].isEmpty() ? "whole" : setting[0].toLowerCase(Locale.ROOT) + " “" + setting[1] + "”";
     return "Answers saved (" + how + "): " + n + " file" + (n == 1 ? "" : "s") + " in " + where;
   }
+
+  /** Input folder's Batch log button: a batch log's text files (Random avatars, answers...) as the input folder. */
+  public static final String FROM_BATCH = "Batch log";
+
+  /** The batch logs with text files, newest first: {the log, its text files' names in order (name -> where)}. */
+  public static List<Object[]> batchTexts() {
+    List<Object[]> out = new ArrayList<Object[]>();
+    for (Logs.Entry e : Logs.entries(BatchLog.TYPE)) {
+      java.util.Map<String, String> texts = new java.util.LinkedHashMap<String, String>();
+      for (java.util.Map.Entry<String, String> f : BatchLog.files(Logs.text(e)).entrySet()) if (f.getKey().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) texts.put(f.getKey(), f.getValue());
+      if (!texts.isEmpty()) out.add(new Object[] {e, texts});
+    }
+    return out;
+  }
+
+  /** A batch log's row in the list: its title, when, and how many texts. */
+  public static String batchLabel(Object[] b) {
+    Logs.Entry e = (Logs.Entry) b[0];
+    int n = ((java.util.Map<?, ?>) b[1]).size();
+    return e.title + " \u00b7 " + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(e.when)) + " \u00b7 " + n + (n == 1 ? " text" : " texts");
+  }
+
+  /** The folder a batch log's texts are copied into (the same for the same log: Skip already processed works again). */
+  public static File batchFolder(File base, Logs.Entry e) {
+    return new File(new File(base, "from-batch"), "batch-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date(e.when)));
+  }
+
+  /** A text read where its log says (`read`: name, where -> its bytes, or null); written into `dir`. What was done. */
+  public static String copyBatch(Object[] b, File dir, java.util.function.BiFunction<String, String, byte[]> read) {
+    @SuppressWarnings("unchecked")
+    java.util.Map<String, String> texts = (java.util.Map<String, String>) b[1];
+    dir.mkdirs();
+    int got = 0;
+    List<String> missing = new ArrayList<String>();
+    for (java.util.Map.Entry<String, String> t : texts.entrySet()) {
+      File to = new File(dir, t.getKey().replaceAll("[\\\\/:*?\"<>|]", "_"));
+      if (to.isFile() && to.length() > 0) {
+        got++;
+        continue;
+      }
+      byte[] bytes = null;
+      try {
+        bytes = read.apply(t.getKey(), t.getValue());
+      } catch (Exception ignored) {
+        // not there
+      }
+      if (bytes == null) {
+        missing.add(t.getKey());
+        continue;
+      }
+      try {
+        java.nio.file.Files.write(to.toPath(), bytes);
+        got++;
+      } catch (Exception ex) {
+        missing.add(t.getKey());
+      }
+    }
+    return got + " of " + texts.size() + (texts.size() == 1 ? " text" : " texts") + " of \"" + ((Logs.Entry) b[0]).title + "\" in the input folder"
+        + (missing.isEmpty() ? "" : "; not found: " + String.join(", ", missing.subList(0, Math.min(5, missing.size()))) + (missing.size() > 5 ? ", ..." : ""));
+  }
 }
