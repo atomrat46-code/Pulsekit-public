@@ -18087,7 +18087,7 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder("tabs: ").append(ProgramParams.tabs(ps)).append('\n');
     for (ProgramParams.Param p : ps) if (ProgramParams.RANDOM_CHARACTER.equals(p.tab)) out.append(p.token).append(' ').append(p.takesValue).append('\n');
     String r = out.toString();
-    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--distinct_faces false\n--random_ethnicity false\n--ethnicity_mix true\n--fit_ethnicity false\n--random_actions false\n--action_groups true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
+    if (!r.equals("tabs: [Input, Config, Character, Run, Output]\n--want true\n--avoid true\n--character_model false\n--variety false\n--mixed_faces false\n--distinct_faces false\n--random_ethnicity false\n--ethnicity_mix true\n--fit_ethnicity false\n--random_actions false\n--action_groups true\n--custom_action false\n--custom_actions true\n--action_first false\n--random_backgrounds false\n--background_groups true\n")) throw new AssertionError(r);
   }
 
   /** A car's section: the car the background's, its driver's look the avatar's, her driving the action's; a palm tree's silhouette the place's. */
@@ -24896,6 +24896,37 @@ public class BehaviorTest {
     String reply = TextReady.result("Intro line\n\n=== Sogni ===\nHere is the description:\n\nShe has red hair.\n", set);
     String out = "kept: " + r.replace("\n", " / ") + " | empty " + TextReady.emptyAnswer(tr, set) + " | reply: " + reply.replace("\n", " / ");
     if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
+  }
+
+  /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */
+  @Test
+  public void s409_custom_action() throws Exception {
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--custom_actions")) p = q;
+    StringBuilder out = new StringBuilder("param: " + (p != null && p.customActionWindow) + " " + (p == null ? "" : p.showWhen) + "\n");
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.customActionRow(app, p, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    View w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("She smiles at the viewer.");
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text2")).setText("She waves | happily.");
+    ((android.widget.Spinner) w.findViewWithTag("params-custom-at")).setSelection(0);
+    out.append("random ticked first: ").append(((android.widget.CheckBox) w.findViewWithTag("params-custom-random")).isChecked()).append('\n');
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("value: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // Opened again: what was set.
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    out.append("again: ").append(((android.widget.EditText) w.findViewWithTag("params-custom-text1")).getText()).append(" | ").append(((android.widget.Spinner) w.findViewWithTag("params-custom-at")).getSelectedItem()).append('\n');
+    PyJavParams.lastCustomAction.dismiss();
+    String r = out.toString();
+    if (!r.equals("param: true --custom_action\nbefore: No texts yet\nrandom ticked first: true\n"
+        + "value: beginning|random|She smiles at the viewer.|She waves / happily. | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
+        + "again: She smiles at the viewer. | Beginning\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

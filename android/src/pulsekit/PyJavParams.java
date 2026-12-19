@@ -593,6 +593,11 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.customActionWindow) {
+        // Custom actions (Avatar_Randomizer): Config opens their window; what is set shown under it.
+        box.addView(customActionRow(activity, p, field));
+        continue;
+      }
       if (p.textWindow) {
         // A long text in its own window (Avatar_Randomizer's Additional text): the button and the text's start.
         box.addView(textWindowRow(activity, p, field));
@@ -1493,6 +1498,70 @@ public final class PyJavParams {
       lastCheckListWindow = new AlertDialog.Builder(activity).setTitle(p.label.replaceAll(":.*$", "")).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             field.setText(tmp.getText().toString());
+            show.run();
+          })
+          .setNegativeButton("Cancel", null).show();
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
+  /** Custom actions' window shown last (the tests). */
+  static AlertDialog lastCustomAction;
+
+  /** Custom actions: Config… opens two text fields, Beginning or End, and Random one of the two; OK keeps them in the row. */
+  static View customActionRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-custom-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.customSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-custom-config:" + p.token);
+    open.setOnClickListener(v -> {
+      String[] c = ProgramParams.customParts(field.getText().toString());
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      final EditText[] texts = new EditText[2];
+      for (int k = 0; k < 2; k++) {
+        TextView l = new TextView(activity);
+        l.setText("Action text " + (k + 1));
+        in.addView(l);
+        texts[k] = new EditText(activity);
+        texts[k].setTag("params-custom-text" + (k + 1));
+        texts[k].setText(c[2 + k]);
+        texts[k].setHint(k == 0 ? "e.g. She smiles at the viewer." : "(optional) e.g. She waves with one hand.");
+        texts[k].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        texts[k].setMinLines(2);
+        in.addView(texts[k]);
+      }
+      TextView wl = new TextView(activity);
+      wl.setText("Where: at the beginning or end of the random action");
+      in.addView(wl);
+      final android.widget.Spinner at = new android.widget.Spinner(activity);
+      at.setTag("params-custom-at");
+      at.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CUSTOM_AT));
+      at.setSelection("beginning".equals(c[0]) ? 0 : 1);
+      in.addView(at);
+      final android.widget.CheckBox rnd = new android.widget.CheckBox(activity);
+      rnd.setTag("params-custom-random");
+      rnd.setText("Random: with two texts, only one of them (picked at random) for each avatar; unticked, both");
+      rnd.setChecked("random".equals(c[1]));
+      in.addView(rnd);
+      ScrollView sv = new ScrollView(activity);
+      sv.addView(in);
+      lastCustomAction = new AlertDialog.Builder(activity).setTitle("Custom action").setView(sv)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

@@ -19,10 +19,14 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
+ *   --custom_action       one or two texts of your own with each avatar's action (--custom_actions says them).
+ *   --custom_actions S    "end|random|She smiles.|She waves.": where they go (beginning: before the random action, end:
+ *                         after it; no random action: they are the action), random (one of the two at random) or both,
+ *                         then the two texts (the second may be empty).
  *   --action_first        the action written early: after her face's sections (face, eyes, hair, skin...), before the
  *                         others (the render follows a prompt's start most: her face and the pose both kept, the
  *                         background after); else after all her sections.
@@ -413,6 +417,25 @@ public final class Avatar_Randomizer {
       into.append(l).append('\n');
     }
     return head.toString() + face + "\n" + action.trim() + "\n\n" + rest;
+  }
+
+  /** Custom actions' setting "end|random|text 1|text 2" as {at, mode, text 1, text 2}; null when no text is given. */
+  static String[] customActions(String spec) {
+    String[] f = (spec == null ? "" : spec).split("\\|", -1);
+    String at = f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end";
+    String mode = f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random";
+    String t1 = f.length > 2 ? f[2].trim() : "", t2 = f.length > 3 ? f[3].trim() : "";
+    if (t1.isEmpty() && t2.isEmpty()) return null;
+    return new String[] {at, mode, t1, t2};
+  }
+
+  /** The action with the custom text(s): one of two at random (random) or both, at its beginning or end. */
+  static String withCustom(String action, String[] c, Random random) {
+    String text;
+    if (c[2].isEmpty() || c[3].isEmpty()) text = c[2].isEmpty() ? c[3] : c[2];
+    else text = "random".equals(c[1]) ? (random.nextBoolean() ? c[2] : c[3]) : c[2] + " " + c[3];
+    if (action == null || action.trim().isEmpty()) return text;
+    return "beginning".equals(c[0]) ? text + " " + action.trim() : action.trim() + " " + text;
   }
 
   /** Distinct faces: the room kept for her random face's line. */
@@ -995,12 +1018,15 @@ public final class Avatar_Randomizer {
         }
         String avatar = null;
         boolean actionFirst = has(a, "--action_first");
+        String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
         boolean distinctFaces = has(a, "--distinct_faces");
         boolean randomEthnicity = has(a, "--random_ethnicity");
         Map<String, Integer> mix = ethnicityMix(arg(a, "--ethnicity_mix", ""));
         // (A draw with no section in it: drawn again.)
         // (The additional text's room kept: it comes last, after the random sections.)
         String action = actions.isEmpty() ? "" : actions.get(random.nextInt(actions.size()));
+        // Custom action: her own text(s) before or after the random action (or the action itself when there is none).
+        if (custom != null) action = withCustom(action, custom, random);
         String background = backgrounds.isEmpty() ? "" : backgrounds.get(random.nextInt(backgrounds.size()));
         int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2) - (distinctFaces ? FACE_ROOM : randomEthnicity ? 40 : 0));
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
