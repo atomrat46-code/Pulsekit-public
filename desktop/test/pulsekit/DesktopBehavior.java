@@ -14439,6 +14439,8 @@ public final class DesktopBehavior {
     // Word lists: a list saved with its Main category, listed.
     WordLists.save("S310", WordLists.withPart("jacket\nskirt\n", WordLists.ACTION));
     answers.add("(keep)");
+    // (An Action list: listed on the Action tab.)
+    WordListsWindow.tab = 1;
     edt(() -> WordListsWindow.show(app));
     idle();
     @SuppressWarnings("unchecked")
