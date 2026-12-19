@@ -79,12 +79,20 @@ public final class AvatarGroups {
     List<String> res = new ArrayList<String>();
     for (PromptVault.SogniSection s : open().sogniSections(tableApp)) {
       String g = s.group == null || s.group.trim().isEmpty() ? NO_GROUP : s.group.trim();
+      // (The word lists' Check groups are texts to look over and move, not backgrounds or actions: drawn, they put her
+      // face, clothing or pose and the picture's framing into the avatar, and the faces and actions were alike again.)
+      if (reviewGroup(g)) continue;
       String k = g.toLowerCase(java.util.Locale.ROOT);
       if (out.contains(k) || !in.isEmpty() && !in.contains(k)) continue;
       String text = SectionCollection.formOf(s).prompt.trim();
       if (!text.isEmpty()) res.add(text);
     }
     return res;
+  }
+
+  /** A word list's review group ("Check: to Actions", "Check: picture only"): never drawn at random. */
+  public static boolean reviewGroup(String g) {
+    return g != null && g.trim().toLowerCase(java.util.Locale.ROOT).startsWith("check:");
   }
 
   /** Action groups' name for the actions in none. */
@@ -102,7 +110,7 @@ public final class AvatarGroups {
       for (PromptVault.SogniSection s : open().sogniSections(tableApp)) {
         String g = s.group == null ? "" : s.group.trim();
         if (g.isEmpty()) loose = true;
-        else by.put(g.toLowerCase(java.util.Locale.ROOT), g);
+        else if (!reviewGroup(g)) by.put(g.toLowerCase(java.util.Locale.ROOT), g);
       }
     } catch (Exception ignored) {
       // none

@@ -1347,7 +1347,10 @@ final class LogsScreen {
                 said = "Could not save " + name + ": " + ex.getMessage() + " (use Save as)";
             }
             final String line = said;
-            app.runOnUiThread(() -> app.setNow(line));
+            app.runOnUiThread(() -> {
+                app.setNow(line);
+                android.widget.Toast.makeText(app, line.startsWith("Saved") ? "Saved" : line, android.widget.Toast.LENGTH_SHORT).show();
+            });
         }, "pulsekit-log-save").start();
     }
 

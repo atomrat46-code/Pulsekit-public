@@ -112,7 +112,10 @@ final class SaveText {
                     said = "Could not save: " + ex.getMessage();
                 }
                 final String line = said;
-                app.runOnUiThread(() -> app.setNow(line));
+                app.runOnUiThread(() -> {
+                    app.setNow(line);
+                    android.widget.Toast.makeText(app, line, android.widget.Toast.LENGTH_SHORT).show();
+                });
             }, "pulsekit-save-stream");
             streamThread = t;
             t.start();
@@ -130,8 +133,10 @@ final class SaveText {
                 out.close();
             }
             app.setNow("Saved results");
+            android.widget.Toast.makeText(app, "Saved", android.widget.Toast.LENGTH_SHORT).show();
         } catch (Exception ex) {
             app.setNow("Could not save the results");
+            android.widget.Toast.makeText(app, "Could not save", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 }

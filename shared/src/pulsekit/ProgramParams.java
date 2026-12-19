@@ -2500,7 +2500,9 @@ public final class ProgramParams {
     if (p == null || !p.flag || !p.takesValue || p.choices != null) return false;
     String t = p.token;
     // A LoRA list (SogniVideo, SogniPedit, SogniPadd) too: wrapped so the whole list shows.
-    return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT);
+    return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT)
+        // (Avatar_Randomizer's lists: the whole mix seen and edited without sliding along one line.)
+        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid");
   }
 
   /** Whether the field is a program's prompt (--prompt): Params offers Select file and Browse DB for a text file to fill it. */
