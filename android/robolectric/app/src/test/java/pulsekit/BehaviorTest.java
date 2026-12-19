@@ -24913,7 +24913,7 @@ public class BehaviorTest {
     ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("She smiles at the viewer.");
     ((android.widget.EditText) w.findViewWithTag("params-custom-text2")).setText("She waves | happily.");
     ((android.widget.Spinner) w.findViewWithTag("params-custom-at")).setSelection(0);
-    out.append("random ticked first: ").append(((android.widget.CheckBox) w.findViewWithTag("params-custom-random")).isChecked()).append('\n');
+    out.append("mode first: ").append(((android.widget.Spinner) w.findViewWithTag("params-custom-mode")).getSelectedItem()).append('\n');
     out.append("texts ticked first: ").append(((android.widget.CheckBox) w.findViewWithTag("params-custom-use1")).isChecked()).append(((android.widget.CheckBox) w.findViewWithTag("params-custom-use2")).isChecked()).append('\n');
     PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
@@ -24938,12 +24938,22 @@ public class BehaviorTest {
     PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("base: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // Alternate: text 1, text 2, text 1...
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    ((android.widget.CheckBox) w.findViewWithTag("params-custom-use2")).setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-custom-mode")).setSelection(1);
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("alternate: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
     String r = out.toString();
-    if (!r.equals("param: true --custom_action\nbefore: No texts yet\nrandom ticked first: true\ntexts ticked first: truetrue\n"
+    if (!r.equals("param: true --custom_action\nbefore: No texts yet\nmode first: One of the two at random\ntexts ticked first: truetrue\n"
         + "value: beginning|random|She smiles at the viewer.|She waves / happily.|on|on||off|off | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
         + "again: She smiles at the viewer. | Beginning\n"
         + "unticked: beginning|random|She smiles at the viewer.|She waves / happily.|on|off||off|off | \"She smiles at the viewer.\" at the beginning of the action\n"
-        + "base: beginning|random|smiling at the viewer.|She waves / happily.|on|off|She is|on|off | \"She is smiling at the viewer.\" at the beginning of the action\n")) throw new AssertionError(r);
+        + "base: beginning|random|smiling at the viewer.|She waves / happily.|on|off|She is|on|off | \"She is smiling at the viewer.\" at the beginning of the action\n"
+        + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

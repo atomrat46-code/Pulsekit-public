@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
  *   --custom_action       one or two texts of your own with each avatar's action (--custom_actions says them).
  *   --custom_actions S    "end|random|She smiles.|She waves.": where they go (beginning: before the random action, end:
- *                         after it; no random action: they are the action), random (one of the two at random) or both,
+ *                         after it; no random action: they are the action), random (one of the two at random),
+ *                         alternate (text 1, text 2, text 1...: as many of each) or both,
  *                         then the two texts (the second may be empty), then on or off for each (off: not used),
  *                         then a base text and on or off for each text (on: the base text written before it).
  *   --action_first        the action written early: after her face's sections (face, eyes, hair, skin...), before the
@@ -424,7 +425,7 @@ public final class Avatar_Randomizer {
   static String[] customActions(String spec) {
     String[] f = (spec == null ? "" : spec).split("\\|", -1);
     String at = f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end";
-    String mode = f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random";
+    String mode = f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : f.length > 1 && f[1].trim().equalsIgnoreCase("alternate") ? "alternate" : "random";
     String t1 = f.length > 2 ? f[2].trim() : "", t2 = f.length > 3 ? f[3].trim() : "";
     // (Its checkbox unticked, "off" after the texts: that text not used.)
     // (A base text before a text whose "base" box is ticked: "She is" + "smiling at the viewer.")
@@ -437,10 +438,15 @@ public final class Avatar_Randomizer {
     return new String[] {at, mode, t1, t2};
   }
 
+  /** Alternate's turn: the avatars given a custom text so far in this run. */
+  static int customTurn;
+
   /** The action with the custom text(s): one of two at random (random) or both, at its beginning or end. */
   static String withCustom(String action, String[] c, Random random) {
     String text;
     if (c[2].isEmpty() || c[3].isEmpty()) text = c[2].isEmpty() ? c[3] : c[2];
+    // (Alternate: text 1, text 2, text 1... in the run's order: as many of each.)
+    else if ("alternate".equals(c[1])) text = customTurn++ % 2 == 0 ? c[2] : c[3];
     else text = "random".equals(c[1]) ? (random.nextBoolean() ? c[2] : c[3]) : c[2] + " " + c[3];
     if (action == null || action.trim().isEmpty()) return text;
     return "beginning".equals(c[0]) ? text + " " + action.trim() : action.trim() + " " + text;
@@ -1019,6 +1025,8 @@ public final class Avatar_Randomizer {
     int made = 0, grouped = 0, same = 0;
     boolean stopped = false;
     try {
+      // (Alternate: each run starts with text 1.)
+      customTurn = 0;
       while (untilStop || made < count) {
         if (Thread.currentThread().isInterrupted()) {
           stopped = true;

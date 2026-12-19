@@ -1763,13 +1763,18 @@ final class PyJav {
         at.setAlignmentX(0f);
         at.setMaximumSize(at.getPreferredSize());
         panel.add(at);
-        final javax.swing.JCheckBox rnd = new javax.swing.JCheckBox("Random: with two texts, only one of them (picked at random) for each avatar; unticked, both", "random".equals(c[1]));
-        rnd.setName("params-custom-random");
-        rnd.setAlignmentX(0f);
-        panel.add(rnd);
+        JLabel ml = new JLabel("With both texts ticked");
+        ml.setAlignmentX(0f);
+        panel.add(ml);
+        final javax.swing.JComboBox<String> mode = new javax.swing.JComboBox<String>(ProgramParams.CUSTOM_MODES);
+        mode.setName("params-custom-mode");
+        mode.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CUSTOM_MODE_WORDS).indexOf(c[1])));
+        mode.setAlignmentX(0f);
+        mode.setMaximumSize(mode.getPreferredSize());
+        panel.add(mode);
         ConfigPane pane = new ConfigPane();
         pane.panel = panel;
-        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, rnd.isSelected(), texts[0].getText(), texts[1].getText(), uses[0].isSelected(), uses[1].isSelected(),
+        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedIndex())], texts[0].getText(), texts[1].getText(), uses[0].isSelected(), uses[1].isSelected(),
             base.getText(), bases[0].isSelected(), bases[1].isSelected());
         return pane;
     }

@@ -1572,16 +1572,19 @@ public final class PyJavParams {
       at.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CUSTOM_AT));
       at.setSelection("beginning".equals(c[0]) ? 0 : 1);
       in.addView(at);
-      final android.widget.CheckBox rnd = new android.widget.CheckBox(activity);
-      rnd.setTag("params-custom-random");
-      rnd.setText("Random: with two texts, only one of them (picked at random) for each avatar; unticked, both");
-      rnd.setChecked("random".equals(c[1]));
-      in.addView(rnd);
+      TextView ml = new TextView(activity);
+      ml.setText("With both texts ticked");
+      in.addView(ml);
+      final android.widget.Spinner mode = new android.widget.Spinner(activity);
+      mode.setTag("params-custom-mode");
+      mode.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CUSTOM_MODES));
+      mode.setSelection(java.util.Arrays.asList(ProgramParams.CUSTOM_MODE_WORDS).indexOf(c[1]));
+      in.addView(mode);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastCustomAction = new AlertDialog.Builder(activity).setTitle("Custom action").setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked(),
+            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedItemPosition())], texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked(),
                 base.getText().toString(), bases[0].isChecked(), bases[1].isChecked()));
             show.run();
           })
