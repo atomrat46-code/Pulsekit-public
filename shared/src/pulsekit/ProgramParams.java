@@ -2510,28 +2510,42 @@ public final class ProgramParams {
   /** Custom actions' window: where the texts go, and its setting's parts. */
   public static final String[] CUSTOM_AT = {"Beginning", "End"};
 
-  /** "end|random|a|b|on|off" as {at, random ("random" or "both"), text 1, text 2, text 1 used ("on"/"off"), text 2 used}. */
+  /**
+   * "end|random|a|b|on|off|base|on|off" as {at, random ("random" or "both"), text 1, text 2, text 1 used, text 2 used, base text,
+   * base before text 1, base before text 2} ("on"/"off"; used on, base off when not said).
+   */
   public static String[] customParts(String v) {
     String[] f = (v == null ? "" : v).split("\\|", -1);
     return new String[] {f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end", f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random",
         f.length > 2 ? f[2].trim() : "", f.length > 3 ? f[3].trim() : "", f.length > 4 && f[4].trim().equalsIgnoreCase("off") ? "off" : "on",
-        f.length > 5 && f[5].trim().equalsIgnoreCase("off") ? "off" : "on"};
+        f.length > 5 && f[5].trim().equalsIgnoreCase("off") ? "off" : "on", f.length > 6 ? f[6].trim() : "",
+        f.length > 7 && f[7].trim().equalsIgnoreCase("on") ? "on" : "off", f.length > 8 && f[8].trim().equalsIgnoreCase("on") ? "on" : "off"};
   }
 
-  /** The setting from the window's fields ("|" in a text made "/": it separates the parts); a text's checkbox unticked: not used. */
-  public static String customValue(boolean beginning, boolean random, String t1, String t2, boolean use1, boolean use2) {
+  /** The setting from the window's fields ("|" in a text made "/": it separates the parts). */
+  public static String customValue(boolean beginning, boolean random, String t1, String t2, boolean use1, boolean use2, String base, boolean base1, boolean base2) {
     return (beginning ? "beginning" : "end") + "|" + (random ? "random" : "both") + "|" + t1.replace("|", "/").trim() + "|" + t2.replace("|", "/").trim()
-        + "|" + (use1 ? "on" : "off") + "|" + (use2 ? "on" : "off");
+        + "|" + (use1 ? "on" : "off") + "|" + (use2 ? "on" : "off") + "|" + base.replace("|", "/").trim() + "|" + (base1 ? "on" : "off") + "|" + (base2 ? "on" : "off");
+  }
+
+  public static String customValue(boolean beginning, boolean random, String t1, String t2, boolean use1, boolean use2) {
+    return customValue(beginning, random, t1, t2, use1, use2, "", false, false);
   }
 
   public static String customValue(boolean beginning, boolean random, String t1, String t2) {
     return customValue(beginning, random, t1, t2, true, true);
   }
 
-  /** Under the Config button: what is set (a text unticked left out). */
+  /** A text as it is written: the base text before it when its box is ticked. */
+  static String customText(String[] c, int k) {
+    String t = c[2 + k];
+    return !c[6].isEmpty() && "on".equals(c[7 + k]) ? (c[6] + " " + t).trim() : t;
+  }
+
+  /** Under the Config button: what is set (a text unticked left out; the base text before those that take it). */
   public static String customSummary(String v) {
     String[] c = customParts(v);
-    String a = "on".equals(c[4]) ? c[2] : "", b = "on".equals(c[5]) ? c[3] : "";
+    String a = "on".equals(c[4]) ? customText(c, 0) : "", b = "on".equals(c[5]) ? customText(c, 1) : "";
     if (a.isEmpty() && b.isEmpty()) return c[2].isEmpty() && c[3].isEmpty() ? "No texts yet" : "No text ticked";
     String texts = a.isEmpty() || b.isEmpty() ? "\"" + (a.isEmpty() ? b : a) + "\"" : "\"" + a + "\" " + ("random".equals(c[1]) ? "or" : "and") + " \"" + b + "\"";
     return texts + " at the " + c[0] + " of the action";

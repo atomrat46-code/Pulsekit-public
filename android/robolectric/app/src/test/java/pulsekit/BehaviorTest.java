@@ -24928,11 +24928,22 @@ public class BehaviorTest {
     PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("unticked: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // A base text before text 1: "She is" + "smiling at the viewer."
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    ((android.widget.EditText) w.findViewWithTag("params-custom-base")).setText("She is");
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("smiling at the viewer.");
+    ((android.widget.CheckBox) w.findViewWithTag("params-custom-base1")).setChecked(true);
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("base: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
     String r = out.toString();
     if (!r.equals("param: true --custom_action\nbefore: No texts yet\nrandom ticked first: true\ntexts ticked first: truetrue\n"
-        + "value: beginning|random|She smiles at the viewer.|She waves / happily.|on|on | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
+        + "value: beginning|random|She smiles at the viewer.|She waves / happily.|on|on||off|off | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
         + "again: She smiles at the viewer. | Beginning\n"
-        + "unticked: beginning|random|She smiles at the viewer.|She waves / happily.|on|off | \"She smiles at the viewer.\" at the beginning of the action\n")) throw new AssertionError(r);
+        + "unticked: beginning|random|She smiles at the viewer.|She waves / happily.|on|off||off|off | \"She smiles at the viewer.\" at the beginning of the action\n"
+        + "base: beginning|random|smiling at the viewer.|She waves / happily.|on|off|She is|on|off | \"She is smiling at the viewer.\" at the beginning of the action\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

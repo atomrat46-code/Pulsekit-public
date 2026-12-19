@@ -1531,6 +1531,17 @@ public final class PyJavParams {
       in.setOrientation(LinearLayout.VERTICAL);
       int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
       in.setPadding(pad, pad / 2, pad, 0);
+      // Base text: written before a text whose "Base text first" box is ticked.
+      TextView bl = new TextView(activity);
+      bl.setText("Base text (before the texts that tick it)");
+      in.addView(bl);
+      final EditText base = new EditText(activity);
+      base.setTag("params-custom-base");
+      base.setText(c[6]);
+      base.setHint("e.g. She is");
+      base.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      in.addView(base);
+      final android.widget.CheckBox[] bases = new android.widget.CheckBox[2];
       final EditText[] texts = new EditText[2];
       final android.widget.CheckBox[] uses = new android.widget.CheckBox[2];
       for (int k = 0; k < 2; k++) {
@@ -1547,6 +1558,11 @@ public final class PyJavParams {
         texts[k].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         texts[k].setMinLines(2);
         in.addView(texts[k]);
+        bases[k] = new android.widget.CheckBox(activity);
+        bases[k].setTag("params-custom-base" + (k + 1));
+        bases[k].setText("Base text first (base text + this text)");
+        bases[k].setChecked("on".equals(c[7 + k]));
+        in.addView(bases[k]);
       }
       TextView wl = new TextView(activity);
       wl.setText("Where: at the beginning or end of the random action");
@@ -1565,7 +1581,8 @@ public final class PyJavParams {
       sv.addView(in);
       lastCustomAction = new AlertDialog.Builder(activity).setTitle("Custom action").setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked()));
+            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked(),
+                base.getText().toString(), bases[0].isChecked(), bases[1].isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
