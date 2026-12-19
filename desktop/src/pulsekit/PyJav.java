@@ -720,6 +720,24 @@ final class PyJav {
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group; both set: asked which.
         final java.util.List<String> given = JavaRun.split(extra);
+        // SogniChat's Batch log: the picked logs' text files copied into a folder of their own, that folder run as the Input folder.
+        final String fromBatch = !batchStep && "SogniChat.java".equals(name) ? BatchInput.of(given) : null;
+        if (fromBatch != null) {
+            File base = new File(System.getProperty("user.home"), ".pulsekit");
+            String said = BatchInput.copy(base, fromBatch, (n, where) -> {
+                try {
+                    File f = new File(where == null ? "" : where);
+                    return f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
+                } catch (Exception ex) {
+                    return null;
+                }
+            });
+            java.util.List<Object[]> logs = BatchInput.logs(fromBatch);
+            this.testNote("SogniChat: " + said);
+            if (logs.isEmpty()) return;
+            this.startFolderRun(name, runParams, BatchInput.argsFor(given, BatchInput.folder(base, fromBatch, logs)));
+            return;
+        }
         final String inGroup = !batchStep && FolderRuns.wanted(name) ? InputGroup.of(given) : null;
         final boolean inFolder = !batchStep && FolderRuns.folderRun(name, given);
         if (inGroup != null || inFolder) {
@@ -845,6 +863,7 @@ final class PyJav {
         Chain.strip(runArgs);
         Chains.strip(runArgs);
         InputGroup.strip(runArgs);
+        BatchInput.strip(runArgs);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         TextReady.takeAutoExclude(PromptDb.dir(), name, runArgs);
         // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).
@@ -6158,44 +6177,6 @@ final class PyJav {
                     picks.add(browse);
                     picks.add(playlistButton(p, values, index, chosen));
                     row.add(picks, BorderLayout.WEST);
-                } else if (p.token.equals("--input_dir") && "SogniChat.java".equals(program)) {
-                    // Batch log: a batch log's text files (Random avatars, answers) copied into a folder of their own, that folder the input.
-                    JPanel picks = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-                    picks.add(browse);
-                    JButton fromBatch = new JButton(ChatFolder.FROM_BATCH);
-                    fromBatch.setName("params-from-batch:" + p.token);
-                    fromBatch.addActionListener(e -> {
-                        java.util.List<Object[]> logs = ChatFolder.batchTexts();
-                        if (logs.isEmpty()) {
-                            JOptionPane.showMessageDialog(fromBatch, fromBatchSaid = "No batch log has text files");
-                            return;
-                        }
-                        // All batch logs first: every log's texts in one folder (Max files the limit of a run).
-                        String[] rows = new String[logs.size() + 1];
-                        rows[0] = ChatFolder.allLabel(logs);
-                        for (int k = 0; k < logs.size(); k++) rows[k + 1] = ChatFolder.batchLabel(logs.get(k));
-                        Object got = fromBatchAnswer != null ? rows[fromBatchAnswer.intValue()]
-                            : JOptionPane.showInputDialog(fromBatch, "Input: which batch log's texts?", ChatFolder.FROM_BATCH, JOptionPane.PLAIN_MESSAGE, null, rows, rows[0]);
-                        if (got == null) return;
-                        int at = java.util.Arrays.asList(rows).indexOf(got);
-                        File base = new File(System.getProperty("user.home"), ".pulsekit");
-                        File dir = at == 0 ? ChatFolder.allBatchFolder(base) : ChatFolder.batchFolder(base, (Logs.Entry) logs.get(at - 1)[0]);
-                        java.util.function.BiFunction<String, String, byte[]> read = (n, where) -> {
-                            try {
-                                File f = new File(where == null ? "" : where);
-                                return f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
-                            } catch (Exception ex) {
-                                return null;
-                            }
-                        };
-                        fromBatchSaid = at == 0 ? ChatFolder.copyBatches(logs, dir, read) : ChatFolder.copyBatch(logs.get(at - 1), dir, read);
-                        values[index] = dir.getAbsolutePath();
-                        chosen.setText(MediaDir.label(values[index]));
-                        app.setNow(fromBatchSaid);
-                        if (fromBatchAnswer == null) JOptionPane.showMessageDialog(fromBatch, fromBatchSaid);
-                    });
-                    picks.add(fromBatch);
-                    row.add(picks, BorderLayout.WEST);
                 } else row.add(browse, BorderLayout.WEST);
                 row.add(used != null ? used : chosen, BorderLayout.CENTER);
                 if (p.flag) {
@@ -6529,6 +6510,42 @@ final class PyJav {
                 form.add(new javax.swing.JScrollPane(area));
                 continue;
             }
+            if (p.token.equals(BatchInput.TOKEN)) {
+                // Batch log (SogniChat): Use, Pick (All batch logs or one); what is picked, and its texts counted (and those unprocessed).
+                final int at = i;
+                final JLabel chosen = new JLabel(BatchInput.label(values[i]));
+                chosen.setName("params-chosen:" + p.token);
+                final JLabel counts = new JLabel(BatchInput.count(new File(System.getProperty("user.home"), ".pulsekit"), values[i]));
+                counts.setName("params-batch-counts:" + p.token);
+                JButton pick = new JButton("Pick");
+                pick.setName("params-from-batch:" + p.token);
+                pick.addActionListener(e -> {
+                    java.util.List<Object[]> logs = ChatFolder.batchTexts();
+                    if (logs.isEmpty()) {
+                        JOptionPane.showMessageDialog(pick, fromBatchSaid = "No batch log has text files");
+                        return;
+                    }
+                    String[] rows = new String[logs.size() + 1];
+                    rows[0] = ChatFolder.allLabel(logs);
+                    for (int k = 0; k < logs.size(); k++) rows[k + 1] = ChatFolder.batchLabel(logs.get(k));
+                    Object got = fromBatchAnswer != null ? rows[fromBatchAnswer.intValue()]
+                        : JOptionPane.showInputDialog(pick, "Input: which batch log's texts?", ChatFolder.FROM_BATCH, JOptionPane.PLAIN_MESSAGE, null, rows, rows[0]);
+                    if (got == null) return;
+                    int w = java.util.Arrays.asList(rows).indexOf(got);
+                    values[at] = w == 0 ? BatchInput.ALL : BatchInput.valueOf(logs.get(w - 1));
+                    chosen.setText(BatchInput.label(values[at]));
+                    counts.setText(BatchInput.count(new File(System.getProperty("user.home"), ".pulsekit"), values[at]));
+                    fromBatchSaid = "Batch log: " + chosen.getText();
+                    // (Picked: this row used, the Input folder not.)
+                    if (uses[at] != null && !uses[at].isSelected()) uses[at].doClick();
+                });
+                JPanel row = new JPanel(new BorderLayout(6, 0));
+                row.add(pick, BorderLayout.WEST);
+                row.add(chosen, BorderLayout.CENTER);
+                row.add(counts, BorderLayout.SOUTH);
+                form.add(this.withUse(p, i, row, chosen, uses, off));
+                continue;
+            }
             JTextField field = new JTextField(values[i], 10);
             field.setName("params-field:" + p.token);
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
@@ -6796,6 +6813,27 @@ final class PyJav {
         // A long form (vst_render's) scrolls: the dialog stays within the screen, its buttons on it.
         // (and as wide: long labels make it wider than a small screen).
         // vst_render's rows on tabs (Input, Output, Plugins, Settings): one page is not all of it at once.
+        // Input folder and Batch log: one of them used (ticking one unticks the other).
+        {
+            int dirAt = -1, batchAt = -1;
+            for (int k = 0; k < ps.size(); k++) {
+                if (ps.get(k).token.equals("--input_dir")) dirAt = k;
+                if (ps.get(k).token.equals(BatchInput.TOKEN)) batchAt = k;
+            }
+            if (dirAt >= 0 && batchAt >= 0 && uses[dirAt] != null && uses[batchAt] != null) {
+                final javax.swing.JCheckBox dirUse = uses[dirAt], batchUse = uses[batchAt];
+                if (dirUse.isSelected() && batchUse.isSelected()) {
+                    if (values[batchAt] == null || values[batchAt].isEmpty()) batchUse.doClick();
+                    else dirUse.doClick();
+                }
+                dirUse.addActionListener(e -> {
+                    if (dirUse.isSelected() && batchUse.isSelected()) batchUse.doClick();
+                });
+                batchUse.addActionListener(e -> {
+                    if (batchUse.isSelected() && dirUse.isSelected()) dirUse.doClick();
+                });
+            }
+        }
         this.showRows(form, rowStarts, ps, fields, checks);
         java.awt.Component formView = this.onTabs(form, rowStarts, ps, values, fileLabels, uses);
         javax.swing.JScrollPane formScroll = new javax.swing.JScrollPane(formView, javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);

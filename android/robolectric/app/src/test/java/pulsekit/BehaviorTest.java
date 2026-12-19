@@ -24956,7 +24956,7 @@ public class BehaviorTest {
         + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n")) throw new AssertionError(r);
   }
 
-  /** SogniChat's Input folder from a batch log: its text files (Random avatars) copied into a folder of their own, that folder the input. */
+  /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
   @Test
   public void s410_input_from_batch_log() throws Exception {
     java.io.File dir = new java.io.File(app.getFilesDir(), "s410");
@@ -24971,46 +24971,43 @@ public class BehaviorTest {
     b.file(pic.getName(), pic.getAbsolutePath());
     b.state("finished", true);
     StringBuilder out = new StringBuilder();
-    java.util.List<Object[]> logs = ChatFolder.batchTexts();
-    out.append("listed: ").append(ChatFolder.batchLabel(logs.get(0)).replaceAll("\\d+\\.\\d+\\. \\d+:\\d+", "<when>")).append('\n');
+    // SogniChat's Params have the row, right after Input folder.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    int dirAt = -1, batchAt = -1;
+    for (int k = 0; k < ps.size(); k++) {
+      if (ps.get(k).token.equals("--input_dir")) dirAt = k;
+      if (ps.get(k).token.equals(BatchInput.TOKEN)) batchAt = k;
+    }
+    out.append("row: ").append(batchAt == dirAt + 1).append(' ').append(ProgramParams.canTurnOff(ps.get(batchAt))).append('\n');
+    // Pick: the list (All first), the second row: this log.
     String[] values = {""};
     TextView chosen = new TextView(app);
-    PyJavParams.fromBatchSaid = null;
+    final boolean[] picked = {false};
     PyJavParams.lastFromBatch = null;
-    PyJavParams.fromBatchLog(app, values, 0, chosen, null);
+    PyJavParams.fromBatchLog(app, values, 0, chosen, () -> picked[0] = true);
     for (int k = 0; k < 100 && PyJavParams.lastFromBatch == null; k++) {
       Thread.sleep(30);
       idle();
     }
     String rows = listItems(PyJavParams.lastFromBatch);
-    out.append("first row: ").append(rows.substring(0, rows.indexOf(" | ")).replaceAll("\\d+ texts in \\d+ logs", "N texts in M logs")).append('\n');
+    out.append("first row: ").append(rows.substring(0, rows.indexOf(" | "))).append('\n');
     org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(1);
-    for (int k = 0; k < 100 && PyJavParams.fromBatchSaid == null; k++) {
-      Thread.sleep(30);
-      idle();
-    }
-    java.io.File in = new java.io.File(values[0]);
+    idle();
+    java.io.File base = new java.io.File(app.getFilesDir(), "sogni");
+    out.append("picked: ").append(picked[0]).append(' ').append(values[0].equals(String.valueOf(Logs.entries(BatchLog.TYPE).get(0).when))).append(" | ").append(BatchInput.count(base, values[0])).append('\n');
+    // The run: its texts copied (the picture not), the folder the input, Include subfolders off.
+    String said = BatchInput.copy(base, values[0], (n, where) -> LogsScreen.readLogged(app, n, where));
+    java.io.File in = BatchInput.folder(base, values[0], BatchInput.logs(values[0]));
     String[] names = in.list();
     java.util.Arrays.sort(names);
-    out.append("said: ").append(PyJavParams.fromBatchSaid).append(" | folder ").append(in.getParentFile().getName()).append(" | ").append(java.util.Arrays.toString(names)).append('\n');
-    out.append("text: ").append(new String(java.nio.file.Files.readAllBytes(new java.io.File(in, "Random_Avatar_2.txt").toPath()), "UTF-8").contains("black hair")).append('\n');
-    // All batch logs: every log's texts in one folder.
-    PyJavParams.lastFromBatch = null;
-    PyJavParams.fromBatchSaid = null;
-    PyJavParams.fromBatchLog(app, values, 0, chosen, null);
-    for (int k = 0; k < 100 && PyJavParams.lastFromBatch == null; k++) {
-      Thread.sleep(30);
-      idle();
-    }
-    org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(0);
-    for (int k = 0; k < 100 && PyJavParams.fromBatchSaid == null; k++) {
-      Thread.sleep(30);
-      idle();
-    }
-    java.io.File allDir = new java.io.File(values[0]);
-    out.append("all: ").append(allDir.getName()).append(' ').append(new java.io.File(allDir, "Random_Avatar_1.txt").isFile()).append(" | ").append(PyJavParams.fromBatchSaid.replaceAll("\\d+ of \\d+ texts of all \\d+", "N of N texts of all M")).append('\n');
+    java.util.List<String> args = BatchInput.argsFor(java.util.Arrays.asList("--prompt", "x", BatchInput.TOKEN, values[0], "--input_dir", "/old", "--subfolders", "--max_files", "155"), in);
+    out.append("run: ").append(said).append(" | ").append(java.util.Arrays.toString(names)).append(" | ").append(String.join(" ", args).replace(in.getAbsolutePath(), "<dir>")).append('\n');
+    // All batch logs: counted too.
+    out.append("all: ").append(BatchInput.label(BatchInput.ALL)).append(" | ").append(BatchInput.count(base, BatchInput.ALL)).append('\n');
     String r = out.toString();
-    if (!r.equals("listed: Batch 1: Avatar_Randomizer: s410 \u00b7 <when> \u00b7 2 texts\nfirst row: All batch logs \u00b7 2 texts in 1 log\nsaid: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | folder from-batch | [Random_Avatar_1.txt, Random_Avatar_2.txt]\ntext: true\nall: all-batch-logs true | N of N texts of all M batch logs in the input folder\n")) throw new AssertionError(r);
+    if (!r.equals("row: true true\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
+        + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --input_dir <dir>\n"
+        + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

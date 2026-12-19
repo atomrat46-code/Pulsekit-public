@@ -1600,6 +1600,28 @@ final class PyJav {
         // its Input group: each section of the group (Run sections); both set: asked which (not within a batch's run).
         final java.util.List<String> given = pulsekit.JavaRun.split(extra);
         boolean ownRun = pulsekit.BatchQueue.runOf(name) == null;
+        // SogniChat's Batch log: the picked logs' text files copied into a folder of their own (off the screen's thread),
+        // that folder then run as the Input folder (Include subfolders not used).
+        final String fromBatch = ownRun && "SogniChat.java".equals(name) ? pulsekit.BatchInput.of(given) : null;
+        if (fromBatch != null) {
+            final java.util.List<pulsekit.ProgramParams.Param> rp = runParams;
+            final String program = name;
+            this.pkAddLogLine("SogniChat: copying the batch logs' texts\u2026");
+            new Thread(() -> {
+                java.io.File base = new java.io.File(app.getFilesDir(), "sogni");
+                String said = pulsekit.BatchInput.copy(base, fromBatch, (n, where) -> LogsScreen.readLogged(app, n, where));
+                java.util.List<Object[]> logs = pulsekit.BatchInput.logs(fromBatch);
+                final java.io.File dir = pulsekit.BatchInput.folder(base, fromBatch, logs);
+                final java.util.List<String> args = pulsekit.BatchInput.argsFor(given, dir);
+                final String line = said;
+                app.runOnUiThread(() -> {
+                    this.pkAddLogLine("SogniChat: " + line);
+                    if (logs.isEmpty()) return;
+                    this.pkStartFolderRun(program, rp, args);
+                });
+            }, "pulsekit-batch-input").start();
+            return;
+        }
         final String inGroup = ownRun && pulsekit.FolderRuns.wanted(name) ? pulsekit.InputGroup.of(given) : null;
         final boolean inFolder = ownRun && pulsekit.FolderRuns.folderRun(name, given);
         if (inGroup != null || inFolder) {
@@ -1796,6 +1818,7 @@ final class PyJav {
         pulsekit.Chain.strip(argv);
         pulsekit.Chains.strip(argv);
         pulsekit.InputGroup.strip(argv);
+        pulsekit.BatchInput.strip(argv);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), name, argv);
         // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).

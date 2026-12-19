@@ -128,7 +128,7 @@ public final class ProgramParams {
 
   /** The input rows moved together, in their order, after the first picture row (--image), else the prompt. */
   static void moveInputRows(List<Param> out) {
-    String[] order = {"--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files", "--skip_done", ChatFolder.STRICT, "--input_as", "--section"};
+    String[] order = {"--input_dir", BatchInput.TOKEN, InputGroup.TOKEN, "--subfolders", "--max_files", "--skip_done", ChatFolder.STRICT, "--input_as", "--section"};
     List<Param> moved = new ArrayList<Param>();
     for (String t : order) {
       for (java.util.Iterator<Param> it = out.iterator(); it.hasNext();) {
@@ -666,6 +666,8 @@ public final class ProgramParams {
     }
     // Input group (the programs with an Input folder): a group's sections run in turn.
     if ((pic || video || padd || textVideo) && has(out, "--input_dir") && !has(out, InputGroup.TOKEN)) out.add(InputGroup.row());
+    // Batch log (SogniChat): a batch log's text files, or all logs', as the input in place of the Input folder.
+    if (chat && has(out, "--input_dir") && !has(out, BatchInput.TOKEN)) out.add(BatchInput.row());
     // The input rows (Input folder, Input group, Include subfolders, Max files, Skip already processed, Input as,
     // Section) right under the input file (SogniPedit's and SogniVideo's picture), else under the prompt.
     if ((pic || video || padd || textVideo || chat) && has(out, "--input_dir")) moveInputRows(out);
@@ -2778,7 +2780,7 @@ public final class ProgramParams {
    * with its file kept (the row's Use box unticked), so it is back with one tick.
    */
   public static boolean canTurnOff(Param p) {
-    return p.flag && p.takesValue && (p.isFile() || p.dir || p.token.equals("--parts"));
+    return p.flag && p.takesValue && (p.isFile() || p.dir || p.token.equals("--parts") || p.token.equals(BatchInput.TOKEN));
   }
 
   /**

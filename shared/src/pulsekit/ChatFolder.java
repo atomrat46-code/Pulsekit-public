@@ -795,6 +795,11 @@ public final class ChatFolder {
     return e.title + " \u00b7 " + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(e.when)) + " \u00b7 " + n + (n == 1 ? " text" : " texts");
   }
 
+  /** A logged text's name as its copy is named (no characters a file name cannot have). */
+  public static String safeName(String name) {
+    return name.replaceAll("[\\\\/:*?\"<>|]", "_");
+  }
+
   /** All batch logs: the first row of the list. */
   public static String allLabel(List<Object[]> logs) {
     int n = 0;
@@ -833,7 +838,7 @@ public final class ChatFolder {
     int got = 0;
     List<String> missing = new ArrayList<String>();
     for (java.util.Map.Entry<String, String> t : texts.entrySet()) {
-      File to = new File(dir, t.getKey().replaceAll("[\\\\/:*?\"<>|]", "_"));
+      File to = new File(dir, safeName(t.getKey()));
       if (to.isFile() && to.length() > 0) {
         got++;
         continue;
