@@ -6170,21 +6170,25 @@ final class PyJav {
                             JOptionPane.showMessageDialog(fromBatch, fromBatchSaid = "No batch log has text files");
                             return;
                         }
-                        String[] rows = new String[logs.size()];
-                        for (int k = 0; k < rows.length; k++) rows[k] = ChatFolder.batchLabel(logs.get(k));
+                        // All batch logs first: every log's texts in one folder (Max files the limit of a run).
+                        String[] rows = new String[logs.size() + 1];
+                        rows[0] = ChatFolder.allLabel(logs);
+                        for (int k = 0; k < logs.size(); k++) rows[k + 1] = ChatFolder.batchLabel(logs.get(k));
                         Object got = fromBatchAnswer != null ? rows[fromBatchAnswer.intValue()]
                             : JOptionPane.showInputDialog(fromBatch, "Input: which batch log's texts?", ChatFolder.FROM_BATCH, JOptionPane.PLAIN_MESSAGE, null, rows, rows[0]);
                         if (got == null) return;
-                        Object[] b = logs.get(java.util.Arrays.asList(rows).indexOf(got));
-                        File dir = ChatFolder.batchFolder(new File(System.getProperty("user.home"), ".pulsekit"), (Logs.Entry) b[0]);
-                        fromBatchSaid = ChatFolder.copyBatch(b, dir, (n, where) -> {
+                        int at = java.util.Arrays.asList(rows).indexOf(got);
+                        File base = new File(System.getProperty("user.home"), ".pulsekit");
+                        File dir = at == 0 ? ChatFolder.allBatchFolder(base) : ChatFolder.batchFolder(base, (Logs.Entry) logs.get(at - 1)[0]);
+                        java.util.function.BiFunction<String, String, byte[]> read = (n, where) -> {
                             try {
                                 File f = new File(where == null ? "" : where);
                                 return f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
                             } catch (Exception ex) {
                                 return null;
                             }
-                        });
+                        };
+                        fromBatchSaid = at == 0 ? ChatFolder.copyBatches(logs, dir, read) : ChatFolder.copyBatch(logs.get(at - 1), dir, read);
                         values[index] = dir.getAbsolutePath();
                         chosen.setText(MediaDir.label(values[index]));
                         app.setNow(fromBatchSaid);

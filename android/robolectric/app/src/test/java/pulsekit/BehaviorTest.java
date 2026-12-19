@@ -24976,9 +24976,15 @@ public class BehaviorTest {
     String[] values = {""};
     TextView chosen = new TextView(app);
     PyJavParams.fromBatchSaid = null;
+    PyJavParams.lastFromBatch = null;
     PyJavParams.fromBatchLog(app, values, 0, chosen, null);
-    idle();
-    org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(0);
+    for (int k = 0; k < 100 && PyJavParams.lastFromBatch == null; k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    String rows = listItems(PyJavParams.lastFromBatch);
+    out.append("first row: ").append(rows.substring(0, rows.indexOf(" | ")).replaceAll("\\d+ texts in \\d+ logs", "N texts in M logs")).append('\n');
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(1);
     for (int k = 0; k < 100 && PyJavParams.fromBatchSaid == null; k++) {
       Thread.sleep(30);
       idle();
@@ -24988,8 +24994,23 @@ public class BehaviorTest {
     java.util.Arrays.sort(names);
     out.append("said: ").append(PyJavParams.fromBatchSaid).append(" | folder ").append(in.getParentFile().getName()).append(" | ").append(java.util.Arrays.toString(names)).append('\n');
     out.append("text: ").append(new String(java.nio.file.Files.readAllBytes(new java.io.File(in, "Random_Avatar_2.txt").toPath()), "UTF-8").contains("black hair")).append('\n');
+    // All batch logs: every log's texts in one folder.
+    PyJavParams.lastFromBatch = null;
+    PyJavParams.fromBatchSaid = null;
+    PyJavParams.fromBatchLog(app, values, 0, chosen, null);
+    for (int k = 0; k < 100 && PyJavParams.lastFromBatch == null; k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(0);
+    for (int k = 0; k < 100 && PyJavParams.fromBatchSaid == null; k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    java.io.File allDir = new java.io.File(values[0]);
+    out.append("all: ").append(allDir.getName()).append(' ').append(new java.io.File(allDir, "Random_Avatar_1.txt").isFile()).append(" | ").append(PyJavParams.fromBatchSaid.replaceAll("\\d+ of \\d+ texts of all \\d+", "N of N texts of all M")).append('\n');
     String r = out.toString();
-    if (!r.equals("listed: Batch 1: Avatar_Randomizer: s410 \u00b7 <when> \u00b7 2 texts\nsaid: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | folder from-batch | [Random_Avatar_1.txt, Random_Avatar_2.txt]\ntext: true\n")) throw new AssertionError(r);
+    if (!r.equals("listed: Batch 1: Avatar_Randomizer: s410 \u00b7 <when> \u00b7 2 texts\nfirst row: All batch logs \u00b7 2 texts in 1 log\nsaid: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | folder from-batch | [Random_Avatar_1.txt, Random_Avatar_2.txt]\ntext: true\nall: all-batch-logs true | N of N texts of all M batch logs in the input folder\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

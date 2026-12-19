@@ -795,6 +795,31 @@ public final class ChatFolder {
     return e.title + " \u00b7 " + new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(e.when)) + " \u00b7 " + n + (n == 1 ? " text" : " texts");
   }
 
+  /** All batch logs: the first row of the list. */
+  public static String allLabel(List<Object[]> logs) {
+    int n = 0;
+    for (Object[] b : logs) n += ((java.util.Map<?, ?>) b[1]).size();
+    return "All batch logs \u00b7 " + n + (n == 1 ? " text" : " texts") + " in " + logs.size() + (logs.size() == 1 ? " log" : " logs");
+  }
+
+  /** All batch logs' folder (the same each time: Skip already processed leaves out what was answered; new logs' texts added). */
+  public static File allBatchFolder(File base) {
+    return new File(new File(base, "from-batch"), "all-batch-logs");
+  }
+
+  /** Every log's texts into `dir` (a name copied already left as it is). What was done. */
+  public static String copyBatches(List<Object[]> logs, File dir, java.util.function.BiFunction<String, String, byte[]> read) {
+    java.util.Map<String, String> all = new java.util.LinkedHashMap<String, String>();
+    for (Object[] b : logs) {
+      @SuppressWarnings("unchecked")
+      java.util.Map<String, String> texts = (java.util.Map<String, String>) b[1];
+      for (java.util.Map.Entry<String, String> t : texts.entrySet()) if (!all.containsKey(t.getKey())) all.put(t.getKey(), t.getValue());
+    }
+    Logs.Entry first = logs.isEmpty() ? null : (Logs.Entry) logs.get(0)[0];
+    String said = copyBatch(new Object[] {first, all}, dir, read);
+    return said.replaceFirst(" of \"[^\"]*\" in the input folder", " of all " + logs.size() + " batch logs in the input folder");
+  }
+
   /** The folder a batch log's texts are copied into (the same for the same log: Skip already processed works again). */
   public static File batchFolder(File base, Logs.Entry e) {
     return new File(new File(base, "from-batch"), "batch-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date(e.when)));
@@ -830,7 +855,7 @@ public final class ChatFolder {
         missing.add(t.getKey());
       }
     }
-    return got + " of " + texts.size() + (texts.size() == 1 ? " text" : " texts") + " of \"" + ((Logs.Entry) b[0]).title + "\" in the input folder"
+    return got + " of " + texts.size() + (texts.size() == 1 ? " text" : " texts") + " of \"" + (b[0] == null ? "" : ((Logs.Entry) b[0]).title) + "\" in the input folder"
         + (missing.isEmpty() ? "" : "; not found: " + String.join(", ", missing.subList(0, Math.min(5, missing.size()))) + (missing.size() > 5 ? ", ..." : ""));
   }
 }
