@@ -368,8 +368,15 @@ final class SectionCollectionScreen {
 
   /** Add new section: the form, empty (the Params' LoRAs listed first). */
   void addSection() {
+    addSection(null);
+  }
+
+  /** Add new section, its group picked already (a group's menu: that group; null: none). */
+  void addSection(String group) {
+    SectionCollection.Form init = new SectionCollection.Form();
+    if (group != null) init.group = group;
     try {
-      form(this.activity, SectionCollection.ADD_SECTION, new SectionCollection.Form(), SectionCollection.recentLoras(this.vault(), this.app, this.lorasNow),
+      form(this.activity, SectionCollection.ADD_SECTION, init, SectionCollection.recentLoras(this.vault(), this.app, this.lorasNow),
           SectionCollection.groupPicks(this.vault(), this.app), this.extras, f -> {
             try {
               String bad = SectionCollection.add(this.vault(), this.app, f);
@@ -1451,6 +1458,9 @@ final class SectionCollectionScreen {
     // Send all to…: the group's every text to another page (picked, OK), then into which group (or by word lists).
     items.add(SectionCollection.SEND_ALL);
     does.add(() -> this.sendAll(g.name));
+    // Add new section: the form with this group picked.
+    items.add(SectionCollection.ADD_SECTION);
+    does.add(() -> this.addSection(g.name));
     this.menu(g.name, items, does);
   }
 

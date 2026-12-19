@@ -16130,13 +16130,13 @@ public class BehaviorTest {
         "move to: Animals | Weather",
         "full: Saved <when> /  / Prompt: Zebra at noon.",
         "edit data: prompt Prompt: Zebra at noon., group Animals".replace("Prompt: ", ""), "edit name buttons: Save / Save as / Exit",
-        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026",
+        "group menu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | Add new section",
         "renamed left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when> | Sky (1) | \u22ee | +",
         "delete asks: Delete the group Sky? /  / Its section stays, in no group (on the right).",
         "deleted left: Animals (1) | \u22ee | - | Four legs | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "deleted right: Blue one | \u22ee | Prompt: A blue kite over the sea |  | \u22ee | Prompt: Stormy sky. |  | \u22ee | Prompt: A red kite at dusk.",
         "send: programs Sogni_RTV | SogniPedit | SogniTextVideo | SogniVideo | groups Portraits | SogniVideo Prompt: A red kite at dusk./ | SogniPedit Zebra/Portraits",
-        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
+        "pasted: group menu Delete | Clear group | Paste | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | Add new section | left Animals (2) | \u22ee | - | Four legs | \u22ee | A red kite at dusk. \u00b7 <when> | \u22ee | Zebra: Zebra at noon. \u00b7 <when>",
         "closed: true | browse: \u25be Animals (2) |       A red kite at dusk. \u00b7 <when> |       Zebra: Zebra at noon. \u00b7 <when> | \u25be No group (2) |       Blue one: A blue kite over the sea \u00b7 <when> |       Stormy sky. \u00b7 <when>",
         "kept: Animals (Four legs) | Blue one/Over the sea//Prompt: A blue kite over the sea | ///Prompt: Stormy sky. | //Animals/Prompt: A red kite at dusk. | Zebra/Striped/Animals/Prompt: Zebra at noon.",
         "params SC: SC, opens true", "rows: aspect true, width true, height true, seed false, prompt twice false", "owl: Prompt: Owl at night / aspect: 4:7", "save as: same name Save as: give the copy another name (or change an entry) | other name null, owls 2", "buttons: export in bar after Save true, run sections above variations true | held: true",
@@ -24174,7 +24174,7 @@ public class BehaviorTest {
     out.append("crash log name: ").append(CrashLog.saveName().matches("crash-log-\\d{8}-\\d{6}\\.txt")).append('\n');
     w.dialog.dismiss();
     String r = out.toString();
-    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026\n"
+    if (!r.equals("search: 1 1 1 1 0\nlast: 2 of 4\nmenu: Delete | Clear group | Rename | Remove duplicate entries | Keep newest version of each answer | Export | Rescan | Search | Send all to\u2026 | Add new section\n"
         + "choices: Entries added in the last save (2, <t>\u2013<t>) | All its entries (4)\nafter last: {Blonde=Blonde, Unsorted=Old two,Old one} | Unsorted: 2 entries deleted\n"
         + "choices: All its entries (2)\nafter all: 0 kept true | Unsorted: 2 entries deleted\n"
         + "searching: true | Search \"LONG BLONDE\": 1 group, 1 sections in them; 0 in no group (\uD83D\uDD0D with nothing typed: all)\nkept: true\n"
@@ -24482,7 +24482,7 @@ public class BehaviorTest {
       WordLists.dir = oldDir;
     }
     String r = out.toString();
-    if (!r.equals("recent: [kneels, dress] 2\nmenu ends: Search | Send all to\u2026\ngroup search: 2 of 4 in Unsorted with \"kneels\"\nfull: 2/2\n"
+    if (!r.equals("recent: [kneels, dress] 2\nmenu ends: Send all to\u2026 | Add new section\ngroup search: 2 of 4 in Unsorted with \"kneels\"\nfull: 2/2\n"
         + "choices: By word lists (automatic) | No group\nactions: {Kneeling=She kneels on the rug.} | Moved to the Action table: She kneels on the rug. (group Kneeling) | next shown true\n"
         + "choices: By word lists (automatic) | No group | Kneeling\nactions: {Kneeling=She kneels by the window.,She kneels on the rug.}\n"
         + "ticked: 2 of 2 in Unsorted; 2 ticked\nmoved: [A red dress., Blue jeans.] 0 | 2 entries moved to the Background table | list: 0 of 0 in Unsorted\n")) throw new AssertionError(r);
@@ -24735,8 +24735,16 @@ public class BehaviorTest {
         out.append("left: ").append(SectionCollection.inGroup(vault, "SogniPadd", "Places").size()).append(", backgrounds: ").append(vault.sogniSections(PromptVault.BACKGROUND_APP).size()).append('\n');
       }
     }
+    // Add new section from the group's menu: the form with the group picked.
+    w.root.findViewWithTag("sc-group-menu:Places").performClick();
+    idle();
+    String items2 = listItems(SectionCollectionScreen.lastMenu);
+    org.robolectric.Shadows.shadowOf(SectionCollectionScreen.lastMenu).clickOnItem(java.util.Arrays.asList(items2.split(" \\| ")).indexOf(SectionCollection.ADD_SECTION));
+    idle();
+    out.append("add here: ").append(((android.widget.Spinner) SectionCollectionScreen.lastNew.getWindow().getDecorView().findViewWithTag("sc-new-group")).getSelectedItem()).append('\n');
+    SectionCollectionScreen.lastNew.dismiss();
     String r = out.toString();
-    if (!r.contains("menu ends:  | Search | Send all to\u2026\n") || !r.contains("pages: Actions, Backgrounds\n") || !r.contains("ask: Move to Backgrounds (2): into which group?\n")
+    if (!r.contains("menu ends:  | Search | Send all to\u2026 | Add new section\n") || !r.contains("add here: Places\n") || !r.contains("pages: Actions, Backgrounds\n") || !r.contains("ask: Move to Backgrounds (2): into which group?\n")
         || !r.contains("after cancel: 2\n") || !r.contains("left: 0, backgrounds: 2\n")) throw new AssertionError(r);
   }
 
