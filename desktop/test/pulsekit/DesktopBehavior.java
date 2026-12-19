@@ -14120,11 +14120,29 @@ public final class DesktopBehavior {
     idle();
     JDialog tp = LogsScreen.textDialog;
     out.append("preview: ").append(tp.getTitle()).append(" | ");
-    for (String n : new String[] {"text-prev", "text-next", "text-go-to", "text-entities", "text-render", "text-save"}) {
+    for (String n : new String[] {"text-prev", "text-next", "text-go-to", "text-entities", "text-render", "text-save", "text-favourite", "text-find", "text-send", "text-group", "text-avatar", "text-background", "text-cut-model", "text-avatars", "text-exclude", "text-wordlist"}) {
       java.awt.Component c = component(tp, n);
       out.append(n).append(c == null ? "=none " : "=" + c.isEnabled() + " ");
     }
     out.append('\n');
+    // Excl: the selection into Auto-exclude's list (its whole sentence); ☆ makes it a favourite.
+    java.util.List<String> keptWords = new java.util.ArrayList<String>(TextReady.ADDED_WORDS);
+    LogsScreen.exclAnswer = 0;
+    edt(() -> {
+      LogsScreen.textArea.select(LogsScreen.textArea.getText().indexOf("Green eyes"), LogsScreen.textArea.getText().indexOf("Green eyes") + "Green eyes".length());
+      ((javax.swing.JButton) component(tp, "text-exclude")).doClick();
+    });
+    idle();
+    LogsScreen.exclAnswer = null;
+    out.append("excl: ").append(LogsScreen.exclSaid).append(" | ").append(TextReady.ADDED_WORDS.contains("Green eyes")).append('\n');
+    TextReady.ADDED_WORDS.clear();
+    TextReady.ADDED_WORDS.addAll(keptWords);
+    AutoExcludeWindow.save();
+    edt(() -> ((javax.swing.JButton) component(tp, "text-favourite")).doClick());
+    idle();
+    out.append("star: ").append(((javax.swing.JButton) component(tp, "text-favourite")).getText()).append('\n');
+    edt(() -> ((javax.swing.JButton) component(tp, "text-favourite")).doClick());
+    idle();
     edt(() -> ((javax.swing.JButton) component(tp, "text-entities")).doClick());
     idle();
     javax.swing.JCheckBox hair = (javax.swing.JCheckBox) component(LogsScreen.entityDialog, "entity:Hair");
@@ -14181,7 +14199,8 @@ public final class DesktopBehavior {
     edt(() -> LogsScreen.findDialog.dispose());
     LogsScreen.modal = true;
     String t = out.toString();
-    boolean ok = t.contains("preview: Text preview: Testi_76_Avatar1.txt | text-prev=false text-next=true text-go-to=true text-entities=true text-render=true text-save=true \n")
+    boolean ok = t.contains("preview: Text preview: Testi_76_Avatar1.txt | text-prev=false text-next=true text-go-to=true text-entities=true text-render=true text-save=true text-favourite=true text-find=true text-send=true text-group=true text-avatar=none text-background=true text-cut-model=true text-avatars=true text-exclude=true text-wordlist=true \n")
+        && t.contains("excl: Excluded: \"Green eyes\" (its whole sentence left out from now on) | true\n") && t.contains("star: \u2605\n")
         && t.contains("entities: **Face**|*   **Skin:** Pale skin.|*   **Eyes:** Green eyes.\n") && t.contains("next: Text preview: Testi_77_Avatar2.txt open false\n")
         && t.contains("go: Go to Testi_78.txt | Text preview: Testi_78.txt\n") && t.contains("zip: [Testi_76_Avatar1.txt, Testi_77_Avatar2.txt, Testi_78.txt, batch-log.txt] | Zipped 1 batch: 3 files | Zipped 1 batch: 4 files\n")
         && t.contains("random: 2 texts | ") && t.contains("Text preview: Random_AvatarN.txt\n") && t.contains("find: \"Avatar\": 1 of 2 | \"Avatar\": 2 of 2\n");
