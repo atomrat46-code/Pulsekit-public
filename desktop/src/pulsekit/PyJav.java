@@ -1633,6 +1633,128 @@ final class PyJav {
     }
 
     /** A row's value now (its text area, else its field). */
+    /** A Config window's contents, and the value it makes when OK is pressed. */
+    static final class ConfigPane {
+        JPanel panel;
+        java.util.function.Supplier<String> value;
+    }
+
+    /** "Sitting; Standing; !Oral sex" as the line under Config ("Sitting, Standing; left out: Oral sex"; none: All). */
+    static String checkListSummary(String value) {
+        java.util.List<String> in = new java.util.ArrayList<String>(), out = new java.util.ArrayList<String>();
+        for (String n : (value == null ? "" : value).split("[;,]")) {
+            String t = n.trim();
+            if (t.isEmpty()) continue;
+            if (t.startsWith("!")) out.add(t.substring(1).trim());
+            else in.add(t);
+        }
+        String s = in.isEmpty() ? "All" : String.join(", ", in);
+        return out.isEmpty() ? s : s + (in.isEmpty() ? " but " : "; left out: ") + String.join(", ", out);
+    }
+
+    /** A check list's window: a row for each name, In (in the random selection) and Leave out; Check all. None in: every one. */
+    static ConfigPane checkListPane(ProgramParams.Param p, String value) {
+        final java.util.LinkedHashMap<String, String> names = new java.util.LinkedHashMap<String, String>();
+        for (String n : p.checkList) names.put(n.toLowerCase(java.util.Locale.ROOT), n);
+        java.util.Set<String> in = new java.util.HashSet<String>(), out = new java.util.HashSet<String>();
+        for (String n : (value == null ? "" : value).split("[;,]")) {
+            String t = n.trim();
+            if (t.isEmpty()) continue;
+            boolean left = t.startsWith("!");
+            if (left) t = t.substring(1).trim();
+            if (t.isEmpty()) continue;
+            String k = t.toLowerCase(java.util.Locale.ROOT);
+            if (!names.containsKey(k)) names.put(k, t);
+            (left ? out : in).add(k);
+        }
+        JPanel panel = new JPanel(new java.awt.GridBagLayout());
+        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.insets = new java.awt.Insets(1, 4, 1, 4);
+        c.gridy = 0;
+        c.gridx = 0;
+        c.gridwidth = 3;
+        if (!p.hint.isEmpty()) {
+            panel.add(new JLabel(p.hint), c);
+            c.gridy++;
+        }
+        final JButton every = new JButton("Check all");
+        every.setName("params-checklist-all:" + p.token);
+        panel.add(every, c);
+        c.gridy++;
+        c.gridwidth = 1;
+        final java.util.LinkedHashMap<String, javax.swing.JCheckBox[]> boxes = new java.util.LinkedHashMap<String, javax.swing.JCheckBox[]>();
+        for (java.util.Map.Entry<String, String> e : names.entrySet()) {
+            javax.swing.JCheckBox use = new javax.swing.JCheckBox(e.getValue(), in.contains(e.getKey()) && !out.contains(e.getKey()));
+            use.setName("params-checklist:" + p.token + ":" + e.getValue());
+            javax.swing.JCheckBox leave = new javax.swing.JCheckBox("Leave out", out.contains(e.getKey()));
+            leave.setName("params-checklist-out:" + p.token + ":" + e.getValue());
+            leave.addActionListener(x -> {
+                if (leave.isSelected()) use.setSelected(false);
+                use.setEnabled(!leave.isSelected());
+            });
+            use.setEnabled(!leave.isSelected());
+            c.gridx = 0;
+            panel.add(use, c);
+            c.gridx = 1;
+            panel.add(leave, c);
+            c.gridy++;
+            boxes.put(e.getValue(), new javax.swing.JCheckBox[] {use, leave});
+        }
+        every.addActionListener(x -> {
+            boolean any = false;
+            for (javax.swing.JCheckBox[] b : boxes.values()) any |= b[0].isSelected();
+            for (javax.swing.JCheckBox[] b : boxes.values()) if (!b[1].isSelected()) b[0].setSelected(!any);
+        });
+        ConfigPane pane = new ConfigPane();
+        pane.panel = panel;
+        pane.value = () -> {
+            StringBuilder sb = new StringBuilder();
+            for (java.util.Map.Entry<String, javax.swing.JCheckBox[]> e : boxes.entrySet()) if (e.getValue()[0].isSelected() && !e.getValue()[1].isSelected()) sb.append(sb.length() == 0 ? "" : "; ").append(e.getKey());
+            for (java.util.Map.Entry<String, javax.swing.JCheckBox[]> e : boxes.entrySet()) if (e.getValue()[1].isSelected()) sb.append(sb.length() == 0 ? "" : "; ").append('!').append(e.getKey());
+            return sb.toString();
+        };
+        return pane;
+    }
+
+    /** Custom actions' window: Action text 1 and 2, Where (Beginning or End), Random (one of the two). */
+    static ConfigPane customPane(String value) {
+        String[] c = ProgramParams.customParts(value);
+        JPanel panel = new JPanel();
+        panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
+        final javax.swing.JTextArea[] texts = new javax.swing.JTextArea[2];
+        for (int k = 0; k < 2; k++) {
+            JLabel l = new JLabel("Action text " + (k + 1) + (k == 1 ? " (optional)" : ""));
+            l.setAlignmentX(0f);
+            panel.add(l);
+            texts[k] = new javax.swing.JTextArea(c[2 + k], 2, 36);
+            texts[k].setLineWrap(true);
+            texts[k].setWrapStyleWord(true);
+            texts[k].setName("params-custom-text" + (k + 1));
+            TextMenu.attach(texts[k]);
+            javax.swing.JScrollPane sp = new javax.swing.JScrollPane(texts[k]);
+            sp.setAlignmentX(0f);
+            panel.add(sp);
+        }
+        JLabel wl = new JLabel("Where: at the beginning or end of the random action");
+        wl.setAlignmentX(0f);
+        panel.add(wl);
+        final javax.swing.JComboBox<String> at = new javax.swing.JComboBox<String>(ProgramParams.CUSTOM_AT);
+        at.setName("params-custom-at");
+        at.setSelectedIndex("beginning".equals(c[0]) ? 0 : 1);
+        at.setAlignmentX(0f);
+        at.setMaximumSize(at.getPreferredSize());
+        panel.add(at);
+        final javax.swing.JCheckBox rnd = new javax.swing.JCheckBox("Random: with two texts, only one of them (picked at random) for each avatar; unticked, both", "random".equals(c[1]));
+        rnd.setName("params-custom-random");
+        rnd.setAlignmentX(0f);
+        panel.add(rnd);
+        ConfigPane pane = new ConfigPane();
+        pane.panel = panel;
+        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, rnd.isSelected(), texts[0].getText(), texts[1].getText());
+        return pane;
+    }
+
     static java.util.Map<String, String> sectionFields(java.util.List<ProgramParams.Param> ps, JTextField[] fields, javax.swing.JTextArea[] areas) {
         String[] now = new String[ps.size()];
         for (int i = 0; i < now.length; i++) now[i] = areas[i] != null ? areas[i].getText() : fields[i] != null ? fields[i].getText() : "";
@@ -6346,6 +6468,38 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.checkList != null || p.customActionWindow) {
+                // A check list (Action groups, Background groups, Sections) or Custom actions: Config… opens its window, OK
+                // keeps it in the field (which can still be typed in); what is set shown under it.
+                final boolean custom = p.customActionWindow;
+                final JLabel shown = new JLabel(custom ? ProgramParams.customSummary(field.getText()) : checkListSummary(field.getText()));
+                shown.setName((custom ? "params-custom-shown:" : "params-checklist-shown:") + p.token);
+                JButton cfg = new JButton("Config\u2026");
+                cfg.setName((custom ? "params-custom-config:" : "params-checklist-config:") + p.token);
+                cfg.addActionListener(e -> {
+                    ConfigPane pane = custom ? customPane(field.getText()) : checkListPane(p, field.getText());
+                    javax.swing.JScrollPane sp = new javax.swing.JScrollPane(pane.panel);
+                    sp.setPreferredSize(new java.awt.Dimension(520, custom ? 320 : 420));
+                    int ok = JOptionPane.showConfirmDialog(cfg, sp, custom ? "Custom action" : p.label.replaceAll(":.*$", ""), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    if (ok != JOptionPane.OK_OPTION) return;
+                    field.setText(pane.value.get());
+                    shown.setText(custom ? ProgramParams.customSummary(field.getText()) : checkListSummary(field.getText()));
+                });
+                field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                    void again() {
+                        shown.setText(custom ? ProgramParams.customSummary(field.getText()) : checkListSummary(field.getText()));
+                    }
+                    public void insertUpdate(javax.swing.event.DocumentEvent e) { again(); }
+                    public void removeUpdate(javax.swing.event.DocumentEvent e) { again(); }
+                    public void changedUpdate(javax.swing.event.DocumentEvent e) { again(); }
+                });
+                JPanel row = new JPanel(new BorderLayout(6, 2));
+                row.add(field, BorderLayout.CENTER);
+                row.add(cfg, BorderLayout.EAST);
+                row.add(shown, BorderLayout.SOUTH);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
             if (InputGroup.TOKEN.equals(p.token)) {
                 // Input group: typed, or picked from the program's groups (Browse groups).
                 JButton groups = new JButton(InputGroup.BROWSE);
