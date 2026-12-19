@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  *   --custom_action       one or two texts of your own with each avatar's action (--custom_actions says them).
  *   --custom_actions S    "end|random|She smiles.|She waves.": where they go (beginning: before the random action, end:
  *                         after it; no random action: they are the action), random (one of the two at random) or both,
- *                         then the two texts (the second may be empty).
+ *                         then the two texts (the second may be empty), then on or off for each (off: not used).
  *   --action_first        the action written early: after her face's sections (face, eyes, hair, skin...), before the
  *                         others (the render follows a prompt's start most: her face and the pose both kept, the
  *                         background after); else after all her sections.
@@ -425,6 +425,9 @@ public final class Avatar_Randomizer {
     String at = f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end";
     String mode = f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random";
     String t1 = f.length > 2 ? f[2].trim() : "", t2 = f.length > 3 ? f[3].trim() : "";
+    // (Its checkbox unticked, "off" after the texts: that text not used.)
+    if (f.length > 4 && f[4].trim().equalsIgnoreCase("off")) t1 = "";
+    if (f.length > 5 && f[5].trim().equalsIgnoreCase("off")) t2 = "";
     if (t1.isEmpty() && t2.isEmpty()) return null;
     return new String[] {at, mode, t1, t2};
   }

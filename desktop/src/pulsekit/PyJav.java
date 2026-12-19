@@ -1723,10 +1723,13 @@ final class PyJav {
         JPanel panel = new JPanel();
         panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
         final javax.swing.JTextArea[] texts = new javax.swing.JTextArea[2];
+        final javax.swing.JCheckBox[] uses = new javax.swing.JCheckBox[2];
         for (int k = 0; k < 2; k++) {
-            JLabel l = new JLabel("Action text " + (k + 1) + (k == 1 ? " (optional)" : ""));
-            l.setAlignmentX(0f);
-            panel.add(l);
+            // Its checkbox: unticked, the text kept but not used.
+            uses[k] = new javax.swing.JCheckBox("Action text " + (k + 1) + (k == 1 ? " (optional)" : ""), "on".equals(c[4 + k]));
+            uses[k].setName("params-custom-use" + (k + 1));
+            uses[k].setAlignmentX(0f);
+            panel.add(uses[k]);
             texts[k] = new javax.swing.JTextArea(c[2 + k], 2, 36);
             texts[k].setLineWrap(true);
             texts[k].setWrapStyleWord(true);
@@ -1751,7 +1754,7 @@ final class PyJav {
         panel.add(rnd);
         ConfigPane pane = new ConfigPane();
         pane.panel = panel;
-        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, rnd.isSelected(), texts[0].getText(), texts[1].getText());
+        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, rnd.isSelected(), texts[0].getText(), texts[1].getText(), uses[0].isSelected(), uses[1].isSelected());
         return pane;
     }
 

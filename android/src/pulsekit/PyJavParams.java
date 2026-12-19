@@ -1532,10 +1532,14 @@ public final class PyJavParams {
       int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
       in.setPadding(pad, pad / 2, pad, 0);
       final EditText[] texts = new EditText[2];
+      final android.widget.CheckBox[] uses = new android.widget.CheckBox[2];
       for (int k = 0; k < 2; k++) {
-        TextView l = new TextView(activity);
-        l.setText("Action text " + (k + 1));
-        in.addView(l);
+        // Its checkbox: unticked, the text kept but not used.
+        uses[k] = new android.widget.CheckBox(activity);
+        uses[k].setTag("params-custom-use" + (k + 1));
+        uses[k].setText("Action text " + (k + 1));
+        uses[k].setChecked("on".equals(c[4 + k]));
+        in.addView(uses[k]);
         texts[k] = new EditText(activity);
         texts[k].setTag("params-custom-text" + (k + 1));
         texts[k].setText(c[2 + k]);
@@ -1561,7 +1565,7 @@ public final class PyJavParams {
       sv.addView(in);
       lastCustomAction = new AlertDialog.Builder(activity).setTitle("Custom action").setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString()));
+            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
