@@ -1520,6 +1520,9 @@ final class PyJav {
     /** The last playlist Run handed to PlayList.java, for the tests. */
     static pulsekit.JavaRun.Result lastPlsRun;
 
+    /** Batch log's run: SogniChat's arguments with the copied texts' folder as its Input folder (taken by the next run). */
+    String pkBatchExtra;
+
     public void pkRunPyJav() {
         // A run started here (not by a batch) while a batch has no run going: that batch was left behind
         // (its run never came back: Android stopped Pulsekit, or the run did not start); it is ended.
@@ -1596,6 +1599,11 @@ final class PyJav {
         String savedNow = pulsekit.PyJavParams.load(app, name);
         String field = extra;
         extra = pulsekit.PyJavParams.merge(pulsekit.PyJavHints.programText(name, src, app.pkPyBytes), extra, savedNow);
+        // Batch log's texts copied: this run with them as SogniChat's Input folder (its own folder run, one SogniChat run).
+        if (this.pkBatchExtra != null) {
+            extra = this.pkBatchExtra;
+            this.pkBatchExtra = null;
+        }
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group (Run sections); both set: asked which (not within a batch's run).
         final java.util.List<String> given = pulsekit.JavaRun.split(extra);
@@ -1617,7 +1625,12 @@ final class PyJav {
                 app.runOnUiThread(() -> {
                     this.pkAddLogLine("SogniChat: " + line);
                     if (logs.isEmpty()) return;
-                    this.pkStartFolderRun(program, rp, args);
+                    // (SogniChat reads its Input folder in one run of its own, its answers saved once at the end: not the
+                    // per-file runs of SogniPedit's and SogniPadd's folders, each saved and the database written after each.)
+                    StringBuilder sb = new StringBuilder();
+                    for (String a : args) sb.append(sb.length() == 0 ? "" : " ").append(pulsekit.JavaRun.quoteArg(a));
+                    this.pkBatchExtra = sb.toString();
+                    this.pkRunPyJav();
                 });
             }, "pulsekit-batch-input").start();
             return;

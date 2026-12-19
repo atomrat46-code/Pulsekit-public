@@ -25002,11 +25002,31 @@ public class BehaviorTest {
     java.util.Arrays.sort(names);
     java.util.List<String> args = BatchInput.argsFor(java.util.Arrays.asList("--prompt", "x", BatchInput.TOKEN, values[0], "--input_dir", "/old", "--subfolders", "--max_files", "155"), in);
     out.append("run: ").append(said).append(" | ").append(java.util.Arrays.toString(names)).append(" | ").append(String.join(" ", args).replace(in.getAbsolutePath(), "<dir>")).append('\n');
+    // Run: one SogniChat run over the copied folder (its own Input folder handling), not a batch of runs, one a file.
+    BatchQueue.stop();
+    PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" " + BatchInput.TOKEN + " " + values[0] + " --subfolders --max_files 155");
+    app.programMenus.selectProgram("Java", "SogniChat.java");
+    idle();
+    app.pyJav.pkLastArgv = null;
+    app.pyJav.pkRunPyJav();
+    for (int k = 0; k < 200 && app.pyJav.pkLastArgv == null; k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    @SuppressWarnings("unchecked")
+    java.util.List<String> ran = (java.util.List<String>) app.pyJav.pkLastArgv;
+    String ranArgs = ran == null ? "none" : String.join(" ", ran);
+    out.append("ran: ").append(BatchQueue.current() == null).append(' ').append(ranArgs.contains(BatchInput.TOKEN)).append(' ').append(ranArgs.contains("--subfolders"))
+        .append(' ').append(ranArgs.contains("--input_dir " + in.getAbsolutePath())).append('\n');
+    BatchQueue.stop();
+    PyJavParams.store(app, "SogniChat.java", "");
+    idle();
     // All batch logs: counted too.
     out.append("all: ").append(BatchInput.label(BatchInput.ALL)).append(" | ").append(BatchInput.count(base, BatchInput.ALL)).append('\n');
     String r = out.toString();
     if (!r.equals("row: true true Input\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
         + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --input_dir <dir>\n"
+        + "ran: true false false true\n"
         + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }
 

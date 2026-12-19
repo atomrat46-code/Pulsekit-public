@@ -679,6 +679,9 @@ final class PyJav {
         }, "pip-install").start();
     }
 
+    /** Batch log's run: SogniChat's arguments with the copied texts' folder as its Input folder (taken by the next run). */
+    String batchExtra;
+
     void runPython() {
         if (app.pyEditor == null) return;
         final String listed = app.programMenus.listedSourceToRun();
@@ -716,7 +719,13 @@ final class PyJav {
         final java.util.List<ProgramParams.Param> runParams = ProgramParams.parse(PyJavHints.programText(name, src, bytes));
         final String field = this.pyExtra != null ? this.pyExtra.getText() : "";
         final String savedNow = this.loadParams(app.pyName);
-        final String extra = ProgramParams.merge(runParams, field, savedNow);
+        String extra0 = ProgramParams.merge(runParams, field, savedNow);
+        // Batch log's texts copied: this run with them as SogniChat's Input folder (one SogniChat run, as any input folder).
+        if (this.batchExtra != null) {
+            extra0 = this.batchExtra;
+            this.batchExtra = null;
+        }
+        final String extra = extra0;
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group; both set: asked which.
         final java.util.List<String> given = JavaRun.split(extra);
@@ -735,7 +744,10 @@ final class PyJav {
             java.util.List<Object[]> logs = BatchInput.logs(fromBatch);
             this.testNote("SogniChat: " + said);
             if (logs.isEmpty()) return;
-            this.startFolderRun(name, runParams, BatchInput.argsFor(given, BatchInput.folder(base, fromBatch, logs)));
+            StringBuilder sb = new StringBuilder();
+            for (String a : BatchInput.argsFor(given, BatchInput.folder(base, fromBatch, logs))) sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
+            this.batchExtra = sb.toString();
+            this.runPython();
             return;
         }
         final String inGroup = !batchStep && FolderRuns.wanted(name) ? InputGroup.of(given) : null;
