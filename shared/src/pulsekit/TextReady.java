@@ -236,6 +236,136 @@ public final class TextReady {
           + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)" + "|\\bnote\\s*:|\\*\\s*note\\b"
           // (0512: a render's texture said to be unlike a photograph's.)
           + "|\\bsharp\\s+resolution\\b|\\bresolution\\s+of\\s+a\\s+photograph\\b|\\btextures?\\s+(?:are|is)\\s+uneven\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  /**
+   * SPOILERS by the letter its words start with: a sentence looked through only for the words that can start in it (one
+   * pattern of hundreds of words, tried at every word of every sentence of every answer, kept a core busy while answers were saved).
+   * Finds what SPOILERS finds.
+   */
+  static final FirstLetters SPOILER_BUCKETS = new FirstLetters(SPOILERS);
+
+  /** A pattern split by its words' first letters (`\\b(a|b|...)\\b` groups); what starts otherwise is always looked for. */
+  static final class FirstLetters {
+    final java.util.regex.Pattern[] byLetter = new java.util.regex.Pattern[26];
+    final java.util.regex.Pattern any;
+
+    FirstLetters(java.util.regex.Pattern whole) {
+      int flags = whole.flags();
+      List<String> tops = alternatives(whole.pattern());
+      List<List<String>> letters = new ArrayList<List<String>>();
+      for (int i = 0; i < 26; i++) letters.add(new ArrayList<String>());
+      List<String> rest = new ArrayList<String>();
+      for (String top : tops) {
+        String inner = null;
+        if (top.startsWith("\\b(?:") && top.endsWith(")\\b")) inner = top.substring(6, top.length() - 3);
+        else if (top.startsWith("\\b(") && !top.startsWith("\\b(?") && top.endsWith(")\\b")) inner = top.substring(3, top.length() - 3);
+        // (The group must close at its end: "\\b(a)|(b)\\b" is no group of its own.)
+        if (inner != null && !closesAtEnd(top.substring(top.indexOf('('))) ) inner = null;
+        if (inner == null) {
+          rest.add(top);
+          continue;
+        }
+        for (String alt : alternatives(inner)) {
+          char c = alt.isEmpty() ? 0 : Character.toLowerCase(alt.charAt(0));
+          // (A first letter followed by ?, * or { is not certain: looked for always.)
+          boolean sure = c >= 'a' && c <= 'z' && (alt.length() < 2 || "?*{".indexOf(alt.charAt(1)) < 0);
+          if (sure) letters.get(c - 'a').add(alt);
+          else rest.add("\\b(?:" + alt + ")\\b");
+        }
+      }
+      for (int i = 0; i < 26; i++) if (!letters.get(i).isEmpty()) byLetter[i] = java.util.regex.Pattern.compile("\\b(?:" + String.join("|", letters.get(i)) + ")\\b", flags);
+      any = rest.isEmpty() ? null : java.util.regex.Pattern.compile(String.join("|", rest), flags);
+    }
+
+    /** The alternatives (regular expressions) each between `pre` and `post`, by their first letter. */
+    FirstLetters(List<String> alts, String pre, String post, int flags) {
+      List<List<String>> letters = new ArrayList<List<String>>();
+      for (int i = 0; i < 26; i++) letters.add(new ArrayList<String>());
+      List<String> rest = new ArrayList<String>();
+      for (String alt : alts) {
+        // (Quoted: "\\Qscar\\E": its first letter after \\Q.)
+        String lead = alt.startsWith("\\Q") ? alt.substring(2) : alt;
+        char c = lead.isEmpty() ? 0 : Character.toLowerCase(lead.charAt(0));
+        boolean sure = c >= 'a' && c <= 'z' && (lead.length() < 2 || "?*{".indexOf(lead.charAt(1)) < 0 || alt.startsWith("\\Q"));
+        if (sure) letters.get(c - 'a').add(alt);
+        else rest.add(alt);
+      }
+      for (int i = 0; i < 26; i++) if (!letters.get(i).isEmpty()) byLetter[i] = java.util.regex.Pattern.compile(pre + "(?:" + String.join("|", letters.get(i)) + ")" + post, flags);
+      any = rest.isEmpty() ? null : java.util.regex.Pattern.compile(pre + "(?:" + String.join("|", rest) + ")" + post, flags);
+    }
+
+    boolean find(String s) {
+      if (s == null) return false;
+      boolean[] seen = new boolean[26];
+      int n = s.length();
+      for (int i = 0; i < n; i++) {
+        char c = s.charAt(i);
+        if (!Character.isLetterOrDigit(c) && c != '_') continue;
+        // (A start wherever the letter before is no ASCII letter, digit or _: as many starts as any of the patterns' own, or more.)
+        char b = i == 0 ? ' ' : s.charAt(i - 1);
+        boolean start = !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_');
+        if (!start) continue;
+        char l = Character.toLowerCase(c);
+        if (l >= 'a' && l <= 'z' && !seen[l - 'a']) {
+          seen[l - 'a'] = true;
+          if (byLetter[l - 'a'] != null && byLetter[l - 'a'].matcher(s).find()) return true;
+        }
+      }
+      return any != null && any.matcher(s).find();
+    }
+
+    /** A pattern's alternatives at its own level ("a|(b|c)|d": a, (b|c), d), escapes and classes kept whole. */
+    static List<String> alternatives(String p) {
+      List<String> out = new ArrayList<String>();
+      int depth = 0, from = 0;
+      boolean cls = false;
+      for (int i = 0; i < p.length(); i++) {
+        char c = p.charAt(i);
+        if (c == '\\') {
+          i++;
+          continue;
+        }
+        if (cls) {
+          if (c == ']') cls = false;
+          continue;
+        }
+        if (c == '[') cls = true;
+        else if (c == '(') depth++;
+        else if (c == ')') depth--;
+        else if (c == '|' && depth == 0) {
+          out.add(p.substring(from, i));
+          from = i + 1;
+        }
+      }
+      out.add(p.substring(from));
+      return out;
+    }
+
+    /** Whether the group opening at `g`'s start closes at its last ")" before "\\b" only. */
+    static boolean closesAtEnd(String g) {
+      int depth = 0;
+      boolean cls = false;
+      int end = g.length() - 3;
+      for (int i = 0; i < g.length(); i++) {
+        char c = g.charAt(i);
+        if (c == '\\') {
+          i++;
+          continue;
+        }
+        if (cls) {
+          if (c == ']') cls = false;
+          continue;
+        }
+        if (c == '[') cls = true;
+        else if (c == '(') depth++;
+        else if (c == ')') {
+          depth--;
+          if (depth == 0) return i == end;
+        }
+      }
+      return false;
+    }
+  }
+
   static final java.util.regex.Pattern CAST = java.util.regex.Pattern.compile("\\b(cast|casts|casting)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FOREHEAD = java.util.regex.Pattern.compile("\\bforeheads?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern TEXTURE = java.util.regex.Pattern.compile("\\btextur(e|es|ed)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -440,24 +570,31 @@ public final class TextReady {
     java.util.Collections.sort(added, longer);
     java.util.Collections.sort(deleted, longer);
     java.util.regex.Pattern add = null, del = null;
+    FirstLetters addBy = null;
     if (!added.isEmpty()) {
       StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])(?:");
+      List<String> alts = new ArrayList<String>();
       for (int i = 0; i < added.size(); i++) {
         if (i > 0) sb.append('|');
+        StringBuilder one = new StringBuilder();
         String[] parts = added.get(i).trim().split("\\*", -1);
         for (int k = 0; k < parts.length; k++) {
-          if (k > 0) sb.append("[\\w-]*");
-          sb.append(java.util.regex.Pattern.quote(parts[k]));
+          if (k > 0) one.append("[\\w-]*");
+          one.append(java.util.regex.Pattern.quote(parts[k]));
         }
+        sb.append(one);
+        alts.add(one.toString());
       }
       add = java.util.regex.Pattern.compile(sb.append(")(?![\\w-])").toString());
+      // (By their first letters too: what spoils() looks through.)
+      addBy = new FirstLetters(alts, "(?i)(?<![\\w-])", "(?![\\w-])", 0);
     }
     if (!deleted.isEmpty()) {
       StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])(?:");
       for (int i = 0; i < deleted.size(); i++) sb.append(i > 0 ? "|" : "").append(java.util.regex.Pattern.quote(deleted.get(i)));
       del = java.util.regex.Pattern.compile(sb.append(")(?:s|es|ed|ing|y)?(?![\\w-])").toString());
     }
-    w = new Object[] {key, add, del};
+    w = new Object[] {key, add, del, addBy};
     wordsOnce = w;
     return w;
   }
@@ -466,10 +603,10 @@ public final class TextReady {
     // The Word list's own: an added word leaves the sentence out; a deleted one is taken out of it before the built-in words are looked for.
     // (Each list one pattern: a word's own pattern for each of hundreds of words, for every sentence of every answer, took minutes.)
     Object[] wp = wordPatterns();
-    if (wp[1] != null && ((java.util.regex.Pattern) wp[1]).matcher(sentence).find()) return true;
+    if (wp[3] != null ? ((FirstLetters) wp[3]).find(sentence) : wp[1] != null && ((java.util.regex.Pattern) wp[1]).matcher(sentence).find()) return true;
     // (Its forms too: "mark" takes "marks", "marked".)
     if (wp[2] != null) sentence = ((java.util.regex.Pattern) wp[2]).matcher(sentence).replaceAll(" ");
-    if (SPOILERS.matcher(sentence).find()) return true;
+    if (SPOILER_BUCKETS.find(sentence)) return true;
     // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
     for (java.util.regex.Pattern[] pair : PAIRS) if (pair[0].matcher(sentence).find() && pair[1].matcher(sentence).find()) return true;
     return false;
