@@ -24978,7 +24978,7 @@ public class BehaviorTest {
       if (ps.get(k).token.equals("--input_dir")) dirAt = k;
       if (ps.get(k).token.equals(BatchInput.TOKEN)) batchAt = k;
     }
-    out.append("row: ").append(batchAt == dirAt + 1).append(' ').append(ProgramParams.canTurnOff(ps.get(batchAt))).append('\n');
+    out.append("row: ").append(batchAt == dirAt + 1).append(' ').append(ProgramParams.canTurnOff(ps.get(batchAt))).append(' ').append(ps.get(batchAt).tab).append('\n');
     // Pick: the list (All first), the second row: this log.
     String[] values = {""};
     TextView chosen = new TextView(app);
@@ -25005,7 +25005,7 @@ public class BehaviorTest {
     // All batch logs: counted too.
     out.append("all: ").append(BatchInput.label(BatchInput.ALL)).append(" | ").append(BatchInput.count(base, BatchInput.ALL)).append('\n');
     String r = out.toString();
-    if (!r.equals("row: true true\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
+    if (!r.equals("row: true true Input\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
         + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --input_dir <dir>\n"
         + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }

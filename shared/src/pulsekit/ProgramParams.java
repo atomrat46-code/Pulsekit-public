@@ -1380,7 +1380,7 @@ public final class ProgramParams {
   static String sogniTab(Param p) {
     String t = p.token;
     if (!p.flag) return p.output ? OUTPUT : INPUT;
-    if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--file2", "--system", "--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files",
+    if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--file2", "--system", "--input_dir", BatchInput.TOKEN, InputGroup.TOKEN, "--subfolders", "--max_files",
         "--skip_done", ChatFolder.STRICT, Persona.TOKEN, "--input_as", "--section", "--workflow", "--chat", "--run", "--continue").contains(t) || t.matches("--ref\\d+")) return INPUT;
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
