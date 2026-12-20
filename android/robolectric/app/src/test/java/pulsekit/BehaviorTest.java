@@ -24957,6 +24957,41 @@ public class BehaviorTest {
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
+  /** The window made again while a batch goes on (Pulsekit left): the new window's Output follows the earlier one's, then stops. */
+  @Test
+  public void s412_output_follows_earlier_window() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    MainActivity old = app;
+    old.pyJav.pkPyLog.setText("Batch 1/10 running");
+    PyJav.RUNS.incrementAndGet();
+    try {
+      org.robolectric.android.controller.ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity fresh = again.get();
+      fresh.openKitView("py");
+      idle();
+      fresh.pyJav.pkMirrorEarlier();
+      idle();
+      out.append("followed: ").append(MainActivity.previous == old).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      old.pyJav.pkPyLog.setText("Batch 2/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      PyJav.RUNS.decrementAndGet();
+      old.pyJav.pkPyLog.setText("Batch done");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      old.pyJav.pkPyLog.setText("later text");
+      ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("over: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      again.pause().stop().destroy();
+    } finally {
+      if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
+      MainActivity.current = app;
+    }
+    String r = out.toString();
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nover: Batch done\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
   @Test
   public void s411_randomizer_sogni_writes() throws Exception {

@@ -449,6 +449,47 @@ final class PyJav {
         }
     }
 
+    /** Work going on now (a run, a batch, answers being saved or sorted). */
+    static boolean pkWorkGoing() {
+        Thread a = pkAnswersThread, b = pkSaveAgainThread;
+        return RUNS.get() > 0 || !PK_RUNNING.isEmpty() || pulsekit.BatchQueue.current() != null || a != null && a.isAlive() || b != null && b.isAlive();
+    }
+
+    /** What pkMirrorEarlier showed last (the tests). */
+    static volatile String mirrorSaid;
+
+    /** The earlier window's Output, status lines and hint shown here each second while its work goes on (and once after). */
+    void pkMirrorEarlier() {
+        final MainActivity old = MainActivity.previous;
+        if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
+        final PyJav from = old.pyJav;
+        mirrorSaid = "Output followed from the earlier window";
+        app.handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (MainActivity.current != app || app.isFinishing()) return;
+                boolean going = pkWorkGoing();
+                try {
+                    if (from.pkPyLog != null && pkPyLog != null) {
+                        CharSequence t = from.pkPyLog.getText();
+                        if (!android.text.TextUtils.equals(t, pkPyLog.getText())) {
+                            pkPyLog.setText(t);
+                            // (Its own lines, added later, go after it.)
+                            pkRunLog = t.toString();
+                            pkLogShownRef = null;
+                        }
+                    }
+                    if (from.pkPyHint != null && pkPyHint != null && from.pkHintFull != null && !from.pkHintFull.equals(pkHintFull)) pkPyHint.setText(from.pkHintFull);
+                    if (old.now != null && app.now != null && !android.text.TextUtils.equals(old.now.getText(), app.now.getText())) app.setNow(String.valueOf(old.now.getText()));
+                } catch (Throwable ignored) {
+                    // the earlier window gone: nothing more to follow
+                    return;
+                }
+                if (going) app.handler.postDelayed(this, 1000);
+            }
+        });
+    }
+
     /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
     void pkRestoreOutput() {
         if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
@@ -517,6 +558,9 @@ final class PyJav {
             this.pkRestoreOutput();
             // A SogniChat folder run Pulsekit was closed in the middle of: offered to go on with.
             this.pkOfferFolderResume();
+            // The window made again while a run, batch or save went on (Pulsekit left): that work still writes to the earlier
+            // window's Output, so it is shown here as it goes (the Output stopped while the renders went on).
+            this.pkMirrorEarlier();
             // Back while the program runs (Pulsekit left and come back): its code stays hidden until the run is over.
             if (app.pyName != null && PK_RUNNING.containsKey(app.pyName)) this.pkCodeShown(false);
         });

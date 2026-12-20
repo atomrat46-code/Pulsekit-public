@@ -128,6 +128,7 @@ public final class TextReady {
         String n = key(s.group, nameKey(s.name));
         if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
       }
+      savePlains();
     }
 
     /** The program's index from `made` (one a program and database), made when it is not there yet. */
@@ -837,7 +838,57 @@ public final class TextReady {
    * A section's prompt as plain() makes it, as a fingerprint (its length and two hashes): only compared, so the texts of tens of
    * thousands of sections are not held in memory twice more (SogniPadd's 85000 sections ran Save the answers out of memory).
    */
+  /** PLAINS kept on disk (a big program's 85000 sections took half a minute of the CPU at the first save after each start). */
+  static final String PLAINS_FILE = "section-fingerprints.txt";
+  static boolean plainsLoaded;
+  static int plainsNew;
+
+  static java.io.File plainsFile() {
+    return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, PLAINS_FILE);
+  }
+
+  static void loadPlains() {
+    synchronized (PLAINS) {
+      if (plainsLoaded) return;
+      plainsLoaded = true;
+      java.io.File f = plainsFile();
+      if (f == null || !f.isFile()) return;
+      try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
+        for (String line = r.readLine(); line != null; line = r.readLine()) {
+          String[] p = line.split("\t");
+          if (p.length == 3) PLAINS.put(Long.valueOf(p[0]), new String[] {p[1], p[2]});
+        }
+      } catch (Exception ignored) {
+        // made again as needed
+      }
+    }
+  }
+
+  /** The fingerprints made since they were last kept, written (after an index of a program's sections is made). */
+  static void savePlains() {
+    java.io.File f = plainsFile();
+    if (f == null) return;
+    synchronized (PLAINS) {
+      if (plainsNew < 200) return;
+      plainsNew = 0;
+      StringBuilder sb = new StringBuilder(PLAINS.size() * 48);
+      for (java.util.Map.Entry<Long, String[]> e : PLAINS.entrySet()) sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\n');
+      try {
+        f.getParentFile().mkdirs();
+        java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+        java.nio.file.Files.write(tmp.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!tmp.renameTo(f)) {
+          f.delete();
+          tmp.renameTo(f);
+        }
+      } catch (Exception ignored) {
+        // made again next time
+      }
+    }
+  }
+
   static String plainOf(PromptVault.SogniSection s) {
+    if (!plainsLoaded) loadPlains();
     String t = s.text == null ? "" : s.text;
     // (Kept by the section's id, with its text's own fingerprint: the text itself not kept; a changed text made again.)
     String k = t.length() + ":" + t.hashCode();
@@ -849,6 +900,7 @@ public final class TextReady {
     String p = fingerprint(plain(SectionCollection.formOf(s).prompt));
     synchronized (PLAINS) {
       PLAINS.put(id, new String[] {k, p});
+      plainsNew++;
     }
     return p;
   }
