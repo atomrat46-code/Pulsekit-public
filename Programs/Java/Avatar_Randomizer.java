@@ -19,13 +19,14 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_age 19-50] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
  *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
  *   --sogni_prompt T      that request's prompt (empty: a completely random woman, precisely, under three headings: Character,
  *                         Action and Background, the background without her).
+ *   --sogni_age A-B       each character's age, picked evenly between A and B (default 19-50; 18 at the least).
  *   --sogni_seeds         each request with seeds of its own too (an ethnicity, Distinct faces' face, a place, an action);
  *                         without it Sogni chooses everything (new words for the word lists), only Custom action and the
  *                         additional text added.
@@ -721,7 +722,23 @@ public final class Avatar_Randomizer {
 
   // ---- Sogni writes them ----
 
-  static final String SOGNI_WRITES = "--sogni_writes", SOGNI_PROMPT = "--sogni_prompt";
+  static final String SOGNI_WRITES = "--sogni_writes", SOGNI_PROMPT = "--sogni_prompt", SOGNI_AGE = "--sogni_age";
+
+  /** "20-45" (or "30"): the ages Sogni's characters are given, evenly; empty or not understood: 19-50. */
+  static int[] sogniAges(String spec) {
+    java.util.regex.Matcher m = Pattern.compile("(\\d{1,3})(?:\\s*(?:-|\u2013|to|\\.\\.)\\s*(\\d{1,3}))?").matcher(spec == null ? "" : spec);
+    if (!m.find()) return new int[] {19, 50};
+    int lo = Integer.parseInt(m.group(1)), hi = m.group(2) == null ? lo : Integer.parseInt(m.group(2));
+    if (lo > hi) {
+      int t = lo;
+      lo = hi;
+      hi = t;
+    }
+    // (Adults only.)
+    lo = Math.max(18, lo);
+    hi = Math.max(lo, Math.min(99, hi));
+    return new int[] {lo, hi};
+  }
   static final String SOGNI_DEFAULT = "Invent a completely random adult woman in a random situation and describe her as a precise, detailed prompt for a "
       + "photorealistic picture. Write exactly three sections, each under its heading:\n"
       + "**Character:** her looks only: age, ethnicity, face shape, eyes, nose, lips, eyebrows, skin, hair, body, clothing and accessories, "
@@ -747,6 +764,9 @@ public final class Avatar_Randomizer {
     StringBuilder sb = new StringBuilder(prompt.isEmpty() ? SOGNI_DEFAULT : prompt);
     // (A number of its own: the same request ten times was answered much alike.)
     sb.append("\n\nRandom number for this one: ").append(10000 + random.nextInt(90000)).append(" (let it change your choices).");
+    // Her age picked here, evenly in Sogni's age range (left to Sogni, "unlike a typical answer" made nearly all of them 57 or 58).
+    int[] ages = sogniAges(arg(a, SOGNI_AGE, ""));
+    sb.append("\nHer age: ").append(ages[0] + random.nextInt(ages[1] - ages[0] + 1)).append(" years.");
     String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
     String own = custom == null ? "" : withCustom("", custom, random).trim();
     String extra = has(a, "--use_additional_text") ? arg(a, "--additional_text", "").replace("\r", "").trim() : "";

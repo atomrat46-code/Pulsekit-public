@@ -1840,6 +1840,11 @@ public final class ProgramParams {
     if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
+    } else if (t.equals("--sogni_age")) {
+      p.tab = INPUT;
+      p.label = "Age range: each character's age picked evenly between these (left to Sogni, nearly all were 57 or 58)";
+      p.hint = "19-50 (default); e.g. 20-30, or 25 for all";
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--sogni_seeds")) {
       p.tab = INPUT;
       p.label = "Seeds: each request gets an ethnicity (Ethnicity mix), Distinct faces' face, a place and an action of its own. Unticked: Sogni chooses everything (new words for the word lists and new groups), only your Custom action and Additional text added";
