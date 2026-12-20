@@ -1839,11 +1839,15 @@ public final class ProgramParams {
     String t = p.token;
     if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
-      p.label = "Sogni writes them: Sogni's chat invents each character (one woman, her action and the place around her) instead of mixing the groups' texts. Each gets a request with seeds of her own (an ethnicity from Ethnicity mix, Distinct faces' face, a place, an action or your Custom action); SogniChat then asks Sogni them in one run, and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
+      p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
+    } else if (t.equals("--sogni_seeds")) {
+      p.tab = INPUT;
+      p.label = "Seeds: each request gets an ethnicity (Ethnicity mix), Distinct faces' face, a place and an action of its own. Unticked: Sogni chooses everything (new words for the word lists and new groups), only your Custom action and Additional text added";
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--sogni_prompt")) {
       p.tab = INPUT;
       p.label = "Sogni's request: what each character's request asks (her seeds added after it)";
-      p.hint = "empty: one woman under Face, Ethnicity, Hair, Eyes, Body, Clothing, Action and Background headings";
+      p.hint = "empty: a completely random woman under Character, Action and Background (the background without her)";
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--from_program")) {
       p.tab = INPUT;

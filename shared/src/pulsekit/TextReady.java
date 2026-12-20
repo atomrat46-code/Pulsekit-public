@@ -824,11 +824,12 @@ public final class TextReady {
   }
 
   /** A section's prompt as plain() makes it, kept by its text (hundreds of sections compared with each answer sent: each made once). */
-  private static final java.util.Map<String, String> PLAINS = new java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
+  private static final java.util.Map<Long, String[]> PLAINS = new java.util.LinkedHashMap<Long, String[]>(1024, 0.75f, true) {
     @Override
-    protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
-      // (More than a big program has: SogniPadd past 20000 sections made each save work them all out again.)
-      return size() > 80000;
+    protected boolean removeEldestEntry(java.util.Map.Entry<Long, String[]> eldest) {
+      // (More than a big program has: past the limit, going over all the sections in order put each out before it was asked
+      // again, so every save worked all 85000 of SogniPadd's out again, half a minute of the CPU.)
+      return size() > 400000;
     }
   };
 
@@ -838,15 +839,16 @@ public final class TextReady {
    */
   static String plainOf(PromptVault.SogniSection s) {
     String t = s.text == null ? "" : s.text;
-    // (Kept by the section's id and its text's own fingerprint: the text itself not kept.)
-    String k = s.id + ":" + t.length() + ":" + t.hashCode();
+    // (Kept by the section's id, with its text's own fingerprint: the text itself not kept; a changed text made again.)
+    String k = t.length() + ":" + t.hashCode();
+    Long id = Long.valueOf(s.id);
     synchronized (PLAINS) {
-      String p = PLAINS.get(k);
-      if (p != null) return p;
+      String[] p = PLAINS.get(id);
+      if (p != null && p[0].equals(k)) return p[1];
     }
     String p = fingerprint(plain(SectionCollection.formOf(s).prompt));
     synchronized (PLAINS) {
-      PLAINS.put(k, p);
+      PLAINS.put(id, new String[] {k, p});
     }
     return p;
   }
