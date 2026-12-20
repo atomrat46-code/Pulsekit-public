@@ -25075,13 +25075,16 @@ public class BehaviorTest {
     // One processed list for All batch logs and each log; Reset processed (this log's) makes them unprocessed again.
     out.append("all before reset: ").append(BatchInput.count(base, BatchInput.ALL)).append(" | ").append(BatchInput.resetAsk(base, values[0]).replace(BatchInput.label(values[0]), "<log>")).append('\n');
     out.append("reset: ").append(BatchInput.reset(base, values[0])).append('\n');
+    // A text whose file was not found when copied: counted apart, not as unprocessed (it can never be sorted).
+    new java.io.File(in, "Random_Avatar_2.txt").delete();
+    out.append("one not found: ").append(BatchInput.count(base, values[0])).append('\n');
     out.append("all: ").append(BatchInput.label(BatchInput.ALL)).append(" | ").append(BatchInput.count(base, BatchInput.ALL)).append('\n');
     String r = out.toString();
     if (!r.equals("row: true true Input\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
         + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --done_key <all> --input_dir <dir>\n"
         + "run 1: sorted | Texts: 2, unprocessed: 1\nrun 2: sorted | Texts: 2, unprocessed: 0\nrun 3: " + BatchInput.NOTHING_LEFT + " | Texts: 2, unprocessed: 0\n"
         + "ran: true true | in S410: 2\n"
-        + "all before reset: Texts: 2, unprocessed: 0 | Mark the 2 processed texts of <log> unprocessed? The next Runs sort them again.\nreset: 2\n"
+        + "all before reset: Texts: 2, unprocessed: 0 | Mark the 2 processed texts of <log> unprocessed? The next Runs sort them again.\nreset: 2\none not found: Texts: 2 (1 not found), unprocessed: 1\n"
         + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }
 

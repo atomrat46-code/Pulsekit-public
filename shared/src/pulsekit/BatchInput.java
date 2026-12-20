@@ -80,9 +80,17 @@ public final class BatchInput {
     List<Object[]> logs = logs(sel);
     List<String> names = names(logs);
     java.util.Set<String> done = ChatFolder.done(doneKey(base));
-    int left = 0;
-    for (String n : names) if (!done.contains(ChatFolder.safeName(n))) left++;
-    return "Texts: " + names.size() + ", unprocessed: " + left;
+    // (Copied once already: a text whose file was not found then, a log's text deleted or moved since, is not counted unprocessed:
+    // it can never be sorted. Counted apart, as not found.)
+    File dir = folder(base, sel, logs);
+    boolean copied = dir.isDirectory();
+    int left = 0, missing = 0;
+    for (String n : names) {
+      String safe = ChatFolder.safeName(n);
+      if (copied && !new File(dir, safe).isFile()) missing++;
+      else if (!done.contains(safe)) left++;
+    }
+    return "Texts: " + names.size() + (missing > 0 ? " (" + missing + " not found)" : "") + ", unprocessed: " + left;
   }
 
   /** The texts copied (those there already left as they are); what was done. */
