@@ -746,8 +746,8 @@ public final class Avatar_Randomizer {
       + "**Action:** only what she does and her pose: her body, arms, hands, legs, head and gaze.\n"
       + "**Background:** only the place around her, without mentioning her: the location, the objects and surfaces there, the weather "
       + "or time of day, and the light.\n"
-      + "Use concrete words, no metaphors. One woman only, with no contradictions. Choose everything freely: her looks, the "
-      + "situation and the place should be unlike a typical answer. Write only the three sections: no introduction, notes or questions.";
+      + "Use concrete words, no metaphors. One woman only, with no contradictions. Choose everything at random: her looks, the "
+      + "situation and the place can be ordinary or not, just different each time. Write only the three sections: no introduction, notes or questions.";
   /** Places and actions a request suggests (Sogni answers alike when asked the same: each request a different start). */
   static final String[] SOGNI_PLACES = {"a rooftop terrace at dusk", "a busy street market", "a quiet library", "a beach at sunrise", "a snowy mountain cabin",
       "a neon-lit city street at night", "a sunlit kitchen", "a forest path", "an art studio", "a train compartment", "a café by the window", "a garden in bloom",
