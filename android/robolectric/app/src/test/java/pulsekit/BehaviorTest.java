@@ -25057,6 +25057,13 @@ public class BehaviorTest {
         idle();
       }
       idle();
+      for (int k = 0; k < 20; k++) {
+        Thread.sleep(20);
+        idle();
+      }
+      // (Output shows the sort's lines, each Run: the second Run's were kept but not shown.)
+      String shown = app.pyJav.pkPyLog.getText().toString();
+      if (!shown.contains("sorted") && !shown.contains("nothing left")) out.append("output not shown: ").append(shown).append('\n');
       out.append("run ").append(run + 1).append(": ").append(PyJav.pkAnswersThread != before ? "sorted" : app.now.getText()).append(" | ").append(BatchInput.count(base, values[0])).append('\n');
     }
     int inGroup = 0;

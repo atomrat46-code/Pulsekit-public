@@ -153,8 +153,11 @@ public final class TextReady {
      */
     /** The text in one of the program's groups already, whichever. */
     public boolean inAnyGroup(String text) {
+      if (text != null && text == this.lastText) return this.texts.contains(this.lastFp);
       return this.texts.contains(fingerprint(plain(text)));
     }
+
+    private String lastText, lastFp;
 
     public String send(PromptVault vault, String fileName, String text, String group) throws Exception {
       if (group != null) {
@@ -162,7 +165,14 @@ public final class TextReady {
         if (have != null) group = have;
         else if (!group.trim().isEmpty()) this.spelled.put(group.trim().toLowerCase(java.util.Locale.ROOT), group.trim());
       }
-      String fp = fingerprint(plain(text));
+      // (One answer sent to many word list groups: its fingerprint made once.)
+      String fp;
+      if (text != null && text == this.lastText) fp = this.lastFp;
+      else {
+        fp = fingerprint(plain(text));
+        this.lastText = text;
+        this.lastFp = fp;
+      }
       String k = key(group, fp);
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();

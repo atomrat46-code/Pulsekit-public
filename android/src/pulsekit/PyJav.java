@@ -1621,6 +1621,9 @@ final class PyJav {
         if (fromBatch != null) {
             final java.util.List<pulsekit.ProgramParams.Param> rp = runParams;
             final String program = name;
+            // (Output shows this sort's lines from the start: left showing Running…, they were kept but not shown.)
+            this.pkRunLog = "";
+            if (this.pkPyLog != null) this.pkPyLog.setText("");
             this.pkAddLogLine("SogniChat: copying the batch logs' texts\u2026");
             app.setNow("Batch log: copying the texts\u2026");
             new Thread(() -> {
@@ -4754,6 +4757,8 @@ final class PyJav {
                 }
             }
         }, "pulsekit-batch-sort");
+        // (Behind the screen and the rest: hundreds of texts keep it busy for minutes.)
+        t.setPriority(Thread.MIN_PRIORITY);
         pkAnswersThread = t;
         t.start();
         // While it sorts: what it is doing, each second.

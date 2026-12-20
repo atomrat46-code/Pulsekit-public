@@ -974,12 +974,13 @@ public final class AnswerParts {
     if (text == null) return "";
     String key = (avatar ? "a" : "b") + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin + "|" + interesting;
     synchronized (PARTS) {
-      String[] had = PARTS.get(text);
+      // (The avatar's and the background's each kept: one entry for both, each part made again each time the other was asked.)
+      String[] had = PARTS.get((avatar ? "\u0002" : "\u0003") + text);
       if (had != null && had[0].equals(key)) return had[1];
     }
     String made = rescued(text, avatar, partBase(text, avatar));
     synchronized (PARTS) {
-      PARTS.put(text, new String[] {key, made});
+      PARTS.put((avatar ? "\u0002" : "\u0003") + text, new String[] {key, made});
     }
     return made;
   }
