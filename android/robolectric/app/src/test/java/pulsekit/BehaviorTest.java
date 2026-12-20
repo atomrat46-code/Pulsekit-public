@@ -24977,6 +24977,13 @@ public class BehaviorTest {
       old.pyJav.pkPyLog.setText("Batch 2/10 running");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      // This window's own text: followed no more (both writing, each second the other's put back ran Pulsekit out of memory).
+      fresh.pyJav.pkPyLog.setText("my own sort");
+      old.pyJav.pkPyLog.setText("Batch 3/10 running");
+      ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("own: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      fresh.pyJav.pkMirrorEarlier();
+      idle();
       PyJav.RUNS.decrementAndGet();
       old.pyJav.pkPyLog.setText("Batch done");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -24989,7 +24996,7 @@ public class BehaviorTest {
       MainActivity.current = app;
     }
     String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nover: Batch done\n")) throw new AssertionError(r);
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\nover: Batch done\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
@@ -25047,6 +25054,12 @@ public class BehaviorTest {
     SogniWrites.write(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_x_1.prompt", "Invent one woman.\n".getBytes("UTF-8"))), avoidDir, SogniWrites.avoidLine(on));
     out.append("request: ").append(new String(java.nio.file.Files.readAllBytes(new java.io.File(avoidDir, "Sogni_Request_x_1.prompt").toPath()), "UTF-8").replace("\n", "/")).append('\n');
     TextReady.readEdits(editsWas);
+    // Add after: the request's Custom action at the end of the answer's Action section, its Additional text last.
+    java.util.List<JavaRun.FileOut> withAfter = new java.util.ArrayList<JavaRun.FileOut>();
+    withAfter.add(new JavaRun.FileOut("Sogni_Request_261220_1_2.after", "action\tShe waves.\nextra\tPhoto, 85mm.\n".getBytes("UTF-8")));
+    java.util.List<JavaRun.FileOut> answered = new java.util.ArrayList<JavaRun.FileOut>();
+    answered.add(new JavaRun.FileOut("answer_x-Sogni_Request_261220_1_2.prompt.txt", "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:** A beach.\n".getBytes("UTF-8")));
+    out.append("after: ").append(SogniWrites.avatars(answered, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(withAfter)).get(0)[1].replace("\n", "/")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
         + "--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
@@ -25054,7 +25067,8 @@ public class BehaviorTest {
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
-        + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n")) throw new AssertionError(r);
+        + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
+        + "after: **Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n")) throw new AssertionError(r);
   }
 
   @Test

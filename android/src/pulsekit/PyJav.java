@@ -458,29 +458,46 @@ final class PyJav {
     /** What pkMirrorEarlier showed last (the tests). */
     static volatile String mirrorSaid;
 
-    /** The earlier window's Output, status lines and hint shown here each second while its work goes on (and once after). */
+    /**
+     * The earlier window's Output, status lines and hint shown here each second while its work goes on (and once after). Only
+     * while this window shows nothing of its own: anything written here (a run, a sort, a line) ends it. (Both writing, each
+     * second the other's text put back: the status went to and fro and the big Output laid out again each time ran Pulsekit
+     * out of memory.) Its last MIRROR_MAX characters.
+     */
     void pkMirrorEarlier() {
         final MainActivity old = MainActivity.previous;
         if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
         final PyJav from = old.pyJav;
         mirrorSaid = "Output followed from the earlier window";
+        final CharSequence[] put = {null, null, null};
         app.handler.post(new Runnable() {
             @Override
             public void run() {
-                if (MainActivity.current != app || app.isFinishing()) return;
+                if (MainActivity.current != app || app.isFinishing() || pkPyLog == null) return;
+                // (Written here since: this window's own now; followed no more.)
+                if (put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText())) return;
+                if (put[1] != null && app.now != null && !android.text.TextUtils.equals(put[1], app.now.getText())) return;
+                if (put[2] != null && !android.text.TextUtils.equals(put[2], pkHintFull)) return;
                 boolean going = pkWorkGoing();
                 try {
-                    if (from.pkPyLog != null && pkPyLog != null) {
+                    if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
+                        if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
                         if (!android.text.TextUtils.equals(t, pkPyLog.getText())) {
                             pkPyLog.setText(t);
-                            // (Its own lines, added later, go after it.)
                             pkRunLog = t.toString();
                             pkLogShownRef = null;
                         }
+                        put[0] = pkPyLog.getText();
                     }
-                    if (from.pkPyHint != null && pkPyHint != null && from.pkHintFull != null && !from.pkHintFull.equals(pkHintFull)) pkPyHint.setText(from.pkHintFull);
-                    if (old.now != null && app.now != null && !android.text.TextUtils.equals(old.now.getText(), app.now.getText())) app.setNow(String.valueOf(old.now.getText()));
+                    if (from.pkPyHint != null && pkPyHint != null && from.pkHintFull != null) {
+                        if (!from.pkHintFull.equals(pkHintFull)) pkPyHint.setText(from.pkHintFull);
+                        put[2] = pkHintFull;
+                    }
+                    if (old.now != null && app.now != null) {
+                        if (!android.text.TextUtils.equals(old.now.getText(), app.now.getText())) app.setNow(String.valueOf(old.now.getText()));
+                        put[1] = app.now.getText();
+                    }
                 } catch (Throwable ignored) {
                     // the earlier window gone: nothing more to follow
                     return;
@@ -489,6 +506,8 @@ final class PyJav {
             }
         });
     }
+
+    static final int MIRROR_MAX = 20000;
 
     /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
     void pkRestoreOutput() {
@@ -2719,7 +2738,9 @@ final class PyJav {
         if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null) {
             @SuppressWarnings("unchecked")
             java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
-            java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program));
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
+            java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
@@ -2733,7 +2754,7 @@ final class PyJav {
                 int n = pulsekit.SogniWrites.write(requests, dir, pulsekit.SogniWrites.avoidLine(pulsekit.TextReady.setting(app.getFilesDir(), "SogniChat.java")));
                 sogniWritesSaid = pulsekit.SogniWrites.said(n);
                 this.pkAddLogLine(sogniWritesSaid);
-                this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv)};
+                this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv), pulsekit.SogniWrites.afters(made.files)};
                 app.handler.post(() -> {
                     app.programMenus.selectProgram("Java", "SogniChat.java");
                     this.pkRunPyJav();

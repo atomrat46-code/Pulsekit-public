@@ -725,6 +725,9 @@ final class PyJav {
             @SuppressWarnings("unchecked")
             java.util.List<String> ra = this.sogniWrites.length > 2 ? (java.util.List<String>) this.sogniWrites[2] : null;
             this.sogniWroteArgv = ra;
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, String[]> af = this.sogniWrites.length > 3 ? (java.util.Map<String, String[]>) this.sogniWrites[3] : null;
+            this.sogniWroteAfters = af;
             StringBuilder sb = new StringBuilder();
             for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue()))
                 sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
@@ -1354,7 +1357,7 @@ final class PyJav {
                     this.sogniWroteArgv = null;
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
-                    java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name));
+                    java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();
@@ -4424,6 +4427,7 @@ final class PyJav {
     Object[] sogniWrites;
     /** Sogni writes them: Avatar_Randomizer's arguments, kept for the SogniChat run that asks its requests. */
     java.util.List<String> sogniWroteArgv;
+    java.util.Map<String, String[]> sogniWroteAfters;
     static volatile String sogniWritesSaid;
     /** Avatar_Randomizer's Stop at usage, for the render it starts. */
     int nextUsageStop;
@@ -4443,7 +4447,7 @@ final class PyJav {
                 int n = SogniWrites.write(requests, dir, SogniWrites.avoidLine(TextReady.setting(PromptDb.dir(), "SogniChat.java")));
                 sogniWritesSaid = SogniWrites.said(n);
                 this.testNote(sogniWritesSaid);
-                final Object[] w = {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv)};
+                final Object[] w = {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv), SogniWrites.afters(all)};
                 javax.swing.SwingUtilities.invokeLater(() -> {
                     app.programMenus.selectListedProgram("Java", "SogniChat.java");
                     this.sogniWrites = w;

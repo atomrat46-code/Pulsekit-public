@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
@@ -33,6 +33,8 @@ import java.util.regex.Pattern;
  *                         places that fit --sogni_setting indoors or outdoors and --sogni_area city or countryside).
  *   --sogni_place P       forest, meadow, sea, lake, river, mountains, city center, shopping mall, museum, hotel room,
  *                         living room, bedroom... ("nature": a forest, meadow, sea, beach, lake, river, mountains or field; empty: at random).
+ *   --sogni_add_after     Custom action and the additional text not in the request: added to Sogni's answer once it is back
+ *                         (the custom action at the end of its Action section, the additional text last).
  *   --sogni_seeds         each request with seeds of its own too (an ethnicity, Distinct faces' face, a place, an action);
  *                         without it Sogni chooses everything (new words for the word lists), only Custom action and the
  *                         additional text added.
@@ -789,6 +791,9 @@ public final class Avatar_Randomizer {
       "kneeling", "looking over her shoulder", "holding an umbrella", "cooking", "taking a photo", "resting her chin on her hand", "running",
       "sitting on the floor", "trying on clothes", "writing in a notebook", "smiling at the camera"};
 
+  /** Add after: the last request's Custom action and Additional text ("action\t...", "extra\t..." lines), for its .after file. */
+  static String lastAfter = "";
+
   /** One character's request: the prompt, then her seeds (ethnicity, face, place, action, the custom action). */
   static String sogniRequest(String[] a, Random random) {
     String prompt = arg(a, SOGNI_PROMPT, "").replace("\r", "").trim();
@@ -813,6 +818,12 @@ public final class Avatar_Randomizer {
     String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
     String own = custom == null ? "" : withCustom("", custom, random).trim();
     String extra = has(a, "--use_additional_text") ? arg(a, "--additional_text", "").replace("\r", "").trim() : "";
+    // Add after: Custom action and Additional text not asked of Sogni, added to its answer once it is back (Pulsekit, .after).
+    if (has(a, "--sogni_add_after")) {
+      lastAfter = (own.isEmpty() ? "" : "action\t" + own.replace("\n", " ") + "\n") + (extra.isEmpty() ? "" : "extra\t" + extra.replace("\n", " ") + "\n");
+      own = "";
+      extra = "";
+    } else lastAfter = "";
     // Seeds only when asked (Sogni's seeds): else everything Sogni's own choice, new words for the word lists to learn.
     if (!has(a, "--sogni_seeds")) {
       if (!own.isEmpty()) sb.append("\nWhat she does: ").append(own);
@@ -847,6 +858,14 @@ public final class Avatar_Randomizer {
         fo.write(sogniRequest(a, random).getBytes(StandardCharsets.UTF_8));
       } finally {
         fo.close();
+      }
+      if (!lastAfter.isEmpty()) {
+        FileOutputStream af = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".after"));
+        try {
+          af.write(lastAfter.getBytes(StandardCharsets.UTF_8));
+        } finally {
+          af.close();
+        }
       }
     }
     System.out.println("Sogni writes them: " + n + " request" + (n == 1 ? "" : "s") + " written; SogniChat asks Sogni each (its Params: model, word lists, groups) and sorts the answers");

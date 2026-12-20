@@ -1845,6 +1845,10 @@ public final class ProgramParams {
       p.label = "Age range: each character's age picked evenly between these (left to Sogni, nearly all were 57 or 58)";
       p.hint = "19-50 (default); e.g. 20-30, or 25 for all";
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_add_after")) {
+      p.tab = INPUT;
+      p.label = "Add after: Custom action and Additional text not given to Sogni, but added to its answer once it is back (the custom action at the end of its Action section, the additional text last). Unticked: they are in the request";
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--sogni_ethnicity")) {
       p.tab = INPUT;
       p.label = "Ethnicity: picked for each character (left to Sogni, nine in ten were Asian). Random: from Ethnicity mix (Character tab; with Random ethnicity unticked, each as likely)";

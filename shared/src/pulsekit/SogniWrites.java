@@ -24,6 +24,37 @@ public final class SogniWrites {
     return out;
   }
 
+  /** Add after: each request's Custom action and Additional text ({action, extra}), by its name without the extension. */
+  public static java.util.Map<String, String[]> afters(List<JavaRun.FileOut> files) {
+    java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
+    if (files != null) for (JavaRun.FileOut f : files) {
+      if (f == null || f.name == null || f.bytes == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".after")) continue;
+      String[] ae = {"", ""};
+      for (String line : new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+        if (line.startsWith("action\t")) ae[0] = line.substring(7).trim();
+        else if (line.startsWith("extra\t")) ae[1] = line.substring(6).trim();
+      }
+      out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
+    }
+    return out;
+  }
+
+  static final java.util.regex.Pattern REQUEST_NAME = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(PREFIX) + "[0-9]+_[0-9]+_[0-9]+");
+  static final java.util.regex.Pattern ACTION_SECTION = java.util.regex.Pattern.compile("(?is)(\\*\\*\\s*Action\\s*:?\\s*\\*\\*:?.*?)(\\s*\\n\\s*\\n\\s*\\*\\*|\\s*$)");
+
+  /** An answer with its request's Custom action (at the end of its Action section, else after it) and Additional text (last). */
+  public static String withAfter(String text, String[] ae) {
+    if (ae == null) return text;
+    String t = text.replaceAll("\\s+$", "");
+    if (!ae[0].isEmpty()) {
+      java.util.regex.Matcher m = ACTION_SECTION.matcher(t);
+      if (m.find()) t = t.substring(0, m.end(1)).replaceAll("\\s+$", "") + " " + ae[0] + t.substring(m.end(1));
+      else t = t + "\n\n" + ae[0];
+    }
+    if (!ae[1].isEmpty()) t = t + "\n\n" + ae[1];
+    return t + "\n";
+  }
+
   /** A run's own folder for its requests (under the app's sogni folder). */
   public static File folder(File base) {
     String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
@@ -94,12 +125,21 @@ public final class SogniWrites {
 
   /** SogniChat's answers as Avatar_Randomizer's avatars: {Random_Avatar_<date>_<n>.txt, the answer processed as SogniChat's are}. */
   public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set) {
+    return avatars(answers, set, null);
+  }
+
+  /** As above, with each request's Custom action and Additional text added (Add after), found by the request's name in the answer's. */
+  public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set, java.util.Map<String, String[]> afters) {
     List<String[]> out = new ArrayList<String[]>();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
       String t = TextReady.result(TextReady.lastReply(TextReady.text(f.bytes)), set).trim();
       if (t.isEmpty()) continue;
+      if (afters != null && !afters.isEmpty()) {
+        java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
+        if (rn.find()) t = withAfter(t, afters.get(rn.group())).trim();
+      }
       out.add(new String[] {"Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt", t + "\n"});
     }
     return out;
