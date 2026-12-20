@@ -24990,10 +24990,17 @@ public class BehaviorTest {
     BatchQueue.stop();
     PyJavParams.store(app, "SogniChat.java", "");
     idle();
+    // Its answers: Avatar_Randomizer's avatars (an empty one left out).
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer-1.txt", "**Character:** A tall woman with red hair.\n**Action:** She waves.\n**Background:** A beach.\n".getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("answer-2.txt", "  \n".getBytes("UTF-8")));
+    java.util.List<String[]> av = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"));
+    out.append("avatars: ").append(av.size()).append(' ').append(av.get(0)[0].replaceAll("\\d+_\\d+_\\d+\\.txt$", "")).append(' ').append(av.get(0)[1].contains("red hair")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
         + "said: " + SogniWrites.said(2) + "\n"
-        + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.txt, Sogni_Request_261220_2.txt]\n")) throw new AssertionError(r);
+        + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
+        + "avatars: 1 Random_Avatar_ true\n")) throw new AssertionError(r);
   }
 
   @Test

@@ -720,7 +720,11 @@ final class PyJav {
         final String savedNow = this.loadParams(app.pyName);
         String extra0 = ProgramParams.merge(runParams, field, savedNow);
         // Avatar_Randomizer's Sogni writes them: SogniChat's Params with its requests' folder as the Input folder.
+        this.sogniWroteArgv = null;
         if (this.sogniWrites != null && "SogniChat.java".equals(name)) {
+            @SuppressWarnings("unchecked")
+            java.util.List<String> ra = this.sogniWrites.length > 2 ? (java.util.List<String>) this.sogniWrites[2] : null;
+            this.sogniWroteArgv = ra;
             StringBuilder sb = new StringBuilder();
             for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue()))
                 sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
@@ -1344,6 +1348,32 @@ final class PyJav {
                 // (One answer with Document ready: saved when it closes, as shown there, %g the group Send to group used.)
                 boolean readyShown = !inBatch && !chatFolder && madeText != null && result.code == 0 && TextReady.wanted(name);
                 if (result.code == 0 && !readyShown && (chatFolder || PictureCopies.wants(name) && ChatFolder.arg(argv, "--output_dir") != null)) this.saveAnswers(name, argv, result.files);
+                // Sogni writes them: SogniChat's answers become Avatar_Randomizer's avatars (its files, Avatar db and Auto render as its Params say).
+                if (result.code == 0 && "SogniChat.java".equals(name) && this.sogniWroteArgv != null) {
+                    java.util.List<String> ra = new java.util.ArrayList<String>(this.sogniWroteArgv);
+                    this.sogniWroteArgv = null;
+                    java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
+                    if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
+                    java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name));
+                    String od = ChatFolder.arg(ra, "--outdir");
+                    File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
+                    dir.mkdirs();
+                    java.util.List<PythonRun.FileOut> files = new java.util.ArrayList<PythonRun.FileOut>();
+                    for (String[] r : wrote) {
+                        byte[] b = r[1].getBytes(StandardCharsets.UTF_8);
+                        try {
+                            java.nio.file.Files.write(new File(dir, r[0]).toPath(), b);
+                        } catch (Exception ex) {
+                            this.testNote("Sogni writes them: " + r[0] + " not written (" + ex.getMessage() + ")");
+                        }
+                        files.add(new PythonRun.FileOut(r[0], b));
+                    }
+                    this.testNote(SogniWrites.madeSaid(wrote.size()));
+                    while (ra.remove(SogniWrites.TOKEN)) {
+                        // its avatars now
+                    }
+                    this.afterRandomizer(ra, new PythonRun.Result("Succeeded", files, 0), "Succeeded", false);
+                }
                 // SogniChat's reply (the text it wrote) in Document ready, cut at its delimiter, with Copy and Send as prompt.
                 if (!inBatch && !chatFolder && madeText != null && result.code == 0 && TextReady.wanted(name)) this.offerText(name, madeText.name, TextReady.text(madeText.bytes), ChatFolder.answerDir(argv, rawKept), TextReady.preset(argv), AutoRender.target(argv));
                 // Auto render, an input folder: each answer rendered by the Send to program (no Document ready).
@@ -4392,6 +4422,8 @@ final class PyJav {
     static volatile String randomRenderSaid = "", avatarDbSaid = "";
     /** Avatar_Randomizer's Sogni writes them: {its requests' folder, how many} for the SogniChat run started next; what it said last. */
     Object[] sogniWrites;
+    /** Sogni writes them: Avatar_Randomizer's arguments, kept for the SogniChat run that asks its requests. */
+    java.util.List<String> sogniWroteArgv;
     static volatile String sogniWritesSaid;
     /** Avatar_Randomizer's Stop at usage, for the render it starts. */
     int nextUsageStop;
@@ -4411,7 +4443,7 @@ final class PyJav {
                 int n = SogniWrites.write(requests, dir);
                 sogniWritesSaid = SogniWrites.said(n);
                 this.testNote(sogniWritesSaid);
-                final Object[] w = {dir, Integer.valueOf(n)};
+                final Object[] w = {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv)};
                 javax.swing.SwingUtilities.invokeLater(() -> {
                     app.programMenus.selectListedProgram("Java", "SogniChat.java");
                     this.sogniWrites = w;

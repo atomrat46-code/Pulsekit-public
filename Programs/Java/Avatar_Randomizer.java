@@ -779,7 +779,7 @@ public final class Avatar_Randomizer {
     customTurn = 0;
     int n = Math.min(count, 500);
     for (int i = 1; i <= n; i++) {
-      FileOutputStream fo = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".txt"));
+      FileOutputStream fo = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".prompt"));
       try {
         fo.write(sogniRequest(a, random).getBytes(StandardCharsets.UTF_8));
       } finally {

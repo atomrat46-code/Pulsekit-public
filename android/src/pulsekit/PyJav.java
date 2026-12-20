@@ -2669,7 +2669,18 @@ final class PyJav {
         this.pkOffer("the playlist", ok && "PlayList.java".equals(app.pyName), () -> PlaylistScreen.afterRun(app, made));
         // Collections: the Collections viewer (on the collection it names).
         this.pkOffer("the collections", ok && "Collections.java".equals(app.pyName), () -> CollectionsScreen.show(app, MediaCollections.opened(madeLog)));
+        // Sogni writes them: SogniChat's answers become Avatar_Randomizer's avatars (its files, Avatar db and Auto render as its Params say).
+        final Object[] sogniWrote = "SogniChat.java".equals(program) ? this.pkSogniWrites : null;
         if ("SogniChat.java".equals(program)) this.pkSogniWrites = null;
+        if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null) {
+            @SuppressWarnings("unchecked")
+            java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
+            java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program));
+            String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
+            for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
+            this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
+            this.pkAfterRandomizer(randoms, raArgv, true, status, null);
+        }
         // Avatar_Randomizer's Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
         if ("Avatar_Randomizer.java".equals(program) && ok && argv != null && argv.contains(pulsekit.SogniWrites.TOKEN) && batch == null) {
             java.util.List<pulsekit.JavaRun.FileOut> requests = pulsekit.SogniWrites.requests(made == null ? null : made.files);
@@ -2678,7 +2689,7 @@ final class PyJav {
                 int n = pulsekit.SogniWrites.write(requests, dir);
                 sogniWritesSaid = pulsekit.SogniWrites.said(n);
                 this.pkAddLogLine(sogniWritesSaid);
-                this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n)};
+                this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv)};
                 app.handler.post(() -> {
                     app.programMenus.selectProgram("Java", "SogniChat.java");
                     this.pkRunPyJav();
@@ -2693,38 +2704,7 @@ final class PyJav {
                 for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.startsWith("Random_Avatar") && f.name.endsWith(".txt")) files.add(new String[] {f.name, new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8)});
                 if (!files.isEmpty()) randoms = files;
             }
-            // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
-            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
-                AvatarEditorScreen.init(app);
-                pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
-                int added = 0;
-                for (String[] r : randoms) {
-                    try {
-                        pulsekit.AvatarDb.addRandom(r[0], r[1]);
-                        added++;
-                    } catch (Exception ex) {
-                        this.pkAddLogLine("Avatar db: " + r[0] + " not added (" + ex.getMessage() + ")");
-                    }
-                }
-                avatarDbSaid = "Avatar db: " + added + " avatar" + (added == 1 ? "" : "s") + " added to the Avatar editor's database"
-                    + (argv.contains("--auto_render") ? " (their pictures' thumbnails as they are rendered)" : "");
-                this.pkAddLogLine(avatarDbSaid);
-            }
-            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains("--auto_render") && !randoms.isEmpty() && batch == null) {
-                final java.util.List<String[]> toRender = randoms;
-                final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
-                final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
-                // Where each avatar's text file was saved (its name in the batch log opens it).
-                final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
-                for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
-                final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
-                // Stop at usage: carried on to the render, its autosends and its chain.
-                final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
-                app.handler.post(() -> {
-                    this.pkNextUsageStop = stopAt;
-                    this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
-                });
-            }
+            this.pkAfterRandomizer(randoms, argv, ok, status, batch);
         }
         // BatchRun's plan starts the batch; each run of it (and JoinVideo at the end) leads to the next step.
         if (batch != null && batch.takes(program)) {
@@ -4780,6 +4760,44 @@ final class PyJav {
             }
         }, 1000);
     }
+
+
+    /** After Avatar_Randomizer (or Sogni writes them): its avatars into the Avatar db and rendered (Auto render), as its Params say. */
+    void pkAfterRandomizer(final java.util.List<String[]> randoms, final java.util.List<String> argv, boolean ok, String status, pulsekit.BatchQueue batch) {
+            // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
+            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
+                AvatarEditorScreen.init(app);
+                pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
+                int added = 0;
+                for (String[] r : randoms) {
+                    try {
+                        pulsekit.AvatarDb.addRandom(r[0], r[1]);
+                        added++;
+                    } catch (Exception ex) {
+                        this.pkAddLogLine("Avatar db: " + r[0] + " not added (" + ex.getMessage() + ")");
+                    }
+                }
+                avatarDbSaid = "Avatar db: " + added + " avatar" + (added == 1 ? "" : "s") + " added to the Avatar editor's database"
+                    + (argv.contains("--auto_render") ? " (their pictures' thumbnails as they are rendered)" : "");
+                this.pkAddLogLine(avatarDbSaid);
+            }
+            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains("--auto_render") && !randoms.isEmpty() && batch == null) {
+                final java.util.List<String[]> toRender = randoms;
+                final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
+                final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
+                // Where each avatar's text file was saved (its name in the batch log opens it).
+                final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
+                for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
+                final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
+                // Stop at usage: carried on to the render, its autosends and its chain.
+                final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
+                app.handler.post(() -> {
+                    this.pkNextUsageStop = stopAt;
+                    this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
+                });
+            }
+            }
+
 
     /** The answers kept when Pulsekit stopped while saving them (PendingAnswers): saved again, as their run would have. */
     void pkSaveAnswersAgain(final pulsekit.PendingAnswers.Kept k) {

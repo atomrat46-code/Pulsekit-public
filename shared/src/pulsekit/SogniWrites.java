@@ -20,7 +20,7 @@ public final class SogniWrites {
   /** The requests a run wrote. */
   public static List<JavaRun.FileOut> requests(List<JavaRun.FileOut> files) {
     List<JavaRun.FileOut> out = new ArrayList<JavaRun.FileOut>();
-    if (files != null) for (JavaRun.FileOut f : files) if (f != null && f.name != null && f.bytes != null && f.name.startsWith(PREFIX) && f.name.endsWith(".txt")) out.add(f);
+    if (files != null) for (JavaRun.FileOut f : files) if (f != null && f.name != null && f.bytes != null && f.name.startsWith(PREFIX) && (f.name.endsWith(".prompt") || f.name.endsWith(".txt"))) out.add(f);
     return out;
   }
 
@@ -38,7 +38,8 @@ public final class SogniWrites {
     int n = 0;
     for (JavaRun.FileOut f : requests) {
       try {
-        java.nio.file.Files.write(new File(dir, f.name).toPath(), f.bytes);
+        // (A .prompt: asked about. A .txt in an input folder is an answer already to SogniChat, never sent to Sogni.)
+        java.nio.file.Files.write(new File(dir, f.name.replaceAll("\\.txt$", ".prompt")).toPath(), f.bytes);
         n++;
       } catch (Exception ignored) {
         // left out
@@ -65,6 +66,22 @@ public final class SogniWrites {
     out.add("--max_files");
     out.add(String.valueOf(Math.max(1, n)));
     return out;
+  }
+
+  /** SogniChat's answers as Avatar_Randomizer's avatars: {Random_Avatar_<date>_<n>.txt, the answer processed as SogniChat's are}. */
+  public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set) {
+    List<String[]> out = new ArrayList<String[]>();
+    String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
+    for (JavaRun.FileOut f : answers) {
+      String t = TextReady.result(TextReady.text(f.bytes), set).trim();
+      if (t.isEmpty()) continue;
+      out.add(new String[] {"Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt", t + "\n"});
+    }
+    return out;
+  }
+
+  public static String madeSaid(int n) {
+    return "Sogni writes them: " + n + " avatar" + (n == 1 ? "" : "s") + " written by Sogni (Random_Avatar files; Avatar db and Auto render as Avatar_Randomizer's Params say)";
   }
 
   public static String said(int n) {
