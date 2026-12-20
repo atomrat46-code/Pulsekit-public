@@ -814,6 +814,10 @@ public final class ChatFolder {
 
   /** Every log's texts into `dir` (a name copied already left as it is). What was done. */
   public static String copyBatches(List<Object[]> logs, File dir, java.util.function.BiFunction<String, String, byte[]> read) {
+    return copyBatches(logs, dir, read, null);
+  }
+
+  public static String copyBatches(List<Object[]> logs, File dir, java.util.function.BiFunction<String, String, byte[]> read, java.util.function.Consumer<String> progress) {
     java.util.Map<String, String> all = new java.util.LinkedHashMap<String, String>();
     for (Object[] b : logs) {
       @SuppressWarnings("unchecked")
@@ -821,7 +825,7 @@ public final class ChatFolder {
       for (java.util.Map.Entry<String, String> t : texts.entrySet()) if (!all.containsKey(t.getKey())) all.put(t.getKey(), t.getValue());
     }
     Logs.Entry first = logs.isEmpty() ? null : (Logs.Entry) logs.get(0)[0];
-    String said = copyBatch(new Object[] {first, all}, dir, read);
+    String said = copyBatch(new Object[] {first, all}, dir, read, progress);
     return said.replaceFirst(" of \"[^\"]*\" in the input folder", " of all " + logs.size() + " batch logs in the input folder");
   }
 
@@ -832,12 +836,19 @@ public final class ChatFolder {
 
   /** A text read where its log says (`read`: name, where -> its bytes, or null); written into `dir`. What was done. */
   public static String copyBatch(Object[] b, File dir, java.util.function.BiFunction<String, String, byte[]> read) {
+    return copyBatch(b, dir, read, null);
+  }
+
+  /** As above; `progress` told every 25 texts ("Batch log: 150 of 2838 texts…"). */
+  public static String copyBatch(Object[] b, File dir, java.util.function.BiFunction<String, String, byte[]> read, java.util.function.Consumer<String> progress) {
     @SuppressWarnings("unchecked")
     java.util.Map<String, String> texts = (java.util.Map<String, String>) b[1];
     dir.mkdirs();
     int got = 0;
     List<String> missing = new ArrayList<String>();
+    int seen = 0;
     for (java.util.Map.Entry<String, String> t : texts.entrySet()) {
+      if (progress != null && ++seen % 25 == 0) progress.accept("Batch log: copying the texts, " + seen + " of " + texts.size() + "\u2026");
       File to = new File(dir, safeName(t.getKey()));
       if (to.isFile() && to.length() > 0) {
         got++;

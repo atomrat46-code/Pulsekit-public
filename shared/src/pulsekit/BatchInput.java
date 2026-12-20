@@ -88,10 +88,16 @@ public final class BatchInput {
 
   /** The texts copied (those there already left as they are); what was done. */
   public static String copy(File base, String sel, java.util.function.BiFunction<String, String, byte[]> read) {
+    return copy(base, sel, read, null);
+  }
+
+  /** As above; `progress` told how far the copying is. */
+  public static String copy(File base, String sel, java.util.function.BiFunction<String, String, byte[]> read, java.util.function.Consumer<String> progress) {
+    if (progress != null) progress.accept("Batch log: reading the batch logs\u2026");
     List<Object[]> logs = logs(sel);
     if (logs.isEmpty()) return "No batch log with text files";
     File dir = folder(base, sel, logs);
-    return ALL.equals(sel) ? ChatFolder.copyBatches(logs, dir, read) : ChatFolder.copyBatch(logs.get(0), dir, read);
+    return ALL.equals(sel) ? ChatFolder.copyBatches(logs, dir, read, progress) : ChatFolder.copyBatch(logs.get(0), dir, read, progress);
   }
 
   /** The run's arguments with the copied folder as the Input folder (Include subfolders and this row taken off). */

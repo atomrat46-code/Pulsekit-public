@@ -1615,15 +1615,22 @@ final class PyJav {
             final java.util.List<pulsekit.ProgramParams.Param> rp = runParams;
             final String program = name;
             this.pkAddLogLine("SogniChat: copying the batch logs' texts\u2026");
+            app.setNow("Batch log: copying the texts\u2026");
             new Thread(() -> {
                 java.io.File base = new java.io.File(app.getFilesDir(), "sogni");
-                String said = pulsekit.BatchInput.copy(base, fromBatch, (n, where) -> LogsScreen.readLogged(app, n, where));
+                // What it is doing, on the top line and under Run (thousands of texts take a while).
+                java.util.function.Consumer<String> progress = line -> app.runOnUiThread(() -> {
+                    app.setNow(line);
+                    if (this.pkPyHint != null) this.pkPyHint.setText(line);
+                });
+                String said = pulsekit.BatchInput.copy(base, fromBatch, (n, where) -> LogsScreen.readLogged(app, n, where), progress);
                 java.util.List<Object[]> logs = pulsekit.BatchInput.logs(fromBatch);
                 final java.io.File dir = pulsekit.BatchInput.folder(base, fromBatch, logs);
                 final java.util.List<String> args = pulsekit.BatchInput.argsFor(given, dir);
                 final String line = said;
                 app.runOnUiThread(() -> {
                     this.pkAddLogLine("SogniChat: " + line);
+                    app.setNow("SogniChat: " + line + "; starting the run\u2026");
                     if (logs.isEmpty()) return;
                     // (SogniChat reads its Input folder in one run of its own, its answers saved once at the end: not the
                     // per-file runs of SogniPedit's and SogniPadd's folders, each saved and the database written after each.)
