@@ -24913,7 +24913,8 @@ public class BehaviorTest {
     ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("She smiles at the viewer.");
     ((android.widget.EditText) w.findViewWithTag("params-custom-text2")).setText("She waves | happily.");
     ((android.widget.Spinner) w.findViewWithTag("params-custom-at")).setSelection(0);
-    out.append("random ticked first: ").append(((android.widget.CheckBox) w.findViewWithTag("params-custom-random")).isChecked()).append('\n');
+    out.append("mode first: ").append(((android.widget.Spinner) w.findViewWithTag("params-custom-mode")).getSelectedItem()).append('\n');
+    out.append("texts ticked first: ").append(((android.widget.CheckBox) w.findViewWithTag("params-custom-use1")).isChecked()).append(((android.widget.CheckBox) w.findViewWithTag("params-custom-use2")).isChecked()).append('\n');
     PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("value: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
@@ -24922,11 +24923,239 @@ public class BehaviorTest {
     idle();
     w = PyJavParams.lastCustomAction.getWindow().getDecorView();
     out.append("again: ").append(((android.widget.EditText) w.findViewWithTag("params-custom-text1")).getText()).append(" | ").append(((android.widget.Spinner) w.findViewWithTag("params-custom-at")).getSelectedItem()).append('\n');
-    PyJavParams.lastCustomAction.dismiss();
+    // Text 2 unticked: kept, not used.
+    ((android.widget.CheckBox) w.findViewWithTag("params-custom-use2")).setChecked(false);
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("unticked: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // A base text before text 1: "She is" + "smiling at the viewer."
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    ((android.widget.EditText) w.findViewWithTag("params-custom-base")).setText("She is");
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("smiling at the viewer.");
+    ((android.widget.CheckBox) w.findViewWithTag("params-custom-base1")).setChecked(true);
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("base: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // Alternate: text 1, text 2, text 1...
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    ((android.widget.CheckBox) w.findViewWithTag("params-custom-use2")).setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-custom-mode")).setSelection(1);
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("alternate: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
     String r = out.toString();
-    if (!r.equals("param: true --custom_action\nbefore: No texts yet\nrandom ticked first: true\n"
-        + "value: beginning|random|She smiles at the viewer.|She waves / happily. | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
-        + "again: She smiles at the viewer. | Beginning\n")) throw new AssertionError(r);
+    if (!r.equals("param: true --custom_action\nbefore: No texts yet\nmode first: One of the two at random\ntexts ticked first: truetrue\n"
+        + "value: beginning|random|She smiles at the viewer.|She waves / happily.|on|on||off|off | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
+        + "again: She smiles at the viewer. | Beginning\n"
+        + "unticked: beginning|random|She smiles at the viewer.|She waves / happily.|on|off||off|off | \"She smiles at the viewer.\" at the beginning of the action\n"
+        + "base: beginning|random|smiling at the viewer.|She waves / happily.|on|off|She is|on|off | \"She is smiling at the viewer.\" at the beginning of the action\n"
+        + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n")) throw new AssertionError(r);
+  }
+
+  /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
+  /** The window made again while a batch goes on (Pulsekit left): the new window's Output follows the earlier one's, then stops. */
+  @Test
+  public void s412_output_follows_earlier_window() throws Exception {
+    StringBuilder out = new StringBuilder();
+    app.openKitView("py");
+    idle();
+    MainActivity old = app;
+    old.pyJav.pkPyLog.setText("Batch 1/10 running");
+    PyJav.RUNS.incrementAndGet();
+    try {
+      org.robolectric.android.controller.ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity fresh = again.get();
+      fresh.openKitView("py");
+      idle();
+      out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      old.pyJav.pkPyLog.setText("Batch 2/10 running");
+      // (This window's own timer line: following goes on.)
+      fresh.setNow("SogniPadd.java: Running… 0:10");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      // This window's own Output: followed no more.
+      fresh.pyJav.pkPyLog.setText("my own sort");
+      old.pyJav.pkPyLog.setText("Batch 3/10 running");
+      ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("own: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      PyJav.RUNS.decrementAndGet();
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      again.pause().stop().destroy();
+    } finally {
+      if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
+      MainActivity.current = app;
+      MainActivity.previous = null;
+    }
+    String r = out.toString();
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\n")) throw new AssertionError(r);
+  }
+
+  /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
+  @Test
+  public void s411_randomizer_sogni_writes() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
+      out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
+    // Background type: its checkbox and the three dropdowns under it.
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--sogni_ethnicity", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
+      out.append(p.token).append(": ").append(p.dropdown ? p.choices.length + " " + p.choices[1] : "box").append(' ').append(p.showWhen).append('\n');
+    // SogniChat's own Params: kept, but its input and prompt the requests'.
+    PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" --input_dir /old --subfolders --max_files 5 " + BatchInput.TOKEN + " all --model qwen");
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    files.add(new JavaRun.FileOut("Sogni_Request_261220_1.txt", "Invent one woman.\n\nFor this woman:\n- Place: a beach\n".getBytes("UTF-8")));
+    files.add(new JavaRun.FileOut("Sogni_Request_261220_2.txt", "Invent one woman.\n\nFor this woman:\n- Place: a library\n".getBytes("UTF-8")));
+    app.programMenus.selectProgram("Java", "Avatar_Randomizer.java");
+    idle();
+    app.pyName = "Avatar_Randomizer.java";
+    app.pyJav.pkShowPyResult(new JavaRun.Result("Sogni writes them: 2 requests written\nSucceeded: 2 Sogni requests", files, 0), null,
+        new java.util.ArrayList<String>(java.util.Arrays.asList(SogniWrites.TOKEN, "--count", "2")), false, null);
+    out.append("said: ").append(PyJav.sogniWritesSaid).append('\n');
+    for (int k = 0; k < 200 && !(app.pyJav.pkLastArgv != null && String.join(" ", (java.util.List<String>) app.pyJav.pkLastArgv).contains("from-randomizer")); k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    @SuppressWarnings("unchecked")
+    java.util.List<String> ran = (java.util.List<String>) app.pyJav.pkLastArgv;
+    String dir = ChatFolder.arg(ran, "--input_dir");
+    String[] in = dir == null ? new String[0] : new java.io.File(dir).list();
+    if (in != null) java.util.Arrays.sort(in);
+    out.append("SogniChat: ").append(app.pyName).append(" | prompt ").append(ChatFolder.arg(ran, "--prompt")).append(" | max ").append(ChatFolder.arg(ran, "--max_files"))
+        .append(" | model ").append(ChatFolder.arg(ran, "--model")).append(" | ").append(ran.contains("--subfolders")).append(' ').append(ran.contains(BatchInput.TOKEN))
+        .append(" | ").append(java.util.Arrays.toString(in)).append('\n');
+    BatchQueue.stop();
+    PyJavParams.store(app, "SogniChat.java", "");
+    idle();
+    // Its answers: Avatar_Randomizer's avatars (an empty one left out).
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer-1.txt", "**Character:** A tall woman with red hair.\n**Action:** She waves.\n**Background:** A beach.\n".getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("answer-2.txt", "  \n".getBytes("UTF-8")));
+    java.util.List<String[]> av = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"));
+    out.append("avatars: ").append(av.size()).append(' ').append(av.get(0)[0].replaceAll("\\d+_\\d+_\\d+\\.txt$", "")).append(' ').append(av.get(0)[1].contains("red hair")).append('\n');
+    // Auto-exclude's own words (on ones; a conversion and a switched-off one not) after each request, when it is on.
+    String editsWas = TextReady.editsText();
+    TextReady.readEdits("+freckle*\n+moles\n+ugly=beautiful\n+scar\n~scar\n");
+    String[] on = new String[TextReady.FIELDS];
+    java.util.Arrays.fill(on, "");
+    on[TextReady.F_AUTO] = TextReady.ON;
+    String[] off = on.clone();
+    off[TextReady.F_AUTO] = TextReady.OFF;
+    out.append("avoid: ").append(SogniWrites.avoidLine(on)).append(" | off: '").append(SogniWrites.avoidLine(off)).append("'\n");
+    java.io.File avoidDir = new java.io.File(app.getCacheDir(), "s411-avoid");
+    SogniWrites.write(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_x_1.prompt", "Invent one woman.\n".getBytes("UTF-8"))), avoidDir, SogniWrites.avoidLine(on));
+    out.append("request: ").append(new String(java.nio.file.Files.readAllBytes(new java.io.File(avoidDir, "Sogni_Request_x_1.prompt").toPath()), "UTF-8").replace("\n", "/")).append('\n');
+    TextReady.readEdits(editsWas);
+    // Add after: the request's Custom action at the end of the answer's Action section, its Additional text last.
+    java.util.List<JavaRun.FileOut> withAfter = new java.util.ArrayList<JavaRun.FileOut>();
+    withAfter.add(new JavaRun.FileOut("Sogni_Request_261220_1_2.after", "action\tShe waves.\nextra\tPhoto, 85mm.\n".getBytes("UTF-8")));
+    java.util.List<JavaRun.FileOut> answered = new java.util.ArrayList<JavaRun.FileOut>();
+    answered.add(new JavaRun.FileOut("answer_x-Sogni_Request_261220_1_2.prompt.txt", "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:** A beach.\n".getBytes("UTF-8")));
+    out.append("after: ").append(SogniWrites.avatars(answered, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(withAfter)).get(0)[1].replace("\n", "/")).append('\n');
+    String r = out.toString();
+    if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
+        + "--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "said: " + SogniWrites.said(2) + "\n"
+        + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
+        + "avatars: 1 Random_Avatar_ true\n"
+        + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
+        + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
+        + "after: **Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n")) throw new AssertionError(r);
+  }
+
+  @Test
+  public void s410_input_from_batch_log() throws Exception {
+    java.io.File dir = new java.io.File(app.getFilesDir(), "s410");
+    dir.mkdirs();
+    java.io.File a1 = new java.io.File(dir, "Random_Avatar_1.txt"), a2 = new java.io.File(dir, "Random_Avatar_2.txt"), pic = new java.io.File(dir, "Random_Avatar_1_img.png");
+    java.nio.file.Files.write(a1.toPath(), "**Randomized character**\n*   **Hair:** red hair\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(a2.toPath(), "**Randomized character**\n*   **Hair:** black hair\n".getBytes("UTF-8"));
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2});
+    BatchLog.Entry b = BatchLog.begin("Avatar_Randomizer: s410", java.util.Arrays.asList("Random_Avatar_1.txt", "Random_Avatar_2.txt"), null);
+    b.file(a1.getName(), a1.getAbsolutePath());
+    b.file(a2.getName(), a2.getAbsolutePath());
+    b.file(pic.getName(), pic.getAbsolutePath());
+    b.state("finished", true);
+    StringBuilder out = new StringBuilder();
+    // SogniChat's Params have the row, right after Input folder.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniChat.java"));
+    int dirAt = -1, batchAt = -1;
+    for (int k = 0; k < ps.size(); k++) {
+      if (ps.get(k).token.equals("--input_dir")) dirAt = k;
+      if (ps.get(k).token.equals(BatchInput.TOKEN)) batchAt = k;
+    }
+    out.append("row: ").append(batchAt == dirAt + 1).append(' ').append(ProgramParams.canTurnOff(ps.get(batchAt))).append(' ').append(ps.get(batchAt).tab).append('\n');
+    // Pick: the list (All first), the second row: this log.
+    String[] values = {""};
+    TextView chosen = new TextView(app);
+    final boolean[] picked = {false};
+    PyJavParams.lastFromBatch = null;
+    PyJavParams.fromBatchLog(app, values, 0, chosen, () -> picked[0] = true);
+    for (int k = 0; k < 100 && PyJavParams.lastFromBatch == null; k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    String rows = listItems(PyJavParams.lastFromBatch);
+    out.append("first row: ").append(rows.substring(0, rows.indexOf(" | "))).append('\n');
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastFromBatch).clickOnItem(1);
+    idle();
+    java.io.File base = new java.io.File(app.getFilesDir(), "sogni");
+    out.append("picked: ").append(picked[0]).append(' ').append(values[0].equals(String.valueOf(Logs.entries(BatchLog.TYPE).get(0).when))).append(" | ").append(BatchInput.count(base, values[0])).append('\n');
+    // The run: its texts copied (the picture not), the folder the input, Include subfolders off.
+    String said = BatchInput.copy(base, values[0], (n, where) -> LogsScreen.readLogged(app, n, where));
+    java.io.File in = BatchInput.folder(base, values[0], BatchInput.logs(values[0]));
+    String[] names = in.list();
+    java.util.Arrays.sort(names);
+    java.util.List<String> args = BatchInput.argsFor(java.util.Arrays.asList("--prompt", "x", BatchInput.TOKEN, values[0], "--input_dir", "/old", "--subfolders", "--max_files", "155"), in);
+    out.append("run: ").append(said).append(" | ").append(java.util.Arrays.toString(names)).append(" | ").append(String.join(" ", args).replace(in.getAbsolutePath(), "<dir>").replace(BatchInput.doneKey(base), "<all>")).append('\n');
+    // Run: no SogniChat run (nothing sent to Sogni): the texts sorted as its answers are, here into Send to group's group.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    BatchQueue.stop();
+    PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" " + BatchInput.TOKEN + " " + values[0] + " --subfolders --max_files 1 --send_program SogniPadd --send_group S410 " + TextReady.SEND_GROUP_ON);
+    app.programMenus.selectProgram("Java", "SogniChat.java");
+    idle();
+    app.pyJav.pkLastArgv = null;
+    for (int run = 0; run < 3; run++) {
+      app.setNow("");
+      Thread before = PyJav.pkAnswersThread;
+      app.pyJav.pkRunPyJav();
+      for (int k = 0; k < 300 && !(PyJav.pkAnswersThread != before && !PyJav.pkAnswersThread.isAlive() || app.now.getText().toString().contains("nothing left")); k++) {
+        Thread.sleep(30);
+        idle();
+      }
+      idle();
+      for (int k = 0; k < 20; k++) {
+        Thread.sleep(20);
+        idle();
+      }
+      // (Output shows the sort's lines, each Run: the second Run's were kept but not shown.)
+      String shown = app.pyJav.pkPyLog.getText().toString();
+      if (!shown.contains("sorted") && !shown.contains("nothing left")) out.append("output not shown: ").append(shown).append('\n');
+      out.append("run ").append(run + 1).append(": ").append(PyJav.pkAnswersThread != before ? "sorted" : app.now.getText()).append(" | ").append(BatchInput.count(base, values[0])).append('\n');
+    }
+    int inGroup = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("S410".equals(x.group)) inGroup++;
+    out.append("ran: ").append(app.pyJav.pkLastArgv == null).append(' ').append(BatchQueue.current() == null).append(" | in S410: ").append(inGroup).append('\n');
+    BatchQueue.stop();
+    PyJavParams.store(app, "SogniChat.java", "");
+    idle();
+    // One processed list for All batch logs and each log; Reset processed (this log's) makes them unprocessed again.
+    out.append("all before reset: ").append(BatchInput.count(base, BatchInput.ALL)).append(" | ").append(BatchInput.resetAsk(base, values[0]).replace(BatchInput.label(values[0]), "<log>")).append('\n');
+    out.append("reset: ").append(BatchInput.reset(base, values[0])).append('\n');
+    // A text whose file was not found when copied: counted apart, not as unprocessed (it can never be sorted).
+    new java.io.File(in, "Random_Avatar_2.txt").delete();
+    out.append("one not found: ").append(BatchInput.count(base, values[0])).append('\n');
+    out.append("all: ").append(BatchInput.label(BatchInput.ALL)).append(" | ").append(BatchInput.count(base, BatchInput.ALL)).append('\n');
+    String r = out.toString();
+    if (!r.equals("row: true true Input\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
+        + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --done_key <all> --input_dir <dir>\n"
+        + "run 1: sorted | Texts: 2, unprocessed: 1\nrun 2: sorted | Texts: 2, unprocessed: 0\nrun 3: " + BatchInput.NOTHING_LEFT + " | Texts: 2, unprocessed: 0\n"
+        + "ran: true true | in S410: 2\n"
+        + "all before reset: Texts: 2, unprocessed: 0 | Mark the 2 processed texts of <log> unprocessed? The next Runs sort them again.\nreset: 2\none not found: Texts: 2 (1 not found), unprocessed: 1\n"
+        + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }
 
   /** A program group's Rescan with every tab's lists: Avatar matches into the program's groups, Action and Background matches to those tables' groups, the rest stay. */

@@ -330,6 +330,9 @@ public final class BatchSave {
           else if (key.equals("chain") && p.length >= 3) k.chain.add(new String[] {p[0], p[1], p[2]});
         }
       }
+      // (v947-v948 ran a Batch log's texts as one SogniChat run a text: such a batch kept is not gone on with; Batch log
+      // runs them in one SogniChat run now, Skip already processed leaving out the ones answered.)
+      if ("SogniChat.java".equals(k.program) && k.doneKey != null && k.doneKey.replace('\\', '/').contains("/from-batch/")) return null;
       return k.program.isEmpty() || k.runs.isEmpty() && k.send.isEmpty() && k.chain.isEmpty() ? null : k;
     } catch (Exception ex) {
       return null;

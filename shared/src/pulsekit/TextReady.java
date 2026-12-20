@@ -128,6 +128,7 @@ public final class TextReady {
         String n = key(s.group, nameKey(s.name));
         if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
       }
+      savePlains();
     }
 
     /** The program's index from `made` (one a program and database), made when it is not there yet. */
@@ -153,8 +154,11 @@ public final class TextReady {
      */
     /** The text in one of the program's groups already, whichever. */
     public boolean inAnyGroup(String text) {
+      if (text != null && text == this.lastText) return this.texts.contains(this.lastFp);
       return this.texts.contains(fingerprint(plain(text)));
     }
+
+    private String lastText, lastFp;
 
     public String send(PromptVault vault, String fileName, String text, String group) throws Exception {
       if (group != null) {
@@ -162,7 +166,14 @@ public final class TextReady {
         if (have != null) group = have;
         else if (!group.trim().isEmpty()) this.spelled.put(group.trim().toLowerCase(java.util.Locale.ROOT), group.trim());
       }
-      String fp = fingerprint(plain(text));
+      // (One answer sent to many word list groups: its fingerprint made once.)
+      String fp;
+      if (text != null && text == this.lastText) fp = this.lastFp;
+      else {
+        fp = fingerprint(plain(text));
+        this.lastText = text;
+        this.lastFp = fp;
+      }
       String k = key(group, fp);
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();
@@ -236,6 +247,136 @@ public final class TextReady {
           + "|anatomical\\s+and\\s+structural\\s+inconsistenc(y|ies)" + "|\\bnote\\s*:|\\*\\s*note\\b"
           // (0512: a render's texture said to be unlike a photograph's.)
           + "|\\bsharp\\s+resolution\\b|\\bresolution\\s+of\\s+a\\s+photograph\\b|\\btextures?\\s+(?:are|is)\\s+uneven\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+  /**
+   * SPOILERS by the letter its words start with: a sentence looked through only for the words that can start in it (one
+   * pattern of hundreds of words, tried at every word of every sentence of every answer, kept a core busy while answers were saved).
+   * Finds what SPOILERS finds.
+   */
+  static final FirstLetters SPOILER_BUCKETS = new FirstLetters(SPOILERS);
+
+  /** A pattern split by its words' first letters (`\\b(a|b|...)\\b` groups); what starts otherwise is always looked for. */
+  static final class FirstLetters {
+    final java.util.regex.Pattern[] byLetter = new java.util.regex.Pattern[26];
+    final java.util.regex.Pattern any;
+
+    FirstLetters(java.util.regex.Pattern whole) {
+      int flags = whole.flags();
+      List<String> tops = alternatives(whole.pattern());
+      List<List<String>> letters = new ArrayList<List<String>>();
+      for (int i = 0; i < 26; i++) letters.add(new ArrayList<String>());
+      List<String> rest = new ArrayList<String>();
+      for (String top : tops) {
+        String inner = null;
+        if (top.startsWith("\\b(?:") && top.endsWith(")\\b")) inner = top.substring(6, top.length() - 3);
+        else if (top.startsWith("\\b(") && !top.startsWith("\\b(?") && top.endsWith(")\\b")) inner = top.substring(3, top.length() - 3);
+        // (The group must close at its end: "\\b(a)|(b)\\b" is no group of its own.)
+        if (inner != null && !closesAtEnd(top.substring(top.indexOf('('))) ) inner = null;
+        if (inner == null) {
+          rest.add(top);
+          continue;
+        }
+        for (String alt : alternatives(inner)) {
+          char c = alt.isEmpty() ? 0 : Character.toLowerCase(alt.charAt(0));
+          // (A first letter followed by ?, * or { is not certain: looked for always.)
+          boolean sure = c >= 'a' && c <= 'z' && (alt.length() < 2 || "?*{".indexOf(alt.charAt(1)) < 0);
+          if (sure) letters.get(c - 'a').add(alt);
+          else rest.add("\\b(?:" + alt + ")\\b");
+        }
+      }
+      for (int i = 0; i < 26; i++) if (!letters.get(i).isEmpty()) byLetter[i] = java.util.regex.Pattern.compile("\\b(?:" + String.join("|", letters.get(i)) + ")\\b", flags);
+      any = rest.isEmpty() ? null : java.util.regex.Pattern.compile(String.join("|", rest), flags);
+    }
+
+    /** The alternatives (regular expressions) each between `pre` and `post`, by their first letter. */
+    FirstLetters(List<String> alts, String pre, String post, int flags) {
+      List<List<String>> letters = new ArrayList<List<String>>();
+      for (int i = 0; i < 26; i++) letters.add(new ArrayList<String>());
+      List<String> rest = new ArrayList<String>();
+      for (String alt : alts) {
+        // (Quoted: "\\Qscar\\E": its first letter after \\Q.)
+        String lead = alt.startsWith("\\Q") ? alt.substring(2) : alt;
+        char c = lead.isEmpty() ? 0 : Character.toLowerCase(lead.charAt(0));
+        boolean sure = c >= 'a' && c <= 'z' && (lead.length() < 2 || "?*{".indexOf(lead.charAt(1)) < 0 || alt.startsWith("\\Q"));
+        if (sure) letters.get(c - 'a').add(alt);
+        else rest.add(alt);
+      }
+      for (int i = 0; i < 26; i++) if (!letters.get(i).isEmpty()) byLetter[i] = java.util.regex.Pattern.compile(pre + "(?:" + String.join("|", letters.get(i)) + ")" + post, flags);
+      any = rest.isEmpty() ? null : java.util.regex.Pattern.compile(pre + "(?:" + String.join("|", rest) + ")" + post, flags);
+    }
+
+    boolean find(String s) {
+      if (s == null) return false;
+      boolean[] seen = new boolean[26];
+      int n = s.length();
+      for (int i = 0; i < n; i++) {
+        char c = s.charAt(i);
+        if (!Character.isLetterOrDigit(c) && c != '_') continue;
+        // (A start wherever the letter before is no ASCII letter, digit or _: as many starts as any of the patterns' own, or more.)
+        char b = i == 0 ? ' ' : s.charAt(i - 1);
+        boolean start = !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_');
+        if (!start) continue;
+        char l = Character.toLowerCase(c);
+        if (l >= 'a' && l <= 'z' && !seen[l - 'a']) {
+          seen[l - 'a'] = true;
+          if (byLetter[l - 'a'] != null && byLetter[l - 'a'].matcher(s).find()) return true;
+        }
+      }
+      return any != null && any.matcher(s).find();
+    }
+
+    /** A pattern's alternatives at its own level ("a|(b|c)|d": a, (b|c), d), escapes and classes kept whole. */
+    static List<String> alternatives(String p) {
+      List<String> out = new ArrayList<String>();
+      int depth = 0, from = 0;
+      boolean cls = false;
+      for (int i = 0; i < p.length(); i++) {
+        char c = p.charAt(i);
+        if (c == '\\') {
+          i++;
+          continue;
+        }
+        if (cls) {
+          if (c == ']') cls = false;
+          continue;
+        }
+        if (c == '[') cls = true;
+        else if (c == '(') depth++;
+        else if (c == ')') depth--;
+        else if (c == '|' && depth == 0) {
+          out.add(p.substring(from, i));
+          from = i + 1;
+        }
+      }
+      out.add(p.substring(from));
+      return out;
+    }
+
+    /** Whether the group opening at `g`'s start closes at its last ")" before "\\b" only. */
+    static boolean closesAtEnd(String g) {
+      int depth = 0;
+      boolean cls = false;
+      int end = g.length() - 3;
+      for (int i = 0; i < g.length(); i++) {
+        char c = g.charAt(i);
+        if (c == '\\') {
+          i++;
+          continue;
+        }
+        if (cls) {
+          if (c == ']') cls = false;
+          continue;
+        }
+        if (c == '[') cls = true;
+        else if (c == '(') depth++;
+        else if (c == ')') {
+          depth--;
+          if (depth == 0) return i == end;
+        }
+      }
+      return false;
+    }
+  }
+
   static final java.util.regex.Pattern CAST = java.util.regex.Pattern.compile("\\b(cast|casts|casting)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern FOREHEAD = java.util.regex.Pattern.compile("\\bforeheads?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
   static final java.util.regex.Pattern TEXTURE = java.util.regex.Pattern.compile("\\btextur(e|es|ed)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -440,36 +581,56 @@ public final class TextReady {
     java.util.Collections.sort(added, longer);
     java.util.Collections.sort(deleted, longer);
     java.util.regex.Pattern add = null, del = null;
+    FirstLetters addBy = null;
     if (!added.isEmpty()) {
       StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])(?:");
+      List<String> alts = new ArrayList<String>();
       for (int i = 0; i < added.size(); i++) {
         if (i > 0) sb.append('|');
+        StringBuilder one = new StringBuilder();
         String[] parts = added.get(i).trim().split("\\*", -1);
         for (int k = 0; k < parts.length; k++) {
-          if (k > 0) sb.append("[\\w-]*");
-          sb.append(java.util.regex.Pattern.quote(parts[k]));
+          if (k > 0) one.append("[\\w-]*");
+          one.append(java.util.regex.Pattern.quote(parts[k]));
         }
+        sb.append(one);
+        alts.add(one.toString());
       }
       add = java.util.regex.Pattern.compile(sb.append(")(?![\\w-])").toString());
+      // (By their first letters too: what spoils() looks through.)
+      addBy = new FirstLetters(alts, "(?i)(?<![\\w-])", "(?![\\w-])", 0);
     }
     if (!deleted.isEmpty()) {
       StringBuilder sb = new StringBuilder("(?i)(?<![\\w-])(?:");
       for (int i = 0; i < deleted.size(); i++) sb.append(i > 0 ? "|" : "").append(java.util.regex.Pattern.quote(deleted.get(i)));
       del = java.util.regex.Pattern.compile(sb.append(")(?:s|es|ed|ing|y)?(?![\\w-])").toString());
     }
-    w = new Object[] {key, add, del};
+    w = new Object[] {key, add, del, addBy};
     wordsOnce = w;
     return w;
   }
 
+  /**
+   * The chat's own talk at an answer's end ("You can use this detailed prompt in tools like Midjourney, DALL-E 3, or Stable
+   * Diffusion...", "Let me know if...", "I hope this helps"): no part of the picture, left out (it landed in Not sorted).
+   */
+  static final java.util.regex.Pattern CHAT_TALK = java.util.regex.Pattern.compile("(?i)\\b(?:you\\s+can\\s+use\\s+this|use\\s+this\\s+(?:detailed\\s+)?(?:prompt|description)"
+      + "|midjourney|dall[-\u00b7 ]?e|stable\\s+diffusion|let\\s+me\\s+know\\s+if|i\\s+hope\\s+this\\s+helps|feel\\s+free\\s+to|if\\s+you(?:'|\u2019)?d\\s+like|would\\s+you\\s+like\\s+me\\s+to"
+      + "|here(?:'|\u2019)?s\\s+(?:a|the)\\s+(?:detailed\\s+)?(?:prompt|description)\\s+(?:you|for)|to\\s+recreate\\s+this\\s+(?:character|image|picture)"
+      // ("This appears to be a separate look for the same character, perhaps ... an alternate outfit suggestion"; "She is
+      // wearing the same outfit and hat": the chat comparing its own texts, no picture of anything.)
+      + "|(?:separate|different|alternate|alternative)\\s+(?:look|outfit|version|variant)s?\\s+(?:for|of)\\s+the\\s+same\\s+character|alternate\\s+outfit\\s+suggestion"
+      + "|perhaps\\s+for\\s+a\\s+different\\s+scene|(?:image|picture|photo)\\s+(?:depicts|contains|shows)\\s+(?:graphic|explicit)\\s+sexual\\s+content|remove\\s+(?:all\\s+)?(?:the\\s+)?(?:texts?|writing|watermarks?)\\s+from\\s+(?:the\\s+)?(?:image|picture|photo)|(?:wearing|in)\\s+the\\s+same\\s+(?:outfit|clothes|clothing|attire|dress)(?:\\s+and\\s+(?:a\\s+|her\\s+)?\\w+)?(?=\\s*[.!]?\\s*$))\\b");
+
   static boolean spoils(String sentence) {
+    if (CHAT_TALK.matcher(sentence).find()) return true;
     // The Word list's own: an added word leaves the sentence out; a deleted one is taken out of it before the built-in words are looked for.
     // (Each list one pattern: a word's own pattern for each of hundreds of words, for every sentence of every answer, took minutes.)
     Object[] wp = wordPatterns();
-    if (wp[1] != null && ((java.util.regex.Pattern) wp[1]).matcher(sentence).find()) return true;
+    if (wp[3] != null ? ((FirstLetters) wp[3]).find(sentence) : wp[1] != null && ((java.util.regex.Pattern) wp[1]).matcher(sentence).find()) return true;
     // (Its forms too: "mark" takes "marks", "marked".)
     if (wp[2] != null) sentence = ((java.util.regex.Pattern) wp[2]).matcher(sentence).replaceAll(" ");
-    if (SPOILERS.matcher(sentence).find()) return true;
+    if (SPOILER_BUCKETS.find(sentence)) return true;
     // Words left out only together in one sentence: cast and forehead, wet or ribbed and texture, reflection and face, lines and face.
     for (java.util.regex.Pattern[] pair : PAIRS) if (pair[0].matcher(sentence).find() && pair[1].matcher(sentence).find()) return true;
     return false;
@@ -664,11 +825,12 @@ public final class TextReady {
   }
 
   /** A section's prompt as plain() makes it, kept by its text (hundreds of sections compared with each answer sent: each made once). */
-  private static final java.util.Map<String, String> PLAINS = new java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
+  private static final java.util.Map<Long, String[]> PLAINS = new java.util.LinkedHashMap<Long, String[]>(1024, 0.75f, true) {
     @Override
-    protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
-      // (More than a big program has: SogniPadd past 20000 sections made each save work them all out again.)
-      return size() > 80000;
+    protected boolean removeEldestEntry(java.util.Map.Entry<Long, String[]> eldest) {
+      // (More than a big program has: past the limit, going over all the sections in order put each out before it was asked
+      // again, so every save worked all 85000 of SogniPadd's out again, half a minute of the CPU.)
+      return size() > 400000;
     }
   };
 
@@ -676,17 +838,69 @@ public final class TextReady {
    * A section's prompt as plain() makes it, as a fingerprint (its length and two hashes): only compared, so the texts of tens of
    * thousands of sections are not held in memory twice more (SogniPadd's 85000 sections ran Save the answers out of memory).
    */
-  static String plainOf(PromptVault.SogniSection s) {
-    String t = s.text == null ? "" : s.text;
-    // (Kept by the section's id and its text's own fingerprint: the text itself not kept.)
-    String k = s.id + ":" + t.length() + ":" + t.hashCode();
+  /** PLAINS kept on disk (a big program's 85000 sections took half a minute of the CPU at the first save after each start). */
+  static final String PLAINS_FILE = "section-fingerprints.txt";
+  static boolean plainsLoaded;
+  static int plainsNew;
+
+  static java.io.File plainsFile() {
+    return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, PLAINS_FILE);
+  }
+
+  static void loadPlains() {
     synchronized (PLAINS) {
-      String p = PLAINS.get(k);
-      if (p != null) return p;
+      if (plainsLoaded) return;
+      plainsLoaded = true;
+      java.io.File f = plainsFile();
+      if (f == null || !f.isFile()) return;
+      try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
+        for (String line = r.readLine(); line != null; line = r.readLine()) {
+          String[] p = line.split("\t");
+          if (p.length == 3) PLAINS.put(Long.valueOf(p[0]), new String[] {p[1], p[2]});
+        }
+      } catch (Exception ignored) {
+        // made again as needed
+      }
+    }
+  }
+
+  /** The fingerprints made since they were last kept, written (after an index of a program's sections is made). */
+  static void savePlains() {
+    java.io.File f = plainsFile();
+    if (f == null) return;
+    synchronized (PLAINS) {
+      if (plainsNew < 200) return;
+      plainsNew = 0;
+      StringBuilder sb = new StringBuilder(PLAINS.size() * 48);
+      for (java.util.Map.Entry<Long, String[]> e : PLAINS.entrySet()) sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\n');
+      try {
+        f.getParentFile().mkdirs();
+        java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+        java.nio.file.Files.write(tmp.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!tmp.renameTo(f)) {
+          f.delete();
+          tmp.renameTo(f);
+        }
+      } catch (Exception ignored) {
+        // made again next time
+      }
+    }
+  }
+
+  static String plainOf(PromptVault.SogniSection s) {
+    if (!plainsLoaded) loadPlains();
+    String t = s.text == null ? "" : s.text;
+    // (Kept by the section's id, with its text's own fingerprint: the text itself not kept; a changed text made again.)
+    String k = t.length() + ":" + t.hashCode();
+    Long id = Long.valueOf(s.id);
+    synchronized (PLAINS) {
+      String[] p = PLAINS.get(id);
+      if (p != null && p[0].equals(k)) return p[1];
     }
     String p = fingerprint(plain(SectionCollection.formOf(s).prompt));
     synchronized (PLAINS) {
-      PLAINS.put(k, p);
+      PLAINS.put(id, new String[] {k, p});
+      plainsNew++;
     }
     return p;
   }
@@ -984,10 +1198,21 @@ public final class TextReady {
     return t.startsWith(SOGNI_REPLY) ? t.substring(SOGNI_REPLY.length()).replaceFirst("^[ \\t]*\\r?\\n", "").replaceFirst("^\\s+", "") : t;
   }
 
+  /** A SogniChat conversation's last reply (the text after its last "=== Sogni ===" line); any other text as it is. */
+  public static String lastReply(String text) {
+    if (text == null || !text.startsWith("SogniChat conversation")) return text;
+    int at = text.lastIndexOf("\n" + SOGNI_REPLY);
+    if (at < 0) return text;
+    String reply = text.substring(at + 1 + SOGNI_REPLY.length()).replaceFirst("^[ \\t]*\\r?\\n", "");
+    return reply.trim().isEmpty() ? text : reply;
+  }
+
   public static String result(String text, String[] set) {
     text = withoutChatHead(text);
     // Sogni cut first: SogniChat's "=== Sogni ===" blocks (the line, the lines after it, to a blank line) out of the text.
-    if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(text);
+    // (A SogniChat conversation, its raw chat: its last reply only. The question before it, a request's own "**Character:**
+    // her looks only..." lines, is no answer; and Sogni cut took the reply's first paragraph, a whole Character section.)
+    if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(lastReply(text));
     String cut = withoutRefusals(cut(text, set[1], set[0]));
     boolean add = set.length <= 4 || !OFF.equals(set[4]);
     String after = add && set.length > 2 && set[2] != null ? set[2].trim() : "";

@@ -666,7 +666,7 @@ public final class AnswerParts {
     StringBuilder add = new StringBuilder();
     String heading = null;
     StringBuilder mine = new StringBuilder();
-    for (String line : text.replace("\r", "").split("\n")) {
+    for (String line : inlineSplit(text).split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
         if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
@@ -675,25 +675,33 @@ public final class AnswerParts {
         continue;
       }
       if (heading == null || line.trim().isEmpty()) continue;
-      String body = RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
+      String body = stopSpaced(RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim());
       Matcher m = UNSORTED_SENTENCE.matcher(body);
       while (m.find()) {
         String sentence = m.group().trim();
         if (plainWords(sentence).length() < 3 || inParts(sentence, used)) continue;
         String bare = RX.first(sentence, "^(?:[A-Z][A-Za-z /&-]{0,30}:\\s+)+", "");
+        // ("Subject Her arms are...", "The Male Subject * Position: A male subject...": the leftover field name off.)
+        if (RX.p("(?i)^(?:the\\s+)?(?:male\\s+|female\\s+|main\\s+)?subject\\b").matcher(bare).lookingAt()) {
+          Matcher sl = SUBJECT_LEAD.matcher(bare);
+          if (sl.lookingAt() && sl.end() < bare.length()) bare = bare.substring(sl.end());
+        }
         // ("The image is sexually explicit, showing the man's ..." -> "The man's ...")
         bare = actionLead(bare);
         String put = RESCUE_VIEWER.matcher(bare).replaceAll("");
         put = RX.first(FRAME_WORDS.matcher(put).replaceAll(""), "^[\\s,;:.-]+", "").trim();
         Matcher fl = RX.p("^([A-Z][A-Za-z /&-]{0,30}):\\s+").matcher(sentence);
         boolean thingField = fl.lookingAt() && THING_HEADING.matcher(fl.group(1)).find() && !HER_HEADING.matcher(fl.group(1)).find();
-        boolean actHead = actionHeading(heading) || fl.lookingAt() && actionHeading(fl.group(1)) || thingField;
+        // (A sexual act, whoever the sentence starts with, "A hand is visible, gripping...", "One man ... engaging in anal sex": what
+        // she does with them, the action's: the Action table's texts in a Random avatar sit under its title, no action heading.)
+        boolean sexAct = keepNudity && SEX_ACT.matcher(put).find() || PARTNER_POSE.matcher(put).find();
+        boolean actHead = actionHeading(heading) || fl.lookingAt() && actionHeading(fl.group(1)) || thingField || sexAct;
         if (thingField) put = RX.first(put, "(?i)^dominating\\s+the\\s+(?:center|centre|middle|foreground|frame)(?:\\s+of\\s+the\\s+(?:image|frame|picture))?\\s+(?:is|are)\\s+", "");
         if (put.isEmpty() || !actHead && !RESCUE_SHE.matcher(put).lookingAt() && !RX.p("(?i)^\\W*(?:a|the)\\s+(?:[\\w-]+\\s+){0,2}?(?:woman|girl)\\b").matcher(put).find()) continue;
         // ("She is positioned in a cowgirl position, straddling the male figure": what she does with him is hers to do.)
-        boolean herAct = RESCUE_SHE.matcher(put).lookingAt() && RX.p("(?i)\\b(?:straddl\\w*|cowgirl|riding|penetrat\\w*|kiss(?:es|ing)?|embrac\\w*|hugg?(?:s|ing))\\b").matcher(put).find();
+        boolean herAct = sexAct || RESCUE_SHE.matcher(put).lookingAt() && RX.p("(?i)\\b(?:straddl\\w*|cowgirl|riding|penetrat\\w*|kiss(?:es|ing)?|embrac\\w*|hugg?(?:s|ing))\\b").matcher(put).find();
         if (!keepNudity && NUDITY.matcher(put).find() || !actHead && !herAct && (OTHER_PERSON.matcher(put).find() || RESCUE_PERSON_ELSE.matcher(put).find())) continue;
-        if (!thingField && !actionSentence(put, twoPeople) && !RESCUE_DOES.matcher(put).find()) continue;
+        if (!thingField && !sexAct && !actionSentence(put, twoPeople) && !RESCUE_DOES.matcher(put).find()) continue;
         put = Character.toUpperCase(put.charAt(0)) + put.substring(1);
         if (!RX.matches(put, ".*[.!?]$")) put = put + ".";
         if (put.split("\\s+").length < 4 || inParts(put, used)) continue;
@@ -704,6 +712,44 @@ public final class AnswerParts {
     if (add.length() == 0) return base;
     return (base.trim().isEmpty() ? "" : RX.all(base, "\\s+$", "") + "\n") + RX.first(add.toString(), "^\\n", base.trim().isEmpty() ? "" : "\n");
   }
+
+  /**
+   * A background sentence's own words: "The Main Subject (Foreground) A low stone parapet", "* Behind her: Against a wall, a plant...",
+   * "Midground and Trees: * The main subject is a grove of trees", "Subject and Composition The background is...", "... visible behind
+   * the characters": the field names, bullets and the people around it off.
+   */
+  static String bgBare(String bare) {
+    String b = bare;
+    for (int i = 0; i < 3; i++) b = RX.first(RX.first(b, "^\\s*[*\\-+]\\s+", ""), "^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)", "");
+    b = RX.first(b, "(?i)^(?:the\\s+)?(?:main\\s+)?subject\\s*\\((?:foreground|background|midground)\\)\\s+", "");
+    b = RX.first(b, "^(?:Subject|Composition|Setting|Scene|Background|Environment)(?:\\s+and\\s+[A-Z][a-z]+)?\\s+(?=The\\b)", "");
+    b = RX.first(b, "(?i)^(?:the\\s+)?main\\s+subject\\s+(?:is|are)\\s+", "");
+    b = RX.all(b, "(?i),?\\s+(?:behind|beside|next\\s+to|near|around)\\s+the\\s+(?:characters|figures|people|couple|pair|two)\\b", "");
+    // ("Beyond her, the ocean stretches...", "Fine sand covers the ground, compacted where she lies": the place without her.)
+    b = RX.first(b, "(?i)^(?:beyond|behind|around|near|beside|above|below|in\\s+front\\s+of|next\\s+to)\\s+her,?\\s+", "");
+    b = RX.all(b, "(?i),?\\s+(?:[\\w-]+\\s+)?(?:where|on\\s+which|in\\s+which)\\s+she\\s+[\\w-]+(?:\\s+(?:on|in|at))?(?=[,.;]|$)", "");
+    return b.isEmpty() ? bare : Character.toUpperCase(b.charAt(0)) + b.substring(1);
+  }
+
+  /** Things of a place OP_STRONG_PLACE does not name: rocks, clouds, a shoreline, a cabinet, a jar. */
+  static final Pattern BG_THING = RX.p("(?i)\\b(?:rocks?|rocky|stones?|pebbles|boulders?|lichen|crevices?|cliffs?|peaks?|hills?|clouds?|cumulus|stratocumulus|horizon|shore|coast\\w*|sand|dunes?|waterfall|trunks?|canopy|branches|bush(?:es)?|shrubs?|potted|cabinet|tv\\s+stand|dresser|nightstand|decanter|bottles?|jars?|vase|candles?|rug|carpet|mirror|parapet|lamp|doors|closets?|wardrobes?|ground|snow|ice|ocean|horizon|grove|pot|terracotta)\\b");
+
+  /** A sexual act described (Keep nudity descriptions): the action's, whoever the sentence names first. */
+  static final Pattern SEX_ACT = RX.p("(?i)\\b(?:penetrat\\w*|intercourse|(?:anal|oral|vaginal)\\s+sex|sex\\s+act|vaginally|anally|straddl\\w*|thrust\\w*|fellatio|cunnilingus|blowjob|handjob"
+      + "|penis|cock|dick|shaft|scrotum|testicles|vaginas?|vaginal|vulva|labia(?:\\s+m(?:ajora|inora))?|clitoris|pussy|anus|rectum|genitals?|genital\\s+area|orgasm\\w*|ejaculat\\w*"
+      + "|dildo|sex\\s+toy|vibrator|between\\s+her\\s+(?:legs|thighs))\\b"
+      + "|\\b(?:grip\\w*|hold\\w*|strok\\w*|touch\\w*|lick\\w*|suck\\w*)\\b[^.;]{0,40}\\b(?:breasts?|nipples?|buttocks?)\\b");
+
+  /** "He is behind her, with his hand resting near her hip", "a male figure is positioned beneath her": where her partner is, the action's. */
+  static final Pattern PARTNER_POSE = RX.p("(?i)\\b(?:he|the\\s+man|a\\s+man|the\\s+male|a\\s+male(?:\\s+figure)?|the\\s+male\\s+figure|male\\s+figure|her\\s+partner|the\\s+partner)\\s+(?:is\\s+)?(?:positioned\\s+|standing\\s+|kneeling\\s+|lying\\s+)?(?:directly\\s+)?(?:behind|beneath|underneath|under|on\\s+top\\s+of|in\\s+front\\s+of|beside|next\\s+to|between)\\s+her\\b|\\blegs\\s+spread\\b");
+
+  /** "moist.A man inserts...": a sentence's stop with no space after it (a text joined by hand) split there. */
+  static String stopSpaced(String body) {
+    return body.indexOf('.') < 0 && body.indexOf('!') < 0 && body.indexOf('?') < 0 ? body : RX.all(body, "(?<=[a-z]{2})([.!?])(?=[A-Z][a-z])", "$1 ");
+  }
+
+  /** "Subject 1 (Woman) Her...", "The Male Subject * Position: A male...": a field's leftover name before the sentence. */
+  static final Pattern SUBJECT_LEAD = RX.p("(?i)^(?:(?:the\\s+)?(?:male\\s+|female\\s+|main\\s+)?subject(?:\\s+\\d+)?(?:\\s*\\([^)]*\\))?(?:\\s+and\\s+\\w+)?\\s+)?(?:[*\\-+]\\s+)?(?:[A-Z][A-Za-z /&-]{0,30}:\\s+)?");
 
   /** What she does: her hands, her body's place, walking, holding. */
   static final Pattern RESCUE_DOES = RX.p("(?i)\\b(?:tongue|protrud\\w*|extends?|extending|penetration|genitals|vagina|phallus|penis|contact|kiss(?:es|ing)?|licking|straddl\\w*|embrac\\w*|weight|shifted|hands?|arms?|fingers|rests?|resting|holds?|holding|leans?|leaning|walk(?:s|ing)?|sits?|sitting|seated|stands?|standing|kneel(?:s|ing)?|lies|lying|reclin(?:es|ing|ed)|carr(?:ies|ying)|grips?|gripping|touch(?:es|ing)|reach(?:es|ing)|raised|crossed|placed)\\b");
@@ -730,7 +776,7 @@ public final class AnswerParts {
       }
       if (heading == null || line.trim().isEmpty()) continue;
       // (A field's name with its text: "*   **Hair:** Long and red." -> "Hair: Long and red.")
-      String body = RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
+      String body = stopSpaced(RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim());
       Matcher m = UNSORTED_SENTENCE.matcher(body);
       while (m.find()) {
         String sentence = m.group().trim();
@@ -738,7 +784,7 @@ public final class AnswerParts {
         if (p.length() < 3) continue;
         if (inParts(sentence, used)) continue;
         // (Placed with its clause about her cut off, or "The image is a portrait of" taken off.)
-        String bare = RX.first(sentence, "^[A-Z][A-Za-z /&-]{0,30}:\\s+", "");
+        String bare = bgBare(RX.first(sentence, "^[A-Z][A-Za-z /&-]{0,30}:\\s+", ""));
         String cut = RESCUE_AND_HER.matcher(RESCUE_HER_CLAUSE.matcher(bare).replaceAll("")).replaceAll("").trim();
         String framed = FRAME_WORDS.matcher(RESCUE_FRAME.matcher(bare).replaceFirst("")).replaceAll("").trim();
         String through = placeOf(RX.first(bare, "^(?:[A-Z][A-Za-z /&-]{0,30}:\\s+)+", ""));
@@ -814,6 +860,8 @@ public final class AnswerParts {
     if (RX.p("(?i)\\b(?:one-point\\s+perspective|converging\\s+lines|leading\\s+lines|vanishing\\s+point)\\b").matcher(t).find()) return true;
     if (RX.p("(?i)\\b(?:depth\\s+of\\s+field|out[\\s-]+of[\\s-]+focus|soft\\s+focus|bokeh|blurr?(?:ed|y)?)\\b").matcher(t).find()
         && !OP_STRONG_PLACE.matcher(placeOf(RX.first(t, "^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)+", ""))).find()) return true;
+    // ("These background branches and trees are completely out of focus, ... bokeh highlights": the blur, nothing to render.)
+    if (RX.p("(?i)\\b(?:completely|entirely|heavily|very|totally)\\s+(?:out[\\s-]+of[\\s-]+focus|blurr?ed)\\b").matcher(t).find()) return true;
     if (placeOnly && lightOnly(t)) return true;
     // (The picture's colours, "The overall color palette is warm", and a studio's light: nothing to place.)
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?(?:overall\\s+)?colou?r\\s+(?:palette|scheme|grading|tones?)\\b").matcher(t).find() && !strong) return true;
@@ -974,12 +1022,13 @@ public final class AnswerParts {
     if (text == null) return "";
     String key = (avatar ? "a" : "b") + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin + "|" + interesting;
     synchronized (PARTS) {
-      String[] had = PARTS.get(text);
+      // (The avatar's and the background's each kept: one entry for both, each part made again each time the other was asked.)
+      String[] had = PARTS.get((avatar ? "\u0002" : "\u0003") + text);
       if (had != null && had[0].equals(key)) return had[1];
     }
     String made = rescued(text, avatar, partBase(text, avatar));
     synchronized (PARTS) {
-      PARTS.put(text, new String[] {key, made});
+      PARTS.put((avatar ? "\u0002" : "\u0003") + text, new String[] {key, made});
     }
     return made;
   }
@@ -1251,7 +1300,7 @@ public final class AnswerParts {
     StringBuilder add = new StringBuilder();
     String heading = null;
     StringBuilder mine = new StringBuilder();
-    for (String line : text.replace("\r", "").split("\n")) {
+    for (String line : inlineSplit(text).split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
         if (heading != null && mine.length() > 0) add.append("\n**").append(avatar && kind(heading) == 2 ? "Appearance" : !avatar && kind(heading) == 1 ? "Background" : heading).append("**\n").append(mine.toString().trim()).append('\n');
@@ -1264,7 +1313,7 @@ public final class AnswerParts {
       // only a place it left out because she or the picture was named with it is taken, see below.)
       // (A heading that names the setting with her, "Pose and Environment", "Setting and Props": its places the background's too.)
       boolean bgHeading0 = !avatar && (kind(heading) == 2 || RX.matches(heading, "(?i).*\\b(?:setting|background|environment|surroundings|location|scenery|foreground|midground|vehicle|car|boat|aircraft|airplane|building|architecture|interior|room|furniture)\\b.*"));
-      String body = RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim();
+      String body = stopSpaced(RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim());
       Matcher m = UNSORTED_SENTENCE.matcher(body);
       while (m.find()) {
         String sentence = m.group().trim();
@@ -1276,7 +1325,14 @@ public final class AnswerParts {
             "(?i)\\bthe\\s+background\\s+of\\s+(the|her)\\s+(?=(?:sweater|dress|shirt|top|blouse|jacket|coat|skirt|fabric|garment|outfit|print|pattern)\\b)", "the base of $1 ");
         // (A field named after a thing of the place, "The Aircraft:" or "Flag:" under "Attire and Accessories": its sentence the place's.)
         Matcher fieldName = RX.p("^([A-Z][A-Za-z /&-]{0,30}):\\s+").matcher(sentence);
-        boolean bgHeading = bgHeading0 || !avatar && fieldName.lookingAt() && OP_STRONG_PLACE.matcher(fieldName.group(1)).find() && kind(fieldName.group(1)) != 1 && !HER_HEADING.matcher(fieldName.group(1)).find();
+        // ("The foreground consists of jagged rocks...", under any heading: the place's, as under a background heading.)
+        // ("There is a dark wooden cabinet or TV stand on the left", "Its sturdy, dark trunk...", "The Clouds: ... cumulus": a thing of
+        // the place with no one named, under her heading too (a Random avatar's background has its title only): the place's.)
+        if (!avatar) bare = bgBare(bare);
+        boolean bgThing = !avatar && !HER.matcher(bare).find() && !OTHER_PERSON.matcher(bare).find() && !RX.p("(?i)\\b(?:she|woman|women|girl|people|person|subject|its\\s+(?:ears|tail|paws|fur|snout))\\b").matcher(bare).find()
+            && (OP_STRONG_PLACE.matcher(bare).find() || BG_THING.matcher(bare).find());
+        boolean bgLead = bgThing || !avatar && RX.p("(?i)^(?:in\\s+)?the\\s+(?:foreground|background|midground|distance)\\b").matcher(bare).lookingAt();
+        boolean bgHeading = bgHeading0 || bgLead || !avatar && fieldName.lookingAt() && OP_STRONG_PLACE.matcher(fieldName.group(1)).find() && kind(fieldName.group(1)) != 1 && !HER_HEADING.matcher(fieldName.group(1)).find();
         // The place said through her or the picture: "She appears to be standing on a high balcony of a stone castle" -> "A high
         // balcony of a stone castle"; "The main subject is a castle tower" -> "A castle tower". For the background only, a real place.
         if (!avatar) {
@@ -1609,6 +1665,15 @@ public final class AnswerParts {
   }
 
   /** Whether a text has a heading or a field (else it is plain paragraphs). */
+  /**
+   * "**Background:** Beyond her, the ocean..." (a heading with its text on the line): the heading a line of its own. (The rescue
+   * steps follow heading lines only: an answer written so had none, its sentences none's, every one of them skipped.)
+   */
+  static String inlineSplit(String text) {
+    String t = text.replace("\r", "");
+    return t.indexOf("**") < 0 ? t : INLINE_HEADING.matcher(t).replaceAll("$1\n$2");
+  }
+
   static boolean hasHeadings(String text) {
     text = lines(text);
     for (String line : text.replace("\r", "").split("\n")) if (HEADING.matcher(line).matches() || FIELD.matcher(line).matches() || INLINE_HEADING.matcher(line).find()) return true;

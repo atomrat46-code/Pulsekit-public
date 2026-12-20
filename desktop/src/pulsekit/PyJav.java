@@ -679,6 +679,8 @@ final class PyJav {
         }, "pip-install").start();
     }
 
+    /** Batch log's run: SogniChat's arguments with the copied texts' folder as its Input folder (taken by the next run). */
+
     void runPython() {
         if (app.pyEditor == null) return;
         final String listed = app.programMenus.listedSourceToRun();
@@ -716,10 +718,61 @@ final class PyJav {
         final java.util.List<ProgramParams.Param> runParams = ProgramParams.parse(PyJavHints.programText(name, src, bytes));
         final String field = this.pyExtra != null ? this.pyExtra.getText() : "";
         final String savedNow = this.loadParams(app.pyName);
-        final String extra = ProgramParams.merge(runParams, field, savedNow);
+        String extra0 = ProgramParams.merge(runParams, field, savedNow);
+        // Avatar_Randomizer's Sogni writes them: SogniChat's Params with its requests' folder as the Input folder.
+        this.sogniWroteArgv = null;
+        if (this.sogniWrites != null && "SogniChat.java".equals(name)) {
+            @SuppressWarnings("unchecked")
+            java.util.List<String> ra = this.sogniWrites.length > 2 ? (java.util.List<String>) this.sogniWrites[2] : null;
+            this.sogniWroteArgv = ra;
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, String[]> af = this.sogniWrites.length > 3 ? (java.util.Map<String, String[]>) this.sogniWrites[3] : null;
+            this.sogniWroteAfters = af;
+            StringBuilder sb = new StringBuilder();
+            for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue()))
+                sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
+            extra0 = sb.toString();
+        }
+        this.sogniWrites = null;
+        final String extra = extra0;
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group; both set: asked which.
         final java.util.List<String> given = JavaRun.split(extra);
+        // SogniChat's Batch log: the picked logs' text files copied into a folder of their own, that folder run as the Input folder.
+        final String fromBatch = !batchStep && "SogniChat.java".equals(name) ? BatchInput.of(given) : null;
+        if (fromBatch != null) {
+            File base = new File(System.getProperty("user.home"), ".pulsekit");
+            String said = BatchInput.copy(base, fromBatch, (n, where) -> {
+                try {
+                    File f = new File(where == null ? "" : where);
+                    return f.isFile() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
+                } catch (Exception ex) {
+                    return null;
+                }
+            });
+            java.util.List<Object[]> logs = BatchInput.logs(fromBatch);
+            this.testNote("SogniChat: " + said);
+            if (logs.isEmpty()) return;
+            // Not sent to Sogni: the texts not processed yet (at most Max files) sorted as SogniChat's answers are
+            // (word lists, groups, avatar and background files as its Params say), then marked processed.
+            java.util.List<String> args = BatchInput.argsFor(given, BatchInput.folder(base, fromBatch, logs));
+            java.util.List<String> notes = new java.util.ArrayList<String>();
+            java.util.List<JavaRun.FileOut> texts = BatchInput.texts(args, notes);
+            for (String n : notes) this.testNote(n);
+            if (texts.isEmpty()) {
+                this.testNote(BatchInput.NOTHING_LEFT);
+                return;
+            }
+            this.testNote(BatchInput.sorting(texts.size()));
+            TextReady.takeAutoExclude(PromptDb.dir(), name, args);
+            AnswerParts.take(name, args);
+            java.util.List<PythonRun.FileOut> files = new java.util.ArrayList<PythonRun.FileOut>();
+            for (JavaRun.FileOut f : texts) files.add(new PythonRun.FileOut(f.name, f.bytes));
+            this.saveAnswers(name, args, files);
+            ChatFolder.markDone(ChatFolder.key(args), BatchInput.namesOf(texts));
+            this.testNote("Batch log: " + texts.size() + " text" + (texts.size() == 1 ? "" : "s") + " sorted (marked processed)");
+            return;
+        }
         final String inGroup = !batchStep && FolderRuns.wanted(name) ? InputGroup.of(given) : null;
         final boolean inFolder = !batchStep && FolderRuns.folderRun(name, given);
         if (inGroup != null || inFolder) {
@@ -845,6 +898,7 @@ final class PyJav {
         Chain.strip(runArgs);
         Chains.strip(runArgs);
         InputGroup.strip(runArgs);
+        BatchInput.strip(runArgs);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         TextReady.takeAutoExclude(PromptDb.dir(), name, runArgs);
         // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).
@@ -1297,6 +1351,32 @@ final class PyJav {
                 // (One answer with Document ready: saved when it closes, as shown there, %g the group Send to group used.)
                 boolean readyShown = !inBatch && !chatFolder && madeText != null && result.code == 0 && TextReady.wanted(name);
                 if (result.code == 0 && !readyShown && (chatFolder || PictureCopies.wants(name) && ChatFolder.arg(argv, "--output_dir") != null)) this.saveAnswers(name, argv, result.files);
+                // Sogni writes them: SogniChat's answers become Avatar_Randomizer's avatars (its files, Avatar db and Auto render as its Params say).
+                if (result.code == 0 && "SogniChat.java".equals(name) && this.sogniWroteArgv != null) {
+                    java.util.List<String> ra = new java.util.ArrayList<String>(this.sogniWroteArgv);
+                    this.sogniWroteArgv = null;
+                    java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
+                    if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
+                    java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    String od = ChatFolder.arg(ra, "--outdir");
+                    File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
+                    dir.mkdirs();
+                    java.util.List<PythonRun.FileOut> files = new java.util.ArrayList<PythonRun.FileOut>();
+                    for (String[] r : wrote) {
+                        byte[] b = r[1].getBytes(StandardCharsets.UTF_8);
+                        try {
+                            java.nio.file.Files.write(new File(dir, r[0]).toPath(), b);
+                        } catch (Exception ex) {
+                            this.testNote("Sogni writes them: " + r[0] + " not written (" + ex.getMessage() + ")");
+                        }
+                        files.add(new PythonRun.FileOut(r[0], b));
+                    }
+                    this.testNote(SogniWrites.madeSaid(wrote.size()));
+                    while (ra.remove(SogniWrites.TOKEN)) {
+                        // its avatars now
+                    }
+                    this.afterRandomizer(ra, new PythonRun.Result("Succeeded", files, 0), "Succeeded", false);
+                }
                 // SogniChat's reply (the text it wrote) in Document ready, cut at its delimiter, with Copy and Send as prompt.
                 if (!inBatch && !chatFolder && madeText != null && result.code == 0 && TextReady.wanted(name)) this.offerText(name, madeText.name, TextReady.text(madeText.bytes), ChatFolder.answerDir(argv, rawKept), TextReady.preset(argv), AutoRender.target(argv));
                 // Auto render, an input folder: each answer rendered by the Send to program (no Document ready).
@@ -1633,6 +1713,12 @@ final class PyJav {
     }
 
     /** A row's value now (its text area, else its field). */
+    /** Batch log's last word, and the tests' pick (the row's number; null: asked). */
+    static volatile String fromBatchSaid;
+    static Integer fromBatchAnswer;
+    /** The tests: Batch log's Reset processed answered (null: asked). */
+    static Boolean resetSure;
+
     /** A Config window's contents, and the value it makes when OK is pressed. */
     static final class ConfigPane {
         JPanel panel;
@@ -1722,11 +1808,25 @@ final class PyJav {
         String[] c = ProgramParams.customParts(value);
         JPanel panel = new JPanel();
         panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
+        // Base text: written before a text whose "Base text first" box is ticked.
+        JLabel bl = new JLabel("Base text (before the texts that tick it)");
+        bl.setAlignmentX(0f);
+        panel.add(bl);
+        final javax.swing.JTextField base = new javax.swing.JTextField(c[6], 30);
+        base.setName("params-custom-base");
+        base.setAlignmentX(0f);
+        base.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, base.getPreferredSize().height));
+        TextMenu.attach(base);
+        panel.add(base);
+        final javax.swing.JCheckBox[] bases = new javax.swing.JCheckBox[2];
         final javax.swing.JTextArea[] texts = new javax.swing.JTextArea[2];
+        final javax.swing.JCheckBox[] uses = new javax.swing.JCheckBox[2];
         for (int k = 0; k < 2; k++) {
-            JLabel l = new JLabel("Action text " + (k + 1) + (k == 1 ? " (optional)" : ""));
-            l.setAlignmentX(0f);
-            panel.add(l);
+            // Its checkbox: unticked, the text kept but not used.
+            uses[k] = new javax.swing.JCheckBox("Action text " + (k + 1) + (k == 1 ? " (optional)" : ""), "on".equals(c[4 + k]));
+            uses[k].setName("params-custom-use" + (k + 1));
+            uses[k].setAlignmentX(0f);
+            panel.add(uses[k]);
             texts[k] = new javax.swing.JTextArea(c[2 + k], 2, 36);
             texts[k].setLineWrap(true);
             texts[k].setWrapStyleWord(true);
@@ -1735,6 +1835,10 @@ final class PyJav {
             javax.swing.JScrollPane sp = new javax.swing.JScrollPane(texts[k]);
             sp.setAlignmentX(0f);
             panel.add(sp);
+            bases[k] = new javax.swing.JCheckBox("Base text first (base text + this text)", "on".equals(c[7 + k]));
+            bases[k].setName("params-custom-base" + (k + 1));
+            bases[k].setAlignmentX(0f);
+            panel.add(bases[k]);
         }
         JLabel wl = new JLabel("Where: at the beginning or end of the random action");
         wl.setAlignmentX(0f);
@@ -1745,13 +1849,19 @@ final class PyJav {
         at.setAlignmentX(0f);
         at.setMaximumSize(at.getPreferredSize());
         panel.add(at);
-        final javax.swing.JCheckBox rnd = new javax.swing.JCheckBox("Random: with two texts, only one of them (picked at random) for each avatar; unticked, both", "random".equals(c[1]));
-        rnd.setName("params-custom-random");
-        rnd.setAlignmentX(0f);
-        panel.add(rnd);
+        JLabel ml = new JLabel("With both texts ticked");
+        ml.setAlignmentX(0f);
+        panel.add(ml);
+        final javax.swing.JComboBox<String> mode = new javax.swing.JComboBox<String>(ProgramParams.CUSTOM_MODES);
+        mode.setName("params-custom-mode");
+        mode.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CUSTOM_MODE_WORDS).indexOf(c[1])));
+        mode.setAlignmentX(0f);
+        mode.setMaximumSize(mode.getPreferredSize());
+        panel.add(mode);
         ConfigPane pane = new ConfigPane();
         pane.panel = panel;
-        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, rnd.isSelected(), texts[0].getText(), texts[1].getText());
+        pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedIndex())], texts[0].getText(), texts[1].getText(), uses[0].isSelected(), uses[1].isSelected(),
+            base.getText(), bases[0].isSelected(), bases[1].isSelected());
         return pane;
     }
 
@@ -4313,6 +4423,12 @@ final class PyJav {
 
     /** What Avatar_Randomizer's after-run did last (the tests). */
     static volatile String randomRenderSaid = "", avatarDbSaid = "";
+    /** Avatar_Randomizer's Sogni writes them: {its requests' folder, how many} for the SogniChat run started next; what it said last. */
+    Object[] sogniWrites;
+    /** Sogni writes them: Avatar_Randomizer's arguments, kept for the SogniChat run that asks its requests. */
+    java.util.List<String> sogniWroteArgv;
+    java.util.Map<String, String[]> sogniWroteAfters;
+    static volatile String sogniWritesSaid;
     /** Avatar_Randomizer's Stop at usage, for the render it starts. */
     int nextUsageStop;
 
@@ -4321,6 +4437,25 @@ final class PyJav {
      * and rendered by its render program (Auto render), each picture named Random_Avatar_<date>_<n>_img.
      */
     void afterRandomizer(java.util.List<String> argv, PythonRun.Result result, String verdict, boolean inBatch) {
+        // Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
+        if (result != null && result.code == 0 && argv != null && argv.contains(SogniWrites.TOKEN) && !inBatch) {
+            java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
+            if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
+            java.util.List<JavaRun.FileOut> requests = SogniWrites.requests(all);
+            if (!requests.isEmpty()) {
+                File dir = SogniWrites.folder(new File(System.getProperty("user.home"), ".pulsekit"));
+                int n = SogniWrites.write(requests, dir, SogniWrites.avoidLine(TextReady.setting(PromptDb.dir(), "SogniChat.java")));
+                sogniWritesSaid = SogniWrites.said(n);
+                this.testNote(sogniWritesSaid);
+                final Object[] w = {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv), SogniWrites.afters(all)};
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    app.programMenus.selectListedProgram("Java", "SogniChat.java");
+                    this.sogniWrites = w;
+                    this.runPython();
+                });
+            }
+            return;
+        }
         java.util.List<String[]> randoms = AvatarGroups.takeMade();
         java.util.List<String[]> files = new java.util.ArrayList<String[]>();
         if (result != null && result.files != null) for (PythonRun.FileOut f : result.files)
@@ -6463,6 +6598,64 @@ final class PyJav {
                 form.add(new javax.swing.JScrollPane(area));
                 continue;
             }
+            if (p.token.equals(BatchInput.TOKEN)) {
+                // Batch log (SogniChat): Use, Pick (All batch logs or one); what is picked, and its texts counted (and those unprocessed).
+                final int at = i;
+                final JLabel chosen = new JLabel(BatchInput.label(values[i]));
+                chosen.setName("params-chosen:" + p.token);
+                final JLabel counts = new JLabel(BatchInput.count(new File(System.getProperty("user.home"), ".pulsekit"), values[i]));
+                counts.setName("params-batch-counts:" + p.token);
+                JButton pick = new JButton("Pick");
+                pick.setName("params-from-batch:" + p.token);
+                pick.addActionListener(e -> {
+                    java.util.List<Object[]> logs = ChatFolder.batchTexts();
+                    if (logs.isEmpty()) {
+                        JOptionPane.showMessageDialog(pick, fromBatchSaid = "No batch log has text files");
+                        return;
+                    }
+                    String[] rows = new String[logs.size() + 1];
+                    rows[0] = ChatFolder.allLabel(logs);
+                    for (int k = 0; k < logs.size(); k++) rows[k + 1] = ChatFolder.batchLabel(logs.get(k));
+                    Object got = fromBatchAnswer != null ? rows[fromBatchAnswer.intValue()]
+                        : JOptionPane.showInputDialog(pick, "Input: which batch log's texts?", ChatFolder.FROM_BATCH, JOptionPane.PLAIN_MESSAGE, null, rows, rows[0]);
+                    if (got == null) return;
+                    int w = java.util.Arrays.asList(rows).indexOf(got);
+                    values[at] = w == 0 ? BatchInput.ALL : BatchInput.valueOf(logs.get(w - 1));
+                    chosen.setText(BatchInput.label(values[at]));
+                    counts.setText(BatchInput.count(new File(System.getProperty("user.home"), ".pulsekit"), values[at]));
+                    fromBatchSaid = "Batch log: " + chosen.getText();
+                    // (Picked: this row used, the Input folder not.)
+                    if (uses[at] != null && !uses[at].isSelected()) uses[at].doClick();
+                });
+                // Reset processed: the picked texts unprocessed again (the next Runs sort them again).
+                JButton reset = new JButton("Reset processed");
+                reset.setName("params-reset-done:" + p.token);
+                reset.addActionListener(e -> {
+                    File base = new File(System.getProperty("user.home"), ".pulsekit");
+                    String sel = values[at];
+                    if (sel == null || sel.trim().isEmpty()) {
+                        JOptionPane.showMessageDialog(reset, fromBatchSaid = "Reset processed: no batch log picked");
+                        return;
+                    }
+                    int n = BatchInput.processed(base, sel);
+                    boolean go = n > 0 && (resetSure != null ? resetSure.booleanValue()
+                        : JOptionPane.showConfirmDialog(reset, BatchInput.resetAsk(base, sel), "Reset processed", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION);
+                    if (n == 0 && resetSure == null) JOptionPane.showMessageDialog(reset, BatchInput.resetAsk(base, sel));
+                    if (!go) return;
+                    int gone = BatchInput.reset(base, sel);
+                    fromBatchSaid = "Reset processed: " + gone + (gone == 1 ? " text" : " texts") + " unprocessed again";
+                    counts.setText(BatchInput.count(base, sel));
+                });
+                JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                buttons.add(pick);
+                buttons.add(reset);
+                JPanel row = new JPanel(new BorderLayout(6, 0));
+                row.add(buttons, BorderLayout.WEST);
+                row.add(chosen, BorderLayout.CENTER);
+                row.add(counts, BorderLayout.SOUTH);
+                form.add(this.withUse(p, i, row, chosen, uses, off));
+                continue;
+            }
             JTextField field = new JTextField(values[i], 10);
             field.setName("params-field:" + p.token);
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
@@ -6730,6 +6923,27 @@ final class PyJav {
         // A long form (vst_render's) scrolls: the dialog stays within the screen, its buttons on it.
         // (and as wide: long labels make it wider than a small screen).
         // vst_render's rows on tabs (Input, Output, Plugins, Settings): one page is not all of it at once.
+        // Input folder and Batch log: one of them used (ticking one unticks the other).
+        {
+            int dirAt = -1, batchAt = -1;
+            for (int k = 0; k < ps.size(); k++) {
+                if (ps.get(k).token.equals("--input_dir")) dirAt = k;
+                if (ps.get(k).token.equals(BatchInput.TOKEN)) batchAt = k;
+            }
+            if (dirAt >= 0 && batchAt >= 0 && uses[dirAt] != null && uses[batchAt] != null) {
+                final javax.swing.JCheckBox dirUse = uses[dirAt], batchUse = uses[batchAt];
+                if (dirUse.isSelected() && batchUse.isSelected()) {
+                    if (values[batchAt] == null || values[batchAt].isEmpty()) batchUse.doClick();
+                    else dirUse.doClick();
+                }
+                dirUse.addActionListener(e -> {
+                    if (dirUse.isSelected() && batchUse.isSelected()) batchUse.doClick();
+                });
+                batchUse.addActionListener(e -> {
+                    if (batchUse.isSelected() && dirUse.isSelected()) dirUse.doClick();
+                });
+            }
+        }
         this.showRows(form, rowStarts, ps, fields, checks);
         java.awt.Component formView = this.onTabs(form, rowStarts, ps, values, fileLabels, uses);
         javax.swing.JScrollPane formScroll = new javax.swing.JScrollPane(formView, javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);

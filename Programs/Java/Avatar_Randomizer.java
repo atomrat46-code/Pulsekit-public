@@ -19,14 +19,33 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
+ *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
+ *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
+ *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
+ *   --sogni_prompt T      that request's prompt (empty: a completely random woman, precisely, under three headings: Character,
+ *                         Action and Background, the background without her).
+ *   --sogni_age A-B       each character's age, picked evenly between A and B (default 19-50; 18 at the least).
+ *   --sogni_ethnicity E   her ethnicity: empty, at random from Ethnicity mix (Random ethnicity's weights, else each of the
+ *                         list as likely); "sogni": Sogni's own choice (nine in ten were Asian); else the one named.
+ *   --sogni_scene         Background type: each character's place picked here (--sogni_place, else at random among the
+ *                         places that fit --sogni_setting indoors or outdoors and --sogni_area city or countryside).
+ *   --sogni_place P       forest, meadow, sea, lake, river, mountains, city center, shopping mall, museum, hotel room,
+ *                         living room, bedroom... ("nature": a forest, meadow, sea, beach, lake, river, mountains or field; empty: at random).
+ *   --sogni_add_after     Custom action and the additional text not in the request: added to Sogni's answer once it is back
+ *                         (the custom action at the end of its Action section, the additional text last).
+ *   --sogni_seeds         each request with seeds of its own too (an ethnicity, Distinct faces' face, a place, an action);
+ *                         without it Sogni chooses everything (new words for the word lists), only Custom action and the
+ *                         additional text added.
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
  *   --custom_action       one or two texts of your own with each avatar's action (--custom_actions says them).
  *   --custom_actions S    "end|random|She smiles.|She waves.": where they go (beginning: before the random action, end:
- *                         after it; no random action: they are the action), random (one of the two at random) or both,
- *                         then the two texts (the second may be empty).
+ *                         after it; no random action: they are the action), random (one of the two at random),
+ *                         alternate (text 1, text 2, text 1...: as many of each) or both,
+ *                         then the two texts (the second may be empty), then on or off for each (off: not used),
+ *                         then a base text and on or off for each text (on: the base text written before it).
  *   --action_first        the action written early: after her face's sections (face, eyes, hair, skin...), before the
  *                         others (the render follows a prompt's start most: her face and the pose both kept, the
  *                         background after); else after all her sections.
@@ -229,7 +248,7 @@ public final class Avatar_Randomizer {
   }
 
   /** Words that name the same part ("top" is clothing): a part written once. */
-  static final String[][] SAME = {{"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
+  static final String[][] SAME = {{"subject", "subjects", "woman", "women", "figure", "person", "foreground", "character", "girl", "lady", "pose", "posture", "position", "stance", "body"}, {"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
       {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant", "accessories", "accessory"}, {"face", "facial"},
       {"skin", "complexion"}, {"hair", "hairstyle"}, {"eyebrows", "eyebrow", "brows"}, {"eyelashes", "eyelash", "lashes"}, {"lips", "lip"}, {"glasses", "eyeglasses", "eyewear"}};
 
@@ -237,6 +256,32 @@ public final class Avatar_Randomizer {
   static final String[][] MENTIONED = {{"eyebrows", "\\b(?:eyebrows?|brows)\\b"}, {"eyelashes", "\\b(?:eyelash(?:es)?|lashes)\\b"}, {"lips", "\\b(?:lips?|lipstick)\\b"},
       {"jewelry", "\\b(?:earrings?|necklaces?|bracelets?|pendants?|chokers?|jewell?ery)\\b"}, {"glasses", "\\b(?:glasses|eyeglasses|spectacles|sunglasses)\\b"},
       {"makeup", "\\b(?:makeup|make-up|eyeliner|mascara|eyeshadow|lipstick)\\b"}, {"nose", "\\bnose\\b"}, {"ears", "\\bears?\\b"}};
+
+  /**
+   * The parts a section's text tells, whatever its name ("The woman: ... shoulder-length brown hair ... standing completely nude"
+   * tells hair, pose and clothing): two sections telling one part were two people in one prompt (Sogni said the lines contradict).
+   */
+  static final String[][] TELLS = {{"hair", "\\b(?:hair|hairstyle|ponytail|braids?|bangs|curls)\\b"}, {"eyes", "\\b(?:eyes|irises)\\b"},
+      {"eyebrows", "\\b(?:eyebrows?|brows)\\b"}, {"eyelashes", "\\b(?:eyelash(?:es)?|lashes)\\b"}, {"lips", "\\b(?:lips|lipstick)\\b"},
+      {"jewelry", "\\b(?:earrings?|necklaces?|bracelets?|pendants?|chokers?|jewell?ery|hoops?)\\b"}, {"glasses", "\\b(?:glasses|eyeglasses|spectacles|sunglasses)\\b"},
+      {"clothing", "\\b(?:nude|naked|topless|undressed|clothing|clothes|clothed|outfit|dress|dressed|shirt|t-shirt|blouse|jacket|sweater|hoodie|coat|skirt|jeans|pants|trousers|shorts|bikini|swimsuit|lingerie|bra|underwear|leggings|uniform)\\b"},
+      {"subject", "\\b(?:facing|standing|stands|sitting|sits|seated|kneeling|lying|leaning|posing|posed|pose|posture|looking (?:at|down|up|away|toward|towards|over|into|directly))\\b"}};
+  static final Pattern[] TELLS_P = new Pattern[TELLS.length];
+  static {
+    for (int i = 0; i < TELLS.length; i++) TELLS_P[i] = Pattern.compile("(?i)" + TELLS[i][1]);
+  }
+
+  /** A section's parts: its name's and those its text tells. */
+  static Set<String> tells(String key, String text) {
+    Set<String> out = parts(key);
+    for (int i = 0; i < TELLS.length; i++) if (text != null && TELLS_P[i].matcher(text).find()) out.add(TELLS[i][0]);
+    return out;
+  }
+
+  static boolean meets(Set<String> a, Set<String> b) {
+    for (String x : a) if (b.contains(x)) return true;
+    return false;
+  }
 
   /** Whether a section's small part is in the avatar's text already. */
   static boolean mentioned(Set<String> parts, CharSequence written) {
@@ -319,10 +364,16 @@ public final class Avatar_Randomizer {
     here.addAll(anchored.values());
     // One face: her face's sections all from one answer (a different one each avatar), the others mixed.
     int face = ONE_FACE ? faceSource(texts, chosen, random) : -1;
+    // Her face's parts (and those its sections tell): no other section tells them again (another woman's hair, a second pair of earrings).
+    Set<String> faceParts = new HashSet<String>();
     if (face >= 0) {
       here.add(face);
       soFar.addAll(words(String.valueOf(texts.get(face).values())));
+      for (String k : chosen) if (isFace(k) && !anchored.containsKey(k) && texts.get(face).get(k) != null) faceParts.addAll(tells(k, texts.get(face).get(k)));
     }
+    // The anchored sections' told parts too.
+    Set<String> anchoredTells = new HashSet<String>();
+    for (Map.Entry<String, Integer> e : anchored.entrySet()) anchoredTells.addAll(tells(e.getKey(), texts.get(e.getValue()).get(e.getKey())));
     for (String k : chosen) {
       List<Integer> have = having.get(k);
       if (have == null || have.isEmpty()) continue;
@@ -358,6 +409,9 @@ public final class Avatar_Randomizer {
         for (Integer i : have) {
           String t = texts.get(i).get(k);
           if (t.length() > room) continue;
+          // (A text telling a part written already, her face's or an anchored one's: another person's, left out.)
+          Set<String> told = tells(k, t);
+          if (meets(told, written) || meets(told, faceParts) || meets(told, anchoredTells)) continue;
           fit.add(i);
           // (A text this avatar has a section of already: its other sections share its words most, so the character model
           // would rebuild that one answer, the same face each time. Much less likely instead: the avatar mixes answers.)
@@ -370,6 +424,7 @@ public final class Avatar_Randomizer {
       String line = texts.get(from).get(k);
       if (used != null) used.add(from);
       written.addAll(ps);
+      written.addAll(tells(k, line));
       soFar.addAll(words(line));
       String u = k + "\n" + line;
       USES.put(u, USES.containsKey(u) ? USES.get(u) + 1 : 1);
@@ -423,16 +478,28 @@ public final class Avatar_Randomizer {
   static String[] customActions(String spec) {
     String[] f = (spec == null ? "" : spec).split("\\|", -1);
     String at = f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end";
-    String mode = f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random";
+    String mode = f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : f.length > 1 && f[1].trim().equalsIgnoreCase("alternate") ? "alternate" : "random";
     String t1 = f.length > 2 ? f[2].trim() : "", t2 = f.length > 3 ? f[3].trim() : "";
+    // (Its checkbox unticked, "off" after the texts: that text not used.)
+    // (A base text before a text whose "base" box is ticked: "She is" + "smiling at the viewer.")
+    String base = f.length > 6 ? f[6].trim() : "";
+    if (!base.isEmpty() && f.length > 7 && f[7].trim().equalsIgnoreCase("on")) t1 = (base + " " + t1).trim();
+    if (!base.isEmpty() && f.length > 8 && f[8].trim().equalsIgnoreCase("on")) t2 = (base + " " + t2).trim();
+    if (f.length > 4 && f[4].trim().equalsIgnoreCase("off")) t1 = "";
+    if (f.length > 5 && f[5].trim().equalsIgnoreCase("off")) t2 = "";
     if (t1.isEmpty() && t2.isEmpty()) return null;
     return new String[] {at, mode, t1, t2};
   }
+
+  /** Alternate's turn: the avatars given a custom text so far in this run. */
+  static int customTurn;
 
   /** The action with the custom text(s): one of two at random (random) or both, at its beginning or end. */
   static String withCustom(String action, String[] c, Random random) {
     String text;
     if (c[2].isEmpty() || c[3].isEmpty()) text = c[2].isEmpty() ? c[3] : c[2];
+    // (Alternate: text 1, text 2, text 1... in the run's order: as many of each.)
+    else if ("alternate".equals(c[1])) text = customTurn++ % 2 == 0 ? c[2] : c[3];
     else text = "random".equals(c[1]) ? (random.nextBoolean() ? c[2] : c[3]) : c[2] + " " + c[3];
     if (action == null || action.trim().isEmpty()) return text;
     return "beginning".equals(c[0]) ? text + " " + action.trim() : action.trim() + " " + text;
@@ -661,6 +728,151 @@ public final class Avatar_Randomizer {
     return w.size() - 1;
   }
 
+  // ---- Sogni writes them ----
+
+  static final String SOGNI_WRITES = "--sogni_writes", SOGNI_PROMPT = "--sogni_prompt", SOGNI_AGE = "--sogni_age";
+
+  /** Background type's places: {name, I(ndoors) or O(utdoors), C(ity), K (countryside) or B (both)}. */
+  static final String[][] SCENES = {{"forest", "O", "K"}, {"meadow", "O", "K"}, {"sea", "O", "B"}, {"beach", "O", "B"}, {"lake", "O", "K"}, {"river", "O", "B"}, {"mountains", "O", "K"}, {"field", "O", "K"}, {"village street", "O", "K"}, {"farmyard", "O", "K"}, {"city center", "O", "C"}, {"city street", "O", "C"}, {"city park", "O", "C"}, {"rooftop", "O", "C"}, {"harbour", "O", "C"}, {"shopping mall", "I", "C"}, {"museum", "I", "C"}, {"hotel room", "I", "C"}, {"hotel lobby", "I", "C"}, {"cafe", "I", "C"}, {"restaurant", "I", "C"}, {"office", "I", "C"}, {"gym", "I", "C"}, {"library", "I", "C"}, {"train station", "I", "C"}, {"living room", "I", "B"}, {"bedroom", "I", "B"}, {"kitchen", "I", "B"}, {"bathroom", "I", "B"}, {"cabin", "I", "K"}, {"barn", "I", "K"}, {"greenhouse", "I", "B"}};
+
+  /**
+   * Background type: the place Sogni's background is in. `place` one of SCENES (or "nature": any outdoor countryside one), else
+   * one at random among those that fit `io` (indoors, outdoors) and `area` (city, countryside); "" when nothing is set.
+   */
+  static String scene(String io, String area, String place, Random random) {
+    String pl = place == null ? "" : place.trim().toLowerCase(Locale.ROOT);
+    if (!pl.isEmpty() && !pl.equals("random") && !pl.equals("nature")) return pl;
+    String i = io == null ? "" : io.trim().toLowerCase(Locale.ROOT), c = area == null ? "" : area.trim().toLowerCase(Locale.ROOT);
+    // (Nature: its own places, no village street or farmyard.)
+    if (pl.equals("nature")) {
+      String[] nature = {"forest", "meadow", "sea", "beach", "lake", "river", "mountains", "field"};
+      return nature[random.nextInt(nature.length)];
+    }
+    List<String> fit = new ArrayList<String>();
+    for (String[] sc : SCENES) {
+      if (i.startsWith("in") && !sc[1].equals("I") || i.startsWith("out") && !sc[1].equals("O")) continue;
+      if (c.startsWith("city") && sc[2].equals("K") || c.startsWith("country") && sc[2].equals("C")) continue;
+      fit.add(sc[0]);
+    }
+    return fit.isEmpty() ? "" : fit.get(random.nextInt(fit.size()));
+  }
+
+  /** "20-45" (or "30"): the ages Sogni's characters are given, evenly; empty or not understood: 19-50. */
+  static int[] sogniAges(String spec) {
+    java.util.regex.Matcher m = Pattern.compile("(\\d{1,3})(?:\\s*(?:-|\u2013|to|\\.\\.)\\s*(\\d{1,3}))?").matcher(spec == null ? "" : spec);
+    if (!m.find()) return new int[] {19, 50};
+    int lo = Integer.parseInt(m.group(1)), hi = m.group(2) == null ? lo : Integer.parseInt(m.group(2));
+    if (lo > hi) {
+      int t = lo;
+      lo = hi;
+      hi = t;
+    }
+    // (Adults only.)
+    lo = Math.max(18, lo);
+    hi = Math.max(lo, Math.min(99, hi));
+    return new int[] {lo, hi};
+  }
+  static final String SOGNI_DEFAULT = "Invent a completely random adult woman in a random situation and describe her as a precise, detailed prompt for a "
+      + "photorealistic picture. Write exactly three sections, each under its heading:\n"
+      + "**Character:** her looks only: age, ethnicity, face shape, eyes, nose, lips, eyebrows, skin, hair, body, clothing and accessories, "
+      + "with precise colours, materials and styles.\n"
+      + "**Action:** only what she does and her pose: her body, arms, hands, legs, head and gaze.\n"
+      + "**Background:** only the place around her, without mentioning her: the location, the objects and surfaces there, the weather "
+      + "or time of day, and the light.\n"
+      + "Use concrete words, no metaphors. One woman only, with no contradictions. Choose everything at random: her looks, the "
+      + "situation and the place can be ordinary or not, just different each time. Write only the three sections: no introduction, notes or questions.";
+  /** Places and actions a request suggests (Sogni answers alike when asked the same: each request a different start). */
+  static final String[] SOGNI_PLACES = {"a rooftop terrace at dusk", "a busy street market", "a quiet library", "a beach at sunrise", "a snowy mountain cabin",
+      "a neon-lit city street at night", "a sunlit kitchen", "a forest path", "an art studio", "a train compartment", "a café by the window", "a garden in bloom",
+      "a hotel room", "a desert road", "a lakeside dock", "a gym", "a concert backstage", "a vineyard", "an old European square", "a modern office",
+      "a bedroom in the morning", "a rainy bus stop", "a sailing boat", "a botanical greenhouse", "a bookshop", "a dance studio", "a hot spring", "a city park in autumn"};
+  static final String[] SOGNI_ACTIONS = {"reading", "laughing with someone off-frame", "stretching", "dancing", "drinking coffee", "looking at her phone",
+      "walking towards the camera", "sitting cross-legged", "leaning on a railing", "fixing her hair", "painting", "playing a guitar", "lying on her side",
+      "kneeling", "looking over her shoulder", "holding an umbrella", "cooking", "taking a photo", "resting her chin on her hand", "running",
+      "sitting on the floor", "trying on clothes", "writing in a notebook", "smiling at the camera"};
+
+  /** Add after: the last request's Custom action and Additional text ("action\t...", "extra\t..." lines), for its .after file. */
+  static String lastAfter = "";
+
+  /** One character's request: the prompt, then her seeds (ethnicity, face, place, action, the custom action). */
+  static String sogniRequest(String[] a, Random random) {
+    String prompt = arg(a, SOGNI_PROMPT, "").replace("\r", "").trim();
+    StringBuilder sb = new StringBuilder(prompt.isEmpty() ? SOGNI_DEFAULT : prompt);
+    // (A number of its own: the same request ten times was answered much alike.)
+    sb.append("\n\nRandom number for this one: ").append(10000 + random.nextInt(90000)).append(" (let it change your choices).");
+    // Her age picked here, evenly in Sogni's age range (left to Sogni, "unlike a typical answer" made nearly all of them 57 or 58).
+    int[] ages = sogniAges(arg(a, SOGNI_AGE, ""));
+    sb.append("\nHer age: ").append(ages[0] + random.nextInt(ages[1] - ages[0] + 1)).append(" years.");
+    // Ethnicity: picked here too (left to Sogni, nine in ten were Asian): from Ethnicity mix (Random ethnicity's weights, else each
+    // as likely), one named, or Sogni's own choice. (Seeds: in its own lines below.)
+    String eth = arg(a, "--sogni_ethnicity", "").trim();
+    if (!has(a, "--sogni_seeds") && !eth.equalsIgnoreCase("sogni")) {
+      String pick = eth.isEmpty() ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
+      sb.append("\nHer ethnicity: ").append(pick).append(".");
+    }
+    // Background type: the place picked here (Sogni still describes it its own way).
+    if (has(a, "--sogni_scene")) {
+      String where = scene(arg(a, "--sogni_setting", ""), arg(a, "--sogni_area", ""), arg(a, "--sogni_place", ""), random);
+      if (!where.isEmpty()) sb.append("\nThe place (her background): ").append(where).append(".");
+    }
+    String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
+    String own = custom == null ? "" : withCustom("", custom, random).trim();
+    String extra = has(a, "--use_additional_text") ? arg(a, "--additional_text", "").replace("\r", "").trim() : "";
+    // Add after: Custom action and Additional text not asked of Sogni, added to its answer once it is back (Pulsekit, .after).
+    if (has(a, "--sogni_add_after")) {
+      lastAfter = (own.isEmpty() ? "" : "action\t" + own.replace("\n", " ") + "\n") + (extra.isEmpty() ? "" : "extra\t" + extra.replace("\n", " ") + "\n");
+      own = "";
+      extra = "";
+    } else lastAfter = "";
+    // Seeds only when asked (Sogni's seeds): else everything Sogni's own choice, new words for the word lists to learn.
+    if (!has(a, "--sogni_seeds")) {
+      if (!own.isEmpty()) sb.append("\nWhat she does: ").append(own);
+      if (!extra.isEmpty()) sb.append("\nAlso: ").append(extra);
+      return sb.append('\n').toString();
+    }
+    sb.append("\n\nFor this woman:");
+    String ethnicity = pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random);
+    sb.append("\n- Ethnicity: ").append(ethnicity);
+    if (has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(randomFace(random, ethnicity).replaceAll("^\\*+\\s*", "").replace("**", ""));
+    sb.append("\n- Place: ").append(SOGNI_PLACES[random.nextInt(SOGNI_PLACES.length)]);
+    if (!own.isEmpty()) sb.append("\n- What she does: ").append(own);
+    else sb.append("\n- What she does: ").append(SOGNI_ACTIONS[random.nextInt(SOGNI_ACTIONS.length)]);
+    if (!extra.isEmpty()) sb.append("\n- Also: ").append(extra);
+    return sb.append('\n').toString();
+  }
+
+  /** Sogni writes them: Count requests written (Sogni_Request_<date>_<n>.txt); Pulsekit then asks SogniChat each in one run. */
+  static int sogniRequests(String[] a, int count, Random random) throws Exception {
+    String work = System.getProperty("pulsekit.work");
+    File out = work != null && work.length() > 0 ? new File(work) : new File(arg(a, "--outdir", ".").trim().isEmpty() ? "." : arg(a, "--outdir", ".").trim());
+    if (!out.isDirectory() && !out.mkdirs()) {
+      System.out.println("Failed: could not make " + out.getPath());
+      return 1;
+    }
+    String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(new java.util.Date());
+    customTurn = 0;
+    int n = Math.min(count, 500);
+    for (int i = 1; i <= n; i++) {
+      FileOutputStream fo = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".prompt"));
+      try {
+        fo.write(sogniRequest(a, random).getBytes(StandardCharsets.UTF_8));
+      } finally {
+        fo.close();
+      }
+      if (!lastAfter.isEmpty()) {
+        FileOutputStream af = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".after"));
+        try {
+          af.write(lastAfter.getBytes(StandardCharsets.UTF_8));
+        } finally {
+          af.close();
+        }
+      }
+    }
+    System.out.println("Sogni writes them: " + n + " request" + (n == 1 ? "" : "s") + " written; SogniChat asks Sogni each (its Params: model, word lists, groups) and sorts the answers");
+    System.out.println("Succeeded: " + n + " Sogni request" + (n == 1 ? "" : "s"));
+    return 0;
+  }
+
   static int run(String[] a) throws Exception {
     if (has(a, "--help") || has(a, "-h")) {
       System.out.println(USAGE);
@@ -711,6 +923,9 @@ public final class Avatar_Randomizer {
         random = new Random(seed.hashCode());
       }
     }
+
+    // Sogni writes them: a request for each character (the prompt and her seeds), no texts read; Pulsekit asks SogniChat.
+    if (has(a, SOGNI_WRITES)) return sogniRequests(a, count, random);
 
     // The avatar texts: a folder's, else the program's groups.
     Class<?> pk = groups();
@@ -1011,6 +1226,8 @@ public final class Avatar_Randomizer {
     int made = 0, grouped = 0, same = 0;
     boolean stopped = false;
     try {
+      // (Alternate: each run starts with text 1.)
+      customTurn = 0;
       while (untilStop || made < count) {
         if (Thread.currentThread().isInterrupted()) {
           stopped = true;

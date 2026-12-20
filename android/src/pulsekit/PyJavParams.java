@@ -562,6 +562,64 @@ public final class PyJavParams {
         box.addView(dropdown(activity, p, values[i], fields, i));
         continue;
       }
+      if (p.token.equals(BatchInput.TOKEN) && activity instanceof MainActivity) {
+        // Batch log (SogniChat): Use, Pick (All batch logs or one); what is picked, and its texts counted (and those unprocessed).
+        final int at = i;
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final TextView chosen = new TextView(activity);
+        chosen.setTag("params-chosen:" + p.token);
+        chosen.setPadding(dp(activity, 8), 0, 0, 0);
+        chosen.setText(BatchInput.label(values[i]));
+        final TextView counts = new TextView(activity);
+        counts.setTag("params-batch-counts:" + p.token);
+        counts.setTextSize(12);
+        counts.setPadding(dp(activity, 12), 0, 0, dp(activity, 4));
+        final Runnable recount = () -> countBatch((MainActivity) activity, values[at], counts);
+        android.widget.Button pick = new android.widget.Button(activity);
+        pick.setText("Pick");
+        pick.setAllCaps(false);
+        pick.setTag("params-from-batch:" + p.token);
+        pick.setOnClickListener(v -> fromBatchLog((MainActivity) activity, values, at, chosen, () -> {
+          // (Picked: this row used, the Input folder not.)
+          if (uses[at] != null) uses[at].setChecked(true);
+          recount.run();
+        }));
+        row.addView(pick);
+        // Reset processed: the picked texts unprocessed again (the next Runs sort them again).
+        android.widget.Button reset = new android.widget.Button(activity);
+        reset.setText("Reset processed");
+        reset.setAllCaps(false);
+        reset.setTag("params-reset-done:" + p.token);
+        reset.setOnClickListener(v -> {
+          final String sel = values[at];
+          final java.io.File base = new java.io.File(activity.getFilesDir(), "sogni");
+          if (sel == null || sel.trim().isEmpty()) {
+            resetSaid = "Reset processed: no batch log picked";
+            android.widget.Toast.makeText(activity, resetSaid, 0).show();
+            return;
+          }
+          final int n = BatchInput.processed(base, sel);
+          resetAsk = new android.app.AlertDialog.Builder(activity).setTitle("Reset processed").setMessage(BatchInput.resetAsk(base, sel))
+              .setPositiveButton(n == 0 ? "OK" : "Reset", (d, w) -> {
+                if (n == 0) return;
+                int gone = BatchInput.reset(base, sel);
+                resetSaid = "Reset processed: " + gone + (gone == 1 ? " text" : " texts") + " unprocessed again";
+                android.widget.Toast.makeText(activity, resetSaid, 0).show();
+                recount.run();
+              })
+              .setNegativeButton(n == 0 ? null : "Cancel", null).show();
+        });
+        row.addView(reset);
+        useBox(activity, p, i, row, chosen, uses, off);
+        spaced(activity, row);
+        box.addView(row);
+        box.addView(nameLine(activity, chosen));
+        box.addView(counts);
+        recount.run();
+        continue;
+      }
       EditText field = new EditText(activity);
       if (ProgramParams.longText(p)) {
         // A prompt or system text: wrapped over several lines, scrolling inside the field. The
@@ -822,6 +880,33 @@ public final class PyJavParams {
         continue;
       }
       box.addView(field);
+    }
+    // Input folder and Batch log: one of them used (ticking one unticks the other).
+    {
+      int dirAt = -1, batchAt = -1;
+      for (int k = 0; k < ps.size(); k++) {
+        if (ps.get(k).token.equals("--input_dir")) dirAt = k;
+        if (ps.get(k).token.equals(BatchInput.TOKEN)) batchAt = k;
+      }
+      if (dirAt >= 0 && batchAt >= 0 && uses[dirAt] != null && uses[batchAt] != null) {
+        final android.widget.CheckBox dirUse = uses[dirAt], batchUse = uses[batchAt];
+        final android.widget.CompoundButton.OnCheckedChangeListener dirDim = usesListener(dirUse), batchDim = usesListener(batchUse);
+        // (Both ticked when the row came: the Batch log only when one is picked.)
+        if (dirUse.isChecked() && batchUse.isChecked()) {
+          if (values[batchAt] == null || values[batchAt].isEmpty()) batchUse.setChecked(false);
+          else dirUse.setChecked(false);
+          if (batchDim != null) batchDim.onCheckedChanged(batchUse, batchUse.isChecked());
+          if (dirDim != null) dirDim.onCheckedChanged(dirUse, dirUse.isChecked());
+        }
+        dirUse.setOnCheckedChangeListener((b, on) -> {
+          if (dirDim != null) dirDim.onCheckedChanged(b, on);
+          if (on && batchUse.isChecked()) batchUse.setChecked(false);
+        });
+        batchUse.setOnCheckedChangeListener((b, on) -> {
+          if (batchDim != null) batchDim.onCheckedChanged(b, on);
+          if (on && dirUse.isChecked()) dirUse.setChecked(false);
+        });
+      }
     }
     // Rows shown only when other rows are so (vst_render's Model A's number of kits when Model A is "the first N kits").
     final java.util.function.IntFunction<String> valueOf = j -> checks[j] != null ? (checks[j].isChecked() ? "on" : "") : fields[j] != null ? fields[j].getText().toString() : "";
@@ -1507,6 +1592,50 @@ public final class PyJavParams {
     return col;
   }
 
+  /** Batch log's list shown last, and what it said (the tests). */
+  static AlertDialog lastFromBatch;
+  static volatile String fromBatchSaid;
+
+  /** Batch log: the batch logs with texts listed (newest first); the one picked has its texts copied, its folder the input folder. */
+  static void fromBatchLog(final MainActivity app, final String[] values, final int index, final TextView chosen, final Runnable picked) {
+    // (Hundreds of batch logs read off the screen's thread.)
+    app.setNow("Reading the batch logs\u2026");
+    new Thread(() -> {
+      final List<Object[]> logs = ChatFolder.batchTexts();
+      app.runOnUiThread(() -> {
+        if (logs.isEmpty()) {
+          fromBatchSaid = "No batch log has text files";
+          android.widget.Toast.makeText(app, fromBatchSaid, 0).show();
+          return;
+        }
+        // All batch logs first; the texts are copied when the run starts (Max files the limit of a run).
+        String[] rows = new String[logs.size() + 1];
+        rows[0] = ChatFolder.allLabel(logs);
+        for (int k = 0; k < logs.size(); k++) rows[k + 1] = ChatFolder.batchLabel(logs.get(k));
+        lastFromBatch = new AlertDialog.Builder(app).setTitle("Input: which batch log's texts?").setItems(rows, (d, w) -> {
+          values[index] = w == 0 ? BatchInput.ALL : BatchInput.valueOf(logs.get(w - 1));
+          chosen.setText(w == 0 ? "All batch logs" : rows[w]);
+          fromBatchSaid = "Batch log: " + chosen.getText();
+          app.setNow(fromBatchSaid);
+          if (picked != null) picked.run();
+        }).setNegativeButton("Cancel", null).show();
+      });
+    }, "pulsekit-batch-list").start();
+  }
+
+  /** The Batch log row's count: its texts and those unprocessed (off the screen's thread). */
+  static void countBatch(final MainActivity app, final String sel, final TextView into) {
+    if (sel == null || sel.isEmpty()) {
+      into.setText("");
+      return;
+    }
+    into.setText("Counting the texts\u2026");
+    new Thread(() -> {
+      final String said = BatchInput.count(new java.io.File(app.getFilesDir(), "sogni"), sel);
+      app.runOnUiThread(() -> into.setText(said));
+    }, "pulsekit-batch-count").start();
+  }
+
   /** Custom actions' window shown last (the tests). */
   static AlertDialog lastCustomAction;
 
@@ -1531,11 +1660,26 @@ public final class PyJavParams {
       in.setOrientation(LinearLayout.VERTICAL);
       int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
       in.setPadding(pad, pad / 2, pad, 0);
+      // Base text: written before a text whose "Base text first" box is ticked.
+      TextView bl = new TextView(activity);
+      bl.setText("Base text (before the texts that tick it)");
+      in.addView(bl);
+      final EditText base = new EditText(activity);
+      base.setTag("params-custom-base");
+      base.setText(c[6]);
+      base.setHint("e.g. She is");
+      base.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      in.addView(base);
+      final android.widget.CheckBox[] bases = new android.widget.CheckBox[2];
       final EditText[] texts = new EditText[2];
+      final android.widget.CheckBox[] uses = new android.widget.CheckBox[2];
       for (int k = 0; k < 2; k++) {
-        TextView l = new TextView(activity);
-        l.setText("Action text " + (k + 1));
-        in.addView(l);
+        // Its checkbox: unticked, the text kept but not used.
+        uses[k] = new android.widget.CheckBox(activity);
+        uses[k].setTag("params-custom-use" + (k + 1));
+        uses[k].setText("Action text " + (k + 1));
+        uses[k].setChecked("on".equals(c[4 + k]));
+        in.addView(uses[k]);
         texts[k] = new EditText(activity);
         texts[k].setTag("params-custom-text" + (k + 1));
         texts[k].setText(c[2 + k]);
@@ -1543,6 +1687,11 @@ public final class PyJavParams {
         texts[k].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         texts[k].setMinLines(2);
         in.addView(texts[k]);
+        bases[k] = new android.widget.CheckBox(activity);
+        bases[k].setTag("params-custom-base" + (k + 1));
+        bases[k].setText("Base text first (base text + this text)");
+        bases[k].setChecked("on".equals(c[7 + k]));
+        in.addView(bases[k]);
       }
       TextView wl = new TextView(activity);
       wl.setText("Where: at the beginning or end of the random action");
@@ -1552,16 +1701,20 @@ public final class PyJavParams {
       at.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CUSTOM_AT));
       at.setSelection("beginning".equals(c[0]) ? 0 : 1);
       in.addView(at);
-      final android.widget.CheckBox rnd = new android.widget.CheckBox(activity);
-      rnd.setTag("params-custom-random");
-      rnd.setText("Random: with two texts, only one of them (picked at random) for each avatar; unticked, both");
-      rnd.setChecked("random".equals(c[1]));
-      in.addView(rnd);
+      TextView ml = new TextView(activity);
+      ml.setText("With both texts ticked");
+      in.addView(ml);
+      final android.widget.Spinner mode = new android.widget.Spinner(activity);
+      mode.setTag("params-custom-mode");
+      mode.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CUSTOM_MODES));
+      mode.setSelection(java.util.Arrays.asList(ProgramParams.CUSTOM_MODE_WORDS).indexOf(c[1]));
+      in.addView(mode);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastCustomAction = new AlertDialog.Builder(activity).setTitle("Custom action").setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, rnd.isChecked(), texts[0].getText().toString(), texts[1].getText().toString()));
+            field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedItemPosition())], texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked(),
+                base.getText().toString(), bases[0].isChecked(), bases[1].isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

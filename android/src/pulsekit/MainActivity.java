@@ -283,8 +283,13 @@ public class MainActivity extends UiKit {
         }
     }
 
+    /** The window shown last, and the one before it (Android made the window again while Pulsekit was away: its run went on there). */
+    static volatile MainActivity current, previous;
+
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        previous = current;
+        current = this;
         // The program lists leave out what runs on a computer only (setup_demucs.py).
         AppSettings.onPhone = true;
         // The drum sound library's folder: its profile goes into DrumMidi's runs (--library).

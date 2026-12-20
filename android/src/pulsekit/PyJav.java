@@ -449,6 +449,60 @@ final class PyJav {
         }
     }
 
+    /** Work going on now (a run, a batch, answers being saved or sorted). */
+    static boolean pkWorkGoing() {
+        Thread a = pkAnswersThread, b = pkSaveAgainThread;
+        return RUNS.get() > 0 || !PK_RUNNING.isEmpty() || pulsekit.BatchQueue.current() != null || a != null && a.isAlive() || b != null && b.isAlive();
+    }
+
+    /** What pkMirrorEarlier did last (the tests). */
+    static volatile String mirrorSaid;
+
+    /**
+     * The window made again while a run, batch or save went on (Pulsekit left): that work goes on in the earlier window, writing to
+     * its views. Its Output (the last MIRROR_MAX characters), the line under Run and the top line are shown here each second while
+     * it goes on. Output only while this window writes none of its own (both writing, each put back the other's: to and fro, then
+     * out of memory); this window's own timer line does not stop it (it did: Output froze). (The earlier window's views given to
+     * this one instead kept every window made since in memory.)
+     */
+    void pkMirrorEarlier() {
+        final MainActivity old = MainActivity.previous;
+        MainActivity.previous = null;
+        if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
+        final java.lang.ref.WeakReference<MainActivity> oldRef = new java.lang.ref.WeakReference<MainActivity>(old);
+        mirrorSaid = "Output followed from the earlier window";
+        final CharSequence[] put = {null};
+        app.handler.post(new Runnable() {
+            @Override
+            public void run() {
+                MainActivity o = oldRef.get();
+                if (o == null || o.pyJav == null || MainActivity.current != app || app.isFinishing() || pkPyLog == null) return;
+                PyJav from = o.pyJav;
+                boolean going = pkWorkGoing();
+                try {
+                    boolean mine = put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText());
+                    if (!mine && from.pkPyLog != null) {
+                        CharSequence t = from.pkPyLog.getText();
+                        if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
+                        if (!android.text.TextUtils.equals(t, pkPyLog.getText())) {
+                            pkPyLog.setText(t);
+                            pkRunLog = t.toString();
+                            pkLogShownRef = null;
+                        }
+                        put[0] = pkPyLog.getText();
+                    }
+                    if (from.pkHintFull != null && pkPyHint != null && !from.pkHintFull.equals(pkHintFull)) pkPyHint.setText(from.pkHintFull);
+                    if (o.now != null && app.now != null && !android.text.TextUtils.equals(o.now.getText(), app.now.getText())) app.setNow(String.valueOf(o.now.getText()));
+                } catch (Throwable ignored) {
+                    return;
+                }
+                if (going) app.handler.postDelayed(this, 1000);
+            }
+        });
+    }
+
+    static final int MIRROR_MAX = 20000;
+
     /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
     void pkRestoreOutput() {
         if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
@@ -517,6 +571,9 @@ final class PyJav {
             this.pkRestoreOutput();
             // A SogniChat folder run Pulsekit was closed in the middle of: offered to go on with.
             this.pkOfferFolderResume();
+            // The window made again while a run, batch or save went on (Pulsekit left): that work still writes to the earlier
+            // window's Output, so it is shown here as it goes (the Output stopped while the renders went on).
+            this.pkMirrorEarlier();
             // Back while the program runs (Pulsekit left and come back): its code stays hidden until the run is over.
             if (app.pyName != null && PK_RUNNING.containsKey(app.pyName)) this.pkCodeShown(false);
         });
@@ -1292,6 +1349,10 @@ final class PyJav {
     boolean pkDrumsWarned;
     /** The tests: the thread saving a folder run's answers (joined before looking). */
     static volatile Thread pkAnswersThread;
+    /** Avatar_Randomizer's Sogni writes them: {its requests' folder, how many} for the SogniChat run started next. */
+    Object[] pkSogniWrites;
+    /** What Sogni writes them said last (the tests). */
+    static volatile String sogniWritesSaid;
     /** The run's ticks (Output kept each minute). */
     int pkKeepTick;
     /** SogniChat's questions before a run (Auto render with no Send to program; Silent auto mode's empty fields), and their answers. */
@@ -1520,6 +1581,8 @@ final class PyJav {
     /** The last playlist Run handed to PlayList.java, for the tests. */
     static pulsekit.JavaRun.Result lastPlsRun;
 
+    /** Batch log's run: SogniChat's arguments with the copied texts' folder as its Input folder (taken by the next run). */
+
     public void pkRunPyJav() {
         // A run started here (not by a batch) while a batch has no run going: that batch was left behind
         // (its run never came back: Android stopped Pulsekit, or the run did not start); it is ended.
@@ -1596,10 +1659,57 @@ final class PyJav {
         String savedNow = pulsekit.PyJavParams.load(app, name);
         String field = extra;
         extra = pulsekit.PyJavParams.merge(pulsekit.PyJavHints.programText(name, src, app.pkPyBytes), extra, savedNow);
+        // Avatar_Randomizer's Sogni writes them: SogniChat's Params with its requests' folder as the Input folder.
+        if (this.pkSogniWrites != null && "SogniChat.java".equals(name)) {
+            java.util.List<String> chat = pulsekit.SogniWrites.chatArgs(pulsekit.JavaRun.split(extra), (java.io.File) this.pkSogniWrites[0], ((Integer) this.pkSogniWrites[1]).intValue());
+            StringBuilder sb = new StringBuilder();
+            for (String a : chat) sb.append(sb.length() == 0 ? "" : " ").append(pulsekit.JavaRun.quoteArg(a));
+            extra = sb.toString();
+        }
+        // (Kept through SogniChat's questions before its run, which run it again; gone with its result or another program's run.)
+        if (!"SogniChat.java".equals(name)) this.pkSogniWrites = null;
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group (Run sections); both set: asked which (not within a batch's run).
         final java.util.List<String> given = pulsekit.JavaRun.split(extra);
         boolean ownRun = pulsekit.BatchQueue.runOf(name) == null;
+        // SogniChat's Batch log: the picked logs' text files copied into a folder of their own (off the screen's thread),
+        // that folder then run as the Input folder (Include subfolders not used).
+        final String fromBatch = ownRun && "SogniChat.java".equals(name) ? pulsekit.BatchInput.of(given) : null;
+        if (fromBatch != null) {
+            final java.util.List<pulsekit.ProgramParams.Param> rp = runParams;
+            final String program = name;
+            // (Output shows this sort's lines from the start: left showing Running…, they were kept but not shown.)
+            this.pkRunLog = "";
+            if (this.pkPyLog != null) this.pkPyLog.setText("");
+            this.pkAddLogLine("SogniChat: copying the batch logs' texts\u2026");
+            app.setNow("Batch log: copying the texts\u2026");
+            new Thread(() -> {
+                java.io.File base = new java.io.File(app.getFilesDir(), "sogni");
+                // What it is doing, on the top line and under Run (thousands of texts take a while).
+                java.util.function.Consumer<String> progress = line -> app.runOnUiThread(() -> {
+                    app.setNow(line);
+                    if (this.pkPyHint != null) this.pkPyHint.setText(line);
+                });
+                String said = pulsekit.BatchInput.copy(base, fromBatch, (n, where) -> LogsScreen.readLogged(app, n, where), progress);
+                java.util.List<Object[]> logs = pulsekit.BatchInput.logs(fromBatch);
+                final java.io.File dir = pulsekit.BatchInput.folder(base, fromBatch, logs);
+                final java.util.List<String> args = pulsekit.BatchInput.argsFor(given, dir);
+                final String line = said;
+                // Not sent to Sogni: the texts not processed yet (at most Max files) sorted as SogniChat's answers are
+                // (word lists, groups, avatar and background files as its Params say).
+                final java.util.List<String> notes = new java.util.ArrayList<String>();
+                final java.util.List<pulsekit.JavaRun.FileOut> texts = logs.isEmpty() ? new java.util.ArrayList<pulsekit.JavaRun.FileOut>() : pulsekit.BatchInput.texts(args, notes);
+                app.runOnUiThread(() -> {
+                    this.pkAddLogLine("SogniChat: " + line);
+                    if (logs.isEmpty()) {
+                        app.setNow("SogniChat: " + line);
+                        return;
+                    }
+                    this.pkSortBatch(program, args, texts, notes);
+                });
+            }, "pulsekit-batch-input").start();
+            return;
+        }
         final String inGroup = ownRun && pulsekit.FolderRuns.wanted(name) ? pulsekit.InputGroup.of(given) : null;
         final boolean inFolder = ownRun && pulsekit.FolderRuns.folderRun(name, given);
         if (inGroup != null || inFolder) {
@@ -1796,6 +1906,7 @@ final class PyJav {
         pulsekit.Chain.strip(argv);
         pulsekit.Chains.strip(argv);
         pulsekit.InputGroup.strip(argv);
+        pulsekit.BatchInput.strip(argv);
         // SogniChat's Auto-exclude words: kept with its Document ready setting (its answers processed so).
         pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), name, argv);
         // Strict duplicate rule: Pulsekit's (SogniChat's folder listing reads it).
@@ -2615,6 +2726,35 @@ final class PyJav {
         this.pkOffer("the playlist", ok && "PlayList.java".equals(app.pyName), () -> PlaylistScreen.afterRun(app, made));
         // Collections: the Collections viewer (on the collection it names).
         this.pkOffer("the collections", ok && "Collections.java".equals(app.pyName), () -> CollectionsScreen.show(app, MediaCollections.opened(madeLog)));
+        // Sogni writes them: SogniChat's answers become Avatar_Randomizer's avatars (its files, Avatar db and Auto render as its Params say).
+        final Object[] sogniWrote = "SogniChat.java".equals(program) ? this.pkSogniWrites : null;
+        if ("SogniChat.java".equals(program)) this.pkSogniWrites = null;
+        if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null) {
+            @SuppressWarnings("unchecked")
+            java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
+            java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
+            String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
+            for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
+            this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
+            this.pkAfterRandomizer(randoms, raArgv, true, status, null);
+        }
+        // Avatar_Randomizer's Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
+        if ("Avatar_Randomizer.java".equals(program) && ok && argv != null && argv.contains(pulsekit.SogniWrites.TOKEN) && batch == null) {
+            java.util.List<pulsekit.JavaRun.FileOut> requests = pulsekit.SogniWrites.requests(made == null ? null : made.files);
+            if (!requests.isEmpty()) {
+                java.io.File dir = pulsekit.SogniWrites.folder(new java.io.File(app.getFilesDir(), "sogni"));
+                int n = pulsekit.SogniWrites.write(requests, dir, pulsekit.SogniWrites.avoidLine(pulsekit.TextReady.setting(app.getFilesDir(), "SogniChat.java")));
+                sogniWritesSaid = pulsekit.SogniWrites.said(n);
+                this.pkAddLogLine(sogniWritesSaid);
+                this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv), pulsekit.SogniWrites.afters(made.files)};
+                app.handler.post(() -> {
+                    app.programMenus.selectProgram("Java", "SogniChat.java");
+                    this.pkRunPyJav();
+                });
+            }
+        }
         // Avatar_Randomizer: the avatars it made (its files, else those it put in a group); --auto_render renders them.
         if ("Avatar_Randomizer.java".equals(program)) {
             java.util.List<String[]> randoms = pulsekit.AvatarGroups.takeMade();
@@ -2623,38 +2763,7 @@ final class PyJav {
                 for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.startsWith("Random_Avatar") && f.name.endsWith(".txt")) files.add(new String[] {f.name, new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8)});
                 if (!files.isEmpty()) randoms = files;
             }
-            // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
-            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
-                AvatarEditorScreen.init(app);
-                pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
-                int added = 0;
-                for (String[] r : randoms) {
-                    try {
-                        pulsekit.AvatarDb.addRandom(r[0], r[1]);
-                        added++;
-                    } catch (Exception ex) {
-                        this.pkAddLogLine("Avatar db: " + r[0] + " not added (" + ex.getMessage() + ")");
-                    }
-                }
-                avatarDbSaid = "Avatar db: " + added + " avatar" + (added == 1 ? "" : "s") + " added to the Avatar editor's database"
-                    + (argv.contains("--auto_render") ? " (their pictures' thumbnails as they are rendered)" : "");
-                this.pkAddLogLine(avatarDbSaid);
-            }
-            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains("--auto_render") && !randoms.isEmpty() && batch == null) {
-                final java.util.List<String[]> toRender = randoms;
-                final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
-                final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
-                // Where each avatar's text file was saved (its name in the batch log opens it).
-                final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
-                for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
-                final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
-                // Stop at usage: carried on to the render, its autosends and its chain.
-                final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
-                app.handler.post(() -> {
-                    this.pkNextUsageStop = stopAt;
-                    this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
-                });
-            }
+            this.pkAfterRandomizer(randoms, argv, ok, status, batch);
         }
         // BatchRun's plan starts the batch; each run of it (and JoinVideo at the end) leads to the next step.
         if (batch != null && batch.takes(program)) {
@@ -4638,6 +4747,116 @@ final class PyJav {
         pulsekit.PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", left.argv, PyJavParams.load(app, "SogniChat.java"), answers);
         this.pkSaveAnswersAgain(pulsekit.PendingAnswers.read(app.getFilesDir(), "SogniChat.java"), thenRun);
     }
+
+    /**
+     * SogniChat's Batch log: its texts sorted as SogniChat's answers are (word lists, groups, avatar and background files), with
+     * no Sogni run; marked processed once sorted. Off the screen's thread, what it is doing on the top line and under Run.
+     */
+    void pkSortBatch(final String program, java.util.List<String> args, final java.util.List<pulsekit.JavaRun.FileOut> texts, java.util.List<String> notes) {
+        for (String n : notes) this.pkAddLogLine(n);
+        if (texts.isEmpty()) {
+            this.pkAddLogLine(pulsekit.BatchInput.NOTHING_LEFT);
+            app.setNow(pulsekit.BatchInput.NOTHING_LEFT);
+            if (this.pkPyHint != null) this.pkPyHint.setText(pulsekit.BatchInput.NOTHING_LEFT);
+            return;
+        }
+        Thread busy = pkAnswersThread != null && pkAnswersThread.isAlive() ? pkAnswersThread : pkSaveAgainThread != null && pkSaveAgainThread.isAlive() ? pkSaveAgainThread : null;
+        if (busy != null) {
+            String wait = "Answers are still being saved: Run again once they are";
+            this.pkAddLogLine(wait);
+            app.setNow(wait);
+            return;
+        }
+        final java.util.List<String> raw = new java.util.ArrayList<String>(args);
+        pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), program, raw);
+        pulsekit.AnswerParts.take(program, raw);
+        final String start = pulsekit.BatchInput.sorting(texts.size());
+        this.pkAddLogLine(start);
+        app.setNow(start);
+        if (this.pkPyHint != null) this.pkPyHint.setText(start);
+        final java.util.function.Consumer<String> said = line -> app.runOnUiThread(() -> {
+            this.pkAddLogLine(line);
+            if (!line.startsWith("Skipped ") && !line.startsWith("Word list ")) this.pkNoteTop(line, null);
+        });
+        final Thread t = new Thread(() -> {
+            try {
+                RunKeeper.start(app, "SogniChat: sorting the batch logs' texts");
+                TextOffer.saveAnswers(app, program, raw, new pulsekit.JavaRun.Result("Succeeded", texts, 0), said);
+                pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(raw), pulsekit.BatchInput.namesOf(texts));
+                said.accept("Batch log: " + texts.size() + " text" + (texts.size() == 1 ? "" : "s") + " sorted (marked processed)");
+            } catch (Throwable ex) {
+                said.accept("Batch log: could not sort the texts: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
+            } finally {
+                TextOffer.stage = null;
+                app.runOnUiThread(this::pkSaveOutput);
+                try {
+                    RunKeeper.stop(app);
+                } catch (Throwable ignored) {
+                    // the notification goes with the app
+                }
+            }
+        }, "pulsekit-batch-sort");
+        // (Behind the screen and the rest: hundreds of texts keep it busy for minutes.)
+        t.setPriority(Thread.MIN_PRIORITY);
+        pkAnswersThread = t;
+        t.start();
+        // While it sorts: what it is doing, each second.
+        final long from = System.currentTimeMillis();
+        app.handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (pkAnswersThread != t) return;
+                if (!t.isAlive()) {
+                    pkNoteTop(null, null);
+                    return;
+                }
+                long s = (System.currentTimeMillis() - from) / 1000;
+                String stage = TextOffer.stage;
+                String wait = "Batch log: sorting, " + (stage == null ? "preparing the database" : stage) + "\u2026 " + s + " s";
+                app.setNow(wait);
+                pkNoteTop(null, wait);
+                app.handler.postDelayed(this, 1000);
+            }
+        }, 1000);
+    }
+
+
+    /** After Avatar_Randomizer (or Sogni writes them): its avatars into the Avatar db and rendered (Auto render), as its Params say. */
+    void pkAfterRandomizer(final java.util.List<String[]> randoms, final java.util.List<String> argv, boolean ok, String status, pulsekit.BatchQueue batch) {
+            // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
+            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
+                AvatarEditorScreen.init(app);
+                pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
+                int added = 0;
+                for (String[] r : randoms) {
+                    try {
+                        pulsekit.AvatarDb.addRandom(r[0], r[1]);
+                        added++;
+                    } catch (Exception ex) {
+                        this.pkAddLogLine("Avatar db: " + r[0] + " not added (" + ex.getMessage() + ")");
+                    }
+                }
+                avatarDbSaid = "Avatar db: " + added + " avatar" + (added == 1 ? "" : "s") + " added to the Avatar editor's database"
+                    + (argv.contains("--auto_render") ? " (their pictures' thumbnails as they are rendered)" : "");
+                this.pkAddLogLine(avatarDbSaid);
+            }
+            if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains("--auto_render") && !randoms.isEmpty() && batch == null) {
+                final java.util.List<String[]> toRender = randoms;
+                final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
+                final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
+                // Where each avatar's text file was saved (its name in the batch log opens it).
+                final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
+                for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
+                final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
+                // Stop at usage: carried on to the render, its autosends and its chain.
+                final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
+                app.handler.post(() -> {
+                    this.pkNextUsageStop = stopAt;
+                    this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
+                });
+            }
+            }
+
 
     /** The answers kept when Pulsekit stopped while saving them (PendingAnswers): saved again, as their run would have. */
     void pkSaveAnswersAgain(final pulsekit.PendingAnswers.Kept k) {

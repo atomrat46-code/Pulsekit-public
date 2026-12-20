@@ -128,7 +128,7 @@ public final class ProgramParams {
 
   /** The input rows moved together, in their order, after the first picture row (--image), else the prompt. */
   static void moveInputRows(List<Param> out) {
-    String[] order = {"--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files", "--skip_done", ChatFolder.STRICT, "--input_as", "--section"};
+    String[] order = {"--input_dir", BatchInput.TOKEN, InputGroup.TOKEN, "--subfolders", "--max_files", "--skip_done", ChatFolder.STRICT, "--input_as", "--section"};
     List<Param> moved = new ArrayList<Param>();
     for (String t : order) {
       for (java.util.Iterator<Param> it = out.iterator(); it.hasNext();) {
@@ -666,6 +666,8 @@ public final class ProgramParams {
     }
     // Input group (the programs with an Input folder): a group's sections run in turn.
     if ((pic || video || padd || textVideo) && has(out, "--input_dir") && !has(out, InputGroup.TOKEN)) out.add(InputGroup.row());
+    // Batch log (SogniChat): a batch log's text files, or all logs', as the input in place of the Input folder.
+    if (chat && has(out, "--input_dir") && !has(out, BatchInput.TOKEN)) out.add(BatchInput.row());
     // The input rows (Input folder, Input group, Include subfolders, Max files, Skip already processed, Input as,
     // Section) right under the input file (SogniPedit's and SogniVideo's picture), else under the prompt.
     if ((pic || video || padd || textVideo || chat) && has(out, "--input_dir")) moveInputRows(out);
@@ -1378,7 +1380,7 @@ public final class ProgramParams {
   static String sogniTab(Param p) {
     String t = p.token;
     if (!p.flag) return p.output ? OUTPUT : INPUT;
-    if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--file2", "--system", "--input_dir", InputGroup.TOKEN, "--subfolders", "--max_files",
+    if (java.util.Arrays.asList("--prompt", "--image", "--image2", "--end_image", "--file", "--file2", "--system", "--input_dir", BatchInput.TOKEN, InputGroup.TOKEN, "--subfolders", "--max_files",
         "--skip_done", ChatFolder.STRICT, Persona.TOKEN, "--input_as", "--section", "--workflow", "--chat", "--run", "--continue").contains(t) || t.matches("--ref\\d+")) return INPUT;
     if (java.util.Arrays.asList("--output_dir", DownloadMove.SUB_PARAM, "--saveprompt", PromptKeep.SAVE_RUN, "--delete_from_sogni", MixerOut.FLAG, "--outdir", "--zip",
         "--zip_outdir", "--zip_delete").contains(t)) return OUTPUT;
@@ -1835,7 +1837,60 @@ public final class ProgramParams {
   /** Avatar_Randomizer's rows: where the texts come from (Input), the properties (Config), how many (Run), where they go (Output). */
   private static void knownRandomizer(Param p) {
     String t = p.token;
-    if (t.equals("--from_program")) {
+    if (t.equals("--sogni_writes")) {
+      p.tab = INPUT;
+      p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
+    } else if (t.equals("--sogni_age")) {
+      p.tab = INPUT;
+      p.label = "Age range: each character's age picked evenly between these (left to Sogni, nearly all were 57 or 58)";
+      p.hint = "19-50 (default); e.g. 20-30, or 25 for all";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_add_after")) {
+      p.tab = INPUT;
+      p.label = "Add after: Custom action and Additional text not given to Sogni, but added to its answer once it is back (the custom action at the end of its Action section, the additional text last). Unticked: they are in the request";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_ethnicity")) {
+      p.tab = INPUT;
+      p.label = "Ethnicity: picked for each character (left to Sogni, nine in ten were Asian). Random: from Ethnicity mix (Character tab; with Random ethnicity unticked, each as likely)";
+      p.dropdown = true;
+      p.choices = new String[] {"Random (Ethnicity mix)", "Sogni chooses", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "Mixed-race"};
+      p.choiceValues = new String[] {"", "sogni", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "mixed-race"};
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_scene")) {
+      p.tab = INPUT;
+      p.label = "Background type: each character's place set here (the choices below), Sogni describing it its own way; unticked: Sogni picks the place";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_setting")) {
+      p.tab = INPUT;
+      p.label = "Indoors or outdoors";
+      p.dropdown = true;
+      p.choices = new String[] {"Either", "Indoors", "Outdoors"};
+      p.choiceValues = new String[] {"", "indoors", "outdoors"};
+      p.showWhen = "--sogni_scene";
+    } else if (t.equals("--sogni_area")) {
+      p.tab = INPUT;
+      p.label = "City or countryside";
+      p.dropdown = true;
+      p.choices = new String[] {"Either", "City", "Countryside"};
+      p.choiceValues = new String[] {"", "city", "countryside"};
+      p.showWhen = "--sogni_scene";
+    } else if (t.equals("--sogni_place")) {
+      p.tab = INPUT;
+      p.label = "Preferred scene (Random: any place that fits the two above)";
+      p.dropdown = true;
+      p.choices = SCENE_CHOICES;
+      p.choiceValues = SCENE_VALUES;
+      p.showWhen = "--sogni_scene";
+    } else if (t.equals("--sogni_seeds")) {
+      p.tab = INPUT;
+      p.label = "Seeds: each request gets an ethnicity (Ethnicity mix), Distinct faces' face, a place and an action of its own. Unticked: Sogni chooses everything (new words for the word lists and new groups), only your Custom action and Additional text added";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_prompt")) {
+      p.tab = INPUT;
+      p.label = "Sogni's request: what each character's request asks (her seeds added after it)";
+      p.hint = "empty: a completely random woman under Character, Action and Background (the background without her)";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--from_program")) {
       p.tab = INPUT;
       p.label = "Program whose groups the avatar texts come from";
       p.hint = "SogniPadd (default)";
@@ -2508,25 +2563,58 @@ public final class ProgramParams {
 
   /** A switch that takes a sentence or more (a prompt, a system text, lyrics), shown as a field of several lines. */
   /** Custom actions' window: where the texts go, and its setting's parts. */
+  /** Avatar_Randomizer's Preferred scene (as its SCENES; "nature": a forest, meadow, sea, beach, lake, river, mountains or field). */
+  static final String[] SCENE_CHOICES = {"Random", "Random nature", "Forest", "Meadow", "Sea", "Beach", "Lake", "River", "Mountains", "Field", "Village street", "Farmyard", "City center", "City street", "City park", "Rooftop", "Harbour", "Shopping mall", "Museum", "Hotel room", "Hotel lobby", "Cafe", "Restaurant", "Office", "Gym", "Library", "Train station", "Living room", "Bedroom", "Kitchen", "Bathroom", "Cabin", "Barn", "Greenhouse"};
+  static final String[] SCENE_VALUES = {"", "nature", "forest", "meadow", "sea", "beach", "lake", "river", "mountains", "field", "village street", "farmyard", "city center", "city street", "city park", "rooftop", "harbour", "shopping mall", "museum", "hotel room", "hotel lobby", "cafe", "restaurant", "office", "gym", "library", "train station", "living room", "bedroom", "kitchen", "bathroom", "cabin", "barn", "greenhouse"};
+
   public static final String[] CUSTOM_AT = {"Beginning", "End"};
 
-  /** "end|random|a|b" as {at, random ("random" or "both"), text 1, text 2}. */
+  /**
+   * "end|random|a|b|on|off|base|on|off" as {at, random ("random" or "both"), text 1, text 2, text 1 used, text 2 used, base text,
+   * base before text 1, base before text 2} ("on"/"off"; used on, base off when not said).
+   */
   public static String[] customParts(String v) {
     String[] f = (v == null ? "" : v).split("\\|", -1);
-    return new String[] {f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end", f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : "random",
-        f.length > 2 ? f[2].trim() : "", f.length > 3 ? f[3].trim() : ""};
+    return new String[] {f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end", f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : f.length > 1 && f[1].trim().equalsIgnoreCase("alternate") ? "alternate" : "random",
+        f.length > 2 ? f[2].trim() : "", f.length > 3 ? f[3].trim() : "", f.length > 4 && f[4].trim().equalsIgnoreCase("off") ? "off" : "on",
+        f.length > 5 && f[5].trim().equalsIgnoreCase("off") ? "off" : "on", f.length > 6 ? f[6].trim() : "",
+        f.length > 7 && f[7].trim().equalsIgnoreCase("on") ? "on" : "off", f.length > 8 && f[8].trim().equalsIgnoreCase("on") ? "on" : "off"};
   }
 
   /** The setting from the window's fields ("|" in a text made "/": it separates the parts). */
-  public static String customValue(boolean beginning, boolean random, String t1, String t2) {
-    return (beginning ? "beginning" : "end") + "|" + (random ? "random" : "both") + "|" + t1.replace("|", "/").trim() + "|" + t2.replace("|", "/").trim();
+  /** With two texts ticked: one at random, alternately (1, 2, 1...: as many of each), or both; their settings' words. */
+  public static final String[] CUSTOM_MODES = {"One of the two at random", "Alternate (1, 2, 1, 2\u2026)", "Both"};
+  public static final String[] CUSTOM_MODE_WORDS = {"random", "alternate", "both"};
+
+  public static String customValue(boolean beginning, boolean random, String t1, String t2, boolean use1, boolean use2, String base, boolean base1, boolean base2) {
+    return customValue(beginning, random ? "random" : "both", t1, t2, use1, use2, base, base1, base2);
   }
 
-  /** Under the Config button: what is set. */
+  public static String customValue(boolean beginning, String mode, String t1, String t2, boolean use1, boolean use2, String base, boolean base1, boolean base2) {
+    return (beginning ? "beginning" : "end") + "|" + mode + "|" + t1.replace("|", "/").trim() + "|" + t2.replace("|", "/").trim()
+        + "|" + (use1 ? "on" : "off") + "|" + (use2 ? "on" : "off") + "|" + base.replace("|", "/").trim() + "|" + (base1 ? "on" : "off") + "|" + (base2 ? "on" : "off");
+  }
+
+  public static String customValue(boolean beginning, boolean random, String t1, String t2, boolean use1, boolean use2) {
+    return customValue(beginning, random, t1, t2, use1, use2, "", false, false);
+  }
+
+  public static String customValue(boolean beginning, boolean random, String t1, String t2) {
+    return customValue(beginning, random, t1, t2, true, true);
+  }
+
+  /** A text as it is written: the base text before it when its box is ticked. */
+  static String customText(String[] c, int k) {
+    String t = c[2 + k];
+    return !c[6].isEmpty() && "on".equals(c[7 + k]) ? (c[6] + " " + t).trim() : t;
+  }
+
+  /** Under the Config button: what is set (a text unticked left out; the base text before those that take it). */
   public static String customSummary(String v) {
     String[] c = customParts(v);
-    if (c[2].isEmpty() && c[3].isEmpty()) return "No texts yet";
-    String texts = c[2].isEmpty() || c[3].isEmpty() ? "\"" + (c[2].isEmpty() ? c[3] : c[2]) + "\"" : "\"" + c[2] + "\" " + ("random".equals(c[1]) ? "or" : "and") + " \"" + c[3] + "\"";
+    String a = "on".equals(c[4]) ? customText(c, 0) : "", b = "on".equals(c[5]) ? customText(c, 1) : "";
+    if (a.isEmpty() && b.isEmpty()) return c[2].isEmpty() && c[3].isEmpty() ? "No texts yet" : "No text ticked";
+    String texts = a.isEmpty() || b.isEmpty() ? "\"" + (a.isEmpty() ? b : a) + "\"" : "\"" + a + "\" " + ("random".equals(c[1]) ? "or" : "alternate".equals(c[1]) ? "then" : "and") + " \"" + b + "\"" + ("alternate".equals(c[1]) ? " in turn" : "");
     return texts + " at the " + c[0] + " of the action";
   }
 
@@ -2536,7 +2624,7 @@ public final class ProgramParams {
     // A LoRA list (SogniVideo, SogniPedit, SogniPadd) too: wrapped so the whole list shows.
     return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT)
         // (Avatar_Randomizer's lists: the whole mix seen and edited without sliding along one line.)
-        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid");
+        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid") || t.equals("--sogni_prompt");
   }
 
   /** Whether the field is a program's prompt (--prompt): Params offers Select file and Browse DB for a text file to fill it. */
@@ -2749,7 +2837,7 @@ public final class ProgramParams {
    * with its file kept (the row's Use box unticked), so it is back with one tick.
    */
   public static boolean canTurnOff(Param p) {
-    return p.flag && p.takesValue && (p.isFile() || p.dir || p.token.equals("--parts"));
+    return p.flag && p.takesValue && (p.isFile() || p.dir || p.token.equals("--parts") || p.token.equals(BatchInput.TOKEN));
   }
 
   /**
