@@ -2730,7 +2730,7 @@ final class PyJav {
             java.util.List<pulsekit.JavaRun.FileOut> requests = pulsekit.SogniWrites.requests(made == null ? null : made.files);
             if (!requests.isEmpty()) {
                 java.io.File dir = pulsekit.SogniWrites.folder(new java.io.File(app.getFilesDir(), "sogni"));
-                int n = pulsekit.SogniWrites.write(requests, dir);
+                int n = pulsekit.SogniWrites.write(requests, dir, pulsekit.SogniWrites.avoidLine(pulsekit.TextReady.setting(app.getFilesDir(), "SogniChat.java")));
                 sogniWritesSaid = pulsekit.SogniWrites.said(n);
                 this.pkAddLogLine(sogniWritesSaid);
                 this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv)};

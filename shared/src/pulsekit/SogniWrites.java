@@ -32,14 +32,38 @@ public final class SogniWrites {
     return dir;
   }
 
+  /**
+   * The Auto-exclude list's own words (those you added and left on), as a line for each request: Sogni leaves them out from the
+   * start, so Auto-exclude does not take whole sentences out after. "" when SogniChat's Auto-exclude is off (`set`) or none.
+   */
+  public static String avoidLine(String[] set) {
+    if (set == null || set.length <= TextReady.F_AUTO || !TextReady.ON.equals(set[TextReady.F_AUTO])) return "";
+    java.util.LinkedHashSet<String> words = new java.util.LinkedHashSet<String>();
+    for (String w : TextReady.ADDED_WORDS) {
+      if (w == null || w.trim().isEmpty() || TextReady.conversion(w) || TextReady.OFF_WORDS.contains(w)) continue;
+      String plain = w.replace("*", "").trim();
+      if (plain.length() > 1) words.add(plain);
+      if (words.size() >= 120) break;
+    }
+    if (words.isEmpty()) return "";
+    return "Do not mention any of these, not even to say she has none: " + String.join(", ", words) + ".";
+  }
+
   /** The requests written into `dir`; how many. */
   public static int write(List<JavaRun.FileOut> requests, File dir) {
+    return write(requests, dir, "");
+  }
+
+  /** As above, `avoid` (avoidLine) after each request. */
+  public static int write(List<JavaRun.FileOut> requests, File dir, String avoid) {
     dir.mkdirs();
     int n = 0;
     for (JavaRun.FileOut f : requests) {
       try {
         // (A .prompt: asked about. A .txt in an input folder is an answer already to SogniChat, never sent to Sogni.)
-        java.nio.file.Files.write(new File(dir, f.name.replaceAll("\\.txt$", ".prompt")).toPath(), f.bytes);
+        byte[] b = f.bytes;
+        if (avoid != null && !avoid.isEmpty()) b = (new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).replaceAll("\\s+$", "") + "\n" + avoid + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.nio.file.Files.write(new File(dir, f.name.replaceAll("\\.txt$", ".prompt")).toPath(), b);
         n++;
       } catch (Exception ignored) {
         // left out

@@ -4440,7 +4440,7 @@ final class PyJav {
             java.util.List<JavaRun.FileOut> requests = SogniWrites.requests(all);
             if (!requests.isEmpty()) {
                 File dir = SogniWrites.folder(new File(System.getProperty("user.home"), ".pulsekit"));
-                int n = SogniWrites.write(requests, dir);
+                int n = SogniWrites.write(requests, dir, SogniWrites.avoidLine(TextReady.setting(PromptDb.dir(), "SogniChat.java")));
                 sogniWritesSaid = SogniWrites.said(n);
                 this.testNote(sogniWritesSaid);
                 final Object[] w = {dir, Integer.valueOf(n), new java.util.ArrayList<String>(argv)};

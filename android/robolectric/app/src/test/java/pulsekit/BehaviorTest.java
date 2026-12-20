@@ -25034,12 +25034,27 @@ public class BehaviorTest {
     answers.add(new JavaRun.FileOut("answer-2.txt", "  \n".getBytes("UTF-8")));
     java.util.List<String[]> av = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"));
     out.append("avatars: ").append(av.size()).append(' ').append(av.get(0)[0].replaceAll("\\d+_\\d+_\\d+\\.txt$", "")).append(' ').append(av.get(0)[1].contains("red hair")).append('\n');
+    // Auto-exclude's own words (on ones; a conversion and a switched-off one not) after each request, when it is on.
+    String editsWas = TextReady.editsText();
+    TextReady.readEdits("+freckle*\n+moles\n+ugly=beautiful\n+scar\n~scar\n");
+    String[] on = new String[TextReady.FIELDS];
+    java.util.Arrays.fill(on, "");
+    on[TextReady.F_AUTO] = TextReady.ON;
+    String[] off = on.clone();
+    off[TextReady.F_AUTO] = TextReady.OFF;
+    out.append("avoid: ").append(SogniWrites.avoidLine(on)).append(" | off: '").append(SogniWrites.avoidLine(off)).append("'\n");
+    java.io.File avoidDir = new java.io.File(app.getCacheDir(), "s411-avoid");
+    SogniWrites.write(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_x_1.prompt", "Invent one woman.\n".getBytes("UTF-8"))), avoidDir, SogniWrites.avoidLine(on));
+    out.append("request: ").append(new String(java.nio.file.Files.readAllBytes(new java.io.File(avoidDir, "Sogni_Request_x_1.prompt").toPath()), "UTF-8").replace("\n", "/")).append('\n');
+    TextReady.readEdits(editsWas);
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
         + "--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
-        + "avatars: 1 Random_Avatar_ true\n")) throw new AssertionError(r);
+        + "avatars: 1 Random_Avatar_ true\n"
+        + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
+        + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n")) throw new AssertionError(r);
   }
 
   @Test
