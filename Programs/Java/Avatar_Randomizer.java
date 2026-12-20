@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_age 19-50] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
  *   --sogni_prompt T      that request's prompt (empty: a completely random woman, precisely, under three headings: Character,
  *                         Action and Background, the background without her).
  *   --sogni_age A-B       each character's age, picked evenly between A and B (default 19-50; 18 at the least).
+ *   --sogni_ethnicity E   her ethnicity: empty, at random from Ethnicity mix (Random ethnicity's weights, else each of the
+ *                         list as likely); "sogni": Sogni's own choice (nine in ten were Asian); else the one named.
  *   --sogni_scene         Background type: each character's place picked here (--sogni_place, else at random among the
  *                         places that fit --sogni_setting indoors or outdoors and --sogni_area city or countryside).
  *   --sogni_place P       forest, meadow, sea, lake, river, mountains, city center, shopping mall, museum, hotel room,
@@ -796,6 +798,13 @@ public final class Avatar_Randomizer {
     // Her age picked here, evenly in Sogni's age range (left to Sogni, "unlike a typical answer" made nearly all of them 57 or 58).
     int[] ages = sogniAges(arg(a, SOGNI_AGE, ""));
     sb.append("\nHer age: ").append(ages[0] + random.nextInt(ages[1] - ages[0] + 1)).append(" years.");
+    // Ethnicity: picked here too (left to Sogni, nine in ten were Asian): from Ethnicity mix (Random ethnicity's weights, else each
+    // as likely), one named, or Sogni's own choice. (Seeds: in its own lines below.)
+    String eth = arg(a, "--sogni_ethnicity", "").trim();
+    if (!has(a, "--sogni_seeds") && !eth.equalsIgnoreCase("sogni")) {
+      String pick = eth.isEmpty() ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
+      sb.append("\nHer ethnicity: ").append(pick).append(".");
+    }
     // Background type: the place picked here (Sogni still describes it its own way).
     if (has(a, "--sogni_scene")) {
       String where = scene(arg(a, "--sogni_setting", ""), arg(a, "--sogni_area", ""), arg(a, "--sogni_place", ""), random);

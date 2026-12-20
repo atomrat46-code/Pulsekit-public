@@ -1845,6 +1845,13 @@ public final class ProgramParams {
       p.label = "Age range: each character's age picked evenly between these (left to Sogni, nearly all were 57 or 58)";
       p.hint = "19-50 (default); e.g. 20-30, or 25 for all";
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_ethnicity")) {
+      p.tab = INPUT;
+      p.label = "Ethnicity: picked for each character (left to Sogni, nine in ten were Asian). Random: from Ethnicity mix (Character tab; with Random ethnicity unticked, each as likely)";
+      p.dropdown = true;
+      p.choices = new String[] {"Random (Ethnicity mix)", "Sogni chooses", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "Mixed-race"};
+      p.choiceValues = new String[] {"", "sogni", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "mixed-race"};
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--sogni_scene")) {
       p.tab = INPUT;
       p.label = "Background type: each character's place set here (the choices below), Sogni describing it its own way; unticked: Sogni picks the place";
