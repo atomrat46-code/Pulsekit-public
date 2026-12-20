@@ -1845,6 +1845,31 @@ public final class ProgramParams {
       p.label = "Age range: each character's age picked evenly between these (left to Sogni, nearly all were 57 or 58)";
       p.hint = "19-50 (default); e.g. 20-30, or 25 for all";
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_scene")) {
+      p.tab = INPUT;
+      p.label = "Background type: each character's place set here (the choices below), Sogni describing it its own way; unticked: Sogni picks the place";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_setting")) {
+      p.tab = INPUT;
+      p.label = "Indoors or outdoors";
+      p.dropdown = true;
+      p.choices = new String[] {"Either", "Indoors", "Outdoors"};
+      p.choiceValues = new String[] {"", "indoors", "outdoors"};
+      p.showWhen = "--sogni_scene";
+    } else if (t.equals("--sogni_area")) {
+      p.tab = INPUT;
+      p.label = "City or countryside";
+      p.dropdown = true;
+      p.choices = new String[] {"Either", "City", "Countryside"};
+      p.choiceValues = new String[] {"", "city", "countryside"};
+      p.showWhen = "--sogni_scene";
+    } else if (t.equals("--sogni_place")) {
+      p.tab = INPUT;
+      p.label = "Preferred scene (Random: any place that fits the two above)";
+      p.dropdown = true;
+      p.choices = SCENE_CHOICES;
+      p.choiceValues = SCENE_VALUES;
+      p.showWhen = "--sogni_scene";
     } else if (t.equals("--sogni_seeds")) {
       p.tab = INPUT;
       p.label = "Seeds: each request gets an ethnicity (Ethnicity mix), Distinct faces' face, a place and an action of its own. Unticked: Sogni chooses everything (new words for the word lists and new groups), only your Custom action and Additional text added";
@@ -2527,6 +2552,10 @@ public final class ProgramParams {
 
   /** A switch that takes a sentence or more (a prompt, a system text, lyrics), shown as a field of several lines. */
   /** Custom actions' window: where the texts go, and its setting's parts. */
+  /** Avatar_Randomizer's Preferred scene (as its SCENES; "nature": a forest, meadow, sea, beach, lake, river, mountains or field). */
+  static final String[] SCENE_CHOICES = {"Random", "Random nature", "Forest", "Meadow", "Sea", "Beach", "Lake", "River", "Mountains", "Field", "Village street", "Farmyard", "City center", "City street", "City park", "Rooftop", "Harbour", "Shopping mall", "Museum", "Hotel room", "Hotel lobby", "Cafe", "Restaurant", "Office", "Gym", "Library", "Train station", "Living room", "Bedroom", "Kitchen", "Bathroom", "Cabin", "Barn", "Greenhouse"};
+  static final String[] SCENE_VALUES = {"", "nature", "forest", "meadow", "sea", "beach", "lake", "river", "mountains", "field", "village street", "farmyard", "city center", "city street", "city park", "rooftop", "harbour", "shopping mall", "museum", "hotel room", "hotel lobby", "cafe", "restaurant", "office", "gym", "library", "train station", "living room", "bedroom", "kitchen", "bathroom", "cabin", "barn", "greenhouse"};
+
   public static final String[] CUSTOM_AT = {"Beginning", "End"};
 
   /**

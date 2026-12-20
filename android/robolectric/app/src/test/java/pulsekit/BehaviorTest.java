@@ -24964,6 +24964,9 @@ public class BehaviorTest {
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
     for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
       out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
+    // Background type: its checkbox and the three dropdowns under it.
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
+      out.append(p.token).append(": ").append(p.dropdown ? p.choices.length + " " + p.choices[1] : "box").append(' ').append(p.showWhen).append('\n');
     // SogniChat's own Params: kept, but its input and prompt the requests'.
     PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" --input_dir /old --subfolders --max_files 5 " + BatchInput.TOKEN + " all --model qwen");
     java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
@@ -24998,6 +25001,7 @@ public class BehaviorTest {
     out.append("avatars: ").append(av.size()).append(' ').append(av.get(0)[0].replaceAll("\\d+_\\d+_\\d+\\.txt$", "")).append(' ').append(av.get(0)[1].contains("red hair")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
+        + "--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n")) throw new AssertionError(r);
