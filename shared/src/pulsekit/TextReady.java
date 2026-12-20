@@ -615,7 +615,11 @@ public final class TextReady {
    */
   static final java.util.regex.Pattern CHAT_TALK = java.util.regex.Pattern.compile("(?i)\\b(?:you\\s+can\\s+use\\s+this|use\\s+this\\s+(?:detailed\\s+)?(?:prompt|description)"
       + "|midjourney|dall[-\u00b7 ]?e|stable\\s+diffusion|let\\s+me\\s+know\\s+if|i\\s+hope\\s+this\\s+helps|feel\\s+free\\s+to|if\\s+you(?:'|\u2019)?d\\s+like|would\\s+you\\s+like\\s+me\\s+to"
-      + "|here(?:'|\u2019)?s\\s+(?:a|the)\\s+(?:detailed\\s+)?(?:prompt|description)\\s+(?:you|for)|to\\s+recreate\\s+this\\s+(?:character|image|picture))\\b");
+      + "|here(?:'|\u2019)?s\\s+(?:a|the)\\s+(?:detailed\\s+)?(?:prompt|description)\\s+(?:you|for)|to\\s+recreate\\s+this\\s+(?:character|image|picture)"
+      // ("This appears to be a separate look for the same character, perhaps ... an alternate outfit suggestion"; "She is
+      // wearing the same outfit and hat": the chat comparing its own texts, no picture of anything.)
+      + "|(?:separate|different|alternate|alternative)\\s+(?:look|outfit|version|variant)s?\\s+(?:for|of)\\s+the\\s+same\\s+character|alternate\\s+outfit\\s+suggestion"
+      + "|perhaps\\s+for\\s+a\\s+different\\s+scene|(?:wearing|in)\\s+the\\s+same\\s+(?:outfit|clothes|clothing|attire|dress)(?:\\s+and\\s+(?:a\\s+|her\\s+)?\\w+)?(?=\\s*[.!]?\\s*$))\\b");
 
   static boolean spoils(String sentence) {
     if (CHAT_TALK.matcher(sentence).find()) return true;

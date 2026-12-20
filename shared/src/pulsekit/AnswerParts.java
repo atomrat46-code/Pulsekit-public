@@ -687,13 +687,16 @@ public final class AnswerParts {
         put = RX.first(FRAME_WORDS.matcher(put).replaceAll(""), "^[\\s,;:.-]+", "").trim();
         Matcher fl = RX.p("^([A-Z][A-Za-z /&-]{0,30}):\\s+").matcher(sentence);
         boolean thingField = fl.lookingAt() && THING_HEADING.matcher(fl.group(1)).find() && !HER_HEADING.matcher(fl.group(1)).find();
-        boolean actHead = actionHeading(heading) || fl.lookingAt() && actionHeading(fl.group(1)) || thingField;
+        // (A sexual act, whoever the sentence starts with, "A hand is visible, gripping...", "One man ... engaging in anal sex": what
+        // she does with them, the action's: the Action table's texts in a Random avatar sit under its title, no action heading.)
+        boolean sexAct = keepNudity && SEX_ACT.matcher(put).find();
+        boolean actHead = actionHeading(heading) || fl.lookingAt() && actionHeading(fl.group(1)) || thingField || sexAct;
         if (thingField) put = RX.first(put, "(?i)^dominating\\s+the\\s+(?:center|centre|middle|foreground|frame)(?:\\s+of\\s+the\\s+(?:image|frame|picture))?\\s+(?:is|are)\\s+", "");
         if (put.isEmpty() || !actHead && !RESCUE_SHE.matcher(put).lookingAt() && !RX.p("(?i)^\\W*(?:a|the)\\s+(?:[\\w-]+\\s+){0,2}?(?:woman|girl)\\b").matcher(put).find()) continue;
         // ("She is positioned in a cowgirl position, straddling the male figure": what she does with him is hers to do.)
-        boolean herAct = RESCUE_SHE.matcher(put).lookingAt() && RX.p("(?i)\\b(?:straddl\\w*|cowgirl|riding|penetrat\\w*|kiss(?:es|ing)?|embrac\\w*|hugg?(?:s|ing))\\b").matcher(put).find();
+        boolean herAct = sexAct || RESCUE_SHE.matcher(put).lookingAt() && RX.p("(?i)\\b(?:straddl\\w*|cowgirl|riding|penetrat\\w*|kiss(?:es|ing)?|embrac\\w*|hugg?(?:s|ing))\\b").matcher(put).find();
         if (!keepNudity && NUDITY.matcher(put).find() || !actHead && !herAct && (OTHER_PERSON.matcher(put).find() || RESCUE_PERSON_ELSE.matcher(put).find())) continue;
-        if (!thingField && !actionSentence(put, twoPeople) && !RESCUE_DOES.matcher(put).find()) continue;
+        if (!thingField && !sexAct && !actionSentence(put, twoPeople) && !RESCUE_DOES.matcher(put).find()) continue;
         put = Character.toUpperCase(put.charAt(0)) + put.substring(1);
         if (!RX.matches(put, ".*[.!?]$")) put = put + ".";
         if (put.split("\\s+").length < 4 || inParts(put, used)) continue;
@@ -704,6 +707,10 @@ public final class AnswerParts {
     if (add.length() == 0) return base;
     return (base.trim().isEmpty() ? "" : RX.all(base, "\\s+$", "") + "\n") + RX.first(add.toString(), "^\\n", base.trim().isEmpty() ? "" : "\n");
   }
+
+  /** A sexual act described (Keep nudity descriptions): the action's, whoever the sentence names first. */
+  static final Pattern SEX_ACT = RX.p("(?i)\\b(?:penetrat\\w*|intercourse|(?:anal|oral|vaginal)\\s+sex|sex\\s+act|vaginally|anally|straddl\\w*|thrust\\w*|fellatio|cunnilingus|blowjob|handjob)\\b"
+      + "|\\b(?:grip\\w*|hold\\w*|strok\\w*|touch\\w*|lick\\w*|suck\\w*)\\b[^.;]{0,40}\\b(?:penis|shaft|vagina|anus|breasts?|nipples?|buttocks?)\\b");
 
   /** What she does: her hands, her body's place, walking, holding. */
   static final Pattern RESCUE_DOES = RX.p("(?i)\\b(?:tongue|protrud\\w*|extends?|extending|penetration|genitals|vagina|phallus|penis|contact|kiss(?:es|ing)?|licking|straddl\\w*|embrac\\w*|weight|shifted|hands?|arms?|fingers|rests?|resting|holds?|holding|leans?|leaning|walk(?:s|ing)?|sits?|sitting|seated|stands?|standing|kneel(?:s|ing)?|lies|lying|reclin(?:es|ing|ed)|carr(?:ies|ying)|grips?|gripping|touch(?:es|ing)|reach(?:es|ing)|raised|crossed|placed)\\b");
@@ -1277,7 +1284,9 @@ public final class AnswerParts {
             "(?i)\\bthe\\s+background\\s+of\\s+(the|her)\\s+(?=(?:sweater|dress|shirt|top|blouse|jacket|coat|skirt|fabric|garment|outfit|print|pattern)\\b)", "the base of $1 ");
         // (A field named after a thing of the place, "The Aircraft:" or "Flag:" under "Attire and Accessories": its sentence the place's.)
         Matcher fieldName = RX.p("^([A-Z][A-Za-z /&-]{0,30}):\\s+").matcher(sentence);
-        boolean bgHeading = bgHeading0 || !avatar && fieldName.lookingAt() && OP_STRONG_PLACE.matcher(fieldName.group(1)).find() && kind(fieldName.group(1)) != 1 && !HER_HEADING.matcher(fieldName.group(1)).find();
+        // ("The foreground consists of jagged rocks...", under any heading: the place's, as under a background heading.)
+        boolean bgLead = !avatar && RX.p("(?i)^(?:in\\s+)?the\\s+(?:foreground|background|midground|distance)\\b").matcher(bare).lookingAt();
+        boolean bgHeading = bgHeading0 || bgLead || !avatar && fieldName.lookingAt() && OP_STRONG_PLACE.matcher(fieldName.group(1)).find() && kind(fieldName.group(1)) != 1 && !HER_HEADING.matcher(fieldName.group(1)).find();
         // The place said through her or the picture: "She appears to be standing on a high balcony of a stone castle" -> "A high
         // balcony of a stone castle"; "The main subject is a castle tower" -> "A castle tower". For the background only, a real place.
         if (!avatar) {
