@@ -1521,7 +1521,6 @@ final class PyJav {
     static pulsekit.JavaRun.Result lastPlsRun;
 
     /** Batch log's run: SogniChat's arguments with the copied texts' folder as its Input folder (taken by the next run). */
-    String pkBatchExtra;
 
     public void pkRunPyJav() {
         // A run started here (not by a batch) while a batch has no run going: that batch was left behind
@@ -1599,11 +1598,6 @@ final class PyJav {
         String savedNow = pulsekit.PyJavParams.load(app, name);
         String field = extra;
         extra = pulsekit.PyJavParams.merge(pulsekit.PyJavHints.programText(name, src, app.pkPyBytes), extra, savedNow);
-        // Batch log's texts copied: this run with them as SogniChat's Input folder (its own folder run, one SogniChat run).
-        if (this.pkBatchExtra != null) {
-            extra = this.pkBatchExtra;
-            this.pkBatchExtra = null;
-        }
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group (Run sections); both set: asked which (not within a batch's run).
         final java.util.List<String> given = pulsekit.JavaRun.split(extra);
@@ -1628,16 +1622,17 @@ final class PyJav {
                 final java.io.File dir = pulsekit.BatchInput.folder(base, fromBatch, logs);
                 final java.util.List<String> args = pulsekit.BatchInput.argsFor(given, dir);
                 final String line = said;
+                // Not sent to Sogni: the texts not processed yet (at most Max files) sorted as SogniChat's answers are
+                // (word lists, groups, avatar and background files as its Params say).
+                final java.util.List<String> notes = new java.util.ArrayList<String>();
+                final java.util.List<pulsekit.JavaRun.FileOut> texts = logs.isEmpty() ? new java.util.ArrayList<pulsekit.JavaRun.FileOut>() : pulsekit.BatchInput.texts(args, notes);
                 app.runOnUiThread(() -> {
                     this.pkAddLogLine("SogniChat: " + line);
-                    app.setNow("SogniChat: " + line + "; starting the run\u2026");
-                    if (logs.isEmpty()) return;
-                    // (SogniChat reads its Input folder in one run of its own, its answers saved once at the end: not the
-                    // per-file runs of SogniPedit's and SogniPadd's folders, each saved and the database written after each.)
-                    StringBuilder sb = new StringBuilder();
-                    for (String a : args) sb.append(sb.length() == 0 ? "" : " ").append(pulsekit.JavaRun.quoteArg(a));
-                    this.pkBatchExtra = sb.toString();
-                    this.pkRunPyJav();
+                    if (logs.isEmpty()) {
+                        app.setNow("SogniChat: " + line);
+                        return;
+                    }
+                    this.pkSortBatch(program, args, texts, notes);
                 });
             }, "pulsekit-batch-input").start();
             return;
@@ -4680,6 +4675,76 @@ final class PyJav {
         }
         pulsekit.PendingAnswers.keep(app.getFilesDir(), "SogniChat.java", left.argv, PyJavParams.load(app, "SogniChat.java"), answers);
         this.pkSaveAnswersAgain(pulsekit.PendingAnswers.read(app.getFilesDir(), "SogniChat.java"), thenRun);
+    }
+
+    /**
+     * SogniChat's Batch log: its texts sorted as SogniChat's answers are (word lists, groups, avatar and background files), with
+     * no Sogni run; marked processed once sorted. Off the screen's thread, what it is doing on the top line and under Run.
+     */
+    void pkSortBatch(final String program, java.util.List<String> args, final java.util.List<pulsekit.JavaRun.FileOut> texts, java.util.List<String> notes) {
+        for (String n : notes) this.pkAddLogLine(n);
+        if (texts.isEmpty()) {
+            this.pkAddLogLine(pulsekit.BatchInput.NOTHING_LEFT);
+            app.setNow(pulsekit.BatchInput.NOTHING_LEFT);
+            if (this.pkPyHint != null) this.pkPyHint.setText(pulsekit.BatchInput.NOTHING_LEFT);
+            return;
+        }
+        Thread busy = pkAnswersThread != null && pkAnswersThread.isAlive() ? pkAnswersThread : pkSaveAgainThread != null && pkSaveAgainThread.isAlive() ? pkSaveAgainThread : null;
+        if (busy != null) {
+            String wait = "Answers are still being saved: Run again once they are";
+            this.pkAddLogLine(wait);
+            app.setNow(wait);
+            return;
+        }
+        final java.util.List<String> raw = new java.util.ArrayList<String>(args);
+        pulsekit.TextReady.takeAutoExclude(app.getFilesDir(), program, raw);
+        pulsekit.AnswerParts.take(program, raw);
+        final String start = pulsekit.BatchInput.sorting(texts.size());
+        this.pkAddLogLine(start);
+        app.setNow(start);
+        if (this.pkPyHint != null) this.pkPyHint.setText(start);
+        final java.util.function.Consumer<String> said = line -> app.runOnUiThread(() -> {
+            this.pkAddLogLine(line);
+            if (!line.startsWith("Skipped ") && !line.startsWith("Word list ")) this.pkNoteTop(line, null);
+        });
+        final Thread t = new Thread(() -> {
+            try {
+                RunKeeper.start(app, "SogniChat: sorting the batch logs' texts");
+                TextOffer.saveAnswers(app, program, raw, new pulsekit.JavaRun.Result("Succeeded", texts, 0), said);
+                pulsekit.ChatFolder.markDone(pulsekit.ChatFolder.key(raw), pulsekit.BatchInput.namesOf(texts));
+                said.accept("Batch log: " + texts.size() + " text" + (texts.size() == 1 ? "" : "s") + " sorted (marked processed)");
+            } catch (Throwable ex) {
+                said.accept("Batch log: could not sort the texts: " + ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : ": " + ex.getMessage()));
+            } finally {
+                TextOffer.stage = null;
+                app.runOnUiThread(this::pkSaveOutput);
+                try {
+                    RunKeeper.stop(app);
+                } catch (Throwable ignored) {
+                    // the notification goes with the app
+                }
+            }
+        }, "pulsekit-batch-sort");
+        pkAnswersThread = t;
+        t.start();
+        // While it sorts: what it is doing, each second.
+        final long from = System.currentTimeMillis();
+        app.handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (pkAnswersThread != t) return;
+                if (!t.isAlive()) {
+                    pkNoteTop(null, null);
+                    return;
+                }
+                long s = (System.currentTimeMillis() - from) / 1000;
+                String stage = TextOffer.stage;
+                String wait = "Batch log: sorting, " + (stage == null ? "preparing the database" : stage) + "\u2026 " + s + " s";
+                app.setNow(wait);
+                pkNoteTop(null, wait);
+                app.handler.postDelayed(this, 1000);
+            }
+        }, 1000);
     }
 
     /** The answers kept when Pulsekit stopped while saving them (PendingAnswers): saved again, as their run would have. */

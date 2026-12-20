@@ -717,7 +717,19 @@ public final class ChatFolder {
    */
   public static boolean rawKept(String program, String programText, List<String> argv) {
     if (!"SogniChat.java".equals(program) || argv == null) return true;
-    return outputName(programText == null ? java.util.Collections.<ProgramParams.Param>emptyList() : ProgramParams.parse(programText), argv) == null;
+    return outputName(programText == null ? java.util.Collections.<ProgramParams.Param>emptyList() : parsed(programText), argv) == null;
+  }
+
+  /** The program's Params, parsed once while its text stays the same (parsed after each run on the screen's thread, it took seconds). */
+  static String parsedText;
+  static List<ProgramParams.Param> parsedParams;
+
+  static synchronized List<ProgramParams.Param> parsed(String text) {
+    if (parsedParams == null || !text.equals(parsedText)) {
+      parsedParams = ProgramParams.parse(text);
+      parsedText = text;
+    }
+    return parsedParams;
   }
 
   /** The run's Output name (its first argument that is not a switch or a switch's value), or null. */

@@ -231,7 +231,7 @@ public final class Avatar_Randomizer {
   }
 
   /** Words that name the same part ("top" is clothing): a part written once. */
-  static final String[][] SAME = {{"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
+  static final String[][] SAME = {{"subject", "subjects", "woman", "women", "figure", "person", "foreground", "character", "girl", "lady", "pose", "posture", "position", "stance", "body"}, {"clothing", "clothes", "top", "shirt", "blouse", "dress", "outfit", "attire", "garment", "garments", "sweater", "jacket", "wear"},
       {"jewelry", "jewellery", "necklace", "earrings", "earring", "bracelet", "choker", "pendant", "accessories", "accessory"}, {"face", "facial"},
       {"skin", "complexion"}, {"hair", "hairstyle"}, {"eyebrows", "eyebrow", "brows"}, {"eyelashes", "eyelash", "lashes"}, {"lips", "lip"}, {"glasses", "eyeglasses", "eyewear"}};
 
@@ -239,6 +239,32 @@ public final class Avatar_Randomizer {
   static final String[][] MENTIONED = {{"eyebrows", "\\b(?:eyebrows?|brows)\\b"}, {"eyelashes", "\\b(?:eyelash(?:es)?|lashes)\\b"}, {"lips", "\\b(?:lips?|lipstick)\\b"},
       {"jewelry", "\\b(?:earrings?|necklaces?|bracelets?|pendants?|chokers?|jewell?ery)\\b"}, {"glasses", "\\b(?:glasses|eyeglasses|spectacles|sunglasses)\\b"},
       {"makeup", "\\b(?:makeup|make-up|eyeliner|mascara|eyeshadow|lipstick)\\b"}, {"nose", "\\bnose\\b"}, {"ears", "\\bears?\\b"}};
+
+  /**
+   * The parts a section's text tells, whatever its name ("The woman: ... shoulder-length brown hair ... standing completely nude"
+   * tells hair, pose and clothing): two sections telling one part were two people in one prompt (Sogni said the lines contradict).
+   */
+  static final String[][] TELLS = {{"hair", "\\b(?:hair|hairstyle|ponytail|braids?|bangs|curls)\\b"}, {"eyes", "\\b(?:eyes|irises)\\b"},
+      {"eyebrows", "\\b(?:eyebrows?|brows)\\b"}, {"eyelashes", "\\b(?:eyelash(?:es)?|lashes)\\b"}, {"lips", "\\b(?:lips|lipstick)\\b"},
+      {"jewelry", "\\b(?:earrings?|necklaces?|bracelets?|pendants?|chokers?|jewell?ery|hoops?)\\b"}, {"glasses", "\\b(?:glasses|eyeglasses|spectacles|sunglasses)\\b"},
+      {"clothing", "\\b(?:nude|naked|topless|undressed|clothing|clothes|clothed|outfit|dress|dressed|shirt|t-shirt|blouse|jacket|sweater|hoodie|coat|skirt|jeans|pants|trousers|shorts|bikini|swimsuit|lingerie|bra|underwear|leggings|uniform)\\b"},
+      {"subject", "\\b(?:facing|standing|stands|sitting|sits|seated|kneeling|lying|leaning|posing|posed|pose|posture|looking (?:at|down|up|away|toward|towards|over|into|directly))\\b"}};
+  static final Pattern[] TELLS_P = new Pattern[TELLS.length];
+  static {
+    for (int i = 0; i < TELLS.length; i++) TELLS_P[i] = Pattern.compile("(?i)" + TELLS[i][1]);
+  }
+
+  /** A section's parts: its name's and those its text tells. */
+  static Set<String> tells(String key, String text) {
+    Set<String> out = parts(key);
+    for (int i = 0; i < TELLS.length; i++) if (text != null && TELLS_P[i].matcher(text).find()) out.add(TELLS[i][0]);
+    return out;
+  }
+
+  static boolean meets(Set<String> a, Set<String> b) {
+    for (String x : a) if (b.contains(x)) return true;
+    return false;
+  }
 
   /** Whether a section's small part is in the avatar's text already. */
   static boolean mentioned(Set<String> parts, CharSequence written) {
@@ -321,10 +347,16 @@ public final class Avatar_Randomizer {
     here.addAll(anchored.values());
     // One face: her face's sections all from one answer (a different one each avatar), the others mixed.
     int face = ONE_FACE ? faceSource(texts, chosen, random) : -1;
+    // Her face's parts (and those its sections tell): no other section tells them again (another woman's hair, a second pair of earrings).
+    Set<String> faceParts = new HashSet<String>();
     if (face >= 0) {
       here.add(face);
       soFar.addAll(words(String.valueOf(texts.get(face).values())));
+      for (String k : chosen) if (isFace(k) && !anchored.containsKey(k) && texts.get(face).get(k) != null) faceParts.addAll(tells(k, texts.get(face).get(k)));
     }
+    // The anchored sections' told parts too.
+    Set<String> anchoredTells = new HashSet<String>();
+    for (Map.Entry<String, Integer> e : anchored.entrySet()) anchoredTells.addAll(tells(e.getKey(), texts.get(e.getValue()).get(e.getKey())));
     for (String k : chosen) {
       List<Integer> have = having.get(k);
       if (have == null || have.isEmpty()) continue;
@@ -360,6 +392,9 @@ public final class Avatar_Randomizer {
         for (Integer i : have) {
           String t = texts.get(i).get(k);
           if (t.length() > room) continue;
+          // (A text telling a part written already, her face's or an anchored one's: another person's, left out.)
+          Set<String> told = tells(k, t);
+          if (meets(told, written) || meets(told, faceParts) || meets(told, anchoredTells)) continue;
           fit.add(i);
           // (A text this avatar has a section of already: its other sections share its words most, so the character model
           // would rebuild that one answer, the same face each time. Much less likely instead: the avatar mixes answers.)
@@ -372,6 +407,7 @@ public final class Avatar_Randomizer {
       String line = texts.get(from).get(k);
       if (used != null) used.add(from);
       written.addAll(ps);
+      written.addAll(tells(k, line));
       soFar.addAll(words(line));
       String u = k + "\n" + line;
       USES.put(u, USES.containsKey(u) ? USES.get(u) + 1 : 1);

@@ -25002,22 +25002,27 @@ public class BehaviorTest {
     java.util.Arrays.sort(names);
     java.util.List<String> args = BatchInput.argsFor(java.util.Arrays.asList("--prompt", "x", BatchInput.TOKEN, values[0], "--input_dir", "/old", "--subfolders", "--max_files", "155"), in);
     out.append("run: ").append(said).append(" | ").append(java.util.Arrays.toString(names)).append(" | ").append(String.join(" ", args).replace(in.getAbsolutePath(), "<dir>")).append('\n');
-    // Run: one SogniChat run over the copied folder (its own Input folder handling), not a batch of runs, one a file.
+    // Run: no SogniChat run (nothing sent to Sogni): the texts sorted as its answers are, here into Send to group's group.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     BatchQueue.stop();
-    PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" " + BatchInput.TOKEN + " " + values[0] + " --subfolders --max_files 155");
+    PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" " + BatchInput.TOKEN + " " + values[0] + " --subfolders --max_files 1 --send_program SogniPadd --send_group S410 " + TextReady.SEND_GROUP_ON);
     app.programMenus.selectProgram("Java", "SogniChat.java");
     idle();
     app.pyJav.pkLastArgv = null;
-    app.pyJav.pkRunPyJav();
-    for (int k = 0; k < 200 && app.pyJav.pkLastArgv == null; k++) {
-      Thread.sleep(30);
+    for (int run = 0; run < 3; run++) {
+      app.setNow("");
+      Thread before = PyJav.pkAnswersThread;
+      app.pyJav.pkRunPyJav();
+      for (int k = 0; k < 300 && !(PyJav.pkAnswersThread != before && !PyJav.pkAnswersThread.isAlive() || app.now.getText().toString().contains("nothing left")); k++) {
+        Thread.sleep(30);
+        idle();
+      }
       idle();
+      out.append("run ").append(run + 1).append(": ").append(PyJav.pkAnswersThread != before ? "sorted" : app.now.getText()).append(" | ").append(BatchInput.count(base, values[0])).append('\n');
     }
-    @SuppressWarnings("unchecked")
-    java.util.List<String> ran = (java.util.List<String>) app.pyJav.pkLastArgv;
-    String ranArgs = ran == null ? "none" : String.join(" ", ran);
-    out.append("ran: ").append(BatchQueue.current() == null).append(' ').append(ranArgs.contains(BatchInput.TOKEN)).append(' ').append(ranArgs.contains("--subfolders"))
-        .append(' ').append(ranArgs.contains("--input_dir " + in.getAbsolutePath())).append('\n');
+    int inGroup = 0;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections("SogniPadd")) if ("S410".equals(x.group)) inGroup++;
+    out.append("ran: ").append(app.pyJav.pkLastArgv == null).append(' ').append(BatchQueue.current() == null).append(" | in S410: ").append(inGroup).append('\n');
     BatchQueue.stop();
     PyJavParams.store(app, "SogniChat.java", "");
     idle();
@@ -25026,7 +25031,8 @@ public class BehaviorTest {
     String r = out.toString();
     if (!r.equals("row: true true Input\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
         + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --input_dir <dir>\n"
-        + "ran: true false false true\n"
+        + "run 1: sorted | Texts: 2, unprocessed: 1\nrun 2: sorted | Texts: 2, unprocessed: 0\nrun 3: " + BatchInput.NOTHING_LEFT + " | Texts: 2, unprocessed: 0\n"
+        + "ran: true true | in S410: 2\n"
         + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }
 

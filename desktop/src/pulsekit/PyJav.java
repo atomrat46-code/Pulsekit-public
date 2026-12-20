@@ -680,7 +680,6 @@ final class PyJav {
     }
 
     /** Batch log's run: SogniChat's arguments with the copied texts' folder as its Input folder (taken by the next run). */
-    String batchExtra;
 
     void runPython() {
         if (app.pyEditor == null) return;
@@ -720,11 +719,6 @@ final class PyJav {
         final String field = this.pyExtra != null ? this.pyExtra.getText() : "";
         final String savedNow = this.loadParams(app.pyName);
         String extra0 = ProgramParams.merge(runParams, field, savedNow);
-        // Batch log's texts copied: this run with them as SogniChat's Input folder (one SogniChat run, as any input folder).
-        if (this.batchExtra != null) {
-            extra0 = this.batchExtra;
-            this.batchExtra = null;
-        }
         final String extra = extra0;
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group; both set: asked which.
@@ -744,10 +738,24 @@ final class PyJav {
             java.util.List<Object[]> logs = BatchInput.logs(fromBatch);
             this.testNote("SogniChat: " + said);
             if (logs.isEmpty()) return;
-            StringBuilder sb = new StringBuilder();
-            for (String a : BatchInput.argsFor(given, BatchInput.folder(base, fromBatch, logs))) sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
-            this.batchExtra = sb.toString();
-            this.runPython();
+            // Not sent to Sogni: the texts not processed yet (at most Max files) sorted as SogniChat's answers are
+            // (word lists, groups, avatar and background files as its Params say), then marked processed.
+            java.util.List<String> args = BatchInput.argsFor(given, BatchInput.folder(base, fromBatch, logs));
+            java.util.List<String> notes = new java.util.ArrayList<String>();
+            java.util.List<JavaRun.FileOut> texts = BatchInput.texts(args, notes);
+            for (String n : notes) this.testNote(n);
+            if (texts.isEmpty()) {
+                this.testNote(BatchInput.NOTHING_LEFT);
+                return;
+            }
+            this.testNote(BatchInput.sorting(texts.size()));
+            TextReady.takeAutoExclude(PromptDb.dir(), name, args);
+            AnswerParts.take(name, args);
+            java.util.List<PythonRun.FileOut> files = new java.util.ArrayList<PythonRun.FileOut>();
+            for (JavaRun.FileOut f : texts) files.add(new PythonRun.FileOut(f.name, f.bytes));
+            this.saveAnswers(name, args, files);
+            ChatFolder.markDone(ChatFolder.key(args), BatchInput.namesOf(texts));
+            this.testNote("Batch log: " + texts.size() + " text" + (texts.size() == 1 ? "" : "s") + " sorted (marked processed)");
             return;
         }
         final String inGroup = !batchStep && FolderRuns.wanted(name) ? InputGroup.of(given) : null;

@@ -100,6 +100,42 @@ public final class BatchInput {
     return ALL.equals(sel) ? ChatFolder.copyBatches(logs, dir, read, progress) : ChatFolder.copyBatch(logs.get(0), dir, read, progress);
   }
 
+  /**
+   * The texts to sort this Run: the copied folder's not processed yet (always so: the row's unprocessed count), at most Max files,
+   * read. `notes` gets what was left out. (Not sent to Sogni: they are sorted as SogniChat's answers are, word lists and groups.)
+   */
+  public static List<JavaRun.FileOut> texts(List<String> args, List<String> notes) {
+    List<String> a = new ArrayList<String>(args);
+    if (!a.contains("--skip_done")) a.add("--skip_done");
+    List<String> exp = ChatFolder.expand(a, notes);
+    List<JavaRun.FileOut> out = new ArrayList<JavaRun.FileOut>();
+    for (int i = 0; i + 1 < exp.size(); i++) {
+      if (!"--dir_file".equals(exp.get(i))) continue;
+      File f = new File(exp.get(++i));
+      if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".txt")) continue;
+      try {
+        out.add(new JavaRun.FileOut(f.getName(), java.nio.file.Files.readAllBytes(f.toPath())));
+      } catch (Exception ex) {
+        if (notes != null) notes.add("Could not read " + f.getName());
+      }
+    }
+    return out;
+  }
+
+  /** The names of texts (marked processed once sorted). */
+  public static List<String> namesOf(List<JavaRun.FileOut> texts) {
+    List<String> out = new ArrayList<String>();
+    for (JavaRun.FileOut f : texts) out.add(f.name);
+    return out;
+  }
+
+  public static final String NOTHING_LEFT = "Batch log: nothing left to sort (every text was processed before)";
+
+  /** What a sort starting says. */
+  public static String sorting(int n) {
+    return "Batch log: sorting " + n + " text" + (n == 1 ? "" : "s") + " with the word lists and groups (not sent to Sogni)\u2026";
+  }
+
   /** The run's arguments with the copied folder as the Input folder (Include subfolders and this row taken off). */
   public static List<String> argsFor(List<String> argv, File dir) {
     List<String> out = new ArrayList<String>(argv);
