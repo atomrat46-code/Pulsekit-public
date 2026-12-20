@@ -719,6 +719,14 @@ final class PyJav {
         final String field = this.pyExtra != null ? this.pyExtra.getText() : "";
         final String savedNow = this.loadParams(app.pyName);
         String extra0 = ProgramParams.merge(runParams, field, savedNow);
+        // Avatar_Randomizer's Sogni writes them: SogniChat's Params with its requests' folder as the Input folder.
+        if (this.sogniWrites != null && "SogniChat.java".equals(name)) {
+            StringBuilder sb = new StringBuilder();
+            for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue()))
+                sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
+            extra0 = sb.toString();
+        }
+        this.sogniWrites = null;
         final String extra = extra0;
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group; both set: asked which.
@@ -4382,6 +4390,9 @@ final class PyJav {
 
     /** What Avatar_Randomizer's after-run did last (the tests). */
     static volatile String randomRenderSaid = "", avatarDbSaid = "";
+    /** Avatar_Randomizer's Sogni writes them: {its requests' folder, how many} for the SogniChat run started next; what it said last. */
+    Object[] sogniWrites;
+    static volatile String sogniWritesSaid;
     /** Avatar_Randomizer's Stop at usage, for the render it starts. */
     int nextUsageStop;
 
@@ -4390,6 +4401,25 @@ final class PyJav {
      * and rendered by its render program (Auto render), each picture named Random_Avatar_<date>_<n>_img.
      */
     void afterRandomizer(java.util.List<String> argv, PythonRun.Result result, String verdict, boolean inBatch) {
+        // Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
+        if (result != null && result.code == 0 && argv != null && argv.contains(SogniWrites.TOKEN) && !inBatch) {
+            java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
+            if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
+            java.util.List<JavaRun.FileOut> requests = SogniWrites.requests(all);
+            if (!requests.isEmpty()) {
+                File dir = SogniWrites.folder(new File(System.getProperty("user.home"), ".pulsekit"));
+                int n = SogniWrites.write(requests, dir);
+                sogniWritesSaid = SogniWrites.said(n);
+                this.testNote(sogniWritesSaid);
+                final Object[] w = {dir, Integer.valueOf(n)};
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    app.programMenus.selectListedProgram("Java", "SogniChat.java");
+                    this.sogniWrites = w;
+                    this.runPython();
+                });
+            }
+            return;
+        }
         java.util.List<String[]> randoms = AvatarGroups.takeMade();
         java.util.List<String[]> files = new java.util.ArrayList<String[]>();
         if (result != null && result.files != null) for (PythonRun.FileOut f : result.files)

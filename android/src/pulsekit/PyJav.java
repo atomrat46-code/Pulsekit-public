@@ -1292,6 +1292,10 @@ final class PyJav {
     boolean pkDrumsWarned;
     /** The tests: the thread saving a folder run's answers (joined before looking). */
     static volatile Thread pkAnswersThread;
+    /** Avatar_Randomizer's Sogni writes them: {its requests' folder, how many} for the SogniChat run started next. */
+    Object[] pkSogniWrites;
+    /** What Sogni writes them said last (the tests). */
+    static volatile String sogniWritesSaid;
     /** The run's ticks (Output kept each minute). */
     int pkKeepTick;
     /** SogniChat's questions before a run (Auto render with no Send to program; Silent auto mode's empty fields), and their answers. */
@@ -1598,6 +1602,15 @@ final class PyJav {
         String savedNow = pulsekit.PyJavParams.load(app, name);
         String field = extra;
         extra = pulsekit.PyJavParams.merge(pulsekit.PyJavHints.programText(name, src, app.pkPyBytes), extra, savedNow);
+        // Avatar_Randomizer's Sogni writes them: SogniChat's Params with its requests' folder as the Input folder.
+        if (this.pkSogniWrites != null && "SogniChat.java".equals(name)) {
+            java.util.List<String> chat = pulsekit.SogniWrites.chatArgs(pulsekit.JavaRun.split(extra), (java.io.File) this.pkSogniWrites[0], ((Integer) this.pkSogniWrites[1]).intValue());
+            StringBuilder sb = new StringBuilder();
+            for (String a : chat) sb.append(sb.length() == 0 ? "" : " ").append(pulsekit.JavaRun.quoteArg(a));
+            extra = sb.toString();
+        }
+        // (Kept through SogniChat's questions before its run, which run it again; gone with its result or another program's run.)
+        if (!"SogniChat.java".equals(name)) this.pkSogniWrites = null;
         // SogniPedit's and SogniPadd's Input folder: a batch, the program run once for each file (FolderRuns);
         // its Input group: each section of the group (Run sections); both set: asked which (not within a batch's run).
         final java.util.List<String> given = pulsekit.JavaRun.split(extra);
@@ -2653,6 +2666,22 @@ final class PyJav {
         this.pkOffer("the playlist", ok && "PlayList.java".equals(app.pyName), () -> PlaylistScreen.afterRun(app, made));
         // Collections: the Collections viewer (on the collection it names).
         this.pkOffer("the collections", ok && "Collections.java".equals(app.pyName), () -> CollectionsScreen.show(app, MediaCollections.opened(madeLog)));
+        if ("SogniChat.java".equals(program)) this.pkSogniWrites = null;
+        // Avatar_Randomizer's Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
+        if ("Avatar_Randomizer.java".equals(program) && ok && argv != null && argv.contains(pulsekit.SogniWrites.TOKEN) && batch == null) {
+            java.util.List<pulsekit.JavaRun.FileOut> requests = pulsekit.SogniWrites.requests(made == null ? null : made.files);
+            if (!requests.isEmpty()) {
+                java.io.File dir = pulsekit.SogniWrites.folder(new java.io.File(app.getFilesDir(), "sogni"));
+                int n = pulsekit.SogniWrites.write(requests, dir);
+                sogniWritesSaid = pulsekit.SogniWrites.said(n);
+                this.pkAddLogLine(sogniWritesSaid);
+                this.pkSogniWrites = new Object[] {dir, Integer.valueOf(n)};
+                app.handler.post(() -> {
+                    app.programMenus.selectProgram("Java", "SogniChat.java");
+                    this.pkRunPyJav();
+                });
+            }
+        }
         // Avatar_Randomizer: the avatars it made (its files, else those it put in a group); --auto_render renders them.
         if ("Avatar_Randomizer.java".equals(program)) {
             java.util.List<String[]> randoms = pulsekit.AvatarGroups.takeMade();

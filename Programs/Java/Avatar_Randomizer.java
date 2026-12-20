@@ -19,8 +19,14 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
+ *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, then her seeds: an
+ *                         ethnicity from Ethnicity mix, Distinct face's face, a place, an action or the Custom action, the
+ *                         additional text); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
+ *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
+ *   --sogni_prompt T      that request's prompt (empty: one woman described under Face, Ethnicity, Hair, Eyes, Body, Clothing,
+ *                         Action and Background headings).
  *   --random_actions      each avatar gets a random action (what she does, her pose) from the Action table
  *   --action_groups       the Action table's groups its actions come from ("Standing; Sitting"; "!Oral sex" leaves one out; empty: all)
  *   --custom_action       one or two texts of your own with each avatar's action (--custom_actions says them).
@@ -711,6 +717,64 @@ public final class Avatar_Randomizer {
     return w.size() - 1;
   }
 
+  // ---- Sogni writes them ----
+
+  static final String SOGNI_WRITES = "--sogni_writes", SOGNI_PROMPT = "--sogni_prompt";
+  static final String SOGNI_DEFAULT = "Invent one random adult woman and describe her in detail as a picture's prompt. Use these headings, each with "
+      + "two to four sentences: **Face:**, **Ethnicity:**, **Hair:**, **Eyes:**, **Body:**, **Clothing:**, **Action:** (what she does and her pose), "
+      + "**Background:** (the place around her and its light). Describe one woman only, the same one in every section, with no contradictions. "
+      + "Write only the description, no introduction or questions.";
+  /** Places and actions a request suggests (Sogni answers alike when asked the same: each request a different start). */
+  static final String[] SOGNI_PLACES = {"a rooftop terrace at dusk", "a busy street market", "a quiet library", "a beach at sunrise", "a snowy mountain cabin",
+      "a neon-lit city street at night", "a sunlit kitchen", "a forest path", "an art studio", "a train compartment", "a café by the window", "a garden in bloom",
+      "a hotel room", "a desert road", "a lakeside dock", "a gym", "a concert backstage", "a vineyard", "an old European square", "a modern office",
+      "a bedroom in the morning", "a rainy bus stop", "a sailing boat", "a botanical greenhouse", "a bookshop", "a dance studio", "a hot spring", "a city park in autumn"};
+  static final String[] SOGNI_ACTIONS = {"reading", "laughing with someone off-frame", "stretching", "dancing", "drinking coffee", "looking at her phone",
+      "walking towards the camera", "sitting cross-legged", "leaning on a railing", "fixing her hair", "painting", "playing a guitar", "lying on her side",
+      "kneeling", "looking over her shoulder", "holding an umbrella", "cooking", "taking a photo", "resting her chin on her hand", "running",
+      "sitting on the floor", "trying on clothes", "writing in a notebook", "smiling at the camera"};
+
+  /** One character's request: the prompt, then her seeds (ethnicity, face, place, action, the custom action). */
+  static String sogniRequest(String[] a, Random random) {
+    String prompt = arg(a, SOGNI_PROMPT, "").replace("\r", "").trim();
+    StringBuilder sb = new StringBuilder(prompt.isEmpty() ? SOGNI_DEFAULT : prompt).append("\n\nFor this woman:");
+    String ethnicity = pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random);
+    sb.append("\n- Ethnicity: ").append(ethnicity);
+    if (has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(randomFace(random, ethnicity).replaceAll("^\\*+\\s*", "").replace("**", ""));
+    sb.append("\n- Place: ").append(SOGNI_PLACES[random.nextInt(SOGNI_PLACES.length)]);
+    String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
+    String own = custom == null ? "" : withCustom("", custom, random).trim();
+    if (!own.isEmpty()) sb.append("\n- What she does: ").append(own);
+    else sb.append("\n- What she does: ").append(SOGNI_ACTIONS[random.nextInt(SOGNI_ACTIONS.length)]);
+    String extra = has(a, "--use_additional_text") ? arg(a, "--additional_text", "").replace("\r", "").trim() : "";
+    if (!extra.isEmpty()) sb.append("\n- Also: ").append(extra);
+    return sb.append('\n').toString();
+  }
+
+  /** Sogni writes them: Count requests written (Sogni_Request_<date>_<n>.txt); Pulsekit then asks SogniChat each in one run. */
+  static int sogniRequests(String[] a, int count, Random random) throws Exception {
+    String work = System.getProperty("pulsekit.work");
+    File out = work != null && work.length() > 0 ? new File(work) : new File(arg(a, "--outdir", ".").trim().isEmpty() ? "." : arg(a, "--outdir", ".").trim());
+    if (!out.isDirectory() && !out.mkdirs()) {
+      System.out.println("Failed: could not make " + out.getPath());
+      return 1;
+    }
+    String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(new java.util.Date());
+    customTurn = 0;
+    int n = Math.min(count, 500);
+    for (int i = 1; i <= n; i++) {
+      FileOutputStream fo = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".txt"));
+      try {
+        fo.write(sogniRequest(a, random).getBytes(StandardCharsets.UTF_8));
+      } finally {
+        fo.close();
+      }
+    }
+    System.out.println("Sogni writes them: " + n + " request" + (n == 1 ? "" : "s") + " written; SogniChat asks Sogni each (its Params: model, word lists, groups) and sorts the answers");
+    System.out.println("Succeeded: " + n + " Sogni request" + (n == 1 ? "" : "s"));
+    return 0;
+  }
+
   static int run(String[] a) throws Exception {
     if (has(a, "--help") || has(a, "-h")) {
       System.out.println(USAGE);
@@ -761,6 +825,9 @@ public final class Avatar_Randomizer {
         random = new Random(seed.hashCode());
       }
     }
+
+    // Sogni writes them: a request for each character (the prompt and her seeds), no texts read; Pulsekit asks SogniChat.
+    if (has(a, SOGNI_WRITES)) return sogniRequests(a, count, random);
 
     // The avatar texts: a folder's, else the program's groups.
     Class<?> pk = groups();

@@ -1837,7 +1837,15 @@ public final class ProgramParams {
   /** Avatar_Randomizer's rows: where the texts come from (Input), the properties (Config), how many (Run), where they go (Output). */
   private static void knownRandomizer(Param p) {
     String t = p.token;
-    if (t.equals("--from_program")) {
+    if (t.equals("--sogni_writes")) {
+      p.tab = INPUT;
+      p.label = "Sogni writes them: Sogni's chat invents each character (one woman, her action and the place around her) instead of mixing the groups' texts. Each gets a request with seeds of her own (an ethnicity from Ethnicity mix, Distinct faces' face, a place, an action or your Custom action); SogniChat then asks Sogni them in one run, and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
+    } else if (t.equals("--sogni_prompt")) {
+      p.tab = INPUT;
+      p.label = "Sogni's request: what each character's request asks (her seeds added after it)";
+      p.hint = "empty: one woman under Face, Ethnicity, Hair, Eyes, Body, Clothing, Action and Background headings";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--from_program")) {
       p.tab = INPUT;
       p.label = "Program whose groups the avatar texts come from";
       p.hint = "SogniPadd (default)";
@@ -2567,7 +2575,7 @@ public final class ProgramParams {
     // A LoRA list (SogniVideo, SogniPedit, SogniPadd) too: wrapped so the whole list shows.
     return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT)
         // (Avatar_Randomizer's lists: the whole mix seen and edited without sliding along one line.)
-        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid");
+        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid") || t.equals("--sogni_prompt");
   }
 
   /** Whether the field is a program's prompt (--prompt): Params offers Select file and Browse DB for a text file to fill it. */

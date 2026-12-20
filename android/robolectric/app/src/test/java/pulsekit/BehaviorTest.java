@@ -24957,6 +24957,45 @@ public class BehaviorTest {
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
+  /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
+  @Test
+  public void s411_randomizer_sogni_writes() throws Exception {
+    StringBuilder out = new StringBuilder();
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
+      out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
+    // SogniChat's own Params: kept, but its input and prompt the requests'.
+    PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" --input_dir /old --subfolders --max_files 5 " + BatchInput.TOKEN + " all --model qwen");
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    files.add(new JavaRun.FileOut("Sogni_Request_261220_1.txt", "Invent one woman.\n\nFor this woman:\n- Place: a beach\n".getBytes("UTF-8")));
+    files.add(new JavaRun.FileOut("Sogni_Request_261220_2.txt", "Invent one woman.\n\nFor this woman:\n- Place: a library\n".getBytes("UTF-8")));
+    app.programMenus.selectProgram("Java", "Avatar_Randomizer.java");
+    idle();
+    app.pyName = "Avatar_Randomizer.java";
+    app.pyJav.pkShowPyResult(new JavaRun.Result("Sogni writes them: 2 requests written\nSucceeded: 2 Sogni requests", files, 0), null,
+        new java.util.ArrayList<String>(java.util.Arrays.asList(SogniWrites.TOKEN, "--count", "2")), false, null);
+    out.append("said: ").append(PyJav.sogniWritesSaid).append('\n');
+    for (int k = 0; k < 200 && !(app.pyJav.pkLastArgv != null && String.join(" ", (java.util.List<String>) app.pyJav.pkLastArgv).contains("from-randomizer")); k++) {
+      Thread.sleep(30);
+      idle();
+    }
+    @SuppressWarnings("unchecked")
+    java.util.List<String> ran = (java.util.List<String>) app.pyJav.pkLastArgv;
+    String dir = ChatFolder.arg(ran, "--input_dir");
+    String[] in = dir == null ? new String[0] : new java.io.File(dir).list();
+    if (in != null) java.util.Arrays.sort(in);
+    out.append("SogniChat: ").append(app.pyName).append(" | prompt ").append(ChatFolder.arg(ran, "--prompt")).append(" | max ").append(ChatFolder.arg(ran, "--max_files"))
+        .append(" | model ").append(ChatFolder.arg(ran, "--model")).append(" | ").append(ran.contains("--subfolders")).append(' ').append(ran.contains(BatchInput.TOKEN))
+        .append(" | ").append(java.util.Arrays.toString(in)).append('\n');
+    BatchQueue.stop();
+    PyJavParams.store(app, "SogniChat.java", "");
+    idle();
+    String r = out.toString();
+    if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
+        + "said: " + SogniWrites.said(2) + "\n"
+        + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.txt, Sogni_Request_261220_2.txt]\n")) throw new AssertionError(r);
+  }
+
   @Test
   public void s410_input_from_batch_log() throws Exception {
     java.io.File dir = new java.io.File(app.getFilesDir(), "s410");
