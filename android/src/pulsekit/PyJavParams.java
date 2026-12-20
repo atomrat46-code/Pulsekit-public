@@ -587,6 +587,31 @@ public final class PyJavParams {
           recount.run();
         }));
         row.addView(pick);
+        // Reset processed: the picked texts unprocessed again (the next Runs sort them again).
+        android.widget.Button reset = new android.widget.Button(activity);
+        reset.setText("Reset processed");
+        reset.setAllCaps(false);
+        reset.setTag("params-reset-done:" + p.token);
+        reset.setOnClickListener(v -> {
+          final String sel = values[at];
+          final java.io.File base = new java.io.File(activity.getFilesDir(), "sogni");
+          if (sel == null || sel.trim().isEmpty()) {
+            resetSaid = "Reset processed: no batch log picked";
+            android.widget.Toast.makeText(activity, resetSaid, 0).show();
+            return;
+          }
+          final int n = BatchInput.processed(base, sel);
+          resetAsk = new android.app.AlertDialog.Builder(activity).setTitle("Reset processed").setMessage(BatchInput.resetAsk(base, sel))
+              .setPositiveButton(n == 0 ? "OK" : "Reset", (d, w) -> {
+                if (n == 0) return;
+                int gone = BatchInput.reset(base, sel);
+                resetSaid = "Reset processed: " + gone + (gone == 1 ? " text" : " texts") + " unprocessed again";
+                android.widget.Toast.makeText(activity, resetSaid, 0).show();
+                recount.run();
+              })
+              .setNegativeButton(n == 0 ? null : "Cancel", null).show();
+        });
+        row.addView(reset);
         useBox(activity, p, i, row, chosen, uses, off);
         spaced(activity, row);
         box.addView(row);

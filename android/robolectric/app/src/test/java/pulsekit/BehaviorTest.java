@@ -25001,7 +25001,7 @@ public class BehaviorTest {
     String[] names = in.list();
     java.util.Arrays.sort(names);
     java.util.List<String> args = BatchInput.argsFor(java.util.Arrays.asList("--prompt", "x", BatchInput.TOKEN, values[0], "--input_dir", "/old", "--subfolders", "--max_files", "155"), in);
-    out.append("run: ").append(said).append(" | ").append(java.util.Arrays.toString(names)).append(" | ").append(String.join(" ", args).replace(in.getAbsolutePath(), "<dir>")).append('\n');
+    out.append("run: ").append(said).append(" | ").append(java.util.Arrays.toString(names)).append(" | ").append(String.join(" ", args).replace(in.getAbsolutePath(), "<dir>").replace(BatchInput.doneKey(base), "<all>")).append('\n');
     // Run: no SogniChat run (nothing sent to Sogni): the texts sorted as its answers are, here into Send to group's group.
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     BatchQueue.stop();
@@ -25026,13 +25026,16 @@ public class BehaviorTest {
     BatchQueue.stop();
     PyJavParams.store(app, "SogniChat.java", "");
     idle();
-    // All batch logs: counted too.
+    // One processed list for All batch logs and each log; Reset processed (this log's) makes them unprocessed again.
+    out.append("all before reset: ").append(BatchInput.count(base, BatchInput.ALL)).append(" | ").append(BatchInput.resetAsk(base, values[0]).replace(BatchInput.label(values[0]), "<log>")).append('\n');
+    out.append("reset: ").append(BatchInput.reset(base, values[0])).append('\n');
     out.append("all: ").append(BatchInput.label(BatchInput.ALL)).append(" | ").append(BatchInput.count(base, BatchInput.ALL)).append('\n');
     String r = out.toString();
     if (!r.equals("row: true true Input\nfirst row: All batch logs \u00b7 2 texts in 1 log\npicked: true true | Texts: 2, unprocessed: 2\n"
-        + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --input_dir <dir>\n"
+        + "run: 2 of 2 texts of \"Batch 1: Avatar_Randomizer: s410\" in the input folder | [Random_Avatar_1.txt, Random_Avatar_2.txt] | --prompt x --max_files 155 --done_key <all> --input_dir <dir>\n"
         + "run 1: sorted | Texts: 2, unprocessed: 1\nrun 2: sorted | Texts: 2, unprocessed: 0\nrun 3: " + BatchInput.NOTHING_LEFT + " | Texts: 2, unprocessed: 0\n"
         + "ran: true true | in S410: 2\n"
+        + "all before reset: Texts: 2, unprocessed: 0 | Mark the 2 processed texts of <log> unprocessed? The next Runs sort them again.\nreset: 2\n"
         + "all: All batch logs | Texts: 2, unprocessed: 2\n")) throw new AssertionError(r);
   }
 

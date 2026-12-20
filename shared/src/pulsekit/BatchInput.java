@@ -79,8 +79,7 @@ public final class BatchInput {
     if (sel == null || sel.trim().isEmpty()) return "";
     List<Object[]> logs = logs(sel);
     List<String> names = names(logs);
-    File dir = folder(base, sel, logs);
-    java.util.Set<String> done = ChatFolder.done(dir.getAbsolutePath());
+    java.util.Set<String> done = ChatFolder.done(doneKey(base));
     int left = 0;
     for (String n : names) if (!done.contains(ChatFolder.safeName(n))) left++;
     return "Texts: " + names.size() + ", unprocessed: " + left;
@@ -136,11 +135,47 @@ public final class BatchInput {
     return "Batch log: sorting " + n + " text" + (n == 1 ? "" : "s") + " with the word lists and groups (not sent to Sogni)\u2026";
   }
 
+  /**
+   * Where the processed texts are listed: one list for all batch logs (a text sorted from one log is processed in All batch
+   * logs too, and the other way round).
+   */
+  public static String doneKey(File base) {
+    return ChatFolder.allBatchFolder(base).getAbsolutePath();
+  }
+
+  /** The picked texts marked processed. */
+  public static int processed(File base, String sel) {
+    if (sel == null || sel.trim().isEmpty()) return 0;
+    java.util.Set<String> done = ChatFolder.done(doneKey(base));
+    int n = 0;
+    for (String name : names(logs(sel))) if (done.contains(ChatFolder.safeName(name))) n++;
+    return n;
+  }
+
+  /** Reset processed: the picked texts unprocessed again (all of them, or that log's); how many. */
+  public static int reset(File base, String sel) {
+    if (sel == null || sel.trim().isEmpty()) return 0;
+    if (ALL.equals(sel)) return ChatFolder.clearDone(doneKey(base));
+    List<String> safe = new ArrayList<String>();
+    for (String name : names(logs(sel))) safe.add(ChatFolder.safeName(name));
+    return ChatFolder.unmark(doneKey(base), safe);
+  }
+
+  /** Reset processed's question. */
+  public static String resetAsk(File base, String sel) {
+    int n = processed(base, sel);
+    return n == 0 ? "No text of " + label(sel) + " is marked processed."
+        : "Mark the " + n + (n == 1 ? " processed text" : " processed texts") + " of " + label(sel) + " unprocessed? The next Runs sort them again.";
+  }
+
   /** The run's arguments with the copied folder as the Input folder (Include subfolders and this row taken off). */
   public static List<String> argsFor(List<String> argv, File dir) {
     List<String> out = new ArrayList<String>(argv);
     strip(out);
     DownloadMove.takeValue(out, "--input_dir");
+    DownloadMove.takeValue(out, "--done_key");
+    out.add("--done_key");
+    out.add(new File(dir.getParentFile(), "all-batch-logs").getAbsolutePath());
     while (out.remove("--subfolders")) {
       // all of them
     }

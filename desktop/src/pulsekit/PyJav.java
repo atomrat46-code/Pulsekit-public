@@ -1675,6 +1675,8 @@ final class PyJav {
     /** Batch log's last word, and the tests' pick (the row's number; null: asked). */
     static volatile String fromBatchSaid;
     static Integer fromBatchAnswer;
+    /** The tests: Batch log's Reset processed answered (null: asked). */
+    static Boolean resetSure;
 
     /** A Config window's contents, and the value it makes when OK is pressed. */
     static final class ConfigPane {
@@ -6559,8 +6561,30 @@ final class PyJav {
                     // (Picked: this row used, the Input folder not.)
                     if (uses[at] != null && !uses[at].isSelected()) uses[at].doClick();
                 });
+                // Reset processed: the picked texts unprocessed again (the next Runs sort them again).
+                JButton reset = new JButton("Reset processed");
+                reset.setName("params-reset-done:" + p.token);
+                reset.addActionListener(e -> {
+                    File base = new File(System.getProperty("user.home"), ".pulsekit");
+                    String sel = values[at];
+                    if (sel == null || sel.trim().isEmpty()) {
+                        JOptionPane.showMessageDialog(reset, fromBatchSaid = "Reset processed: no batch log picked");
+                        return;
+                    }
+                    int n = BatchInput.processed(base, sel);
+                    boolean go = n > 0 && (resetSure != null ? resetSure.booleanValue()
+                        : JOptionPane.showConfirmDialog(reset, BatchInput.resetAsk(base, sel), "Reset processed", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION);
+                    if (n == 0 && resetSure == null) JOptionPane.showMessageDialog(reset, BatchInput.resetAsk(base, sel));
+                    if (!go) return;
+                    int gone = BatchInput.reset(base, sel);
+                    fromBatchSaid = "Reset processed: " + gone + (gone == 1 ? " text" : " texts") + " unprocessed again";
+                    counts.setText(BatchInput.count(base, sel));
+                });
+                JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                buttons.add(pick);
+                buttons.add(reset);
                 JPanel row = new JPanel(new BorderLayout(6, 0));
-                row.add(pick, BorderLayout.WEST);
+                row.add(buttons, BorderLayout.WEST);
                 row.add(chosen, BorderLayout.CENTER);
                 row.add(counts, BorderLayout.SOUTH);
                 form.add(this.withUse(p, i, row, chosen, uses, off));
