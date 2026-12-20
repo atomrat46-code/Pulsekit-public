@@ -619,7 +619,7 @@ public final class TextReady {
       // ("This appears to be a separate look for the same character, perhaps ... an alternate outfit suggestion"; "She is
       // wearing the same outfit and hat": the chat comparing its own texts, no picture of anything.)
       + "|(?:separate|different|alternate|alternative)\\s+(?:look|outfit|version|variant)s?\\s+(?:for|of)\\s+the\\s+same\\s+character|alternate\\s+outfit\\s+suggestion"
-      + "|perhaps\\s+for\\s+a\\s+different\\s+scene|(?:wearing|in)\\s+the\\s+same\\s+(?:outfit|clothes|clothing|attire|dress)(?:\\s+and\\s+(?:a\\s+|her\\s+)?\\w+)?(?=\\s*[.!]?\\s*$))\\b");
+      + "|perhaps\\s+for\\s+a\\s+different\\s+scene|remove\\s+(?:all\\s+)?(?:the\\s+)?(?:texts?|writing|watermarks?)\\s+from\\s+(?:the\\s+)?(?:image|picture|photo)|(?:wearing|in)\\s+the\\s+same\\s+(?:outfit|clothes|clothing|attire|dress)(?:\\s+and\\s+(?:a\\s+|her\\s+)?\\w+)?(?=\\s*[.!]?\\s*$))\\b");
 
   static boolean spoils(String sentence) {
     if (CHAT_TALK.matcher(sentence).find()) return true;
