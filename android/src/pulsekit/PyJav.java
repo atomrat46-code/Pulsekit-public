@@ -455,32 +455,33 @@ final class PyJav {
         return RUNS.get() > 0 || !PK_RUNNING.isEmpty() || pulsekit.BatchQueue.current() != null || a != null && a.isAlive() || b != null && b.isAlive();
     }
 
-    /** What pkMirrorEarlier showed last (the tests). */
+    /** What pkMirrorEarlier did last (the tests). */
     static volatile String mirrorSaid;
 
     /**
-     * The earlier window's Output, status lines and hint shown here each second while its work goes on (and once after). Only
-     * while this window shows nothing of its own: anything written here (a run, a sort, a line) ends it. (Both writing, each
-     * second the other's text put back: the status went to and fro and the big Output laid out again each time ran Pulsekit
-     * out of memory.) Its last MIRROR_MAX characters.
+     * The window made again while a run, batch or save went on (Pulsekit left): that work goes on in the earlier window, writing to
+     * its views. Its Output (the last MIRROR_MAX characters), the line under Run and the top line are shown here each second while
+     * it goes on. Output only while this window writes none of its own (both writing, each put back the other's: to and fro, then
+     * out of memory); this window's own timer line does not stop it (it did: Output froze). (The earlier window's views given to
+     * this one instead kept every window made since in memory.)
      */
     void pkMirrorEarlier() {
         final MainActivity old = MainActivity.previous;
+        MainActivity.previous = null;
         if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
-        final PyJav from = old.pyJav;
+        final java.lang.ref.WeakReference<MainActivity> oldRef = new java.lang.ref.WeakReference<MainActivity>(old);
         mirrorSaid = "Output followed from the earlier window";
-        final CharSequence[] put = {null, null, null};
+        final CharSequence[] put = {null};
         app.handler.post(new Runnable() {
             @Override
             public void run() {
-                if (MainActivity.current != app || app.isFinishing() || pkPyLog == null) return;
-                // (Written here since: this window's own now; followed no more.)
-                if (put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText())) return;
-                if (put[1] != null && app.now != null && !android.text.TextUtils.equals(put[1], app.now.getText())) return;
-                if (put[2] != null && !android.text.TextUtils.equals(put[2], pkHintFull)) return;
+                MainActivity o = oldRef.get();
+                if (o == null || o.pyJav == null || MainActivity.current != app || app.isFinishing() || pkPyLog == null) return;
+                PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
                 try {
-                    if (from.pkPyLog != null) {
+                    boolean mine = put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText());
+                    if (!mine && from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
                         if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
                         if (!android.text.TextUtils.equals(t, pkPyLog.getText())) {
@@ -490,16 +491,9 @@ final class PyJav {
                         }
                         put[0] = pkPyLog.getText();
                     }
-                    if (from.pkPyHint != null && pkPyHint != null && from.pkHintFull != null) {
-                        if (!from.pkHintFull.equals(pkHintFull)) pkPyHint.setText(from.pkHintFull);
-                        put[2] = pkHintFull;
-                    }
-                    if (old.now != null && app.now != null) {
-                        if (!android.text.TextUtils.equals(old.now.getText(), app.now.getText())) app.setNow(String.valueOf(old.now.getText()));
-                        put[1] = app.now.getText();
-                    }
+                    if (from.pkHintFull != null && pkPyHint != null && !from.pkHintFull.equals(pkHintFull)) pkPyHint.setText(from.pkHintFull);
+                    if (o.now != null && app.now != null && !android.text.TextUtils.equals(o.now.getText(), app.now.getText())) app.setNow(String.valueOf(o.now.getText()));
                 } catch (Throwable ignored) {
-                    // the earlier window gone: nothing more to follow
                     return;
                 }
                 if (going) app.handler.postDelayed(this, 1000);

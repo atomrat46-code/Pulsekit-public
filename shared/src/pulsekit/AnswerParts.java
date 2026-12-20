@@ -666,7 +666,7 @@ public final class AnswerParts {
     StringBuilder add = new StringBuilder();
     String heading = null;
     StringBuilder mine = new StringBuilder();
-    for (String line : text.replace("\r", "").split("\n")) {
+    for (String line : inlineSplit(text).split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
         if (heading != null && mine.length() > 0) add.append("\n**").append(heading).append("**\n").append(mine.toString().trim()).append('\n');
@@ -725,6 +725,9 @@ public final class AnswerParts {
     b = RX.first(b, "^(?:Subject|Composition|Setting|Scene|Background|Environment)(?:\\s+and\\s+[A-Z][a-z]+)?\\s+(?=The\\b)", "");
     b = RX.first(b, "(?i)^(?:the\\s+)?main\\s+subject\\s+(?:is|are)\\s+", "");
     b = RX.all(b, "(?i),?\\s+(?:behind|beside|next\\s+to|near|around)\\s+the\\s+(?:characters|figures|people|couple|pair|two)\\b", "");
+    // ("Beyond her, the ocean stretches...", "Fine sand covers the ground, compacted where she lies": the place without her.)
+    b = RX.first(b, "(?i)^(?:beyond|behind|around|near|beside|above|below|in\\s+front\\s+of|next\\s+to)\\s+her,?\\s+", "");
+    b = RX.all(b, "(?i),?\\s+(?:[\\w-]+\\s+)?(?:where|on\\s+which|in\\s+which)\\s+she\\s+[\\w-]+(?:\\s+(?:on|in|at))?(?=[,.;]|$)", "");
     return b.isEmpty() ? bare : Character.toUpperCase(b.charAt(0)) + b.substring(1);
   }
 
@@ -1297,7 +1300,7 @@ public final class AnswerParts {
     StringBuilder add = new StringBuilder();
     String heading = null;
     StringBuilder mine = new StringBuilder();
-    for (String line : text.replace("\r", "").split("\n")) {
+    for (String line : inlineSplit(text).split("\n")) {
       Matcher h = HEADING.matcher(line);
       if (h.matches()) {
         if (heading != null && mine.length() > 0) add.append("\n**").append(avatar && kind(heading) == 2 ? "Appearance" : !avatar && kind(heading) == 1 ? "Background" : heading).append("**\n").append(mine.toString().trim()).append('\n');
@@ -1662,6 +1665,15 @@ public final class AnswerParts {
   }
 
   /** Whether a text has a heading or a field (else it is plain paragraphs). */
+  /**
+   * "**Background:** Beyond her, the ocean..." (a heading with its text on the line): the heading a line of its own. (The rescue
+   * steps follow heading lines only: an answer written so had none, its sentences none's, every one of them skipped.)
+   */
+  static String inlineSplit(String text) {
+    String t = text.replace("\r", "");
+    return t.indexOf("**") < 0 ? t : INLINE_HEADING.matcher(t).replaceAll("$1\n$2");
+  }
+
   static boolean hasHeadings(String text) {
     text = lines(text);
     for (String line : text.replace("\r", "").split("\n")) if (HEADING.matcher(line).matches() || FIELD.matcher(line).matches() || INLINE_HEADING.matcher(line).find()) return true;

@@ -24971,32 +24971,27 @@ public class BehaviorTest {
       MainActivity fresh = again.get();
       fresh.openKitView("py");
       idle();
-      fresh.pyJav.pkMirrorEarlier();
-      idle();
-      out.append("followed: ").append(MainActivity.previous == old).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
       old.pyJav.pkPyLog.setText("Batch 2/10 running");
+      // (This window's own timer line: following goes on.)
+      fresh.setNow("SogniPadd.java: Running… 0:10");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
-      // This window's own text: followed no more (both writing, each second the other's put back ran Pulsekit out of memory).
+      // This window's own Output: followed no more.
       fresh.pyJav.pkPyLog.setText("my own sort");
       old.pyJav.pkPyLog.setText("Batch 3/10 running");
       ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("own: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
-      fresh.pyJav.pkMirrorEarlier();
-      idle();
       PyJav.RUNS.decrementAndGet();
-      old.pyJav.pkPyLog.setText("Batch done");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
-      old.pyJav.pkPyLog.setText("later text");
-      ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
-      out.append("over: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
       again.pause().stop().destroy();
     } finally {
       if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
       MainActivity.current = app;
+      MainActivity.previous = null;
     }
     String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\nover: Batch done\n")) throw new AssertionError(r);
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
