@@ -73,7 +73,8 @@ public final class SogniWrites {
     List<String[]> out = new ArrayList<String[]>();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
-      String t = TextReady.result(TextReady.text(f.bytes), set).trim();
+      // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
+      String t = TextReady.result(TextReady.lastReply(TextReady.text(f.bytes)), set).trim();
       if (t.isEmpty()) continue;
       out.add(new String[] {"Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt", t + "\n"});
     }

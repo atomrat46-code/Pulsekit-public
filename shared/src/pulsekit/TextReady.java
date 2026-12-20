@@ -1146,10 +1146,21 @@ public final class TextReady {
     return t.startsWith(SOGNI_REPLY) ? t.substring(SOGNI_REPLY.length()).replaceFirst("^[ \\t]*\\r?\\n", "").replaceFirst("^\\s+", "") : t;
   }
 
+  /** A SogniChat conversation's last reply (the text after its last "=== Sogni ===" line); any other text as it is. */
+  public static String lastReply(String text) {
+    if (text == null || !text.startsWith("SogniChat conversation")) return text;
+    int at = text.lastIndexOf("\n" + SOGNI_REPLY);
+    if (at < 0) return text;
+    String reply = text.substring(at + 1 + SOGNI_REPLY.length()).replaceFirst("^[ \\t]*\\r?\\n", "");
+    return reply.trim().isEmpty() ? text : reply;
+  }
+
   public static String result(String text, String[] set) {
     text = withoutChatHead(text);
     // Sogni cut first: SogniChat's "=== Sogni ===" blocks (the line, the lines after it, to a blank line) out of the text.
-    if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(text);
+    // (A SogniChat conversation, its raw chat: its last reply only. The question before it, a request's own "**Character:**
+    // her looks only..." lines, is no answer; and Sogni cut took the reply's first paragraph, a whole Character section.)
+    if (set.length > F_SOGNI && ON.equals(set[F_SOGNI])) text = sogniCut(lastReply(text));
     String cut = withoutRefusals(cut(text, set[1], set[0]));
     boolean add = set.length <= 4 || !OFF.equals(set[4]);
     String after = add && set.length > 2 && set[2] != null ? set[2].trim() : "";
