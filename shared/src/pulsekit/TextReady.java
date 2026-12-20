@@ -609,7 +609,16 @@ public final class TextReady {
     return w;
   }
 
+  /**
+   * The chat's own talk at an answer's end ("You can use this detailed prompt in tools like Midjourney, DALL-E 3, or Stable
+   * Diffusion...", "Let me know if...", "I hope this helps"): no part of the picture, left out (it landed in Not sorted).
+   */
+  static final java.util.regex.Pattern CHAT_TALK = java.util.regex.Pattern.compile("(?i)\\b(?:you\\s+can\\s+use\\s+this|use\\s+this\\s+(?:detailed\\s+)?(?:prompt|description)"
+      + "|midjourney|dall[-\u00b7 ]?e|stable\\s+diffusion|let\\s+me\\s+know\\s+if|i\\s+hope\\s+this\\s+helps|feel\\s+free\\s+to|if\\s+you(?:'|\u2019)?d\\s+like|would\\s+you\\s+like\\s+me\\s+to"
+      + "|here(?:'|\u2019)?s\\s+(?:a|the)\\s+(?:detailed\\s+)?(?:prompt|description)\\s+(?:you|for)|to\\s+recreate\\s+this\\s+(?:character|image|picture))\\b");
+
   static boolean spoils(String sentence) {
+    if (CHAT_TALK.matcher(sentence).find()) return true;
     // The Word list's own: an added word leaves the sentence out; a deleted one is taken out of it before the built-in words are looked for.
     // (Each list one pattern: a word's own pattern for each of hundreds of words, for every sentence of every answer, took minutes.)
     Object[] wp = wordPatterns();
