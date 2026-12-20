@@ -30,6 +30,8 @@ final class Persistence {
     }
 
     void persistLearned() {
+        // (A window gone: its library let go on closing, nothing of it written over the one the window made again keeps.)
+        if (app.isDestroyed()) return;
         try {
             String string = "{\"learned\":" + Engine.learnedJson(app.learned) + ",\"learnedFills\":" + Engine.learnedFillsJson(app.learnedFills) + ",\"variatedFills\":" + Engine.learnedFillsJson(app.variatedFills) + ",\"variatedPatterns\":" + Engine.learnedJson(app.variatedPatterns) + ",\"fillernPairs\":" + this.fillernPairJson() + ",\"fillernPicked\":" + this.fillernPickedJson() + ",\"fillernModes\":" + this.fillernModesJson() + ",\"importedSongs\":" + Engine.importedSongsJson(app.importedSongs) + "}";
             FileOutputStream fileOutputStream = new FileOutputStream(this.learnedFile());

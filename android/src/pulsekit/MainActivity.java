@@ -1305,6 +1305,16 @@ public class MainActivity extends UiKit {
 
     @Override
     protected void onDestroy() {
+        // A run or batch that goes on keeps this window in memory (its Output, its program list): its drum library let go, the
+        // window made again loads its own (two of each ran Pulsekit out of memory as it was made again during a batch).
+        try {
+            this.learned.clear();
+            this.learnedFills.clear();
+            this.variatedFills.clear();
+            this.variatedPatterns.clear();
+        } catch (Throwable ignored) {
+            // only kept
+        }
         this.gridEditor.hideLenMenu();
         this.playback.stop();
         this.mixRun = false;

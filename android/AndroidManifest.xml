@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="pulsekit.app"
-    android:versionCode="970"
-    android:versionName="970.0">
+    android:versionCode="971"
+    android:versionName="971.0">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -45,7 +45,7 @@
         android:exported="true"
         android:screenOrientation="portrait"
         android:windowSoftInputMode="adjustResize"
-        android:configChanges="orientation|screenSize|keyboardHidden">
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|colorMode">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
