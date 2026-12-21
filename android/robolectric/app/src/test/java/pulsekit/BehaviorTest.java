@@ -8843,6 +8843,17 @@ public class BehaviorTest {
 
   private static void idle() {
     for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    // The Logs list: its files read off the screen's thread, then shown.
+    Thread logs = LogsScreen.lastRead;
+    if (logs != null) {
+      try {
+        logs.join(10000);
+      } catch (InterruptedException ignored) {
+        // shown as it is
+      }
+      LogsScreen.lastRead = null;
+      for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    }
     // Section Collection's form: its lists read off the screen's thread, then shown.
     Thread form = SectionCollectionScreen.lastFormRead;
     if (form != null) {
