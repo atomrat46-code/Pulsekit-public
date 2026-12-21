@@ -1479,6 +1479,10 @@ final class PyJav {
         }
     }
 
+    /** Output, the top line or the line under Run written by something else this long while the running program is shown: taken back. */
+    static final long RECLAIM_MS = 5000;
+    long pkOutLost, pkTopLost, pkHintLost;
+
     /** Every second while the run goes: "Running… 2:05 · Status: processing", while the text below Run is still that line. */
     void pkTickLive(final pulsekit.JavaRun.Live live, final String head) {
         // One tick a run (shown again after another program: the one going on carries on).
@@ -1525,6 +1529,17 @@ final class PyJav {
                     boolean mine = pkLiveShown != null && shownNow.startsWith(pkLiveShown);
                     pulsekit.BatchQueue bq = pulsekit.BatchQueue.current();
                     boolean ours = prog != null && prog.equals(app.pyName) && (bq == null || !bq.silent);
+                    // Something else wrote Output while this program is the one shown (SogniChat's answers saved again ended
+                    // there): the running line taken back after a while, not left frozen for the rest of the run.
+                    long nowMs = android.os.SystemClock.uptimeMillis();
+                    if (mine || ours) pkOutLost = 0;
+                    else if (prog != null && prog.equals(app.pyName)) {
+                        if (pkOutLost == 0) pkOutLost = nowMs;
+                        else if (nowMs - pkOutLost >= RECLAIM_MS) {
+                            ours = true;
+                            pkOutLost = 0;
+                        }
+                    }
                     if (mine || ours) {
                         String line = head + pulsekit.JavaRun.runningLog(live, System.currentTimeMillis());
                         String rest = mine ? shownNow.substring(pkLiveShown.length()) : "";
@@ -1534,13 +1549,29 @@ final class PyJav {
                 }
                 // The top line and the hint show the same time and news (while nothing else was put there).
                 String top = pulsekit.JavaRun.runningTop(app.pyName, live, System.currentTimeMillis());
+                // (Something else put there: its line shown a while, then the running line again; the timer froze there before.)
+                boolean showing = prog != null && prog.equals(app.pyName);
+                long t = android.os.SystemClock.uptimeMillis();
+                if (app.now != null && pkTopShown != null && !pkTopShown.equals(app.now.getText().toString()) && showing) {
+                    if (pkTopLost == 0) pkTopLost = t;
+                    else if (t - pkTopLost >= RECLAIM_MS) pkTopShown = app.now.getText().toString();
+                }
                 if (app.now != null && pkTopShown != null && pkTopShown.equals(app.now.getText().toString())) {
                     app.setNow(top);
                     pkTopShown = top;
+                    pkTopLost = 0;
+                }
+                if (pkPyHint != null && pkHintShown != null && !pkHintShown.equals(pkPyHint.getText().toString()) && showing) {
+                    if (pkHintLost == 0) pkHintLost = t;
+                    else if (t - pkHintLost >= RECLAIM_MS) {
+                        pkHintShown = pkPyHint.getText().toString();
+                        pkHintTail = null;
+                    }
                 }
                 if (pkPyHint != null && pkHintShown != null && pkHintShown.equals(pkPyHint.getText().toString())) {
                     pkPyHint.setText(pkHintTail != null ? top + "\n" + pkHintTail : top);
                     pkHintShown = pkPyHint.getText().toString();
+                    pkHintLost = 0;
                 }
                 app.handler.postDelayed(this, 1000);
             }

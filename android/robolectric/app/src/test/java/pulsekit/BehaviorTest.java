@@ -116,6 +116,35 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(View.GONE, stop.getVisibility());
   }
 
+  /** A run's Output and status line written by something else (answers saved again ending): taken back after a while, not frozen. */
+  @Test
+  public void s417_running_line_taken_back() throws Exception {
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "SogniMusic.java");
+    JavaRun.Live live = new JavaRun.Live();
+    app.pyJav.pkLive = live;
+    app.pyJav.pkPyLog.setText("start");
+    app.pyJav.pkLiveShown = "start";
+    app.pyJav.pkPyHint.setText("hint");
+    app.pyJav.pkHintShown = "hint";
+    app.pyJav.pkTickLive(live, "SogniMusic.java: ");
+    ShadowLooper.idleMainLooper(1100, java.util.concurrent.TimeUnit.MILLISECONDS);
+    StringBuilder out = new StringBuilder();
+    out.append("ticking: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
+    // SogniChat's saved answers' lines written there.
+    app.pyJav.pkPyHint.setText("Saved 3 answers");
+    app.pyJav.pkPyLog.setText("Saved 3 answers into the groups");
+    ShadowLooper.idleMainLooper(2000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    out.append("a while: ").append(app.pyJav.pkPyHint.getText()).append(" | ").append(app.pyJav.pkPyLog.getText().toString().replaceAll("\\d+:\\d\\d", "0:00")).append('\n');
+    ShadowLooper.idleMainLooper(6000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    out.append("taken back: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
+    live.abort();
+    ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+    String r = out.toString();
+    if (!r.equals("ticking: true true\na while: Saved 3 answers | SogniMusic.java: Running\u2026 0:00\ntaken back: true true\n")) throw new AssertionError(r);
+  }
+
   /** 18112026: the instrument sessions ticked in Params stay as they were when SogniMusic is picked again. */
   @Test
   public void s264_sessions_kept_on_reselect() throws Exception {
