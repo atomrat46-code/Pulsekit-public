@@ -768,7 +768,9 @@ public final class Avatar_Randomizer {
   static String framingRequest(String f) {
     if (f == null) return FULL_BODY_REQUEST;
     String r = "Framing: " + f.replaceAll("\\s+$", "") + (f.trim().endsWith(".") ? "" : ".") + " Write the Action and Background sections to fit this framing.";
-    if (faceFraming(f)) r += " Show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. The place is seen behind her, slightly out of focus.";
+    if (faceFraming(f)) r += " Show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. The place is seen behind her, slightly out of focus."
+        // (The Character's shoes and the Action's legs pulled the render back to her whole body.)
+        + " Describe only what is visible in this framing: no legs, feet, shoes or lower clothing.";
     return r;
   }
 
