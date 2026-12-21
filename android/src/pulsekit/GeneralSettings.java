@@ -20,6 +20,48 @@ final class GeneralSettings {
 
     private GeneralSettings() {}
 
+    static final String BATTERY_TITLE = "Battery", BATTERY_BUTTON = "Let Pulsekit run in the background (Unrestricted)";
+    static final String BATTERY_NOTE = "Android's battery saving can freeze Pulsekit while another app is open, stopping a batch until you "
+        + "come back. This asks Android to leave Pulsekit unrestricted. If the phone has no such question, its App info opens: Battery > Unrestricted "
+        + "(OnePlus: Allow background activity).";
+
+    /** Whether Android's battery saving leaves Pulsekit alone. */
+    static boolean unrestricted(MainActivity app) {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(android.content.Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(app.getPackageName());
+        } catch (Throwable ex) {
+            return false;
+        }
+    }
+
+    static String batteryStatus(MainActivity app) {
+        return unrestricted(app) ? "Battery: unrestricted (Pulsekit runs on in the background)" : "Battery: optimised (Android may freeze Pulsekit in the background)";
+    }
+
+    /** Android's question to leave Pulsekit unrestricted; its App info when the question is not there. */
+    static void askUnrestricted(MainActivity app) {
+        if (unrestricted(app)) {
+            app.setNow("Battery: Pulsekit is unrestricted already");
+            return;
+        }
+        try {
+            android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(android.net.Uri.parse("package:" + app.getPackageName()));
+            app.startActivity(i);
+            return;
+        } catch (Throwable ignored) {
+            // App info below
+        }
+        try {
+            android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(android.net.Uri.parse("package:" + app.getPackageName()));
+            app.startActivity(i);
+        } catch (Throwable ex) {
+            app.setNow("Open Settings > Apps > Pulsekit > Battery > Unrestricted");
+        }
+    }
+
     static void show(final MainActivity app) {
         LinearLayout col = app.col();
         col.setPadding(app.dp(20), app.dp(12), app.dp(20), app.dp(4));
@@ -196,6 +238,21 @@ final class GeneralSettings {
         TextView loggingNote = app.text(Logs.SETTING_NOTE, 12, false);
         loggingNote.setPadding(0, app.dp(4), 0, 0);
         col.addView(loggingNote);
+        // Battery: Android's battery saving off for Pulsekit (OnePlus froze it in the background mid-batch, its run's notification
+        // shown or not: the run's timer and download stopped until Pulsekit was opened again).
+        col.addView(headline(app, BATTERY_TITLE));
+        final TextView batteryStatus = app.text(batteryStatus(app), 14, false);
+        batteryStatus.setTag("settings-battery-status");
+        col.addView(batteryStatus);
+        TextView batteryBtn = app.outline(BATTERY_BUTTON, false, v -> {
+            askUnrestricted(app);
+            app.handler.postDelayed(() -> batteryStatus.setText(batteryStatus(app)), 3000);
+        });
+        batteryBtn.setTag("settings-battery");
+        col.addView(batteryBtn);
+        TextView batteryNote = app.text(BATTERY_NOTE, 12, false);
+        batteryNote.setPadding(0, app.dp(4), 0, 0);
+        col.addView(batteryNote);
         // Storage: what Pulsekit's folders take; temporary files cleared now or when old.
         StorageScreen.addTo(app, col, controls);
         // Security: the settings master password.

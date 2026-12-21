@@ -24957,6 +24957,23 @@ public class BehaviorTest {
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
+  /** General settings' Battery: its status and the button asking Android to leave Pulsekit unrestricted. */
+  @Test
+  public void s413_battery_unrestricted() throws Exception {
+    GeneralSettings.show(app);
+    idle();
+    View root = GeneralSettings.last.getWindow().getDecorView();
+    TextView status = (TextView) root.findViewWithTag("settings-battery-status");
+    TextView btn = (TextView) root.findViewWithTag("settings-battery");
+    btn.performClick();
+    idle();
+    android.content.Intent started = org.robolectric.Shadows.shadowOf(app).getNextStartedActivity();
+    String r = "status: " + status.getText() + " | button: " + btn.getText() + " | asks: " + (started == null ? "none" : started.getAction() + " " + started.getDataString());
+    GeneralSettings.last.dismiss();
+    if (!r.equals("status: Battery: optimised (Android may freeze Pulsekit in the background) | button: " + GeneralSettings.BATTERY_BUTTON
+        + " | asks: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:pulsekit.app")) throw new AssertionError(r);
+  }
+
   /** The window made again while a batch goes on (Pulsekit left): the new window's Output follows the earlier one's, then stops. */
   @Test
   public void s412_output_follows_earlier_window() throws Exception {

@@ -816,19 +816,6 @@ public final class Avatar_Randomizer {
       String pick = eth.isEmpty() ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
       sb.append("\nHer ethnicity: ").append(pick).append(".");
     }
-    // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
-    if (has(a, "--sogni_action")) {
-      String act = arg(a, "--sogni_activity", "").trim();
-      if (act.isEmpty() || act.equalsIgnoreCase("random")) act = SOGNI_ACTIVITIES[random.nextInt(SOGNI_ACTIVITIES.length)];
-      String with = arg(a, "--sogni_company", "").trim().toLowerCase(Locale.ROOT);
-      if (with.isEmpty()) with = random.nextBoolean() ? "alone" : "with someone";
-      sb.append("\nWhat she does (her action): ").append(act).append(", ").append(with.startsWith("with") ? "with someone (the other person in the Action section, she stays the one described)" : "alone").append(".");
-    }
-    // Background type: the place picked here (Sogni still describes it its own way).
-    if (has(a, "--sogni_scene")) {
-      String where = scene(arg(a, "--sogni_setting", ""), arg(a, "--sogni_area", ""), arg(a, "--sogni_place", ""), random);
-      if (!where.isEmpty()) sb.append("\nThe place (her background): ").append(where).append(".");
-    }
     String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
     String own = custom == null ? "" : withCustom("", custom, random).trim();
     String extra = has(a, "--use_additional_text") ? arg(a, "--additional_text", "").replace("\r", "").trim() : "";
@@ -838,6 +825,23 @@ public final class Avatar_Randomizer {
       own = "";
       extra = "";
     } else lastAfter = "";
+    // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
+    if (has(a, "--sogni_action")) {
+      String act = arg(a, "--sogni_activity", "").trim();
+      if (act.isEmpty() || act.equalsIgnoreCase("random")) act = SOGNI_ACTIVITIES[random.nextInt(SOGNI_ACTIVITIES.length)];
+      String with = arg(a, "--sogni_company", "").trim().toLowerCase(Locale.ROOT);
+      if (with.isEmpty()) with = random.nextBoolean() ? "alone" : "with someone";
+      sb.append("\nWhat she does (her action): ").append(act).append(", ").append(with.startsWith("with") ? "with someone (the other person in the Action section, she stays the one described)" : "alone");
+      // (Custom action too: in the same line, both done. A second "What she does" line was taken for the only one: no activity.)
+      if (!own.isEmpty()) sb.append("; and while doing it: ").append(own.replaceAll("[.\\s]+$", ""));
+      sb.append(".");
+      own = "";
+    }
+    // Background type: the place picked here (Sogni still describes it its own way).
+    if (has(a, "--sogni_scene")) {
+      String where = scene(arg(a, "--sogni_setting", ""), arg(a, "--sogni_area", ""), arg(a, "--sogni_place", ""), random);
+      if (!where.isEmpty()) sb.append("\nThe place (her background): ").append(where).append(".");
+    }
     // Seeds only when asked (Sogni's seeds): else everything Sogni's own choice, new words for the word lists to learn.
     if (!has(a, "--sogni_seeds")) {
       if (!own.isEmpty()) sb.append("\nWhat she does: ").append(own);
