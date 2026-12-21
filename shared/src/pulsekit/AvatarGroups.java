@@ -160,6 +160,52 @@ public final class AvatarGroups {
     return d == null && h == null ? CAMERA_UNSORTED : d == null ? h : h == null ? d : d + ", " + h;
   }
 
+  /** The Pose table's groups: answers' pose sentences by what she does with her body; the Posture window's own poses in Custom poses. */
+  public static final String POSE_UNSORTED = "Unsorted poses", POSE_CUSTOM = "Custom poses";
+  static final String[][] POSE_WORDS = {
+      {"Lying", "(?i)\\b(?:lies|lying|lays|laying|reclin\\w*|sprawled|on\\s+her\\s+(?:back|stomach|side))\\b"},
+      {"Kneeling", "(?i)\\bkneel\\w*|on\\s+her\\s+knees\\b"},
+      {"Crouching", "(?i)\\b(?:crouch\\w*|squat\\w*|sits?\\s+on\\s+her\\s+heels)\\b"},
+      {"Sitting", "(?i)\\b(?:sits?|sitting|seated|perched)\\b"},
+      {"Leaning", "(?i)\\b(?:leans?|leaning|propped)\\b"},
+      {"Walking", "(?i)\\b(?:walks?|walking|strid\\w*|mid-stride)\\b"},
+      {"Running", "(?i)\\b(?:runs?|running|sprint\\w*)\\b"},
+      {"Jumping", "(?i)\\b(?:jumps?|jumping|leaps?|leaping|mid-air)\\b"},
+      {"Dancing", "(?i)\\b(?:danc\\w*|twirl\\w*|spin\\w*)\\b"},
+      {"Bending", "(?i)\\b(?:bend\\w*|bent\\s+(?:over|forward)|arched?)\\b"},
+      {"Stretching", "(?i)\\b(?:stretch\\w*|arms?\\s+raised|raises?\\s+her\\s+arms)\\b"},
+      {"Standing", "(?i)\\b(?:stands?|standing|contrapposto|weight\\s+(?:on|shifted))\\b"}};
+
+  /** The Pose table group of an answer's pose sentences (the first posture whose words they have), else Unsorted poses. */
+  public static String poseGroupFor(String sentences) {
+    for (String[] w : POSE_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(sentences == null ? "" : sentences).find()) return w[0];
+    return POSE_UNSORTED;
+  }
+
+  /** The poses written in the Posture window (the Pose table's Custom poses), newest last; none when the database is closed. */
+  public static List<String> customPoses() {
+    try {
+      return tableTexts(PromptVault.POSE_APP, POSE_CUSTOM);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
+  /** A pose written in the Posture window kept in Custom poses (one already there: kept once); false when not added. */
+  public static boolean addCustomPose(String pose) {
+    String t = pose == null ? "" : pose.replace("\n", " ").trim();
+    if (t.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      PromptVault.PartRow r = v.addPart(PromptVault.POSE_PART, "Posture window", t);
+      if (r == null) return false;
+      v.groupSogniSection(r.id, POSE_CUSTOM);
+      return true;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   /** Where the ready framings put in are noted (a name a line): one deleted by hand is not put in again. */
   static java.io.File framingsMarker() {
     return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "framing-defaults.txt");

@@ -767,6 +767,15 @@ public final class AnswerParts {
   static final Pattern SHOT_SIZE = RX.p("(?i)\\b(?:close-?up|headshot|head[- ]and[- ]shoulders|portrait|full[- ](?:body|length)|three-quarter\\s+(?:shot|length)|waist[- ]up|chest[- ]up|"
       + "from\\s+the\\s+(?:waist|chest|knees|hips|shoulders)\\s+up|(?:wide|long|tight|cowboy|establishing|medium)\\s+shot|cropped|framed|framing|fills\\s+the\\s+frame)\\b");
 
+  /** A pose sentence: how she holds her body (she stands, sits, kneels, lies, leans...). */
+  static final Pattern POSE_SENTENCE = RX.p("(?i)\\b(?:she|her\\s+body|the\\s+woman|the\\s+girl)\\b[^.!?]{0,40}\\b(?:stands?|standing|sits?|sitting|seated|kneels?|kneeling|lies|lying|lays|laying|reclines?|reclining|leans?|leaning|"
+      + "crouch(?:es|ing)?|squat(?:s|ting)?|poses?|posing|perched|sprawled|curled\\s+up|propped)\\b|\\b(?:posture|pose|stance)\\s+(?:is|of)\\b|\\b(?:her\\s+)?weight\\s+(?:on|shifted)\\b|\\bcontrapposto\\b");
+
+  /** The pose sentences of an answer (POSE_SENTENCE), each once, their field names off; "" when none. */
+  public static String posePart(String text) {
+    return partSentences(text, POSE_SENTENCE, null);
+  }
+
   /** The camera sentences of an answer (CAMERA_SENTENCE), each once, their field names off; "" when none. */
   public static String cameraPart(String text) {
     return partSentences(text, CAMERA_SENTENCE, null);

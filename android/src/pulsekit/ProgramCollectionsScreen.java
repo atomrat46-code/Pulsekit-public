@@ -91,6 +91,7 @@ final class ProgramCollectionsScreen {
         only = null;
         final String title = table == null ? TITLE : PromptVault.ACTION_APP.equals(table) ? SectionCollection.ACTION_COLLECTIONS
             : PromptVault.FRAMING_APP.equals(table) ? SectionCollection.FRAMING_COLLECTIONS : PromptVault.CAMERA_APP.equals(table) ? SectionCollection.CAMERA_COLLECTIONS
+            : PromptVault.POSE_APP.equals(table) ? SectionCollection.POSE_COLLECTIONS
             : SectionCollection.BACKGROUND_COLLECTIONS;
         // (The Framing table's first framings, Full body and Portrait, put in when it has none.)
         if (PromptVault.FRAMING_APP.equals(table)) AvatarGroups.ensureFramings();

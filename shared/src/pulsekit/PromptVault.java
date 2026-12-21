@@ -2005,6 +2005,8 @@ public final class PromptVault {
   public static final int FRAMING_PART = 3;
   /** The Camera table's kind (where the camera is around her and how high: answers' camera sentences). */
   public static final int CAMERA_PART = 4;
+  /** The Pose table's kind (her posture: answers' pose sentences, and the Posture window's custom poses). */
+  public static final int POSE_PART = 5;
 
   /** A row of the Background or Action table: its text, the answer it came from, when it was added. */
   public static final class PartRow {
@@ -2025,11 +2027,11 @@ public final class PromptVault {
    * The tables are kept as sections of their own programs ("Backgrounds", "Actions": Utils' Background and Action
    * Collections give them groups, search, Rescan...). Their rows of before, the library's, moved there once.
    */
-  public static final String BACKGROUND_APP = "Backgrounds", ACTION_APP = "Actions", FRAMING_APP = "Framings", CAMERA_APP = "Cameras";
+  public static final String BACKGROUND_APP = "Backgrounds", ACTION_APP = "Actions", FRAMING_APP = "Framings", CAMERA_APP = "Cameras", POSE_APP = "Poses";
 
   /** The table's program (BACKGROUND_PART, ACTION_PART or FRAMING_PART). */
   public static String partApp(int kind) {
-    return kind == ACTION_PART ? ACTION_APP : kind == FRAMING_PART ? FRAMING_APP : kind == CAMERA_PART ? CAMERA_APP : BACKGROUND_APP;
+    return kind == ACTION_PART ? ACTION_APP : kind == FRAMING_PART ? FRAMING_APP : kind == CAMERA_PART ? CAMERA_APP : kind == POSE_PART ? POSE_APP : BACKGROUND_APP;
   }
 
   /** The library's table rows of before moved into the tables' sections (once; then none left there). */

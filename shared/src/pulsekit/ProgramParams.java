@@ -23,7 +23,16 @@ public final class ProgramParams {
       "sitting cross-legged on the floor", "sitting with her knees pulled up, hugging them", "sitting on her heels", "kneeling", "squatting", "crouching", "lying on her back",
       "lying on her side, head propped on one hand", "lying on her stomach, feet up", "reclining on one elbow", "stretching her arms above her head", "hands behind her head",
       "bending forward", "twisting at the waist, looking over her shoulder", "one knee raised, foot on a step", "arms raised"};
-  public static final String POSTURE_NOT_SAID = "Not said", POSTURE_RANDOM = "Random", POSTURE_CUSTOM = "Custom", POSTURE_BUTTON = "Posture\u2026";
+  public static final String POSTURE_NOT_SAID = "Not said", POSTURE_RANDOM = "Random", POSTURE_CUSTOM = "Custom", POSTURE_BUTTON = "Posture\u2026",
+      POSTURE_NEW = "New pose (write it below)";
+
+  /** The Posture window's Custom list: New pose, then the poses kept in the Pose table's Custom poses. */
+  public static String[] customPoseChoices(java.util.List<String> saved) {
+    java.util.List<String> out = new java.util.ArrayList<String>();
+    out.add(POSTURE_NEW);
+    if (saved != null) for (String s : saved) if (s != null && !s.trim().isEmpty() && !out.contains(s.trim())) out.add(s.trim());
+    return out.toArray(new String[0]);
+  }
 
   /** The Posture window's list: Not said, Random, each posture, Custom. */
   public static String[] postureChoices() {

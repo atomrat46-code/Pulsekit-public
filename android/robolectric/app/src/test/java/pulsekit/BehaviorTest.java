@@ -17826,7 +17826,7 @@ public class BehaviorTest {
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>());
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already)\n")
+    boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already); Pose table: 1 added (1 there already)\n")
         && r.contains("each: Process backgrounds only: answer 1 of 2 (") && r.contains("): its background added to the Background table; nothing else written\n")
         && r.contains("each: Process backgrounds only: answer 2 of 2 (") && r.contains("): its background is in the Background table already; nothing else written\n")
         && r.contains("both: falsetruetruetruetruetrue\n") && r.contains("without do not render: falsefalse\n") && r.contains("actions: 1 true\n")
@@ -24914,6 +24914,7 @@ public class BehaviorTest {
   /** Avatar_Randomizer's Posture: its window (the list; Custom shows a text field), the value and the line under it. */
   @Test
   public void s415_posture_window() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     ProgramParams.Param p = null;
     for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--posture")) p = q;
     StringBuilder out = new StringBuilder("param: " + (p != null && p.postureWindow) + " " + (p == null ? "" : p.tab) + "\n");
@@ -24943,14 +24944,25 @@ public class BehaviorTest {
     PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("custom: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    out.append("kept: ").append(AvatarGroups.customPoses()).append('\n');
     row.findViewWithTag("params-posture:--posture").performClick();
     idle();
     w = PyJavParams.lastPosture.getWindow().getDecorView();
-    out.append("again: ").append(((android.widget.Spinner) w.findViewWithTag("params-posture-list")).getSelectedItem()).append(" ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    android.widget.Spinner keep = (android.widget.Spinner) w.findViewWithTag("params-posture-saved");
+    out.append("again: ").append(((android.widget.Spinner) w.findViewWithTag("params-posture-list")).getSelectedItem()).append(" ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText())
+        .append(" | saved ").append(keep.getCount()).append(' ').append(keep.getSelectedItem()).append('\n');
+    // New pose: the field emptied for a new one; the kept one picked again: back in it.
+    keep.setSelection(0);
+    idle();
+    out.append("new: '").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append("'");
+    keep.setSelection(1);
+    idle();
+    out.append(" picked: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
     PyJavParams.lastPosture.dismiss();
     String r = out.toString();
     if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
-        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nagain: Custom Sitting on a swing\n")) throw new AssertionError(r);
+        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nkept: [Sitting on a swing]\nagain: Custom Sitting on a swing | saved 2 Sitting on a swing\nnew: '' picked: Sitting on a swing\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */
@@ -25076,6 +25088,9 @@ public class BehaviorTest {
       MainActivity fresh = again.get();
       fresh.openKitView("py");
       idle();
+      // (Written again: an earlier test's run result could land in the earlier window just before.)
+      old.pyJav.pkPyLog.setText("Batch 1/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
       old.pyJav.pkPyLog.setText("Batch 2/10 running");
       // (This window's own timer line: following goes on.)
@@ -25181,6 +25196,10 @@ public class BehaviorTest {
         .append(" / ").append(AvatarGroups.cameraGroupFor("She faces the camera, shot from below.")).append(" / ").append(AvatarGroups.cameraGroupFor("Over-the-shoulder shot."))
         .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append(" / ").append(AvatarGroups.cameraGroupFor("A POV shot, at waist level."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A tight full-body shot.")).append('\n');
+    String poseText = "**Character:** Red hair.\n\n**Action:** She kneels on the sand, her hands on her thighs. She smiles.\n\n**Background:** A beach.\n";
+    out.append("pose part: ").append(AnswerParts.posePart(poseText)).append(" | ").append(AvatarGroups.poseGroupFor(AnswerParts.posePart(poseText)))
+        .append(" / ").append(AvatarGroups.poseGroupFor("She is lying on her side.")).append(" / ").append(AvatarGroups.poseGroupFor("She sits on a bench."))
+        .append(" / ").append(AvatarGroups.poseGroupFor("She stands, her weight on one leg.")).append(" / ").append(AvatarGroups.poseGroupFor("Her pose is elegant.")).append('\n');
     out.append("framing groups: ").append(AvatarGroups.framingGroupFor("The image is a medium close-up from the chest up.")).append(" / ").append(AvatarGroups.framingGroupFor("Her face in profile, seen from the side."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
@@ -25197,6 +25216,7 @@ public class BehaviorTest {
         + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
         + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
         + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body\n"
+        + "pose part: She kneels on the sand, her hands on her thighs. | Kneeling / Lying / Sitting / Standing / Unsorted poses\n"
         + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
 

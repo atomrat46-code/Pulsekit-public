@@ -3830,7 +3830,7 @@ final class PyJav {
                 if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: the database could not be opened (" + ex.getMessage() + ")");
             }
         }
-        final int[] tabled = new int[8];
+        final int[] tabled = new int[10];
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3883,6 +3883,13 @@ final class PyJav {
                         PromptVault.PartRow cRow = tableVault.addPart(PromptVault.CAMERA_PART, source, cm);
                         if (cRow != null) tableVault.groupSogniSection(cRow.id, AvatarGroups.cameraGroupFor(cm));
                         tabled[cRow != null ? 6 : 7]++;
+                    }
+                    // Its pose sentences (she stands, sits, kneels...): into the Pose table, a group by posture.
+                    String po = AnswerParts.posePart(text);
+                    if (!po.isEmpty()) {
+                        PromptVault.PartRow pRow = tableVault.addPart(PromptVault.POSE_PART, source, po);
+                        if (pRow != null) tableVault.groupSogniSection(pRow.id, AvatarGroups.poseGroupFor(po));
+                        tabled[pRow != null ? 8 : 9]++;
                     }
                 } catch (Exception ex) {
                     if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
@@ -3961,7 +3968,8 @@ final class PyJav {
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "")
             + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "")
-            + (tabled[6] + tabled[7] > 0 ? "; Camera table: " + tabled[6] + " added" + (tabled[7] > 0 ? " (" + tabled[7] + " there already)" : "") : "");
+            + (tabled[6] + tabled[7] > 0 ? "; Camera table: " + tabled[6] + " added" + (tabled[7] > 0 ? " (" + tabled[7] + " there already)" : "") : "")
+            + (tabled[8] + tabled[9] > 0 ? "; Pose table: " + tabled[8] + " added" + (tabled[9] > 0 ? " (" + tabled[9] + " there already)" : "") : "");
         answersSaid = AnswerParts.backgroundsOnly ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + tableNote
             : ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + tableNote;
         if (!madeParts.isEmpty()) {
@@ -6690,24 +6698,41 @@ final class PyJav {
                     final javax.swing.JComboBox<String> list = new javax.swing.JComboBox<String>(choices);
                     list.setName("params-posture-list");
                     list.setAlignmentX(0f);
+                    final String[] saved = ProgramParams.customPoseChoices(AvatarGroups.customPoses());
+                    final javax.swing.JComboBox<String> keep = new javax.swing.JComboBox<String>(saved);
+                    keep.setName("params-posture-saved");
+                    keep.setAlignmentX(0f);
                     final JTextField own = new JTextField(ProgramParams.postureCustom(field.getText()), 30);
                     own.setName("params-posture-custom");
                     own.setAlignmentX(0f);
                     TextMenu.attach(own);
                     list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
                     own.setVisible(list.getSelectedIndex() == choices.length - 1);
+                    keep.setVisible(own.isVisible());
+                    int was = java.util.Arrays.asList(saved).indexOf(own.getText().trim());
+                    if (was > 0) keep.setSelectedIndex(was);
+                    keep.addActionListener(ev -> {
+                        int k = keep.getSelectedIndex();
+                        if (k > 0) own.setText(saved[k]);
+                        else if (java.util.Arrays.asList(saved).indexOf(own.getText().trim()) > 0) own.setText("");
+                    });
                     list.addActionListener(ev -> {
                         own.setVisible(list.getSelectedIndex() == choices.length - 1);
+                        keep.setVisible(own.isVisible());
                         pane.revalidate();
                         java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(pane);
                         if (w != null) w.pack();
                     });
                     pane.add(list);
+                    pane.add(keep);
                     pane.add(own);
                     int ok = JOptionPane.showConfirmDialog(open, pane, "Posture", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
                     field.setText(ProgramParams.postureValue(list.getSelectedIndex(), own.getText()));
                     shown.setText(ProgramParams.postureSummary(field.getText()));
+                    // A custom pose kept in the Pose table's Custom poses.
+                    String custom = ProgramParams.postureCustom(field.getText());
+                    if (!custom.isEmpty() && !java.util.Arrays.asList(saved).contains(custom)) AvatarGroups.addCustomPose(custom);
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));
                 row.add(open, BorderLayout.WEST);

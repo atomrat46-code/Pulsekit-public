@@ -1645,6 +1645,8 @@ public final class PyJavParams {
   static AlertDialog lastCustomAction;
   /** The Posture window shown last (the tests). */
   static AlertDialog lastPosture;
+  /** The last custom pose's save (the tests wait for it). */
+  static Thread lastPoseSave;
 
   static View postureRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
     LinearLayout col = new LinearLayout(activity);
@@ -1670,7 +1672,12 @@ public final class PyJavParams {
       list.setTag("params-posture-list");
       list.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, choices));
       in.addView(list);
-      // Custom: a text field of one's own, shown only then.
+      // Custom: a pose kept before (the Pose table's Custom poses), or a new one written in the text field; shown only then.
+      final String[] saved = ProgramParams.customPoseChoices(AvatarGroups.customPoses());
+      final android.widget.Spinner keep = new android.widget.Spinner(activity);
+      keep.setTag("params-posture-saved");
+      keep.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, saved));
+      in.addView(keep);
       final EditText own = new EditText(activity);
       own.setTag("params-posture-custom");
       own.setHint("Your own posture, e.g. sitting on a swing, one hand on the rope");
@@ -1681,10 +1688,26 @@ public final class PyJavParams {
       final int at = ProgramParams.postureIndex(field.getText().toString());
       list.setSelection(at);
       own.setVisibility(at == choices.length - 1 ? View.VISIBLE : View.GONE);
+      keep.setVisibility(own.getVisibility());
+      int was = java.util.Arrays.asList(saved).indexOf(own.getText().toString().trim());
+      if (was > 0) keep.setSelection(was);
+      keep.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+        @Override
+        public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+          // A kept pose picked: into the text field (changed there, a new one); New pose: the field emptied for one.
+          if (position > 0) own.setText(saved[position]);
+          else if (java.util.Arrays.asList(saved).indexOf(own.getText().toString().trim()) > 0) own.setText("");
+        }
+
+        @Override
+        public void onNothingSelected(android.widget.AdapterView<?> parent) {
+        }
+      });
       list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
         @Override
         public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
           own.setVisibility(position == choices.length - 1 ? View.VISIBLE : View.GONE);
+          keep.setVisibility(own.getVisibility());
         }
 
         @Override
@@ -1695,6 +1718,14 @@ public final class PyJavParams {
           .setPositiveButton("OK", (d, w) -> {
             field.setText(ProgramParams.postureValue(list.getSelectedItemPosition(), own.getText().toString()));
             show.run();
+            // A custom pose kept in the Pose table's Custom poses (picked from there next time).
+            final String custom = ProgramParams.postureCustom(field.getText().toString());
+            if (!custom.isEmpty() && !java.util.Arrays.asList(saved).contains(custom)) {
+              Thread t = new Thread(() -> AvatarGroups.addCustomPose(custom), "pulsekit-custom-pose");
+              t.setDaemon(true);
+              t.start();
+              lastPoseSave = t;
+            }
           })
           .setNegativeButton("Cancel", null).show();
     });
