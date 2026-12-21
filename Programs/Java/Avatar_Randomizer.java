@@ -761,7 +761,7 @@ public final class Avatar_Randomizer {
 
   /** A framing that shows her face most (a portrait, a close-up): what she does asked to show in her face. */
   static boolean faceFraming(String f) {
-    return f != null && Pattern.compile("(?i)\\b(?:portrait|close-?up|headshot|head and shoulders|her face|face and)\\b").matcher(f).find();
+    return f != null && Pattern.compile("(?i)\\b(?:portrait|close-?up|headshot|head and shoulders|her face|face and|profile)\\b").matcher(f).find();
   }
 
   /** The request's framing line. */
@@ -769,8 +769,9 @@ public final class Avatar_Randomizer {
     if (f == null) return FULL_BODY_REQUEST;
     String r = "Framing: " + f.replaceAll("\\s+$", "") + (f.trim().endsWith(".") ? "" : ".") + " Write the Action and Background sections to fit this framing.";
     if (faceFraming(f)) r += " Show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. The place is seen behind her, slightly out of focus."
-        // (The Character's shoes and the Action's legs pulled the render back to her whole body.)
-        + " Describe only what is visible in this framing: no legs, feet, shoes or lower clothing.";
+        // (The Character's shoes and the Action's legs pulled the render back to her whole body; a side profile may show all of her.)
+        + (Pattern.compile("(?i)\\bprofile\\b").matcher(f).find() && !Pattern.compile("(?i)\\b(?:portrait|close-?up|headshot|head and shoulders)\\b").matcher(f).find() ? ""
+            : " Describe only what is visible in this framing: no legs, feet, shoes or lower clothing.");
     return r;
   }
 

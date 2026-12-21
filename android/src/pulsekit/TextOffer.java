@@ -257,7 +257,7 @@ final class TextOffer {
                     if (!fr.isEmpty()) {
                         stage = "answer " + k + " of " + answers.size() + ": its framing into the Framing table";
                         PromptVault.PartRow fRow = tableVault.addPart(PromptVault.FRAMING_PART, source, fr);
-                        if (fRow != null) tableVault.groupSogniSection(fRow.id, AvatarGroups.FRAMING_UNSORTED);
+                        if (fRow != null) tableVault.groupSogniSection(fRow.id, AvatarGroups.framingGroupFor(fr));
                         tabled[fRow != null ? 4 : 5]++;
                     }
                 } catch (Exception ex) {

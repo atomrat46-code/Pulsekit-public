@@ -25042,6 +25042,9 @@ public class BehaviorTest {
   @Test
   public void s411_randomizer_sogni_writes() throws Exception {
     StringBuilder out = new StringBuilder();
+    // The key store first: the Mode list reads the Framing table (its ready framings put in).
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    AvatarGroups.ensureFramings();
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
     for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
       out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
@@ -25103,16 +25106,21 @@ public class BehaviorTest {
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     out.append("framings: ").append(AvatarGroups.framingGroups()).append(" | portrait: ").append(AvatarGroups.framings("Portrait").get(0).startsWith("A portrait:")).append('\n');
     out.append("framing part: ").append(AnswerParts.framingPart("**Character:** Red hair.\n\n**Composition:** The image is a medium close-up from the chest up. She smiles.\n\n**Background:** A beach, shot from a low angle.\n")).append('\n');
+    out.append("framing groups: ").append(AvatarGroups.framingGroupFor("The image is a medium close-up from the chest up.")).append(" / ").append(AvatarGroups.framingGroupFor("Her face in profile, seen from the side."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Shot from a low angle.")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 3 Random framing null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 8 Random framing null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
         + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
-        + "framings: [Full body, Portrait] | portrait: true\nframing part: The image is a medium close-up from the chest up. A beach, shot from a low angle.\n")) throw new AssertionError(r);
+        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter] | portrait: true\nframing part: The image is a medium close-up from the chest up. A beach, shot from a low angle.\n"
+        + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
 
   @Test

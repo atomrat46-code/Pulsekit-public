@@ -100,22 +100,63 @@ public final class AvatarGroups {
 
   // ---- Framings (Avatar_Randomizer's Mode) ----
 
-  /** The Framing table's first framings (a group each): Full body and Portrait, as Mode had them. */
+  /** The Framing table's ready framings (a group each), put in once each: Mode lists them. */
   public static final String[][] FRAMING_DEFAULTS = {
       {"Full body", "Her whole body in the picture, head to feet."},
       {"Portrait", "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her expression and "
-          + "emotion; the background behind her slightly out of focus."}};
-  /** The group the framing sentences of answers go into (sorted into framings of their own by hand). */
+          + "emotion; the background behind her slightly out of focus."},
+      {"Close-up face portrait", "A close-up portrait of her face: her face fills the frame, from the top of her head to her chin; sharp detail "
+          + "in her eyes and skin; what she does shows in her expression; the background softly blurred."},
+      {"Head and shoulders", "Head and shoulders: framed from the top of her head to just below her shoulders, her face the focus; the "
+          + "background slightly out of focus."},
+      {"Side profile", "Side profile: she is seen from the side, her face in profile, its line clear against the background."},
+      {"Seated half body", "Seated, half body: she sits, framed from her head to her hips, her hands and lap in view."},
+      {"Three-quarter", "Three-quarter shot: framed from her head to just above her knees."}};
+  /** The group the framing sentences of answers go into when none of the ready framings' words is in them. */
   public static final String FRAMING_UNSORTED = "Unsorted framings";
+  /** Which ready framing an answer's framing sentences are (the first whose words they have): its group. */
+  static final String[][] FRAMING_WORDS = {
+      {"Side profile", "(?i)\\b(?:profile|side\\s+view|from\\s+the\\s+side|seen\\s+side-?on)\\b"},
+      {"Close-up face portrait", "(?i)\\b(?:extreme\\s+close-?up|close-?up\\s+(?:of\\s+her\\s+face|portrait|headshot|shot\\s+of\\s+her\\s+face)|headshot|face\\s+fills|tight(?:ly)?\\s+(?:framed\\s+)?on\\s+her\\s+face)\\b"},
+      {"Head and shoulders", "(?i)\\b(?:head[- ]and[- ]shoulders|shoulders\\s+up|bust\\s+shot|from\\s+the\\s+shoulders\\s+up)\\b"},
+      {"Seated half body", "(?i)\\b(?:seated|sitting|sits)\\b.*\\b(?:half|waist|hips|lap|upper\\s+body)\\b|\\b(?:half|waist|upper\\s+body)\\b.*\\b(?:seated|sitting|sits)\\b"},
+      {"Three-quarter", "(?i)\\b(?:three-quarter|3/4|knees\\s+up|from\\s+the\\s+knees|mid-thigh|thighs\\s+up|cowboy\\s+shot)\\b"},
+      {"Portrait", "(?i)\\b(?:medium\\s+close-?up|waist[- ]up|chest[- ]up|from\\s+the\\s+(?:waist|chest)\\s+up|upper\\s+body|portrait|close-?up)\\b"},
+      {"Full body", "(?i)\\b(?:full[- ](?:body|length)|head\\s+to\\s+(?:toe|feet)|whole\\s+body|wide\\s+shot|long\\s+shot)\\b"}};
 
-  /** The Framing table's first framings put in when it has none. */
-  public static void ensureFramings() {
+  /** The ready framing group an answer's framing sentences belong to, or Unsorted framings. */
+  public static String framingGroupFor(String sentences) {
+    for (String[] w : FRAMING_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(sentences == null ? "" : sentences).find()) return w[0];
+    return FRAMING_UNSORTED;
+  }
+
+  /** Where the ready framings put in are noted (a name a line): one deleted by hand is not put in again. */
+  static java.io.File framingsMarker() {
+    return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "framing-defaults.txt");
+  }
+
+  /** The ready framings not put in yet, put in (each its own group). */
+  public static synchronized void ensureFramings() {
     try {
       PromptVault v = open();
-      if (!v.sogniSections(PromptVault.FRAMING_APP).isEmpty()) return;
+      java.io.File marker = framingsMarker();
+      java.util.Set<String> done = new java.util.HashSet<String>();
+      if (marker != null && marker.isFile()) for (String l : new String(java.nio.file.Files.readAllBytes(marker.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) if (!l.trim().isEmpty()) done.add(l.trim());
+      // (Before the marker: the first two were put in when the table was empty; taken as done when their groups are there.)
+      java.util.Set<String> groupsHad = new java.util.HashSet<String>();
+      for (PromptVault.SogniSection x : v.sogniSections(PromptVault.FRAMING_APP)) if (x.group != null) groupsHad.add(x.group.trim().toLowerCase(Locale.ROOT));
+      StringBuilder add = new StringBuilder();
       for (String[] d : FRAMING_DEFAULTS) {
-        PromptVault.PartRow r = v.addPart(PromptVault.FRAMING_PART, d[0], d[1]);
-        if (r != null) v.groupSogniSection(r.id, d[0]);
+        if (done.contains(d[0])) continue;
+        if (!groupsHad.contains(d[0].toLowerCase(Locale.ROOT))) {
+          PromptVault.PartRow r = v.addPart(PromptVault.FRAMING_PART, d[0], d[1]);
+          if (r != null) v.groupSogniSection(r.id, d[0]);
+        }
+        add.append(d[0]).append('\n');
+      }
+      if (add.length() > 0 && marker != null) {
+        marker.getParentFile().mkdirs();
+        java.nio.file.Files.write(marker.toPath(), add.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
       }
     } catch (Exception ignored) {
       // none here
