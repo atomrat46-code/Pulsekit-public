@@ -1857,6 +1857,18 @@ public final class ProgramParams {
       }
       p.choices = ch.toArray(new String[0]);
       p.choiceValues = va.toArray(new String[0]);
+    } else if (t.equals("--camera_direction")) {
+      p.tab = INPUT;
+      p.label = "Camera direction: where the camera is around her (in the Framing section, and asked of Sogni when Sogni writes them)";
+      p.dropdown = true;
+      p.choices = new String[] {"Not said", "Random", "Front", "Three-quarter left", "Three-quarter right", "Left side", "Right side", "Behind", "Over the shoulder"};
+      p.choiceValues = new String[] {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder"};
+    } else if (t.equals("--camera_height")) {
+      p.tab = INPUT;
+      p.label = "Camera height: from above, below or her eye level";
+      p.dropdown = true;
+      p.choices = new String[] {"Not said", "Random", "Eye level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
+      p.choiceValues = new String[] {"", "random", "eye level", "above", "below", "overhead", "ground level"};
     } else if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
