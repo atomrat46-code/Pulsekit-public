@@ -24,7 +24,8 @@ public final class ProgramParams {
       "lying on her side, head propped on one hand", "lying on her stomach, feet up", "reclining on one elbow", "stretching her arms above her head", "hands behind her head",
       "bending forward", "twisting at the waist, looking over her shoulder", "one knee raised, foot on a step", "arms raised"};
   public static final String POSTURE_NOT_SAID = "Not said", POSTURE_RANDOM = "Random", POSTURE_CUSTOM = "Custom", POSTURE_BUTTON = "Posture\u2026",
-      POSTURE_NEW = "New pose (write it below)";
+      POSTURE_NEW = "New pose (write it below)", POSE_SAVE = "Save", POSE_LOAD = "Load\u2026", POSE_SAVED = "Saved in Custom poses",
+      POSE_THERE = "In Custom poses already", POSE_NONE = "No custom poses saved yet";
 
   /** The Posture window's Custom list: New pose, then the poses kept in the Pose table's Custom poses. */
   public static String[] customPoseChoices(java.util.List<String> saved) {

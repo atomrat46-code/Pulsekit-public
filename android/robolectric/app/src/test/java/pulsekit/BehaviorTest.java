@@ -25003,25 +25003,34 @@ public class BehaviorTest {
     PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("custom: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
-    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
-    out.append("kept: ").append(AvatarGroups.customPoses()).append('\n');
+    out.append("not saved by OK: ").append(AvatarGroups.customPoses()).append('\n');
+    // Another posture picked; opened again, Custom's text field has the last custom pose.
     row.findViewWithTag("params-posture:--posture").performClick();
     idle();
     w = PyJavParams.lastPosture.getWindow().getDecorView();
-    android.widget.Spinner keep = (android.widget.Spinner) w.findViewWithTag("params-posture-saved");
-    out.append("again: ").append(((android.widget.Spinner) w.findViewWithTag("params-posture-list")).getSelectedItem()).append(" ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText())
-        .append(" | saved ").append(keep.getCount()).append(' ').append(keep.getSelectedItem()).append('\n');
-    // New pose: the field emptied for a new one; the kept one picked again: back in it.
-    keep.setSelection(0);
+    ((android.widget.Spinner) w.findViewWithTag("params-posture-list")).setSelection(3);
     idle();
-    out.append("new: '").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append("'");
-    keep.setSelection(1);
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
-    out.append(" picked: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    out.append("remembered: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    // Save: into Custom poses; Load: picked back into the text field.
+    w.findViewWithTag("params-posture-save").performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("saved: ").append(AvatarGroups.customPoses()).append(" ").append(PyJavParams.lastPoseSaid).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-posture-custom")).setText("");
+    w.findViewWithTag("params-posture-load").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastPoseLoad).clickOnItem(0);
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
     PyJavParams.lastPosture.dismiss();
     String r = out.toString();
     if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
-        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nkept: [Sitting on a swing]\nagain: Custom Sitting on a swing | saved 2 Sitting on a swing\nnew: '' picked: Sitting on a swing\n")) throw new AssertionError(r);
+        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nnot saved by OK: []\nremembered: Sitting on a swing\nsaved: [Sitting on a swing] Saved in Custom poses\nloaded: Sitting on a swing\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */
@@ -25131,6 +25140,8 @@ public class BehaviorTest {
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
     StringBuilder out = new StringBuilder();
+    // (Earlier tests' runs left in the running list: their lines shown in this window.)
+    PyJav.PK_RUNNING.clear();
     // (An earlier test's run still ending: its last lines written here late, over this test's.)
     for (int i = 0; i < 300 && (PyJav.pkWorkGoing() || runThreadLeft()); i++) {
       Thread.sleep(100);

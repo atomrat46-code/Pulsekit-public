@@ -191,6 +191,27 @@ public final class AvatarGroups {
     }
   }
 
+  /** The last custom pose used (the Posture window's text field starts with it). */
+  public static String lastCustomPose() {
+    java.io.File f = ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "last-custom-pose.txt");
+    try {
+      return f != null && f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim() : "";
+    } catch (Exception e) {
+      return "";
+    }
+  }
+
+  public static void setLastCustomPose(String pose) {
+    String t = pose == null ? "" : pose.replace("\n", " ").trim();
+    if (t.isEmpty() || ChatFolder.doneDir == null) return;
+    try {
+      ChatFolder.doneDir.mkdirs();
+      java.nio.file.Files.write(new java.io.File(ChatFolder.doneDir, "last-custom-pose.txt").toPath(), t.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // not kept
+    }
+  }
+
   /** A pose written in the Posture window kept in Custom poses (one already there: kept once); false when not added. */
   public static boolean addCustomPose(String pose) {
     String t = pose == null ? "" : pose.replace("\n", " ").trim();

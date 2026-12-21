@@ -6698,41 +6698,52 @@ final class PyJav {
                     final javax.swing.JComboBox<String> list = new javax.swing.JComboBox<String>(choices);
                     list.setName("params-posture-list");
                     list.setAlignmentX(0f);
-                    final String[] saved = ProgramParams.customPoseChoices(AvatarGroups.customPoses());
-                    final javax.swing.JComboBox<String> keep = new javax.swing.JComboBox<String>(saved);
-                    keep.setName("params-posture-saved");
-                    keep.setAlignmentX(0f);
-                    final JTextField own = new JTextField(ProgramParams.postureCustom(field.getText()), 30);
+                    String nowPose = ProgramParams.postureCustom(field.getText());
+                    final JTextField own = new JTextField(nowPose.isEmpty() ? AvatarGroups.lastCustomPose() : nowPose, 30);
                     own.setName("params-posture-custom");
                     own.setAlignmentX(0f);
                     TextMenu.attach(own);
+                    // Save: into the Pose table's Custom poses; Load: one of them into the text field.
+                    JButton save = new JButton(ProgramParams.POSE_SAVE);
+                    save.setName("params-posture-save");
+                    save.addActionListener(ev -> {
+                        String t = own.getText().trim();
+                        if (t.isEmpty()) return;
+                        JOptionPane.showMessageDialog(save, AvatarGroups.addCustomPose(t) ? ProgramParams.POSE_SAVED : ProgramParams.POSE_THERE);
+                    });
+                    JButton load = new JButton(ProgramParams.POSE_LOAD);
+                    load.setName("params-posture-load");
+                    load.addActionListener(ev -> {
+                        java.util.List<String> poses = AvatarGroups.customPoses();
+                        if (poses.isEmpty()) {
+                            JOptionPane.showMessageDialog(load, ProgramParams.POSE_NONE);
+                            return;
+                        }
+                        Object got = JOptionPane.showInputDialog(load, AvatarGroups.POSE_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, poses.toArray(), poses.get(0));
+                        if (got != null) own.setText(String.valueOf(got));
+                    });
+                    final JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                    buttons.setAlignmentX(0f);
+                    buttons.add(save);
+                    buttons.add(load);
                     list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
                     own.setVisible(list.getSelectedIndex() == choices.length - 1);
-                    keep.setVisible(own.isVisible());
-                    int was = java.util.Arrays.asList(saved).indexOf(own.getText().trim());
-                    if (was > 0) keep.setSelectedIndex(was);
-                    keep.addActionListener(ev -> {
-                        int k = keep.getSelectedIndex();
-                        if (k > 0) own.setText(saved[k]);
-                        else if (java.util.Arrays.asList(saved).indexOf(own.getText().trim()) > 0) own.setText("");
-                    });
+                    buttons.setVisible(own.isVisible());
                     list.addActionListener(ev -> {
                         own.setVisible(list.getSelectedIndex() == choices.length - 1);
-                        keep.setVisible(own.isVisible());
+                        buttons.setVisible(own.isVisible());
                         pane.revalidate();
                         java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(pane);
                         if (w != null) w.pack();
                     });
                     pane.add(list);
-                    pane.add(keep);
                     pane.add(own);
+                    pane.add(buttons);
                     int ok = JOptionPane.showConfirmDialog(open, pane, "Posture", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
                     field.setText(ProgramParams.postureValue(list.getSelectedIndex(), own.getText()));
                     shown.setText(ProgramParams.postureSummary(field.getText()));
-                    // A custom pose kept in the Pose table's Custom poses.
-                    String custom = ProgramParams.postureCustom(field.getText());
-                    if (!custom.isEmpty() && !java.util.Arrays.asList(saved).contains(custom)) AvatarGroups.addCustomPose(custom);
+                    AvatarGroups.setLastCustomPose(ProgramParams.postureCustom(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));
                 row.add(open, BorderLayout.WEST);
