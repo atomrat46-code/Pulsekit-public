@@ -1702,7 +1702,11 @@ public final class PyJavParams {
         th.start();
         lastPoseSave = th;
       });
-      buttons.addView(save);
+      // (Side by side with room between them: they ran together as "SaveLoad…".)
+      int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+      LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+      half.setMargins(0, gap, gap / 2, 0);
+      buttons.addView(save, half);
       android.widget.Button load = new android.widget.Button(activity);
       load.setText(ProgramParams.POSE_LOAD);
       load.setAllCaps(false);
@@ -1717,7 +1721,18 @@ public final class PyJavParams {
             .setItems(poses.toArray(new String[0]), (d2, which) -> own.setText(poses.get(which)))
             .setNegativeButton("Cancel", null).show();
       });
-      buttons.addView(load);
+      for (android.widget.Button b3 : new android.widget.Button[] {save, load}) {
+        // An outline of their own (in this window the buttons showed as bare words).
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setCornerRadius(gap * 2);
+        g.setStroke(Math.max(1, gap / 4), 0x99FFFFFF);
+        g.setColor(0x00000000);
+        b3.setBackground(g);
+        b3.setPadding(gap * 2, gap, gap * 2, gap);
+      }
+      LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+      half2.setMargins(gap / 2, gap, 0, 0);
+      buttons.addView(load, half2);
       in.addView(buttons);
       final int at = ProgramParams.postureIndex(field.getText().toString());
       list.setSelection(at);
