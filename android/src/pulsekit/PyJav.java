@@ -480,8 +480,11 @@ final class PyJav {
                 PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
                 try {
+                    // This window shows its own (its own live view of the run, a run or sort of its own): followed no more, its
+                    // status lines too (each second the other's put back: the two programs' lines flashed in turn).
                     boolean mine = put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText());
-                    if (!mine && from.pkPyLog != null) {
+                    if (mine) return;
+                    if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
                         if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
                         if (!android.text.TextUtils.equals(t, pkPyLog.getText())) {
@@ -2731,14 +2734,28 @@ final class PyJav {
         if ("SogniChat.java".equals(program)) this.pkSogniWrites = null;
         if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null) {
             @SuppressWarnings("unchecked")
-            java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
+            final java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
-            this.pkAfterRandomizer(randoms, raArgv, true, status, null);
+            // (Rendered once SogniChat's answers are saved: both going, the save's timer and the render's wrote the status line and
+            // Output in turn, the two programs flashing.)
+            final java.util.List<String[]> toRender = randoms;
+            final String st = status;
+            app.handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    Thread saving = pkAnswersThread;
+                    if (saving != null && saving.isAlive()) {
+                        app.handler.postDelayed(this, 1000);
+                        return;
+                    }
+                    pkAfterRandomizer(toRender, raArgv, true, st, null);
+                }
+            }, 300);
         }
         // Avatar_Randomizer's Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
         if ("Avatar_Randomizer.java".equals(program) && ok && argv != null && argv.contains(pulsekit.SogniWrites.TOKEN) && batch == null) {
