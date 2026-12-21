@@ -222,6 +222,24 @@ public final class SogniSections {
 
   private static final java.util.regex.Pattern FIELD_NAME = java.util.regex.Pattern.compile("[A-Za-z][A-Za-z _-]{0,30}");
 
+  /**
+   * A section text's prompt (its last "Prompt:" line's value, as read() gives it), "" when none: without reading every line into a
+   * map (each answer saved compared it with tens of thousands of sections: half a minute of the CPU and the memory full).
+   */
+  public static String promptOf(String text) {
+    if (text == null) return "";
+    String found = "";
+    int from = 0, n = text.length();
+    while (from < n) {
+      int end = text.indexOf('\n', from);
+      if (end < 0) end = n;
+      int c = text.indexOf(':', from);
+      if (c > from && c < end && text.substring(from, c).trim().equalsIgnoreCase("prompt")) found = text.substring(c + 1, end).trim();
+      from = end + 1;
+    }
+    return found;
+  }
+
   /** A section's text read back: switch → value (a line a field, as text() writes them). */
   public static Map<String, String> read(String text) {
     Map<String, String> out = new LinkedHashMap<String, String>();

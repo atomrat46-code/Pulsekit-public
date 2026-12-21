@@ -1479,6 +1479,74 @@ final class PyJav {
         }
     }
 
+    /** When a run's tick (its timer and Output each second) ran last, and the run it was for. */
+    static volatile long tickAt;
+    static volatile pulsekit.JavaRun.Live tickLive;
+    static volatile String tickProgram;
+    static Thread tickWatch;
+    /** What the watch wrote last (the tests). */
+    static volatile String stallSaid;
+
+    /**
+     * A watch while a run goes: its timer not moved for 10 s (the screen frozen with no "screen was busy" written) writes what
+     * each thread was doing and how full memory was into Logs > Errors, once a run, so the cause can be found.
+     */
+    static synchronized void watchTicks(pulsekit.JavaRun.Live live, String program) {
+        tickLive = live;
+        tickProgram = program;
+        tickAt = android.os.SystemClock.uptimeMillis();
+        if (tickWatch != null && tickWatch.isAlive()) return;
+        tickWatch = new Thread(() -> {
+            pulsekit.JavaRun.Live told = null;
+            while (true) {
+                try {
+                    Thread.sleep(5000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                pulsekit.JavaRun.Live l = tickLive;
+                if (l == null || l.done || l.aborted()) continue;
+                long quiet = android.os.SystemClock.uptimeMillis() - tickAt;
+                if (quiet < 10000 || told == l) continue;
+                told = l;
+                stallSaid = stallReport(quiet, tickProgram);
+                try {
+                    pulsekit.Logs.write(pulsekit.Logs.ERRORS, "A run's screen stopped updating", stallSaid);
+                } catch (Throwable ignored) {
+                    // not written
+                }
+            }
+        }, "pulsekit-tick-watch");
+        tickWatch.setDaemon(true);
+        tickWatch.start();
+    }
+
+    /** The stall's report: how long, memory, and each thread's state and where it was. */
+    static String stallReport(long quietMs, String program) {
+        Runtime rt = Runtime.getRuntime();
+        long mb = 1024 * 1024;
+        StringBuilder sb = new StringBuilder("The run's timer has not moved for " + quietMs / 1000 + " s (" + program + ", "
+            + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()) + ").\n");
+        sb.append("Memory: ").append((rt.totalMemory() - rt.freeMemory()) / mb).append(" MB used of ").append(rt.maxMemory() / mb).append(" MB\n");
+        sb.append("Main thread state: ").append(android.os.Looper.getMainLooper().getThread().getState()).append("\n\n");
+        java.util.Map<Thread, StackTraceElement[]> all = Thread.getAllStackTraces();
+        java.util.List<Thread> threads = new java.util.ArrayList<Thread>(all.keySet());
+        Thread main = android.os.Looper.getMainLooper().getThread();
+        threads.remove(main);
+        threads.add(0, main);
+        for (Thread t : threads) {
+            StackTraceElement[] st = all.get(t);
+            if (st == null || st.length == 0) continue;
+            // (The runtime's own idle threads left out.)
+            String top = st[0].toString();
+            if (t != main && (top.contains("Object.wait") || top.contains("nativePollOnce") || top.contains("Unsafe.park") || top.contains("Thread.sleep")) && !t.getName().startsWith("Thread-")) continue;
+            sb.append(t.getName()).append(" (").append(t.getState()).append("):\n");
+            for (int i = 0; i < st.length && i < 18; i++) sb.append("    at ").append(st[i]).append('\n');
+            sb.append('\n');
+        }
+        return sb.toString();
+    }
+
     /** Output, the top line or the line under Run written by something else this long while the running program is shown: taken back. */
     static final long RECLAIM_MS = 5000;
     long pkOutLost, pkTopLost, pkHintLost;
@@ -1493,9 +1561,11 @@ final class PyJav {
         if (this.pkStopBtn != null && !live.done && !live.aborted()) this.pkStopBtn.setVisibility(0);
         // The program this run is: its running line is kept up while it is the one shown (a batch's lines added meanwhile stopped the clock).
         final String prog = app.pyName;
+        watchTicks(live, prog);
         app.handler.postDelayed(new Runnable() {
             @Override
             public void run() {
+                tickAt = android.os.SystemClock.uptimeMillis();
                 if (pkLive != live || live.done || live.aborted()) {
                     if (pkTicking == live) pkTicking = null;
                     if (pkStopBtn != null && (pkLive == live || pkLive == null)) pkStopBtn.setVisibility(8);

@@ -145,6 +145,16 @@ public class BehaviorTest {
     if (!r.equals("ticking: true true\na while: Saved 3 answers | SogniMusic.java: Running\u2026 0:00\ntaken back: true true\n")) throw new AssertionError(r);
   }
 
+  /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
+  @Test
+  public void s418_stall_report() throws Exception {
+    String r = PyJav.stallReport(12000, "SogniPadd.java");
+    String first = r.split("\n")[0];
+    boolean ok = first.startsWith("The run's timer has not moved for 12 s (SogniPadd.java, ") && r.contains("\nMemory: ") && r.contains(" MB used of ")
+        && r.contains("\nMain thread state: ") && r.contains("\n\n" + android.os.Looper.getMainLooper().getThread().getName() + " (");
+    if (!ok) throw new AssertionError(r.length() > 600 ? r.substring(0, 600) : r);
+  }
+
   /** 18112026: the instrument sessions ticked in Params stay as they were when SogniMusic is picked again. */
   @Test
   public void s264_sessions_kept_on_reselect() throws Exception {
@@ -24959,6 +24969,11 @@ public class BehaviorTest {
     String r = SectionCollection.lorasLine("App: SogniPadd\nPrompt: a cat\nLoras: detail:0.5\n") + " | " + SectionCollection.lorasLine("Lora: x:1") + " | "
         + SectionCollection.lorasLine("Prompt: floral pattern\nExplorations: none\n") + " | " + SectionCollection.lorasLine(null);
     if (!r.equals("detail:0.5 | x:1 | null | null")) throw new AssertionError(r);
+    // Saving answers: a section's prompt read as read() gives it, without reading every line; field names made switches without a regex.
+    String text = "App: SogniPadd\nPrompt:  a cat on a mat \nLoras: x\nReference - file: a.png\n";
+    String r2 = SogniSections.promptOf(text) + " | " + SogniSections.read(text).get("--prompt") + " | " + SogniSections.read(text).containsKey("--reference_file")
+        + " | " + ParamDefs.token(" Seed  value ") + " | " + ParamDefs.token("Lora") + " | '" + SogniSections.promptOf("No prompt here") + "'";
+    if (!r2.equals("a cat on a mat | a cat on a mat | true | --seed_value | --loras | ''")) throw new AssertionError(r2);
   }
 
   /** A run of an earlier test still going on a thread of its own (its result shown in whichever window is there). */
