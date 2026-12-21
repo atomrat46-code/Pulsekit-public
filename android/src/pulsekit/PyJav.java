@@ -500,10 +500,15 @@ final class PyJav {
      * this one instead kept every window made since in memory.)
      */
     void pkMirrorEarlier() {
-        final MainActivity old = MainActivity.previous;
+        MainActivity was = MainActivity.previous;
         MainActivity.previous = null;
+        // The earlier window was itself following one (Pulsekit left twice during the run): that one is where the work writes;
+        // the one between stopped when it went (this Output showed its last, frozen).
+        if (was != null && was.pyJav != null && was.pyJav.pkMirrorFrom != null && was.pyJav.pkMirrorFrom.get() != null) was = was.pyJav.pkMirrorFrom.get();
+        final MainActivity old = was;
         if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
         final java.lang.ref.WeakReference<MainActivity> oldRef = new java.lang.ref.WeakReference<MainActivity>(old);
+        pkMirrorFrom = oldRef;
         mirrorSaid = "Output followed from the earlier window";
         final CharSequence[] put = {null};
         app.handler.post(new Runnable() {
@@ -539,10 +544,14 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The window this one's Output follows (pkMirrorEarlier), for a window made after this one. */
+    java.lang.ref.WeakReference<MainActivity> pkMirrorFrom;
 
     /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
     void pkRestoreOutput() {
         if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
+        // Work still going (in the earlier window): shown as it goes by pkMirrorEarlier, not as "closed before the run ended".
+        if (pkWorkGoing() && MainActivity.previous != null) return;
         String shown = String.valueOf(this.pkPyLog.getText());
         if (!shown.isEmpty() && !shown.equals("Output appears here.")) return;
         java.io.File f = new java.io.File(app.getFilesDir(), LAST_OUTPUT);

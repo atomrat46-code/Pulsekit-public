@@ -25026,8 +25026,16 @@ public class BehaviorTest {
       old.pyJav.pkPyLog.setText("Batch 3/10 running");
       ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("own: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      // Made again once more: the window the work writes to followed (not the one between, frozen when it went).
+      org.robolectric.android.controller.ActivityController<MainActivity> third = Robolectric.buildActivity(MainActivity.class).setup();
+      third.get().openKitView("py");
+      idle();
+      old.pyJav.pkPyLog.setText("Batch 4/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("third: ").append(third.get().pyJav.pkPyLog.getText()).append('\n');
       PyJav.RUNS.decrementAndGet();
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      third.pause().stop().destroy();
       again.pause().stop().destroy();
     } finally {
       if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
@@ -25035,7 +25043,7 @@ public class BehaviorTest {
       MainActivity.previous = null;
     }
     String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\n")) throw new AssertionError(r);
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */

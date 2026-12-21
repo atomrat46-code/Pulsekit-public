@@ -135,17 +135,40 @@ public final class AvatarGroups {
     return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "framing-defaults.txt");
   }
 
-  /** The ready framings not put in yet, put in (each its own group). */
+  /** The ready framings put in already (or deleted since): the marker's names. */
+  static java.util.Set<String> framingsDone() {
+    java.util.Set<String> done = new java.util.HashSet<String>();
+    java.io.File marker = framingsMarker();
+    try {
+      if (marker != null && marker.isFile()) for (String l : new String(java.nio.file.Files.readAllBytes(marker.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) if (!l.trim().isEmpty()) done.add(l.trim());
+    } catch (Exception ignored) {
+      // none read
+    }
+    return done;
+  }
+
+  /** ensureFramings has run (this start): Mode's list reads the table only. */
+  static volatile boolean framingsEnsured;
+
+  /** The ready framings not put in yet, put in (each its own group), with one save. */
   public static synchronized void ensureFramings() {
     try {
       PromptVault v = open();
       java.io.File marker = framingsMarker();
-      java.util.Set<String> done = new java.util.HashSet<String>();
-      if (marker != null && marker.isFile()) for (String l : new String(java.nio.file.Files.readAllBytes(marker.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) if (!l.trim().isEmpty()) done.add(l.trim());
+      java.util.Set<String> done = framingsDone();
+      boolean all = true;
+      for (String[] d : FRAMING_DEFAULTS) all &= done.contains(d[0]);
+      if (all) {
+        framingsEnsured = true;
+        return;
+      }
       // (Before the marker: the first two were put in when the table was empty; taken as done when their groups are there.)
       java.util.Set<String> groupsHad = new java.util.HashSet<String>();
       for (PromptVault.SogniSection x : v.sogniSections(PromptVault.FRAMING_APP)) if (x.group != null) groupsHad.add(x.group.trim().toLowerCase(Locale.ROOT));
       StringBuilder add = new StringBuilder();
+      // (A save each took the screen 5 s: Android closed Pulsekit as Params were read on the main thread.)
+      v.holdSaves();
+      try {
       for (String[] d : FRAMING_DEFAULTS) {
         if (done.contains(d[0])) continue;
         if (!groupsHad.contains(d[0].toLowerCase(Locale.ROOT))) {
@@ -154,10 +177,14 @@ public final class AvatarGroups {
         }
         add.append(d[0]).append('\n');
       }
+      } finally {
+        v.releaseSaves();
+      }
       if (add.length() > 0 && marker != null) {
         marker.getParentFile().mkdirs();
         java.nio.file.Files.write(marker.toPath(), add.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
       }
+      framingsEnsured = true;
     } catch (Exception ignored) {
       // none here
     }
@@ -165,10 +192,21 @@ public final class AvatarGroups {
 
   /** The Framing table's groups (Mode's list), its first framings put in when it has none; Unsorted framings not listed. */
   public static List<String> framingGroups() {
-    ensureFramings();
-    List<String> out = new ArrayList<String>();
-    for (String g : tableGroups(PromptVault.FRAMING_APP)) if (!g.equalsIgnoreCase(FRAMING_UNSORTED) && !g.equals(NO_GROUP)) out.add(g);
-    return out;
+    // Put in on a thread of its own (Params are read on the main thread); listed meanwhile as the ones about to be there.
+    java.util.Set<String> pending = new java.util.HashSet<String>();
+    if (!framingsEnsured) {
+      java.util.Set<String> done = framingsDone();
+      for (String[] d : FRAMING_DEFAULTS) if (!done.contains(d[0])) pending.add(d[0]);
+      if (!pending.isEmpty()) {
+        Thread t = new Thread(AvatarGroups::ensureFramings, "pulsekit-framings");
+        t.setDaemon(true);
+        t.start();
+      } else framingsEnsured = true;
+    }
+    java.util.TreeSet<String> all = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    all.addAll(pending);
+    for (String g : tableGroups(PromptVault.FRAMING_APP)) if (!g.equalsIgnoreCase(FRAMING_UNSORTED) && !g.equals(NO_GROUP)) all.add(g);
+    return new ArrayList<String>(all);
   }
 
   /** The framings of a group ("random": of every group but Unsorted framings). */
