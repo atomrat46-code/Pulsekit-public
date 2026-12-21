@@ -1856,6 +1856,24 @@ public final class ProgramParams {
       p.choices = new String[] {"Random (Ethnicity mix)", "Sogni chooses", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "Mixed-race"};
       p.choiceValues = new String[] {"", "sogni", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "mixed-race"};
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_action")) {
+      p.tab = INPUT;
+      p.label = "Action type: what each character does set here (the choices below), Sogni describing it its own way; unticked: Sogni picks";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_company")) {
+      p.tab = INPUT;
+      p.label = "Alone or with someone";
+      p.dropdown = true;
+      p.choices = new String[] {"Either", "Alone", "With someone"};
+      p.choiceValues = new String[] {"", "alone", "with someone"};
+      p.showWhen = "--sogni_action";
+    } else if (t.equals("--sogni_activity")) {
+      p.tab = INPUT;
+      p.label = "Activity (Random: one of the list each time)";
+      p.dropdown = true;
+      p.choices = new String[] {"Random", "Eating", "Drinking coffee", "Reading a book", "Singing", "Playing cards", "Playing chess", "Playing a ball game", "Enjoying the sun", "Watching TV", "Cooking", "Dancing", "Working on a laptop", "Painting", "Playing a musical instrument", "Talking on the phone", "Taking a selfie", "Shopping", "Gardening", "Doing yoga", "Swimming", "Walking", "Resting", "Writing", "Listening to music"};
+      p.choiceValues = new String[] {"", "eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game", "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie", "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
+      p.showWhen = "--sogni_action";
     } else if (t.equals("--sogni_scene")) {
       p.tab = INPUT;
       p.label = "Background type: each character's place set here (the choices below), Sogni describing it its own way; unticked: Sogni picks the place";

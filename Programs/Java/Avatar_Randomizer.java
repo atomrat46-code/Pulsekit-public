@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
@@ -29,6 +29,9 @@ import java.util.regex.Pattern;
  *   --sogni_age A-B       each character's age, picked evenly between A and B (default 19-50; 18 at the least).
  *   --sogni_ethnicity E   her ethnicity: empty, at random from Ethnicity mix (Random ethnicity's weights, else each of the
  *                         list as likely); "sogni": Sogni's own choice (nine in ten were Asian); else the one named.
+ *   --sogni_action        Action type: what she does picked here: --sogni_activity (eating, drinking coffee, reading a book,
+ *                         singing, playing cards, playing chess, a ball game, enjoying the sun, watching TV...; empty: at
+ *                         random) and --sogni_company (alone, with someone; empty: either at random).
  *   --sogni_scene         Background type: each character's place picked here (--sogni_place, else at random among the
  *                         places that fit --sogni_setting indoors or outdoors and --sogni_area city or countryside).
  *   --sogni_place P       forest, meadow, sea, lake, river, mountains, city center, shopping mall, museum, hotel room,
@@ -732,6 +735,9 @@ public final class Avatar_Randomizer {
 
   static final String SOGNI_WRITES = "--sogni_writes", SOGNI_PROMPT = "--sogni_prompt", SOGNI_AGE = "--sogni_age";
 
+  /** Action type's activities. */
+  static final String[] SOGNI_ACTIVITIES = {"eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game", "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie", "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
+
   /** Background type's places: {name, I(ndoors) or O(utdoors), C(ity), K (countryside) or B (both)}. */
   static final String[][] SCENES = {{"forest", "O", "K"}, {"meadow", "O", "K"}, {"sea", "O", "B"}, {"beach", "O", "B"}, {"lake", "O", "K"}, {"river", "O", "B"}, {"mountains", "O", "K"}, {"field", "O", "K"}, {"village street", "O", "K"}, {"farmyard", "O", "K"}, {"city center", "O", "C"}, {"city street", "O", "C"}, {"city park", "O", "C"}, {"rooftop", "O", "C"}, {"harbour", "O", "C"}, {"shopping mall", "I", "C"}, {"museum", "I", "C"}, {"hotel room", "I", "C"}, {"hotel lobby", "I", "C"}, {"cafe", "I", "C"}, {"restaurant", "I", "C"}, {"office", "I", "C"}, {"gym", "I", "C"}, {"library", "I", "C"}, {"train station", "I", "C"}, {"living room", "I", "B"}, {"bedroom", "I", "B"}, {"kitchen", "I", "B"}, {"bathroom", "I", "B"}, {"cabin", "I", "K"}, {"barn", "I", "K"}, {"greenhouse", "I", "B"}};
 
@@ -809,6 +815,14 @@ public final class Avatar_Randomizer {
     if (!has(a, "--sogni_seeds") && !eth.equalsIgnoreCase("sogni")) {
       String pick = eth.isEmpty() ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
       sb.append("\nHer ethnicity: ").append(pick).append(".");
+    }
+    // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
+    if (has(a, "--sogni_action")) {
+      String act = arg(a, "--sogni_activity", "").trim();
+      if (act.isEmpty() || act.equalsIgnoreCase("random")) act = SOGNI_ACTIVITIES[random.nextInt(SOGNI_ACTIVITIES.length)];
+      String with = arg(a, "--sogni_company", "").trim().toLowerCase(Locale.ROOT);
+      if (with.isEmpty()) with = random.nextBoolean() ? "alone" : "with someone";
+      sb.append("\nWhat she does (her action): ").append(act).append(", ").append(with.startsWith("with") ? "with someone (the other person in the Action section, she stays the one described)" : "alone").append(".");
     }
     // Background type: the place picked here (Sogni still describes it its own way).
     if (has(a, "--sogni_scene")) {

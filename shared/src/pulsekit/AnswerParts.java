@@ -727,6 +727,9 @@ public final class AnswerParts {
     b = RX.all(b, "(?i),?\\s+(?:behind|beside|next\\s+to|near|around)\\s+the\\s+(?:characters|figures|people|couple|pair|two)\\b", "");
     // ("Beyond her, the ocean stretches...", "Fine sand covers the ground, compacted where she lies": the place without her.)
     b = RX.first(b, "(?i)^(?:beyond|behind|around|near|beside|above|below|in\\s+front\\s+of|next\\s+to)\\s+her,?\\s+", "");
+    // ("The surface she lies on is a low office table", "Shallow water surrounding her": the thing itself.)
+    b = RX.first(b, "(?i)^(?:the\\s+)?(?:surface|ground|floor|bed|spot|place|area|bench|chair|sofa|seat|table|blanket|towel|rock)\\s+(?:that\\s+|on\\s+which\\s+|where\\s+)?she\\s+[\\w-]+(?:\\s+(?:on|in|at|against|upon))?\\s+(?:is|are)\\s+", "");
+    b = RX.all(b, "(?i),?\\s+(?:surrounding|around|beneath|under|underneath|behind|beside|below|above|in\\s+front\\s+of|next\\s+to)\\s+her\\b", "");
     b = RX.all(b, "(?i),?\\s+(?:[\\w-]+\\s+)?(?:where|on\\s+which|in\\s+which)\\s+she\\s+[\\w-]+(?:\\s+(?:on|in|at))?(?=[,.;]|$)", "");
     return b.isEmpty() ? bare : Character.toUpperCase(b.charAt(0)) + b.substring(1);
   }
