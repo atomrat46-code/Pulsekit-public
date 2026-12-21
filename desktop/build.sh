@@ -33,4 +33,8 @@ cp -r ../Prompts "$OUT/classes/Programs/Scripts"
 (cd "$OUT/classes/Programs" && find . -type f ! -name index.txt | sed 's#^\./##' | sort) > "$OUT/classes/Programs/index.txt"
 
 jar cfm "$OUT/Pulsekit.jar" MANIFEST.MF -C "$OUT/classes" .
-echo "Built $(pwd)/$OUT/Pulsekit.jar"
+# A copy named with the version (the Android app's: Pulsekit-983.jar), the earlier numbered ones removed.
+VER=$(grep -o 'versionName="[0-9]*' ../android/AndroidManifest.xml | grep -o '[0-9]*$')
+rm -f "$OUT"/Pulsekit-[0-9]*.jar
+cp "$OUT/Pulsekit.jar" "$OUT/Pulsekit-$VER.jar"
+echo "Built $(pwd)/$OUT/Pulsekit.jar ($(pwd)/$OUT/Pulsekit-$VER.jar)"

@@ -166,7 +166,7 @@ final class TextOffer {
                 if (log != null) log.accept("Background and Action tables: the database could not be opened (" + ex.getMessage() + ")");
             }
         }
-        final int[] tabled = new int[6];
+        final int[] tabled = new int[8];
         try {
         int k = 0;
         // Written to the database every FLUSH answers, those answers then noted as saved: Pulsekit stopped by Android in a
@@ -259,6 +259,13 @@ final class TextOffer {
                         PromptVault.PartRow fRow = tableVault.addPart(PromptVault.FRAMING_PART, source, fr);
                         if (fRow != null) tableVault.groupSogniSection(fRow.id, AvatarGroups.framingGroupFor(fr));
                         tabled[fRow != null ? 4 : 5]++;
+                    }
+                    // Its camera sentences (where the camera is, how high): into the Camera table, a group by direction and height.
+                    String cm = AnswerParts.cameraPart(text);
+                    if (!cm.isEmpty()) {
+                        PromptVault.PartRow cRow = tableVault.addPart(PromptVault.CAMERA_PART, source, cm);
+                        if (cRow != null) tableVault.groupSogniSection(cRow.id, AvatarGroups.cameraGroupFor(cm));
+                        tabled[cRow != null ? 6 : 7]++;
                     }
                 } catch (Exception ex) {
                     if (log != null) log.accept("Background and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
@@ -519,7 +526,8 @@ final class TextOffer {
         }
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "")
-            + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "");
+            + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "")
+            + (tabled[6] + tabled[7] > 0 ? "; Camera table: " + tabled[6] + " added" + (tabled[7] > 0 ? " (" + tabled[7] + " there already)" : "") : "");
         partsNote += tableNote;
         String line = AnswerParts.backgroundsOnly && n == 0 ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + partsNote
             : (collected > 0 && n == 0 ? "Do not render: " + collected + (collected == 1 ? " answer" : " answers") + " collected, no answer files written"

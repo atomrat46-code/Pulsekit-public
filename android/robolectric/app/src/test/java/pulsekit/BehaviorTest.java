@@ -25005,8 +25005,14 @@ public class BehaviorTest {
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
     StringBuilder out = new StringBuilder();
+    // (An earlier test's run still ending: its last lines written here late, over this test's.)
+    for (int i = 0; i < 200 && PyJav.pkWorkGoing(); i++) {
+      Thread.sleep(100);
+      ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
     app.openKitView("py");
     idle();
+    ShadowLooper.idleMainLooper(1000, java.util.concurrent.TimeUnit.MILLISECONDS);
     MainActivity old = app;
     old.pyJav.pkPyLog.setText("Batch 1/10 running");
     PyJav.RUNS.incrementAndGet();
@@ -25114,6 +25120,11 @@ public class BehaviorTest {
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
     out.append("framings: ").append(AvatarGroups.framingGroups()).append(" | portrait: ").append(AvatarGroups.framings("Portrait").get(0).startsWith("A portrait:")).append('\n');
     out.append("framing part: ").append(AnswerParts.framingPart("**Character:** Red hair.\n\n**Composition:** The image is a medium close-up from the chest up. She smiles.\n\n**Background:** A beach, shot from a low angle.\n")).append('\n');
+    String camText = "**Character:** Red hair.\n\n**Composition:** The image is a medium close-up from the chest up. She smiles.\n\n**Background:** A beach, shot from a low angle. The camera is positioned behind her, at eye level.\n";
+    out.append("camera part: ").append(AnswerParts.cameraPart(camText)).append(" | ").append(AvatarGroups.cameraGroupFor(AnswerParts.cameraPart(camText))).append('\n');
+    out.append("camera groups: ").append(AvatarGroups.cameraGroupFor("Seen from her left side.")).append(" / ").append(AvatarGroups.cameraGroupFor("A bird's-eye view of her."))
+        .append(" / ").append(AvatarGroups.cameraGroupFor("She faces the camera, shot from below.")).append(" / ").append(AvatarGroups.cameraGroupFor("Over-the-shoulder shot."))
+        .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append('\n');
     out.append("framing groups: ").append(AvatarGroups.framingGroupFor("The image is a medium close-up from the chest up.")).append(" / ").append(AvatarGroups.framingGroupFor("Her face in profile, seen from the side."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
@@ -25127,7 +25138,9 @@ public class BehaviorTest {
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
         + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
-        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter] | portrait: true\nframing part: The image is a medium close-up from the chest up. A beach, shot from a low angle.\n"
+        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
+        + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
+        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras\n"
         + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
 

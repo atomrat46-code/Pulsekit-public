@@ -757,8 +757,29 @@ public final class AnswerParts {
       + "(?:low|high|eye[- ]level|overhead|bird.?s[- ]eye|dutch|side)\\s+angle|shot\\s+from\\s+(?:above|below|behind|the\\s+side|a\\s+\\w+\\s+angle)|over[- ]the[- ]shoulder|point[- ]of[- ]view|pov\\b|"
       + "(?:the\\s+)?camera\\s+(?:is|looks|angle|faces|captures|frames|is\\s+positioned)|selfie|mirror\\s+selfie|rule\\s+of\\s+thirds|centered\\s+in\\s+the\\s+frame|fills\\s+the\\s+frame)\\b");
 
+  /** A camera sentence: where the camera is around her (front, side, behind) or how high (eye level, above, below). */
+  static final Pattern CAMERA_SENTENCE = RX.p("(?i)\\b(?:(?:low|high|eye[- ]level|overhead|bird.?s[- ]eye|worm.?s[- ]eye|dutch|side|camera|shooting|three-quarter|oblique)\\s+angle|"
+      + "(?:shot|seen|viewed|photographed|captured|taken)\\s+from\\s+(?:above|below|behind|the\\s+(?:side|front|back|left|right|ground)|her\\s+(?:left|right|side)|a\\s+(?:low|high|slight|side)|directly\\s+(?:above|below)|ground\\s+level|eye\\s+level)|"
+      + "at\\s+(?:her\\s+)?eye[- ]level|eye[- ]level\\s+(?:shot|view|camera)|over[- ]the[- ]shoulder|bird.?s[- ]eye\\s+view|worm.?s[- ]eye\\s+view|top[- ]down\\s+view|"
+      + "(?:the\\s+)?camera\\s+(?:is\\s+(?:positioned|placed|low|high|behind|above|below|at)|looks\\s+(?:up|down)|angle)|looking\\s+(?:up|down)\\s+at\\s+her|her\\s+back\\s+(?:is\\s+)?to\\s+the\\s+camera|"
+      + "(?:faces|facing)\\s+the\\s+camera|(?:in|from\\s+a)\\s+(?:side\\s+)?profile\\s+view)\\b");
+  /** A shot's size (close-up, full body...): a sentence with one is a framing sentence also when it says the camera too. */
+  static final Pattern SHOT_SIZE = RX.p("(?i)\\b(?:close-?up|headshot|head[- ]and[- ]shoulders|portrait|full[- ](?:body|length)|three-quarter\\s+(?:shot|length)|waist[- ]up|chest[- ]up|"
+      + "from\\s+the\\s+(?:waist|chest|knees|hips|shoulders)\\s+up|(?:wide|long|tight|cowboy|establishing|medium)\\s+shot|cropped|framed|framing|fills\\s+the\\s+frame)\\b");
+
+  /** The camera sentences of an answer (CAMERA_SENTENCE), each once, their field names off; "" when none. */
+  public static String cameraPart(String text) {
+    return partSentences(text, CAMERA_SENTENCE, null);
+  }
+
   /** The framing sentences of an answer (FRAMING_SENTENCE), each once, their field names off; "" when none. */
   public static String framingPart(String text) {
+    // (Only the camera said: the Camera table's, not this.)
+    return partSentences(text, FRAMING_SENTENCE, CAMERA_SENTENCE);
+  }
+
+  /** An answer's sentences that `want` finds, each once (one that `cameraOnly` finds and no shot size does left out). */
+  static String partSentences(String text, Pattern want, Pattern cameraOnly) {
     if (text == null || text.isEmpty()) return "";
     java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
     for (String line : inlineSplit(text).split("\n")) {
@@ -767,7 +788,8 @@ public final class AnswerParts {
       Matcher m = UNSORTED_SENTENCE.matcher(body);
       while (m.find()) {
         String sentence = RX.first(m.group().trim(), "^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)+", "").trim();
-        if (sentence.length() < 12 || sentence.length() > 300 || !FRAMING_SENTENCE.matcher(sentence).find()) continue;
+        if (sentence.length() < 12 || sentence.length() > 300 || !want.matcher(sentence).find()) continue;
+        if (cameraOnly != null && cameraOnly.matcher(sentence).find() && !SHOT_SIZE.matcher(sentence).find()) continue;
         out.add(Character.toUpperCase(sentence.charAt(0)) + sentence.substring(1));
       }
     }

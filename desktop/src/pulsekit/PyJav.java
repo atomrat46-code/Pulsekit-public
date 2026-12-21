@@ -3830,7 +3830,7 @@ final class PyJav {
                 if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: the database could not be opened (" + ex.getMessage() + ")");
             }
         }
-        final int[] tabled = new int[6];
+        final int[] tabled = new int[8];
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3876,6 +3876,13 @@ final class PyJav {
                         PromptVault.PartRow fRow = tableVault.addPart(PromptVault.FRAMING_PART, source, fr);
                         if (fRow != null) tableVault.groupSogniSection(fRow.id, AvatarGroups.framingGroupFor(fr));
                         tabled[fRow != null ? 4 : 5]++;
+                    }
+                    // Its camera sentences (where the camera is, how high): into the Camera table, a group by direction and height.
+                    String cm = AnswerParts.cameraPart(text);
+                    if (!cm.isEmpty()) {
+                        PromptVault.PartRow cRow = tableVault.addPart(PromptVault.CAMERA_PART, source, cm);
+                        if (cRow != null) tableVault.groupSogniSection(cRow.id, AvatarGroups.cameraGroupFor(cm));
+                        tabled[cRow != null ? 6 : 7]++;
                     }
                 } catch (Exception ex) {
                     if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
@@ -3953,7 +3960,8 @@ final class PyJav {
         }
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "")
-            + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "");
+            + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "")
+            + (tabled[6] + tabled[7] > 0 ? "; Camera table: " + tabled[6] + " added" + (tabled[7] > 0 ? " (" + tabled[7] + " there already)" : "") : "");
         answersSaid = AnswerParts.backgroundsOnly ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + tableNote
             : ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + tableNote;
         if (!madeParts.isEmpty()) {

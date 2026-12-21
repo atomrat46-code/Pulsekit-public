@@ -130,6 +130,31 @@ public final class AvatarGroups {
     return FRAMING_UNSORTED;
   }
 
+  /** The group the camera sentences of answers go into when none of the directions' or heights' words is in them. */
+  public static final String CAMERA_UNSORTED = "Unsorted cameras";
+  /** Camera directions' words (the first found names it), as Avatar_Randomizer's Camera direction. */
+  static final String[][] CAMERA_DIRECTION_WORDS = {
+      {"Over the shoulder", "(?i)\\bover[- ](?:the|her)[- ]shoulder\\b"},
+      {"Behind", "(?i)\\b(?:from\\s+behind|behind\\s+her|her\\s+back\\s+(?:is\\s+)?(?:to|toward)|from\\s+the\\s+back|rear\\s+view)\\b"},
+      {"Three-quarter", "(?i)\\b(?:three-quarter\\s+(?:angle|view)|oblique\\s+angle|3/4\\s+view)\\b"},
+      {"Side", "(?i)\\b(?:side\\s+(?:angle|view|profile)|from\\s+(?:the|her)\\s+(?:side|left|right)|profile\\s+view|in\\s+profile)\\b"},
+      {"Front", "(?i)\\b(?:from\\s+the\\s+front|front(?:al)?\\s+view|(?:faces|facing)\\s+the\\s+camera|head-on)\\b"}};
+  /** Camera heights' words. */
+  static final String[][] CAMERA_HEIGHT_WORDS = {
+      {"Overhead", "(?i)\\b(?:overhead|bird.?s[- ]eye|top[- ]down|directly\\s+above)\\b"},
+      {"Ground level", "(?i)\\b(?:worm.?s[- ]eye|ground\\s+level|from\\s+the\\s+ground)\\b"},
+      {"Low angle", "(?i)\\b(?:low[- ]angle|from\\s+(?:slightly\\s+)?below|looking\\s+up\\s+at|camera\\s+(?:is\\s+)?low)\\b"},
+      {"High angle", "(?i)\\b(?:high[- ]angle|from\\s+(?:slightly\\s+)?above|looking\\s+down\\s+at|camera\\s+(?:is\\s+)?high)\\b"},
+      {"Eye level", "(?i)\\beye[- ]level\\b"}};
+
+  /** The Camera table group of an answer's camera sentences: its direction, its height, or both ("Side, Low angle"); else Unsorted cameras. */
+  public static String cameraGroupFor(String sentences) {
+    String t = sentences == null ? "" : sentences, d = null, h = null;
+    for (String[] w : CAMERA_DIRECTION_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(t).find()) { d = w[0]; break; }
+    for (String[] w : CAMERA_HEIGHT_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(t).find()) { h = w[0]; break; }
+    return d == null && h == null ? CAMERA_UNSORTED : d == null ? h : h == null ? d : d + ", " + h;
+  }
+
   /** Where the ready framings put in are noted (a name a line): one deleted by hand is not put in again. */
   static java.io.File framingsMarker() {
     return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "framing-defaults.txt");

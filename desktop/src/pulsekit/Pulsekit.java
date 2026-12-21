@@ -834,7 +834,10 @@ public final class Pulsekit extends UiKit {
                 AvatarGroups.ensureFramings();
                 SectionCollectionWindow.show(this, PromptVault.FRAMING_APP);
             });
-            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, framingCols, chaining, avatars, exclude, plugins}) menu.add(m);
+            JMenuItem cameraCols = new JMenuItem(SectionCollection.CAMERA_COLLECTIONS);
+            cameraCols.setName("utils-camera-collections");
+            cameraCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.CAMERA_APP));
+            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, framingCols, cameraCols, chaining, avatars, exclude, plugins}) menu.add(m);
             MenuCancel.add(menu);
             menu.show(jButton, 0, jButton.getHeight());
         });
