@@ -19,15 +19,16 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|above|below|random>] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
  *                         Sogni writes them's request. Outside Pulsekit: full body or portrait as built in.
  *   --camera_direction D  where the camera is around her: front, three-quarter left/right, left/right side, behind, over
  *                         the shoulder, or random (each avatar); empty: not said. In the Framing section and the request.
- *   --camera_height H     the camera's height: eye level, above (high angle), below (low angle), overhead, ground level,
- *                         or random; empty: not said.
+ *   --camera_height H     the camera's height: eye level, waist level, above (high angle), below (low angle), overhead,
+ *                         ground level, or random; empty: not said.
+ *   --camera_pov          POV: the picture as seen through the viewer's eyes, she looks into the camera.
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
  *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
@@ -786,14 +787,19 @@ public final class Avatar_Randomizer {
       {"behind", "from behind her, her back to the camera, her head turned slightly"}, {"over the shoulder", "from behind over her shoulder, she looks back at the camera"}};
   /** Camera height's choices. */
   static final String[][] CAMERA_HEIGHTS = {{"eye level", "at her eye level"}, {"above", "from slightly above, looking down at her (high angle)"},
-      {"below", "from below, looking up at her (low angle)"}, {"overhead", "from directly above (bird's-eye view)"}, {"ground level", "from ground level, looking up (worm's-eye view)"}};
+      {"waist level", "at her waist level"}, {"below", "from below, looking up at her (low angle)"}, {"overhead", "from directly above (bird's-eye view)"}, {"ground level", "from ground level, looking up (worm's-eye view)"}};
 
   /** The camera's direction and height for one avatar ("Camera: from her left side, from below…."), null when neither is set. */
   static String camera(String[] a, Random random) {
     String d = cameraPart(CAMERA_DIRECTIONS, arg(a, "--camera_direction", ""), random), h = cameraPart(CAMERA_HEIGHTS, arg(a, "--camera_height", ""), random);
-    if (d == null && h == null) return null;
-    return "Camera: " + (d == null ? h : h == null ? d : d + ", " + h) + ".";
+    String pov = has(a, "--camera_pov") ? POV_LINE : null;
+    if (d == null && h == null) return pov;
+    String c = "Camera: " + (d == null ? h : h == null ? d : d + ", " + h) + ".";
+    return pov == null ? c : pov + " " + c;
   }
+
+  /** POV: the picture as the viewer's own eyes see her. */
+  static final String POV_LINE = "POV (point of view): the picture as seen through the viewer's own eyes, close to her; she looks into the camera as if at the viewer.";
 
   static String cameraPart(String[][] choices, String v, Random random) {
     v = v == null ? "" : v.trim().toLowerCase(Locale.ROOT);

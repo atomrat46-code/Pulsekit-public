@@ -103,6 +103,8 @@ public final class AvatarGroups {
   /** The Framing table's ready framings (a group each), put in once each: Mode lists them. */
   public static final String[][] FRAMING_DEFAULTS = {
       {"Full body", "Her whole body in the picture, head to feet."},
+      {"Tight full body", "Tight full body: her whole body from the top of her head to her feet fills the frame, zoomed in as close as it goes "
+          + "without cutting any of her off; little space around her, her face and clothing in clear detail."},
       {"Portrait", "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her expression and "
           + "emotion; the background behind her slightly out of focus."},
       {"Close-up face portrait", "A close-up portrait of her face: her face fills the frame, from the top of her head to her chin; sharp detail "
@@ -122,6 +124,7 @@ public final class AvatarGroups {
       {"Seated half body", "(?i)\\b(?:seated|sitting|sits)\\b.*\\b(?:half|waist|hips|lap|upper\\s+body)\\b|\\b(?:half|waist|upper\\s+body)\\b.*\\b(?:seated|sitting|sits)\\b"},
       {"Three-quarter", "(?i)\\b(?:three-quarter|3/4|knees\\s+up|from\\s+the\\s+knees|mid-thigh|thighs\\s+up|cowboy\\s+shot)\\b"},
       {"Portrait", "(?i)\\b(?:medium\\s+close-?up|waist[- ]up|chest[- ]up|from\\s+the\\s+(?:waist|chest)\\s+up|upper\\s+body|portrait|close-?up)\\b"},
+      {"Tight full body", "(?i)\\b(?:tight(?:ly)?\\s+(?:framed\\s+)?full[- ](?:body|length)|full[- ]body\\b.*\\b(?:fills\\s+the\\s+frame|zoomed\\s+in|as\\s+close\\s+as)|(?:fills\\s+the\\s+frame|zoomed\\s+in)\\b.*\\bhead\\s+to\\s+(?:toe|feet))\\b"},
       {"Full body", "(?i)\\b(?:full[- ](?:body|length)|head\\s+to\\s+(?:toe|feet)|whole\\s+body|wide\\s+shot|long\\s+shot)\\b"}};
 
   /** The ready framing group an answer's framing sentences belong to, or Unsorted framings. */
@@ -134,6 +137,7 @@ public final class AvatarGroups {
   public static final String CAMERA_UNSORTED = "Unsorted cameras";
   /** Camera directions' words (the first found names it), as Avatar_Randomizer's Camera direction. */
   static final String[][] CAMERA_DIRECTION_WORDS = {
+      {"POV", "(?i)\\b(?:point[- ]of[- ]view|pov|first[- ]person\\s+(?:view|perspective|shot)|through\\s+the\\s+eyes\\s+of)\\b"},
       {"Over the shoulder", "(?i)\\bover[- ](?:the|her)[- ]shoulder\\b"},
       {"Behind", "(?i)\\b(?:from\\s+behind|behind\\s+her|her\\s+back\\s+(?:is\\s+)?(?:to|toward)|from\\s+the\\s+back|rear\\s+view)\\b"},
       {"Three-quarter", "(?i)\\b(?:three-quarter\\s+(?:angle|view)|oblique\\s+angle|3/4\\s+view)\\b"},
@@ -145,6 +149,7 @@ public final class AvatarGroups {
       {"Ground level", "(?i)\\b(?:worm.?s[- ]eye|ground\\s+level|from\\s+the\\s+ground)\\b"},
       {"Low angle", "(?i)\\b(?:low[- ]angle|from\\s+(?:slightly\\s+)?below|looking\\s+up\\s+at|camera\\s+(?:is\\s+)?low)\\b"},
       {"High angle", "(?i)\\b(?:high[- ]angle|from\\s+(?:slightly\\s+)?above|looking\\s+down\\s+at|camera\\s+(?:is\\s+)?high)\\b"},
+      {"Waist level", "(?i)\\b(?:waist[- ]level|hip[- ]level|waist[- ]height)\\b"},
       {"Eye level", "(?i)\\beye[- ]level\\b"}};
 
   /** The Camera table group of an answer's camera sentences: its direction, its height, or both ("Side, Low angle"); else Unsorted cameras. */

@@ -25067,7 +25067,7 @@ public class BehaviorTest {
     for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
       out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
     // Background type: its checkbox and the three dropdowns under it.
-    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--mode", "--camera_direction", "--camera_height", "--sogni_ethnicity", "--sogni_action", "--sogni_activity", "--sogni_company", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--mode", "--camera_direction", "--camera_height", "--camera_pov", "--sogni_ethnicity", "--sogni_action", "--sogni_activity", "--sogni_company", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
       out.append(p.token).append(": ").append(p.dropdown ? p.choices.length + " " + p.choices[1] : "box").append(' ').append(p.showWhen).append('\n');
     // SogniChat's own Params: kept, but its input and prompt the requests'.
     PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" --input_dir /old --subfolders --max_files 5 " + BatchInput.TOKEN + " all --model qwen");
@@ -25128,23 +25128,24 @@ public class BehaviorTest {
     out.append("camera part: ").append(AnswerParts.cameraPart(camText)).append(" | ").append(AvatarGroups.cameraGroupFor(AnswerParts.cameraPart(camText))).append('\n');
     out.append("camera groups: ").append(AvatarGroups.cameraGroupFor("Seen from her left side.")).append(" / ").append(AvatarGroups.cameraGroupFor("A bird's-eye view of her."))
         .append(" / ").append(AvatarGroups.cameraGroupFor("She faces the camera, shot from below.")).append(" / ").append(AvatarGroups.cameraGroupFor("Over-the-shoulder shot."))
-        .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append('\n');
+        .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append(" / ").append(AvatarGroups.cameraGroupFor("A POV shot, at waist level."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A tight full-body shot.")).append('\n');
     out.append("framing groups: ").append(AvatarGroups.framingGroupFor("The image is a medium close-up from the chest up.")).append(" / ").append(AvatarGroups.framingGroupFor("Her face in profile, seen from the side."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Shot from a low angle.")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 8 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 7 Random null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 9 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
         + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
-        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
+        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
         + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
-        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras\n"
+        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body\n"
         + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
 

@@ -1867,8 +1867,11 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Camera height: from above, below or her eye level";
       p.dropdown = true;
-      p.choices = new String[] {"Not said", "Random", "Eye level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
-      p.choiceValues = new String[] {"", "random", "eye level", "above", "below", "overhead", "ground level"};
+      p.choices = new String[] {"Not said", "Random", "Eye level", "Waist level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
+      p.choiceValues = new String[] {"", "random", "eye level", "waist level", "above", "below", "overhead", "ground level"};
+    } else if (t.equals("--camera_pov")) {
+      p.tab = INPUT;
+      p.label = "POV: the picture as seen through the viewer's own eyes, close to her, she looks into the camera";
     } else if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";

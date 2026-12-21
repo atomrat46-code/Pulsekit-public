@@ -760,7 +760,7 @@ public final class AnswerParts {
   /** A camera sentence: where the camera is around her (front, side, behind) or how high (eye level, above, below). */
   static final Pattern CAMERA_SENTENCE = RX.p("(?i)\\b(?:(?:low|high|eye[- ]level|overhead|bird.?s[- ]eye|worm.?s[- ]eye|dutch|side|camera|shooting|three-quarter|oblique)\\s+angle|"
       + "(?:shot|seen|viewed|photographed|captured|taken)\\s+from\\s+(?:above|below|behind|the\\s+(?:side|front|back|left|right|ground)|her\\s+(?:left|right|side)|a\\s+(?:low|high|slight|side)|directly\\s+(?:above|below)|ground\\s+level|eye\\s+level)|"
-      + "at\\s+(?:her\\s+)?eye[- ]level|eye[- ]level\\s+(?:shot|view|camera)|over[- ]the[- ]shoulder|bird.?s[- ]eye\\s+view|worm.?s[- ]eye\\s+view|top[- ]down\\s+view|"
+      + "at\\s+(?:her\\s+)?(?:eye|waist|hip)[- ]level|waist[- ]level\\s+(?:shot|view|camera)|point[- ]of[- ]view|pov|first[- ]person\\s+(?:view|perspective)|eye[- ]level\\s+(?:shot|view|camera)|over[- ]the[- ]shoulder|bird.?s[- ]eye\\s+view|worm.?s[- ]eye\\s+view|top[- ]down\\s+view|"
       + "(?:the\\s+)?camera\\s+(?:is\\s+(?:positioned|placed|low|high|behind|above|below|at)|looks\\s+(?:up|down)|angle)|looking\\s+(?:up|down)\\s+at\\s+her|her\\s+back\\s+(?:is\\s+)?to\\s+the\\s+camera|"
       + "(?:faces|facing)\\s+the\\s+camera|(?:in|from\\s+a)\\s+(?:side\\s+)?profile\\s+view)\\b");
   /** A shot's size (close-up, full body...): a sentence with one is a framing sentence also when it says the camera too. */
