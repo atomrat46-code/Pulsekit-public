@@ -1837,7 +1837,13 @@ public final class ProgramParams {
   /** Avatar_Randomizer's rows: where the texts come from (Input), the properties (Config), how many (Run), where they go (Output). */
   private static void knownRandomizer(Param p) {
     String t = p.token;
-    if (t.equals("--sogni_writes")) {
+    if (t.equals("--mode")) {
+      p.tab = INPUT;
+      p.label = "Mode: Full body (her whole body) or Portrait (her face and upper body, cropped and zoomed in; what she does shown in her face, her emotion and expression; the background slightly out of focus)";
+      p.dropdown = true;
+      p.choices = new String[] {"Full body", "Portrait"};
+      p.choiceValues = new String[] {"", "portrait"};
+    } else if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
     } else if (t.equals("--sogni_age")) {
