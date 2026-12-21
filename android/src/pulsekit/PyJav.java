@@ -449,6 +449,40 @@ final class PyJav {
         }
     }
 
+    /** What pkNoisePicture found last (the tests). */
+    static volatile String noiseSaid;
+
+    /** A Sogni render's picture that is pure noise (NoiseCheck), read small. */
+    static boolean pkNoisePicture(String program, java.util.List<pulsekit.JavaRun.FileOut> files) {
+        if (program == null || files == null || !(program.startsWith("SogniPadd") || program.startsWith("SogniPedit") || program.startsWith("Sogni_RTV"))) return false;
+        for (pulsekit.JavaRun.FileOut f : files) {
+            if (f == null || f.bytes == null || f.name == null || !f.name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g|webp)$")) continue;
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.length, o);
+                int sample = 1;
+                while (o.outWidth / (sample * 2) >= 256) sample *= 2;
+                o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = sample;
+                android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.length, o);
+                if (bm == null) continue;
+                int w = bm.getWidth(), h = bm.getHeight();
+                int[] px = new int[w * h];
+                bm.getPixels(px, 0, w, 0, 0, w, h);
+                bm.recycle();
+                for (int i = 0; i < px.length; i++) px[i] = (((px[i] >> 16) & 255) * 3 + ((px[i] >> 8) & 255) * 6 + (px[i] & 255)) / 10;
+                if (pulsekit.NoiseCheck.isNoise(px, w, h)) {
+                    noiseSaid = f.name;
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // not read: taken as it is
+            }
+        }
+        return false;
+    }
+
     /** Work going on now (a run, a batch, answers being saved or sorted). */
     static boolean pkWorkGoing() {
         Thread a = pkAnswersThread, b = pkSaveAgainThread;
@@ -2410,6 +2444,8 @@ final class PyJav {
             status = why;
         }
         status = this.pkVerdict(log, result == null ? 1 : result.code, midis, status);
+        // A render that came out as pure noise: counted as failed (a batch's Retry failed renders it again).
+        if (status.startsWith("Succeeded") && result != null && pkNoisePicture(this.pkRunProgram != null ? this.pkRunProgram : app.pyName, result.files)) status = pulsekit.NoiseCheck.SAID;
         log = status + "\n" + log;
         if (this.pkPyHint != null) this.pkPyHint.setText(status);
         app.setNow(status);

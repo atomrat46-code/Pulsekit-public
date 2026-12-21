@@ -24957,6 +24957,33 @@ public class BehaviorTest {
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
+  /** A render that came out as noise (speckles all over, no shapes): counted as failed, for Retry failed; a real picture not. */
+  @Test
+  public void s414_noise_render_failed() throws Exception {
+    java.util.Random r = new java.util.Random(3);
+    android.graphics.Bitmap noise = android.graphics.Bitmap.createBitmap(1088, 1888, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Bitmap person = android.graphics.Bitmap.createBitmap(1088, 1888, android.graphics.Bitmap.Config.ARGB_8888);
+    for (int y = 0; y < 1888; y += 4) for (int x = 0; x < 1088; x += 4) {
+      int v = 70 + r.nextInt(130), c = 0xff000000 | (v << 16) | (v << 8) | v;
+      double d = Math.hypot(x - 544, y - 700);
+      int p = d < 350 ? 190 : y > 1300 ? 60 + r.nextInt(150) : 80 + y / 20;
+      int pc = 0xff000000 | (p << 16) | (p << 8) | p;
+      for (int k = 0; k < 4; k++) for (int j = 0; j < 4; j++) {
+        noise.setPixel(x + j, y + k, c);
+        person.setPixel(x + j, y + k, pc);
+      }
+    }
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    for (android.graphics.Bitmap b : new android.graphics.Bitmap[] {noise, person}) {
+      java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+      b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+      files.add(new JavaRun.FileOut(b == noise ? "n_img.png" : "p_img.png", png.toByteArray()));
+    }
+    String r2 = "noise: " + PyJav.pkNoisePicture("SogniPadd.java", files.subList(0, 1)) + " | picture: " + PyJav.pkNoisePicture("SogniPadd.java", files.subList(1, 2))
+        + " | other program: " + PyJav.pkNoisePicture("Midi2Wav.java", files.subList(0, 1));
+    if (!r2.equals("noise: true | picture: false | other program: false")) throw new AssertionError(r2);
+  }
+
   /** General settings' Battery: its status and the button asking Android to leave Pulsekit unrestricted. */
   @Test
   public void s413_battery_unrestricted() throws Exception {
