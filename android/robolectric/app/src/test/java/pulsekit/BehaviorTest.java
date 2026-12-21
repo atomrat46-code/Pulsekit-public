@@ -24957,12 +24957,62 @@ public class BehaviorTest {
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
+  /** A render that came out as noise (speckles all over, no shapes): counted as failed, for Retry failed; a real picture not. */
+  @Test
+  public void s414_noise_render_failed() throws Exception {
+    java.util.Random r = new java.util.Random(3);
+    android.graphics.Bitmap noise = android.graphics.Bitmap.createBitmap(1088, 1888, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Bitmap person = android.graphics.Bitmap.createBitmap(1088, 1888, android.graphics.Bitmap.Config.ARGB_8888);
+    for (int y = 0; y < 1888; y += 4) for (int x = 0; x < 1088; x += 4) {
+      int v = 70 + r.nextInt(130), c = 0xff000000 | (v << 16) | (v << 8) | v;
+      double d = Math.hypot(x - 544, y - 700);
+      int p = d < 350 ? 190 : y > 1300 ? 60 + r.nextInt(150) : 80 + y / 20;
+      int pc = 0xff000000 | (p << 16) | (p << 8) | p;
+      for (int k = 0; k < 4; k++) for (int j = 0; j < 4; j++) {
+        noise.setPixel(x + j, y + k, c);
+        person.setPixel(x + j, y + k, pc);
+      }
+    }
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    for (android.graphics.Bitmap b : new android.graphics.Bitmap[] {noise, person}) {
+      java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+      b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+      files.add(new JavaRun.FileOut(b == noise ? "n_img.png" : "p_img.png", png.toByteArray()));
+    }
+    String r2 = "noise: " + PyJav.pkNoisePicture("SogniPadd.java", files.subList(0, 1)) + " | picture: " + PyJav.pkNoisePicture("SogniPadd.java", files.subList(1, 2))
+        + " | other program: " + PyJav.pkNoisePicture("Midi2Wav.java", files.subList(0, 1));
+    if (!r2.equals("noise: true | picture: false | other program: false")) throw new AssertionError(r2);
+  }
+
+  /** General settings' Battery: its status and the button asking Android to leave Pulsekit unrestricted. */
+  @Test
+  public void s413_battery_unrestricted() throws Exception {
+    GeneralSettings.show(app);
+    idle();
+    View root = GeneralSettings.last.getWindow().getDecorView();
+    TextView status = (TextView) root.findViewWithTag("settings-battery-status");
+    TextView btn = (TextView) root.findViewWithTag("settings-battery");
+    btn.performClick();
+    idle();
+    android.content.Intent started = org.robolectric.Shadows.shadowOf(app).getNextStartedActivity();
+    String r = "status: " + status.getText() + " | button: " + btn.getText() + " | asks: " + (started == null ? "none" : started.getAction() + " " + started.getDataString());
+    GeneralSettings.last.dismiss();
+    if (!r.equals("status: Battery: optimised (Android may freeze Pulsekit in the background) | button: " + GeneralSettings.BATTERY_BUTTON
+        + " | asks: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:pulsekit.app")) throw new AssertionError(r);
+  }
+
   /** The window made again while a batch goes on (Pulsekit left): the new window's Output follows the earlier one's, then stops. */
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
     StringBuilder out = new StringBuilder();
+    // (An earlier test's run still ending: its last lines written here late, over this test's.)
+    for (int i = 0; i < 200 && PyJav.pkWorkGoing(); i++) {
+      Thread.sleep(100);
+      ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
     app.openKitView("py");
     idle();
+    ShadowLooper.idleMainLooper(1000, java.util.concurrent.TimeUnit.MILLISECONDS);
     MainActivity old = app;
     old.pyJav.pkPyLog.setText("Batch 1/10 running");
     PyJav.RUNS.incrementAndGet();
@@ -24982,8 +25032,16 @@ public class BehaviorTest {
       old.pyJav.pkPyLog.setText("Batch 3/10 running");
       ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("own: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      // Made again once more: the window the work writes to followed (not the one between, frozen when it went).
+      org.robolectric.android.controller.ActivityController<MainActivity> third = Robolectric.buildActivity(MainActivity.class).setup();
+      third.get().openKitView("py");
+      idle();
+      old.pyJav.pkPyLog.setText("Batch 4/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("third: ").append(third.get().pyJav.pkPyLog.getText()).append('\n');
       PyJav.RUNS.decrementAndGet();
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      third.pause().stop().destroy();
       again.pause().stop().destroy();
     } finally {
       if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
@@ -24991,18 +25049,21 @@ public class BehaviorTest {
       MainActivity.previous = null;
     }
     String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\n")) throw new AssertionError(r);
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
   @Test
   public void s411_randomizer_sogni_writes() throws Exception {
     StringBuilder out = new StringBuilder();
+    // The key store first: the Mode list reads the Framing table (its ready framings put in).
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    AvatarGroups.ensureFramings();
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
     for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
       out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
     // Background type: its checkbox and the three dropdowns under it.
-    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--sogni_ethnicity", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--mode", "--camera_direction", "--camera_height", "--sogni_ethnicity", "--sogni_action", "--sogni_activity", "--sogni_company", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
       out.append(p.token).append(": ").append(p.dropdown ? p.choices.length + " " + p.choices[1] : "box").append(' ').append(p.showWhen).append('\n');
     // SogniChat's own Params: kept, but its input and prompt the requests'.
     PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" --input_dir /old --subfolders --max_files 5 " + BatchInput.TOKEN + " all --model qwen");
@@ -25051,19 +25112,36 @@ public class BehaviorTest {
     TextReady.readEdits(editsWas);
     // Add after: the request's Custom action at the end of the answer's Action section, its Additional text last.
     java.util.List<JavaRun.FileOut> withAfter = new java.util.ArrayList<JavaRun.FileOut>();
-    withAfter.add(new JavaRun.FileOut("Sogni_Request_261220_1_2.after", "action\tShe waves.\nextra\tPhoto, 85mm.\n".getBytes("UTF-8")));
+    withAfter.add(new JavaRun.FileOut("Sogni_Request_261220_1_2.after", "action\tShe waves.\nextra\tPhoto, 85mm.\nframe\tA portrait.\n".getBytes("UTF-8")));
     java.util.List<JavaRun.FileOut> answered = new java.util.ArrayList<JavaRun.FileOut>();
     answered.add(new JavaRun.FileOut("answer_x-Sogni_Request_261220_1_2.prompt.txt", "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:** A beach.\n".getBytes("UTF-8")));
     out.append("after: ").append(SogniWrites.avatars(answered, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(withAfter)).get(0)[1].replace("\n", "/")).append('\n');
+    // Framings: the table's first two (a group each), Mode's list; an answer's framing sentences found (the shot, the camera).
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    out.append("framings: ").append(AvatarGroups.framingGroups()).append(" | portrait: ").append(AvatarGroups.framings("Portrait").get(0).startsWith("A portrait:")).append('\n');
+    out.append("framing part: ").append(AnswerParts.framingPart("**Character:** Red hair.\n\n**Composition:** The image is a medium close-up from the chest up. She smiles.\n\n**Background:** A beach, shot from a low angle.\n")).append('\n');
+    String camText = "**Character:** Red hair.\n\n**Composition:** The image is a medium close-up from the chest up. She smiles.\n\n**Background:** A beach, shot from a low angle. The camera is positioned behind her, at eye level.\n";
+    out.append("camera part: ").append(AnswerParts.cameraPart(camText)).append(" | ").append(AvatarGroups.cameraGroupFor(AnswerParts.cameraPart(camText))).append('\n');
+    out.append("camera groups: ").append(AvatarGroups.cameraGroupFor("Seen from her left side.")).append(" / ").append(AvatarGroups.cameraGroupFor("A bird's-eye view of her."))
+        .append(" / ").append(AvatarGroups.cameraGroupFor("She faces the camera, shot from below.")).append(" / ").append(AvatarGroups.cameraGroupFor("Over-the-shoulder shot."))
+        .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append('\n');
+    out.append("framing groups: ").append(AvatarGroups.framingGroupFor("The image is a medium close-up from the chest up.")).append(" / ").append(AvatarGroups.framingGroupFor("Her face in profile, seen from the side."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Shot from a low angle.")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 8 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 7 Random null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
-        + "after: **Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n")) throw new AssertionError(r);
+        + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
+        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
+        + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
+        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras\n"
+        + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
 
   @Test

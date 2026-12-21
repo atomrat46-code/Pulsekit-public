@@ -115,10 +115,18 @@ public final class ArtJava {
         String simple = declared != null ? declared : fromName;
         File srcFile = new File(work, simple + ".java");
         write(srcFile, src.getBytes("UTF-8"));
-        String compiled = compile(srcFile, clsDir);
-        if (compiled != null) return new JavaRun.Result(compiled, empty(), 1);
         main = qualified(simple, src);
         logHead = "$ art " + main;
+        // Compiled before with this same source: its program reused (each run of a batch compiled it again, the compiler a big
+        // part of memory each time; with a big section database in memory too, a run's compiling ran out of memory).
+        File cached = dexCache(ctx, n, src);
+        if (cached != null && cached.isFile() && cached.length() > 0) {
+          java.nio.file.Files.copy(cached.toPath(), new File(work, "pgm.dex").toPath());
+          cached.setLastModified(System.currentTimeMillis());
+          return invoke(ctx, work, new File(work, "pgm.dex"), main, argv, logHead, n);
+        }
+        String compiled = compile(srcFile, clsDir);
+        if (compiled != null) return new JavaRun.Result(compiled, empty(), 1);
       } else if (low.endsWith(".jar")) {
         if (bytes == null || bytes.length == 0) return fail("No bytes for " + n);
         main = JavaRun.mainClass(bytes);
@@ -148,6 +156,7 @@ public final class ArtJava {
         if (mentions(clsDir, "javax/sound/midi".getBytes("UTF-8"))) addMidiStandIn(ctx, clsDir);
         String dexed = dexInto(new File(work, "pgm.dex"), clsDir);
         if (dexed != null) return new JavaRun.Result(dexed, empty(), 1);
+        if (low.endsWith(".java")) keepDex(ctx, n, source, new File(work, "pgm.dex"));
         return invoke(ctx, work, new File(work, "pgm.dex"), main, argv, logHead, n);
       }
       return fail("Could not run " + n);
@@ -156,6 +165,44 @@ public final class ArtJava {
       return fail(m == null || m.isEmpty() ? ex.toString() : m);
     } finally {
       delete(work);
+    }
+  }
+
+  /** A program's compiled form kept by its name and source (and this Pulsekit's version): the file, there or not. */
+  static File dexCache(Context ctx, String name, String src) {
+    try {
+      java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+      long version = 0;
+      try {
+        version = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime;
+      } catch (Throwable ignored) {
+        // none: by the source alone
+      }
+      md.update((name + "\u0000" + version + "\u0000").getBytes("UTF-8"));
+      md.update((src == null ? "" : src).getBytes("UTF-8"));
+      StringBuilder h = new StringBuilder();
+      for (byte b : md.digest()) h.append(String.format(java.util.Locale.ROOT, "%02x", b));
+      return new File(ctx.getDir("dexcache", 0), h + ".dex");
+    } catch (Throwable ex) {
+      return null;
+    }
+  }
+
+  /** The run's compiled program kept (the 40 newest kept). */
+  static void keepDex(Context ctx, String name, String src, File dex) {
+    try {
+      File to = dexCache(ctx, name, src);
+      if (to == null || !dex.isFile()) return;
+      File tmp = new File(to.getPath() + ".tmp");
+      java.nio.file.Files.copy(dex.toPath(), tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      if (!tmp.renameTo(to)) tmp.delete();
+      File[] all = to.getParentFile().listFiles();
+      if (all != null && all.length > 40) {
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (int i = 40; i < all.length; i++) all[i].delete();
+      }
+    } catch (Throwable ignored) {
+      // compiled again next time
     }
   }
 

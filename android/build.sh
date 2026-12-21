@@ -95,4 +95,8 @@ fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT/Pulsekit.apk" "$OUT/aligned.apk"
 "$BT/apksigner" verify "$OUT/Pulsekit.apk"
-echo "Built $(pwd)/$OUT/Pulsekit.apk"
+# A copy named with the version (Pulsekit-983.apk), the earlier numbered ones removed.
+VER=$(grep -o 'versionName="[0-9]*' AndroidManifest.xml | grep -o '[0-9]*$')
+rm -f "$OUT"/Pulsekit-[0-9]*.apk
+cp "$OUT/Pulsekit.apk" "$OUT/Pulsekit-$VER.apk"
+echo "Built $(pwd)/$OUT/Pulsekit.apk ($(pwd)/$OUT/Pulsekit-$VER.apk)"

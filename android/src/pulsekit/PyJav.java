@@ -449,6 +449,40 @@ final class PyJav {
         }
     }
 
+    /** What pkNoisePicture found last (the tests). */
+    static volatile String noiseSaid;
+
+    /** A Sogni render's picture that is pure noise (NoiseCheck), read small. */
+    static boolean pkNoisePicture(String program, java.util.List<pulsekit.JavaRun.FileOut> files) {
+        if (program == null || files == null || !(program.startsWith("SogniPadd") || program.startsWith("SogniPedit") || program.startsWith("Sogni_RTV"))) return false;
+        for (pulsekit.JavaRun.FileOut f : files) {
+            if (f == null || f.bytes == null || f.name == null || !f.name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g|webp)$")) continue;
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.length, o);
+                int sample = 1;
+                while (o.outWidth / (sample * 2) >= 256) sample *= 2;
+                o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = sample;
+                android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.length, o);
+                if (bm == null) continue;
+                int w = bm.getWidth(), h = bm.getHeight();
+                int[] px = new int[w * h];
+                bm.getPixels(px, 0, w, 0, 0, w, h);
+                bm.recycle();
+                for (int i = 0; i < px.length; i++) px[i] = (((px[i] >> 16) & 255) * 3 + ((px[i] >> 8) & 255) * 6 + (px[i] & 255)) / 10;
+                if (pulsekit.NoiseCheck.isNoise(px, w, h)) {
+                    noiseSaid = f.name;
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                // not read: taken as it is
+            }
+        }
+        return false;
+    }
+
     /** Work going on now (a run, a batch, answers being saved or sorted). */
     static boolean pkWorkGoing() {
         Thread a = pkAnswersThread, b = pkSaveAgainThread;
@@ -466,10 +500,15 @@ final class PyJav {
      * this one instead kept every window made since in memory.)
      */
     void pkMirrorEarlier() {
-        final MainActivity old = MainActivity.previous;
+        MainActivity was = MainActivity.previous;
         MainActivity.previous = null;
+        // The earlier window was itself following one (Pulsekit left twice during the run): that one is where the work writes;
+        // the one between stopped when it went (this Output showed its last, frozen).
+        if (was != null && was.pyJav != null && was.pyJav.pkMirrorFrom != null && was.pyJav.pkMirrorFrom.get() != null) was = was.pyJav.pkMirrorFrom.get();
+        final MainActivity old = was;
         if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
         final java.lang.ref.WeakReference<MainActivity> oldRef = new java.lang.ref.WeakReference<MainActivity>(old);
+        pkMirrorFrom = oldRef;
         mirrorSaid = "Output followed from the earlier window";
         final CharSequence[] put = {null};
         app.handler.post(new Runnable() {
@@ -480,8 +519,11 @@ final class PyJav {
                 PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
                 try {
+                    // This window shows its own (its own live view of the run, a run or sort of its own): followed no more, its
+                    // status lines too (each second the other's put back: the two programs' lines flashed in turn).
                     boolean mine = put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText());
-                    if (!mine && from.pkPyLog != null) {
+                    if (mine) return;
+                    if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
                         if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
                         if (!android.text.TextUtils.equals(t, pkPyLog.getText())) {
@@ -502,10 +544,14 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The window this one's Output follows (pkMirrorEarlier), for a window made after this one. */
+    java.lang.ref.WeakReference<MainActivity> pkMirrorFrom;
 
     /** Kept Output put back when PyJav shows that program again with an empty Output (and no run of it going). */
     void pkRestoreOutput() {
         if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
+        // Work still going (in the earlier window): shown as it goes by pkMirrorEarlier, not as "closed before the run ended".
+        if (pkWorkGoing() && MainActivity.previous != null) return;
         String shown = String.valueOf(this.pkPyLog.getText());
         if (!shown.isEmpty() && !shown.equals("Output appears here.")) return;
         java.io.File f = new java.io.File(app.getFilesDir(), LAST_OUTPUT);
@@ -2407,6 +2453,8 @@ final class PyJav {
             status = why;
         }
         status = this.pkVerdict(log, result == null ? 1 : result.code, midis, status);
+        // A render that came out as pure noise: counted as failed (a batch's Retry failed renders it again).
+        if (status.startsWith("Succeeded") && result != null && pkNoisePicture(this.pkRunProgram != null ? this.pkRunProgram : app.pyName, result.files)) status = pulsekit.NoiseCheck.SAID;
         log = status + "\n" + log;
         if (this.pkPyHint != null) this.pkPyHint.setText(status);
         app.setNow(status);
@@ -2731,14 +2779,28 @@ final class PyJav {
         if ("SogniChat.java".equals(program)) this.pkSogniWrites = null;
         if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null) {
             @SuppressWarnings("unchecked")
-            java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
+            final java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
-            this.pkAfterRandomizer(randoms, raArgv, true, status, null);
+            // (Rendered once SogniChat's answers are saved: both going, the save's timer and the render's wrote the status line and
+            // Output in turn, the two programs flashing.)
+            final java.util.List<String[]> toRender = randoms;
+            final String st = status;
+            app.handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    Thread saving = pkAnswersThread;
+                    if (saving != null && saving.isAlive()) {
+                        app.handler.postDelayed(this, 1000);
+                        return;
+                    }
+                    pkAfterRandomizer(toRender, raArgv, true, st, null);
+                }
+            }, 300);
         }
         // Avatar_Randomizer's Sogni writes them: its requests asked by SogniChat in one run (its Params), the answers sorted as its are.
         if ("Avatar_Randomizer.java".equals(program) && ok && argv != null && argv.contains(pulsekit.SogniWrites.TOKEN) && batch == null) {

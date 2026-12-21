@@ -827,7 +827,17 @@ public final class Pulsekit extends UiKit {
             JMenuItem backgroundCols = new JMenuItem(SectionCollection.BACKGROUND_COLLECTIONS);
             backgroundCols.setName("utils-background-collections");
             backgroundCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.BACKGROUND_APP));
-            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, chaining, avatars, exclude, plugins}) menu.add(m);
+            // The Framing table (Avatar_Randomizer's Mode: Full body, Portrait, your own; answers' framing sentences).
+            JMenuItem framingCols = new JMenuItem(SectionCollection.FRAMING_COLLECTIONS);
+            framingCols.setName("utils-framing-collections");
+            framingCols.addActionListener(e -> {
+                AvatarGroups.ensureFramings();
+                SectionCollectionWindow.show(this, PromptVault.FRAMING_APP);
+            });
+            JMenuItem cameraCols = new JMenuItem(SectionCollection.CAMERA_COLLECTIONS);
+            cameraCols.setName("utils-camera-collections");
+            cameraCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.CAMERA_APP));
+            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, framingCols, cameraCols, chaining, avatars, exclude, plugins}) menu.add(m);
             MenuCancel.add(menu);
             menu.show(jButton, 0, jButton.getHeight());
         });

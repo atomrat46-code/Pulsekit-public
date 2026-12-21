@@ -1837,7 +1837,39 @@ public final class ProgramParams {
   /** Avatar_Randomizer's rows: where the texts come from (Input), the properties (Config), how many (Run), where they go (Output). */
   private static void knownRandomizer(Param p) {
     String t = p.token;
-    if (t.equals("--sogni_writes")) {
+    if (t.equals("--mode")) {
+      p.tab = INPUT;
+      p.label = "Mode: how the picture is framed, one of the Framing table's groups (Utils > Framing Collections: Full body, Portrait and your own; answers' framing sentences go into Unsorted framings), or a random one each avatar";
+      p.dropdown = true;
+      List<String> fg = AvatarGroups.framingGroups();
+      List<String> ch = new ArrayList<String>(), va = new ArrayList<String>();
+      ch.add("Full body");
+      va.add("");
+      ch.add("Random framing");
+      va.add("random");
+      for (String g : fg) if (!g.equalsIgnoreCase("Full body")) {
+        ch.add(g);
+        va.add(g);
+      }
+      if (fg.isEmpty()) {
+        ch.add("Portrait");
+        va.add("Portrait");
+      }
+      p.choices = ch.toArray(new String[0]);
+      p.choiceValues = va.toArray(new String[0]);
+    } else if (t.equals("--camera_direction")) {
+      p.tab = INPUT;
+      p.label = "Camera direction: where the camera is around her (in the Framing section, and asked of Sogni when Sogni writes them)";
+      p.dropdown = true;
+      p.choices = new String[] {"Not said", "Random", "Front", "Three-quarter left", "Three-quarter right", "Left side", "Right side", "Behind", "Over the shoulder"};
+      p.choiceValues = new String[] {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder"};
+    } else if (t.equals("--camera_height")) {
+      p.tab = INPUT;
+      p.label = "Camera height: from above, below or her eye level";
+      p.dropdown = true;
+      p.choices = new String[] {"Not said", "Random", "Eye level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
+      p.choiceValues = new String[] {"", "random", "eye level", "above", "below", "overhead", "ground level"};
+    } else if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
     } else if (t.equals("--sogni_age")) {
@@ -1856,6 +1888,24 @@ public final class ProgramParams {
       p.choices = new String[] {"Random (Ethnicity mix)", "Sogni chooses", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "Mixed-race"};
       p.choiceValues = new String[] {"", "sogni", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "mixed-race"};
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_action")) {
+      p.tab = INPUT;
+      p.label = "Action type: what each character does set here (the choices below), Sogni describing it its own way; unticked: Sogni picks";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_company")) {
+      p.tab = INPUT;
+      p.label = "Alone or with someone";
+      p.dropdown = true;
+      p.choices = new String[] {"Either", "Alone", "With someone"};
+      p.choiceValues = new String[] {"", "alone", "with someone"};
+      p.showWhen = "--sogni_action";
+    } else if (t.equals("--sogni_activity")) {
+      p.tab = INPUT;
+      p.label = "Activity (Random: one of the list each time)";
+      p.dropdown = true;
+      p.choices = new String[] {"Random", "Eating", "Drinking coffee", "Reading a book", "Singing", "Playing cards", "Playing chess", "Playing a ball game", "Enjoying the sun", "Watching TV", "Cooking", "Dancing", "Working on a laptop", "Painting", "Playing a musical instrument", "Talking on the phone", "Taking a selfie", "Shopping", "Gardening", "Doing yoga", "Swimming", "Walking", "Resting", "Writing", "Listening to music"};
+      p.choiceValues = new String[] {"", "eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game", "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie", "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
+      p.showWhen = "--sogni_action";
     } else if (t.equals("--sogni_scene")) {
       p.tab = INPUT;
       p.label = "Background type: each character's place set here (the choices below), Sogni describing it its own way; unticked: Sogni picks the place";

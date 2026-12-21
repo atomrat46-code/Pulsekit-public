@@ -784,6 +784,10 @@ public class MainActivity extends UiKit {
         // The Action and Background tables as Section Collections of their own.
         android.widget.TextView actionCols = this.menuItem(menu, SectionCollection.ACTION_COLLECTIONS, "utils-action-collections", false);
         android.widget.TextView backgroundCols = this.menuItem(menu, SectionCollection.BACKGROUND_COLLECTIONS, "utils-background-collections", false);
+        // The Framing table (Avatar_Randomizer's Mode: Full body, Portrait, your own; answers' framing sentences).
+        android.widget.TextView framingCols = this.menuItem(menu, SectionCollection.FRAMING_COLLECTIONS, "utils-framing-collections", false);
+        // The Camera table (answers' camera sentences, a group by direction and height).
+        android.widget.TextView cameraCols = this.menuItem(menu, SectionCollection.CAMERA_COLLECTIONS, "utils-camera-collections", false);
         android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
         android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
         // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts): here too.
@@ -822,6 +826,14 @@ public class MainActivity extends UiKit {
         backgroundCols.setOnClickListener(v -> {
             pop.dismiss();
             ProgramCollectionsScreen.showTable(this, PromptVault.BACKGROUND_APP);
+        });
+        framingCols.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.showTable(this, PromptVault.FRAMING_APP);
+        });
+        cameraCols.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.showTable(this, PromptVault.CAMERA_APP);
         });
         pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }
@@ -1305,6 +1317,16 @@ public class MainActivity extends UiKit {
 
     @Override
     protected void onDestroy() {
+        // A run or batch that goes on keeps this window in memory (its Output, its program list): its drum library let go, the
+        // window made again loads its own (two of each ran Pulsekit out of memory as it was made again during a batch).
+        try {
+            this.learned.clear();
+            this.learnedFills.clear();
+            this.variatedFills.clear();
+            this.variatedPatterns.clear();
+        } catch (Throwable ignored) {
+            // only kept
+        }
         this.gridEditor.hideLenMenu();
         this.playback.stop();
         this.mixRun = false;

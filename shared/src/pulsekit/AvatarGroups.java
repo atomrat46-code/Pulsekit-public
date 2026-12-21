@@ -98,6 +98,149 @@ public final class AvatarGroups {
   /** Action groups' name for the actions in none. */
   public static final String NO_GROUP = "(no group)";
 
+  // ---- Framings (Avatar_Randomizer's Mode) ----
+
+  /** The Framing table's ready framings (a group each), put in once each: Mode lists them. */
+  public static final String[][] FRAMING_DEFAULTS = {
+      {"Full body", "Her whole body in the picture, head to feet."},
+      {"Portrait", "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her expression and "
+          + "emotion; the background behind her slightly out of focus."},
+      {"Close-up face portrait", "A close-up portrait of her face: her face fills the frame, from the top of her head to her chin; sharp detail "
+          + "in her eyes and skin; what she does shows in her expression; the background softly blurred."},
+      {"Head and shoulders", "Head and shoulders: framed from the top of her head to just below her shoulders, her face the focus; the "
+          + "background slightly out of focus."},
+      {"Side profile", "Side profile: she is seen from the side, her face in profile, its line clear against the background."},
+      {"Seated half body", "Seated, half body: she sits, framed from her head to her hips, her hands and lap in view."},
+      {"Three-quarter", "Three-quarter shot: framed from her head to just above her knees."}};
+  /** The group the framing sentences of answers go into when none of the ready framings' words is in them. */
+  public static final String FRAMING_UNSORTED = "Unsorted framings";
+  /** Which ready framing an answer's framing sentences are (the first whose words they have): its group. */
+  static final String[][] FRAMING_WORDS = {
+      {"Side profile", "(?i)\\b(?:profile|side\\s+view|from\\s+the\\s+side|seen\\s+side-?on)\\b"},
+      {"Close-up face portrait", "(?i)\\b(?:extreme\\s+close-?up|close-?up\\s+(?:of\\s+her\\s+face|portrait|headshot|shot\\s+of\\s+her\\s+face)|headshot|face\\s+fills|tight(?:ly)?\\s+(?:framed\\s+)?on\\s+her\\s+face)\\b"},
+      {"Head and shoulders", "(?i)\\b(?:head[- ]and[- ]shoulders|shoulders\\s+up|bust\\s+shot|from\\s+the\\s+shoulders\\s+up)\\b"},
+      {"Seated half body", "(?i)\\b(?:seated|sitting|sits)\\b.*\\b(?:half|waist|hips|lap|upper\\s+body)\\b|\\b(?:half|waist|upper\\s+body)\\b.*\\b(?:seated|sitting|sits)\\b"},
+      {"Three-quarter", "(?i)\\b(?:three-quarter|3/4|knees\\s+up|from\\s+the\\s+knees|mid-thigh|thighs\\s+up|cowboy\\s+shot)\\b"},
+      {"Portrait", "(?i)\\b(?:medium\\s+close-?up|waist[- ]up|chest[- ]up|from\\s+the\\s+(?:waist|chest)\\s+up|upper\\s+body|portrait|close-?up)\\b"},
+      {"Full body", "(?i)\\b(?:full[- ](?:body|length)|head\\s+to\\s+(?:toe|feet)|whole\\s+body|wide\\s+shot|long\\s+shot)\\b"}};
+
+  /** The ready framing group an answer's framing sentences belong to, or Unsorted framings. */
+  public static String framingGroupFor(String sentences) {
+    for (String[] w : FRAMING_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(sentences == null ? "" : sentences).find()) return w[0];
+    return FRAMING_UNSORTED;
+  }
+
+  /** The group the camera sentences of answers go into when none of the directions' or heights' words is in them. */
+  public static final String CAMERA_UNSORTED = "Unsorted cameras";
+  /** Camera directions' words (the first found names it), as Avatar_Randomizer's Camera direction. */
+  static final String[][] CAMERA_DIRECTION_WORDS = {
+      {"Over the shoulder", "(?i)\\bover[- ](?:the|her)[- ]shoulder\\b"},
+      {"Behind", "(?i)\\b(?:from\\s+behind|behind\\s+her|her\\s+back\\s+(?:is\\s+)?(?:to|toward)|from\\s+the\\s+back|rear\\s+view)\\b"},
+      {"Three-quarter", "(?i)\\b(?:three-quarter\\s+(?:angle|view)|oblique\\s+angle|3/4\\s+view)\\b"},
+      {"Side", "(?i)\\b(?:side\\s+(?:angle|view|profile)|from\\s+(?:the|her)\\s+(?:side|left|right)|profile\\s+view|in\\s+profile)\\b"},
+      {"Front", "(?i)\\b(?:from\\s+the\\s+front|front(?:al)?\\s+view|(?:faces|facing)\\s+the\\s+camera|head-on)\\b"}};
+  /** Camera heights' words. */
+  static final String[][] CAMERA_HEIGHT_WORDS = {
+      {"Overhead", "(?i)\\b(?:overhead|bird.?s[- ]eye|top[- ]down|directly\\s+above)\\b"},
+      {"Ground level", "(?i)\\b(?:worm.?s[- ]eye|ground\\s+level|from\\s+the\\s+ground)\\b"},
+      {"Low angle", "(?i)\\b(?:low[- ]angle|from\\s+(?:slightly\\s+)?below|looking\\s+up\\s+at|camera\\s+(?:is\\s+)?low)\\b"},
+      {"High angle", "(?i)\\b(?:high[- ]angle|from\\s+(?:slightly\\s+)?above|looking\\s+down\\s+at|camera\\s+(?:is\\s+)?high)\\b"},
+      {"Eye level", "(?i)\\beye[- ]level\\b"}};
+
+  /** The Camera table group of an answer's camera sentences: its direction, its height, or both ("Side, Low angle"); else Unsorted cameras. */
+  public static String cameraGroupFor(String sentences) {
+    String t = sentences == null ? "" : sentences, d = null, h = null;
+    for (String[] w : CAMERA_DIRECTION_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(t).find()) { d = w[0]; break; }
+    for (String[] w : CAMERA_HEIGHT_WORDS) if (java.util.regex.Pattern.compile(w[1]).matcher(t).find()) { h = w[0]; break; }
+    return d == null && h == null ? CAMERA_UNSORTED : d == null ? h : h == null ? d : d + ", " + h;
+  }
+
+  /** Where the ready framings put in are noted (a name a line): one deleted by hand is not put in again. */
+  static java.io.File framingsMarker() {
+    return ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "framing-defaults.txt");
+  }
+
+  /** The ready framings put in already (or deleted since): the marker's names. */
+  static java.util.Set<String> framingsDone() {
+    java.util.Set<String> done = new java.util.HashSet<String>();
+    java.io.File marker = framingsMarker();
+    try {
+      if (marker != null && marker.isFile()) for (String l : new String(java.nio.file.Files.readAllBytes(marker.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n")) if (!l.trim().isEmpty()) done.add(l.trim());
+    } catch (Exception ignored) {
+      // none read
+    }
+    return done;
+  }
+
+  /** ensureFramings has run (this start): Mode's list reads the table only. */
+  static volatile boolean framingsEnsured;
+
+  /** The ready framings not put in yet, put in (each its own group), with one save. */
+  public static synchronized void ensureFramings() {
+    try {
+      PromptVault v = open();
+      java.io.File marker = framingsMarker();
+      java.util.Set<String> done = framingsDone();
+      boolean all = true;
+      for (String[] d : FRAMING_DEFAULTS) all &= done.contains(d[0]);
+      if (all) {
+        framingsEnsured = true;
+        return;
+      }
+      // (Before the marker: the first two were put in when the table was empty; taken as done when their groups are there.)
+      java.util.Set<String> groupsHad = new java.util.HashSet<String>();
+      for (PromptVault.SogniSection x : v.sogniSections(PromptVault.FRAMING_APP)) if (x.group != null) groupsHad.add(x.group.trim().toLowerCase(Locale.ROOT));
+      StringBuilder add = new StringBuilder();
+      // (A save each took the screen 5 s: Android closed Pulsekit as Params were read on the main thread.)
+      v.holdSaves();
+      try {
+      for (String[] d : FRAMING_DEFAULTS) {
+        if (done.contains(d[0])) continue;
+        if (!groupsHad.contains(d[0].toLowerCase(Locale.ROOT))) {
+          PromptVault.PartRow r = v.addPart(PromptVault.FRAMING_PART, d[0], d[1]);
+          if (r != null) v.groupSogniSection(r.id, d[0]);
+        }
+        add.append(d[0]).append('\n');
+      }
+      } finally {
+        v.releaseSaves();
+      }
+      if (add.length() > 0 && marker != null) {
+        marker.getParentFile().mkdirs();
+        java.nio.file.Files.write(marker.toPath(), add.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+      }
+      framingsEnsured = true;
+    } catch (Exception ignored) {
+      // none here
+    }
+  }
+
+  /** The Framing table's groups (Mode's list), its first framings put in when it has none; Unsorted framings not listed. */
+  public static List<String> framingGroups() {
+    // Put in on a thread of its own (Params are read on the main thread); listed meanwhile as the ones about to be there.
+    java.util.Set<String> pending = new java.util.HashSet<String>();
+    if (!framingsEnsured) {
+      java.util.Set<String> done = framingsDone();
+      for (String[] d : FRAMING_DEFAULTS) if (!done.contains(d[0])) pending.add(d[0]);
+      if (!pending.isEmpty()) {
+        Thread t = new Thread(AvatarGroups::ensureFramings, "pulsekit-framings");
+        t.setDaemon(true);
+        t.start();
+      } else framingsEnsured = true;
+    }
+    java.util.TreeSet<String> all = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    all.addAll(pending);
+    for (String g : tableGroups(PromptVault.FRAMING_APP)) if (!g.equalsIgnoreCase(FRAMING_UNSORTED) && !g.equals(NO_GROUP)) all.add(g);
+    return new ArrayList<String>(all);
+  }
+
+  /** The framings of a group ("random": of every group but Unsorted framings). */
+  public static List<String> framings(String group) throws Exception {
+    ensureFramings();
+    String g = group == null ? "" : group.trim();
+    return tableTexts(PromptVault.FRAMING_APP, g.equalsIgnoreCase("random") ? "!" + FRAMING_UNSORTED + "; !" + NO_GROUP : g);
+  }
+
   /** The Action table's groups (and "(no group)" when some are in none), A to Z: Action groups' check list. */
   public static List<String> actionGroups() {
     return tableGroups(PromptVault.ACTION_APP);
