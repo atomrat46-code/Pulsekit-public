@@ -1480,7 +1480,9 @@ final class PyJav {
     }
 
     /** When a run's tick (its timer and Output each second) ran last, and the run it was for. */
-    static volatile long tickAt;
+    static volatile long tickAt, paintAt;
+    /** The tick's view of things last (in the watch's report). */
+    static volatile String tickState;
     static volatile pulsekit.JavaRun.Live tickLive;
     static volatile String tickProgram;
     static Thread tickWatch;
@@ -1495,9 +1497,11 @@ final class PyJav {
         tickLive = live;
         tickProgram = program;
         tickAt = android.os.SystemClock.uptimeMillis();
+        paintAt = tickAt;
         if (tickWatch != null && tickWatch.isAlive()) return;
         tickWatch = new Thread(() -> {
             pulsekit.JavaRun.Live told = null;
+            long toldAt = 0;
             while (true) {
                 try {
                     Thread.sleep(5000);
@@ -1506,10 +1510,14 @@ final class PyJav {
                 }
                 pulsekit.JavaRun.Live l = tickLive;
                 if (l == null || l.done || l.aborted()) continue;
-                long quiet = android.os.SystemClock.uptimeMillis() - tickAt;
-                if (quiet < 10000 || told == l) continue;
+                long now = android.os.SystemClock.uptimeMillis();
+                long quiet = now - tickAt, unpainted = now - paintAt;
+                // The timer not ticking, or ticking but not shown (something else's lines kept there): either written once a run.
+                if (quiet < 10000 && unpainted < 15000 || told == l || toldAt != 0 && now - toldAt < 600000) continue;
                 told = l;
-                stallSaid = stallReport(quiet, tickProgram);
+                toldAt = now;
+                stallSaid = (quiet >= 10000 ? "" : "The timer ticks (" + quiet / 1000 + " s ago) but has not been shown for " + unpainted / 1000 + " s: " + tickState + ".\n")
+                    + stallReport(Math.max(quiet, unpainted), tickProgram);
                 try {
                     pulsekit.Logs.write(pulsekit.Logs.ERRORS, "A run's screen stopped updating", stallSaid);
                 } catch (Throwable ignored) {
@@ -1566,6 +1574,10 @@ final class PyJav {
             @Override
             public void run() {
                 tickAt = android.os.SystemClock.uptimeMillis();
+                tickState = "program " + prog + ", page " + app.pyName + ", this window's run " + (pkLive == live) + ", top line kept "
+                    + (pkTopShown != null && app.now != null && pkTopShown.equals(app.now.getText().toString())) + ", line under Run kept "
+                    + (pkHintShown != null && pkPyHint != null && pkHintShown.equals(pkPyHint.getText().toString())) + ", Output kept "
+                    + (pkLiveShown != null && pkPyLog != null && pkPyLog.getText().toString().startsWith(pkLiveShown));
                 if (pkLive != live || live.done || live.aborted()) {
                     if (pkTicking == live) pkTicking = null;
                     if (pkStopBtn != null && (pkLive == live || pkLive == null)) pkStopBtn.setVisibility(8);
@@ -1603,7 +1615,8 @@ final class PyJav {
                     // there): the running line taken back after a while, not left frozen for the rest of the run.
                     long nowMs = android.os.SystemClock.uptimeMillis();
                     if (mine || ours) pkOutLost = 0;
-                    else if (prog != null && prog.equals(app.pyName)) {
+                    else if (prog != null && (prog.equals(app.pyName) || pkLive == live)) {
+                        // (Its own run, whichever program the page has: Auto render's SogniPadd ran while it had SogniChat.)
                         if (pkOutLost == 0) pkOutLost = nowMs;
                         else if (nowMs - pkOutLost >= RECLAIM_MS) {
                             ours = true;
@@ -1611,6 +1624,7 @@ final class PyJav {
                         }
                     }
                     if (mine || ours) {
+                        paintAt = android.os.SystemClock.uptimeMillis();
                         String line = head + pulsekit.JavaRun.runningLog(live, System.currentTimeMillis());
                         String rest = mine ? shownNow.substring(pkLiveShown.length()) : "";
                         pkPyLog.setText(line + rest);
@@ -1618,9 +1632,9 @@ final class PyJav {
                     }
                 }
                 // The top line and the hint show the same time and news (while nothing else was put there).
-                String top = pulsekit.JavaRun.runningTop(app.pyName, live, System.currentTimeMillis());
+                String top = pulsekit.JavaRun.runningTop(prog != null ? prog : app.pyName, live, System.currentTimeMillis());
                 // (Something else put there: its line shown a while, then the running line again; the timer froze there before.)
-                boolean showing = prog != null && prog.equals(app.pyName);
+                boolean showing = prog != null && (prog.equals(app.pyName) || pkLive == live);
                 long t = android.os.SystemClock.uptimeMillis();
                 if (app.now != null && pkTopShown != null && !pkTopShown.equals(app.now.getText().toString()) && showing) {
                     if (pkTopLost == 0) pkTopLost = t;
@@ -1630,6 +1644,7 @@ final class PyJav {
                     app.setNow(top);
                     pkTopShown = top;
                     pkTopLost = 0;
+                    paintAt = android.os.SystemClock.uptimeMillis();
                 }
                 if (pkPyHint != null && pkHintShown != null && !pkHintShown.equals(pkPyHint.getText().toString()) && showing) {
                     if (pkHintLost == 0) pkHintLost = t;
@@ -1642,6 +1657,7 @@ final class PyJav {
                     pkPyHint.setText(pkHintTail != null ? top + "\n" + pkHintTail : top);
                     pkHintShown = pkPyHint.getText().toString();
                     pkHintLost = 0;
+                    paintAt = android.os.SystemClock.uptimeMillis();
                 }
                 app.handler.postDelayed(this, 1000);
             }

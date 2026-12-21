@@ -139,10 +139,16 @@ public class BehaviorTest {
     out.append("a while: ").append(app.pyJav.pkPyHint.getText()).append(" | ").append(app.pyJav.pkPyLog.getText().toString().replaceAll("\\d+:\\d\\d", "0:00")).append('\n');
     ShadowLooper.idleMainLooper(6000, java.util.concurrent.TimeUnit.MILLISECONDS);
     out.append("taken back: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
+    // The page on another program (Auto render's run while it shows SogniChat): its own run's lines taken back too.
+    app.pyName = "SogniChat.java";
+    app.pyJav.pkPyHint.setText("SogniChat: saving the answers");
+    app.pyJav.pkPyLog.setText("Saved 3 answers into the groups");
+    ShadowLooper.idleMainLooper(7000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    out.append("other page: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
     live.abort();
     ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
     String r = out.toString();
-    if (!r.equals("ticking: true true\na while: Saved 3 answers | SogniMusic.java: Running\u2026 0:00\ntaken back: true true\n")) throw new AssertionError(r);
+    if (!r.equals("ticking: true true\na while: Saved 3 answers | SogniMusic.java: Running\u2026 0:00\ntaken back: true true\nother page: true true\n")) throw new AssertionError(r);
   }
 
   /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
