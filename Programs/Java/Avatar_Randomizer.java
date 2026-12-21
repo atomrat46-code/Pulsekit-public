@@ -748,8 +748,16 @@ public final class Avatar_Randomizer {
       + "In the Action section, show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. "
       + "In the Background section, the place is seen behind her, slightly out of focus.";
   /** Portrait mode's line in an avatar made of the groups' texts. */
-  static final String PORTRAIT_LINE = "Portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her "
+  static final String PORTRAIT_LINE = "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her "
       + "expression and emotion; the background behind her slightly out of focus.";
+
+  /** The avatar with its Framing section first (after its title): the render follows a prompt's start most. */
+  static String withFraming(String avatar) {
+    String line = "*   **Framing:** " + PORTRAIT_LINE + "\n";
+    int nl = avatar.indexOf('\n');
+    if (avatar.startsWith("**") && nl > 0) return avatar.substring(0, nl + 1) + line + avatar.substring(nl + 1);
+    return line + avatar;
+  }
 
   /** Action type's activities. */
   static final String[] SOGNI_ACTIVITIES = {"eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game", "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie", "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
@@ -841,6 +849,8 @@ public final class Avatar_Randomizer {
       own = "";
       extra = "";
     } else lastAfter = "";
+    // Portrait: its Framing section put first in the avatar once Sogni's answer is back (the answer has none: the render was not told).
+    if (portrait(a)) lastAfter += "frame\t" + PORTRAIT_LINE + "\n";
     // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
     if (has(a, "--sogni_action")) {
       String act = arg(a, "--sogni_activity", "").trim();
@@ -1291,7 +1301,7 @@ public final class Avatar_Randomizer {
         if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
         else if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
-        if (portrait(a)) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + PORTRAIT_LINE + "\n";
+        if (portrait(a)) avatar = withFraming(avatar);
         if (!extra.isEmpty()) avatar = avatar + extra + "\n";
         made++;
         String name = "Random_Avatar_" + stamp + "_" + made + ".txt";

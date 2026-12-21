@@ -25068,7 +25068,7 @@ public class BehaviorTest {
     TextReady.readEdits(editsWas);
     // Add after: the request's Custom action at the end of the answer's Action section, its Additional text last.
     java.util.List<JavaRun.FileOut> withAfter = new java.util.ArrayList<JavaRun.FileOut>();
-    withAfter.add(new JavaRun.FileOut("Sogni_Request_261220_1_2.after", "action\tShe waves.\nextra\tPhoto, 85mm.\n".getBytes("UTF-8")));
+    withAfter.add(new JavaRun.FileOut("Sogni_Request_261220_1_2.after", "action\tShe waves.\nextra\tPhoto, 85mm.\nframe\tA portrait.\n".getBytes("UTF-8")));
     java.util.List<JavaRun.FileOut> answered = new java.util.ArrayList<JavaRun.FileOut>();
     answered.add(new JavaRun.FileOut("answer_x-Sogni_Request_261220_1_2.prompt.txt", "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:** A beach.\n".getBytes("UTF-8")));
     out.append("after: ").append(SogniWrites.avatars(answered, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(withAfter)).get(0)[1].replace("\n", "/")).append('\n');
@@ -25080,7 +25080,7 @@ public class BehaviorTest {
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
-        + "after: **Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n")) throw new AssertionError(r);
+        + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n")) throw new AssertionError(r);
   }
 
   @Test
