@@ -651,6 +651,11 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.postureWindow) {
+        // Posture (Avatar_Randomizer): Posture… opens the list; what is set shown under it.
+        box.addView(postureRow(activity, p, field));
+        continue;
+      }
       if (p.customActionWindow) {
         // Custom actions (Avatar_Randomizer): Config opens their window; what is set shown under it.
         box.addView(customActionRow(activity, p, field));
@@ -1638,6 +1643,65 @@ public final class PyJavParams {
 
   /** Custom actions' window shown last (the tests). */
   static AlertDialog lastCustomAction;
+  /** The Posture window shown last (the tests). */
+  static AlertDialog lastPosture;
+
+  static View postureRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-posture-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.postureSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText(ProgramParams.POSTURE_BUTTON);
+    open.setAllCaps(false);
+    open.setTag("params-posture:" + p.token);
+    open.setOnClickListener(v -> {
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      final String[] choices = ProgramParams.postureChoices();
+      final android.widget.Spinner list = new android.widget.Spinner(activity);
+      list.setTag("params-posture-list");
+      list.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, choices));
+      in.addView(list);
+      // Custom: a text field of one's own, shown only then.
+      final EditText own = new EditText(activity);
+      own.setTag("params-posture-custom");
+      own.setHint("Your own posture, e.g. sitting on a swing, one hand on the rope");
+      own.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      own.setMinLines(2);
+      own.setText(ProgramParams.postureCustom(field.getText().toString()));
+      in.addView(own);
+      final int at = ProgramParams.postureIndex(field.getText().toString());
+      list.setSelection(at);
+      own.setVisibility(at == choices.length - 1 ? View.VISIBLE : View.GONE);
+      list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+        @Override
+        public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+          own.setVisibility(position == choices.length - 1 ? View.VISIBLE : View.GONE);
+        }
+
+        @Override
+        public void onNothingSelected(android.widget.AdapterView<?> parent) {
+        }
+      });
+      lastPosture = new AlertDialog.Builder(activity).setTitle("Posture").setView(in)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.postureValue(list.getSelectedItemPosition(), own.getText().toString()));
+            show.run();
+          })
+          .setNegativeButton("Cancel", null).show();
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
 
   /** Custom actions: Config… opens two text fields, Beginning or End, and Random one of the two; OK keeps them in the row. */
   static View customActionRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {

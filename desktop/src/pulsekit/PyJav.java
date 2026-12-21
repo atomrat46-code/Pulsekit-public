@@ -6677,6 +6677,44 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.postureWindow) {
+                // Posture: Posture… opens its list (Custom: a text of one's own); what is set shown beside it.
+                final JLabel shown = new JLabel(ProgramParams.postureSummary(field.getText()));
+                shown.setName("params-posture-shown:" + p.token);
+                JButton open = new JButton(ProgramParams.POSTURE_BUTTON);
+                open.setName("params-posture:" + p.token);
+                open.addActionListener(e -> {
+                    final String[] choices = ProgramParams.postureChoices();
+                    JPanel pane = new JPanel();
+                    pane.setLayout(new javax.swing.BoxLayout(pane, javax.swing.BoxLayout.Y_AXIS));
+                    final javax.swing.JComboBox<String> list = new javax.swing.JComboBox<String>(choices);
+                    list.setName("params-posture-list");
+                    list.setAlignmentX(0f);
+                    final JTextField own = new JTextField(ProgramParams.postureCustom(field.getText()), 30);
+                    own.setName("params-posture-custom");
+                    own.setAlignmentX(0f);
+                    TextMenu.attach(own);
+                    list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
+                    own.setVisible(list.getSelectedIndex() == choices.length - 1);
+                    list.addActionListener(ev -> {
+                        own.setVisible(list.getSelectedIndex() == choices.length - 1);
+                        pane.revalidate();
+                        java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(pane);
+                        if (w != null) w.pack();
+                    });
+                    pane.add(list);
+                    pane.add(own);
+                    int ok = JOptionPane.showConfirmDialog(open, pane, "Posture", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    if (ok != JOptionPane.OK_OPTION) return;
+                    field.setText(ProgramParams.postureValue(list.getSelectedIndex(), own.getText()));
+                    shown.setText(ProgramParams.postureSummary(field.getText()));
+                });
+                JPanel row = new JPanel(new BorderLayout(6, 2));
+                row.add(open, BorderLayout.WEST);
+                row.add(shown, BorderLayout.CENTER);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
             if (p.checkList != null || p.customActionWindow) {
                 // A check list (Action groups, Background groups, Sections) or Custom actions: Config… opens its window, OK
                 // keeps it in the field (which can still be typed in); what is set shown under it.

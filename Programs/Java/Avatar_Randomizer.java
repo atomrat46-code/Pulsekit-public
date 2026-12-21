@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text>] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
  *                         the shoulder, or random (each avatar); empty: not said. In the Framing section and the request.
  *   --camera_height H     the camera's height: eye level, waist level, above (high angle), below (low angle), overhead,
  *                         ground level, or random; empty: not said.
+ *   --posture P           her posture or pose: one of POSTURES, "random" (one of them each avatar) or "custom:" and a text of
+ *                         one's own; in the Framing section and Sogni writes them's request. Empty: not said.
  *   --camera_pov          POV: the picture as seen through the viewer's eyes, she looks into the camera.
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
@@ -798,6 +800,23 @@ public final class Avatar_Randomizer {
     return pov == null ? c : pov + " " + c;
   }
 
+  /** Posture's list (as Pulsekit's Posture window). */
+  static final String[] POSTURES = {"standing straight", "standing with her weight on one leg", "standing with her hands on her hips", "standing with her arms crossed",
+      "leaning against a wall", "walking towards the camera", "walking away, looking back", "running", "jumping", "dancing", "sitting on a chair", "sitting on the edge of a bed",
+      "sitting cross-legged on the floor", "sitting with her knees pulled up, hugging them", "sitting on her heels", "kneeling", "squatting", "crouching", "lying on her back",
+      "lying on her side, head propped on one hand", "lying on her stomach, feet up", "reclining on one elbow", "stretching her arms above her head", "hands behind her head",
+      "bending forward", "twisting at the waist, looking over her shoulder", "one knee raised, foot on a step", "arms raised"};
+
+  /** The posture line for one avatar ("Posture: kneeling."), null when not said. */
+  static String posture(String[] a, Random random) {
+    String v = arg(a, "--posture", "").trim();
+    if (v.isEmpty()) return null;
+    if (v.equalsIgnoreCase("random")) v = POSTURES[random.nextInt(POSTURES.length)];
+    else v = v.replaceFirst("(?i)^custom:\\s*", "").trim();
+    if (v.isEmpty()) return null;
+    return "Posture: " + v.replaceAll("[.\\s]+$", "") + ".";
+  }
+
   /** POV: the picture as the viewer's own eyes see her. */
   static final String POV_LINE = "POV (point of view): the picture as seen through the viewer's own eyes, close to her; she looks into the camera as if at the viewer.";
 
@@ -950,8 +969,9 @@ public final class Avatar_Randomizer {
       extra = "";
     } else lastAfter = "";
     // Portrait: its Framing section put first in the avatar once Sogni's answer is back (the answer has none: the render was not told).
+    String pose = posture(a, random);
     String cam = camera(a, random);
-    String frameCam = withCamera(frame, cam);
+    String frameCam = withCamera(withCamera(frame, pose), cam);
     if (frameCam != null) lastAfter += "frame\t" + frameCam.replace("\n", " ") + "\n";
     // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
     if (has(a, "--sogni_action")) {
@@ -968,6 +988,8 @@ public final class Avatar_Randomizer {
     // Mode: the framing picked (a Framing group's), in the request and as the avatar's first section once the answer is back.
     sb.append("\n").append(framingRequest(frame));
     // Camera: where it is around her and how high, the Character, Action and Background seen from there.
+    // Posture: her pose, the Action section written with her in it.
+    if (pose != null) sb.append(" ").append(pose).append(" Write the Action section with her in this posture.");
     if (cam != null) sb.append(" ").append(cam).append(" Describe her and the place as seen from this camera position.");
     // Background type: the place picked here (Sogni still describes it its own way).
     if (has(a, "--sogni_scene")) {
@@ -1406,7 +1428,7 @@ public final class Avatar_Randomizer {
         if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
         else if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
-        avatar = withFraming(avatar, withCamera(framing(a, pk, random), camera(a, random)));
+        avatar = withFraming(avatar, withCamera(withCamera(framing(a, pk, random), posture(a, random)), camera(a, random)));
         String added = additional(a, random);
         if (!added.isEmpty()) avatar = avatar + added + "\n";
         made++;

@@ -24902,6 +24902,57 @@ public class BehaviorTest {
     if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
   }
 
+  /** A run of an earlier test still going on a thread of its own (its result shown in whichever window is there). */
+  static boolean runThreadLeft() {
+    for (java.util.Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+      if (e.getKey() == Thread.currentThread() || !e.getKey().isAlive()) continue;
+      for (StackTraceElement f : e.getValue()) if (f.getClassName().startsWith("pulsekit.JavaRun") || f.getClassName().startsWith("pulsekit.ArtJava")) return true;
+    }
+    return false;
+  }
+
+  /** Avatar_Randomizer's Posture: its window (the list; Custom shows a text field), the value and the line under it. */
+  @Test
+  public void s415_posture_window() throws Exception {
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--posture")) p = q;
+    StringBuilder out = new StringBuilder("param: " + (p != null && p.postureWindow) + " " + (p == null ? "" : p.tab) + "\n");
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.postureRow(app, p, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    View w = PyJavParams.lastPosture.getWindow().getDecorView();
+    android.widget.Spinner list = (android.widget.Spinner) w.findViewWithTag("params-posture-list");
+    View own = w.findViewWithTag("params-posture-custom");
+    out.append("list: ").append(list.getCount()).append(' ').append(list.getItemAtPosition(2)).append(" | custom shown ").append(own.getVisibility() == View.VISIBLE).append('\n');
+    list.setSelection(16);
+    idle();
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("picked: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    list = (android.widget.Spinner) w.findViewWithTag("params-posture-list");
+    own = w.findViewWithTag("params-posture-custom");
+    list.setSelection(list.getCount() - 1);
+    idle();
+    out.append("custom shown: ").append(own.getVisibility() == View.VISIBLE).append('\n');
+    ((android.widget.EditText) own).setText("Sitting on a swing");
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("custom: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    out.append("again: ").append(((android.widget.Spinner) w.findViewWithTag("params-posture-list")).getSelectedItem()).append(" ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    PyJavParams.lastPosture.dismiss();
+    String r = out.toString();
+    if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
+        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nagain: Custom Sitting on a swing\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */
   @Test
   public void s409_custom_action() throws Exception {
@@ -25010,7 +25061,7 @@ public class BehaviorTest {
   public void s412_output_follows_earlier_window() throws Exception {
     StringBuilder out = new StringBuilder();
     // (An earlier test's run still ending: its last lines written here late, over this test's.)
-    for (int i = 0; i < 200 && PyJav.pkWorkGoing(); i++) {
+    for (int i = 0; i < 300 && (PyJav.pkWorkGoing() || runThreadLeft()); i++) {
       Thread.sleep(100);
       ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
