@@ -2314,7 +2314,14 @@ public final class PromptVault {
   }
 
   private static String tidy(String s) {
-    return s == null ? "" : SPACES.matcher(s).replaceAll(" ").trim();
+    if (s == null || s.isEmpty()) return "";
+    // (Most names have no run of spaces: no matcher made for each of thousands of sections, the screen held.)
+    boolean plain = true;
+    for (int i = 0, n = s.length(); i < n && plain; i++) {
+      char c = s.charAt(i);
+      if (Character.isWhitespace(c) && (c != ' ' || i + 1 < n && Character.isWhitespace(s.charAt(i + 1)))) plain = false;
+    }
+    return plain ? s.trim() : SPACES.matcher(s).replaceAll(" ").trim();
   }
 
   /** Edit name: a section's name and description; false when it is gone. */

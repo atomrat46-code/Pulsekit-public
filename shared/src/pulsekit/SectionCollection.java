@@ -884,9 +884,10 @@ public final class SectionCollection {
     java.util.LinkedHashSet<String> got = new java.util.LinkedHashSet<String>();
     String now = paramsNow == null ? "" : paramsNow.trim();
     if (now.length() > 0) got.add(now);
+    // (Only its Loras line looked at, not every line read: thousands of sections held the screen until Android closed Pulsekit.)
     for (PromptVault.SogniSection s : vault.sogniSections(app)) {
-      String l = SogniSections.read(s.text).get("--loras");
-      if (l != null && l.trim().length() > 0) got.add(l.trim());
+      String l = lorasLine(s.text);
+      if (l != null && l.length() > 0) got.add(l);
     }
     List<String> out = new ArrayList<String>();
     out.add(NO_LORAS);
@@ -1107,6 +1108,29 @@ public final class SectionCollection {
     if (all != null) for (java.io.File f : all) if (f.isFile() && importable(f.getName())) out.add(f);
     java.util.Collections.sort(out, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
     return out;
+  }
+
+  /** A section text's "Loras:" (or "Lora:") line's value, or null. */
+  static String lorasLine(String text) {
+    if (text == null || text.indexOf(':') < 0) return null;
+    int from = 0;
+    while (true) {
+      int at = indexOfIgnoreCase(text, "lora", from);
+      if (at < 0) return null;
+      if (at == 0 || text.charAt(at - 1) == '\n') {
+        int end = text.indexOf('\n', at);
+        String line = end < 0 ? text.substring(at) : text.substring(at, end);
+        int c = line.indexOf(':');
+        String key = c < 0 ? "" : line.substring(0, c).trim().toLowerCase(java.util.Locale.ROOT);
+        if (key.equals("loras") || key.equals("lora")) return line.substring(c + 1).trim();
+      }
+      from = at + 4;
+    }
+  }
+
+  static int indexOfIgnoreCase(String s, String what, int from) {
+    for (int i = Math.max(0, from), n = s.length() - what.length(); i <= n; i++) if (s.regionMatches(true, i, what, 0, what.length())) return i;
+    return -1;
   }
 
   /** Add new section's group list: "(no group)", then the program's groups A to Z. */

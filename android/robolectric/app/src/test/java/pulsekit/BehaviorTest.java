@@ -8843,6 +8843,17 @@ public class BehaviorTest {
 
   private static void idle() {
     for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    // Section Collection's form: its lists read off the screen's thread, then shown.
+    Thread form = SectionCollectionScreen.lastFormRead;
+    if (form != null) {
+      try {
+        form.join(10000);
+      } catch (InterruptedException ignored) {
+        // shown as it is
+      }
+      SectionCollectionScreen.lastFormRead = null;
+      for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    }
     // A run's result stored in the prompt library in the background: wait for it, as a user would see.
     for (int i = 0; i < 500 && (PyJav.KEEPING.get() > 0 || PromptSheet.OPENING.get() > 0); i++) {
       try {
@@ -24900,6 +24911,14 @@ public class BehaviorTest {
     String reply = TextReady.result("Intro line\n\n=== Sogni ===\nHere is the description:\n\nShe has red hair.\n", set);
     String out = "kept: " + r.replace("\n", " / ") + " | empty " + TextReady.emptyAnswer(tr, set) + " | reply: " + reply.replace("\n", " / ");
     if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
+  }
+
+  /** Add new section's lists made fast (a big table's ANR): a section's Loras line found without reading every line. */
+  @Test
+  public void s416_add_section_lists_fast() throws Exception {
+    String r = SectionCollection.lorasLine("App: SogniPadd\nPrompt: a cat\nLoras: detail:0.5\n") + " | " + SectionCollection.lorasLine("Lora: x:1") + " | "
+        + SectionCollection.lorasLine("Prompt: floral pattern\nExplorations: none\n") + " | " + SectionCollection.lorasLine(null);
+    if (!r.equals("detail:0.5 | x:1 | null | null")) throw new AssertionError(r);
   }
 
   /** A run of an earlier test still going on a thread of its own (its result shown in whichever window is there). */
