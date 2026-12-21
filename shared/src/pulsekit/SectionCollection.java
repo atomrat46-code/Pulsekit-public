@@ -37,7 +37,7 @@ public final class SectionCollection {
   /** File > Utils' Program Section Collections (each program's groups and sections). */
   public static final String PROGRAM_COLLECTIONS = "Program Section Collections";
   /** Utils' Action and Background Collections: the Action and Background tables as a Section Collection (PromptVault.ACTION_APP, BACKGROUND_APP). */
-  public static final String ACTION_COLLECTIONS = "Action Collections", BACKGROUND_COLLECTIONS = "Background Collections";
+  public static final String ACTION_COLLECTIONS = "Action Collections", BACKGROUND_COLLECTIONS = "Background Collections", FRAMING_COLLECTIONS = "Framing Collections";
 
   /** Whether the program is one of the tables (listed under its own Utils item, not Program Section Collections'). */
   public static boolean isTable(String app) {

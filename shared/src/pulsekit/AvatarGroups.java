@@ -98,6 +98,45 @@ public final class AvatarGroups {
   /** Action groups' name for the actions in none. */
   public static final String NO_GROUP = "(no group)";
 
+  // ---- Framings (Avatar_Randomizer's Mode) ----
+
+  /** The Framing table's first framings (a group each): Full body and Portrait, as Mode had them. */
+  public static final String[][] FRAMING_DEFAULTS = {
+      {"Full body", "Her whole body in the picture, head to feet."},
+      {"Portrait", "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her expression and "
+          + "emotion; the background behind her slightly out of focus."}};
+  /** The group the framing sentences of answers go into (sorted into framings of their own by hand). */
+  public static final String FRAMING_UNSORTED = "Unsorted framings";
+
+  /** The Framing table's first framings put in when it has none. */
+  public static void ensureFramings() {
+    try {
+      PromptVault v = open();
+      if (!v.sogniSections(PromptVault.FRAMING_APP).isEmpty()) return;
+      for (String[] d : FRAMING_DEFAULTS) {
+        PromptVault.PartRow r = v.addPart(PromptVault.FRAMING_PART, d[0], d[1]);
+        if (r != null) v.groupSogniSection(r.id, d[0]);
+      }
+    } catch (Exception ignored) {
+      // none here
+    }
+  }
+
+  /** The Framing table's groups (Mode's list), its first framings put in when it has none; Unsorted framings not listed. */
+  public static List<String> framingGroups() {
+    ensureFramings();
+    List<String> out = new ArrayList<String>();
+    for (String g : tableGroups(PromptVault.FRAMING_APP)) if (!g.equalsIgnoreCase(FRAMING_UNSORTED) && !g.equals(NO_GROUP)) out.add(g);
+    return out;
+  }
+
+  /** The framings of a group ("random": of every group but Unsorted framings). */
+  public static List<String> framings(String group) throws Exception {
+    ensureFramings();
+    String g = group == null ? "" : group.trim();
+    return tableTexts(PromptVault.FRAMING_APP, g.equalsIgnoreCase("random") ? "!" + FRAMING_UNSORTED + "; !" + NO_GROUP : g);
+  }
+
   /** The Action table's groups (and "(no group)" when some are in none), A to Z: Action groups' check list. */
   public static List<String> actionGroups() {
     return tableGroups(PromptVault.ACTION_APP);

@@ -19,11 +19,11 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <full body|portrait>] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
- *   --mode M              full body (default: her whole body) or portrait (her face and upper body, cropped and zoomed in; what
- *                         she does shown in her face, her emotion and expression; the background slightly out of focus). In each
- *                         avatar (a line of its own) and in Sogni writes them's requests.
+ *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
+ *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
+ *                         Sogni writes them's request. Outside Pulsekit: full body or portrait as built in.
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
  *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
@@ -738,22 +738,51 @@ public final class Avatar_Randomizer {
 
   static final String SOGNI_WRITES = "--sogni_writes", SOGNI_PROMPT = "--sogni_prompt", SOGNI_AGE = "--sogni_age";
 
-  /** Mode: --mode portrait (her face and upper body) or full body (the default). */
-  static boolean portrait(String[] a) {
-    return arg(a, "--mode", "").trim().toLowerCase(Locale.ROOT).startsWith("portrait");
+  /** Mode's framing for one avatar: --mode a Framing group (empty: Full body; "random": any group's), a text of it at random. */
+  static String framing(String[] a, Class<?> pk, Random random) {
+    String mode = arg(a, "--mode", "").trim();
+    if (mode.isEmpty()) mode = "Full body";
+    List<String> texts = new ArrayList<String>();
+    if (pk != null) {
+      try {
+        texts = call(pk, "framings", mode);
+      } catch (Exception ignored) {
+        texts = new ArrayList<String>();
+      }
+    }
+    if (texts.isEmpty()) {
+      // (Outside Pulsekit, or the group gone: the first two framings as they were.)
+      boolean any = mode.equalsIgnoreCase("random");
+      if (any || mode.toLowerCase(Locale.ROOT).startsWith("portrait")) texts.add(PORTRAIT_LINE);
+      if (any || mode.toLowerCase(Locale.ROOT).startsWith("full")) texts.add(FULL_BODY_LINE);
+    }
+    return texts.isEmpty() ? null : texts.get(random.nextInt(texts.size())).trim();
   }
 
+  /** A framing that shows her face most (a portrait, a close-up): what she does asked to show in her face. */
+  static boolean faceFraming(String f) {
+    return f != null && Pattern.compile("(?i)\\b(?:portrait|close-?up|headshot|head and shoulders|her face|face and)\\b").matcher(f).find();
+  }
+
+  /** The request's framing line. */
+  static String framingRequest(String f) {
+    if (f == null) return FULL_BODY_REQUEST;
+    String r = "Framing: " + f.replaceAll("\\s+$", "") + (f.trim().endsWith(".") ? "" : ".") + " Write the Action and Background sections to fit this framing.";
+    if (faceFraming(f)) r += " Show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. The place is seen behind her, slightly out of focus.";
+    return r;
+  }
+
+  /** The room kept for the Framing section. */
+  static final int FRAMING_ROOM = 260;
   static final String FULL_BODY_REQUEST = "Framing: her whole body in the picture, head to feet.";
-  static final String PORTRAIT_REQUEST = "Framing: a portrait, cropped and zoomed in on her face and upper body (head, shoulders and chest). "
-      + "In the Action section, show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. "
-      + "In the Background section, the place is seen behind her, slightly out of focus.";
-  /** Portrait mode's line in an avatar made of the groups' texts. */
+  static final String FULL_BODY_LINE = "Her whole body in the picture, head to feet.";
   static final String PORTRAIT_LINE = "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her "
       + "expression and emotion; the background behind her slightly out of focus.";
 
   /** The avatar with its Framing section first (after its title): the render follows a prompt's start most. */
-  static String withFraming(String avatar) {
-    String line = "*   **Framing:** " + PORTRAIT_LINE + "\n";
+  static String withFraming(String avatar, String f) {
+    if (f == null || f.trim().isEmpty()) return avatar;
+    String line = "*   **Framing:** " + f.trim() + "\n";
     int nl = avatar.indexOf('\n');
     if (avatar.startsWith("**") && nl > 0) return avatar.substring(0, nl + 1) + line + avatar.substring(nl + 1);
     return line + avatar;
@@ -821,6 +850,9 @@ public final class Avatar_Randomizer {
       "kneeling", "looking over her shoulder", "holding an umbrella", "cooking", "taking a photo", "resting her chin on her hand", "running",
       "sitting on the floor", "trying on clothes", "writing in a notebook", "smiling at the camera"};
 
+  /** Pulsekit's way in for Sogni writes them's requests (Mode's framings), or null. */
+  static Class<?> sogniPk;
+
   /** Add after: the last request's Custom action and Additional text ("action\t...", "extra\t..." lines), for its .after file. */
   static String lastAfter = "";
 
@@ -831,6 +863,8 @@ public final class Avatar_Randomizer {
     // (A number of its own: the same request ten times was answered much alike.)
     sb.append("\n\nRandom number for this one: ").append(10000 + random.nextInt(90000)).append(" (let it change your choices).");
     // Her age picked here, evenly in Sogni's age range (left to Sogni, "unlike a typical answer" made nearly all of them 57 or 58).
+    // (The framing picked first: its line in the request below, and in the avatar once the answer is back.)
+    String frame = framing(a, sogniPk, random);
     int[] ages = sogniAges(arg(a, SOGNI_AGE, ""));
     sb.append("\nHer age: ").append(ages[0] + random.nextInt(ages[1] - ages[0] + 1)).append(" years.");
     // Ethnicity: picked here too (left to Sogni, nine in ten were Asian): from Ethnicity mix (Random ethnicity's weights, else each
@@ -850,7 +884,7 @@ public final class Avatar_Randomizer {
       extra = "";
     } else lastAfter = "";
     // Portrait: its Framing section put first in the avatar once Sogni's answer is back (the answer has none: the render was not told).
-    if (portrait(a)) lastAfter += "frame\t" + PORTRAIT_LINE + "\n";
+    if (frame != null) lastAfter += "frame\t" + frame.replace("\n", " ") + "\n";
     // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
     if (has(a, "--sogni_action")) {
       String act = arg(a, "--sogni_activity", "").trim();
@@ -863,8 +897,8 @@ public final class Avatar_Randomizer {
       sb.append(".");
       own = "";
     }
-    // Mode: Portrait (her face and upper body, what she does in her face, the background soft) or Full body.
-    sb.append("\n").append(portrait(a) ? PORTRAIT_REQUEST : FULL_BODY_REQUEST);
+    // Mode: the framing picked (a Framing group's), in the request and as the avatar's first section once the answer is back.
+    sb.append("\n").append(framingRequest(frame));
     // Background type: the place picked here (Sogni still describes it its own way).
     if (has(a, "--sogni_scene")) {
       String where = scene(arg(a, "--sogni_setting", ""), arg(a, "--sogni_area", ""), arg(a, "--sogni_place", ""), random);
@@ -897,6 +931,7 @@ public final class Avatar_Randomizer {
     }
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(new java.util.Date());
     customTurn = 0;
+    sogniPk = groups();
     int n = Math.min(count, 500);
     for (int i = 1; i <= n; i++) {
       FileOutputStream fo = new FileOutputStream(new File(out, "Sogni_Request_" + stamp + "_" + i + ".prompt"));
@@ -1291,7 +1326,7 @@ public final class Avatar_Randomizer {
         // Custom action: her own text(s) before or after the random action (or the action itself when there is none).
         if (custom != null) action = withCustom(action, custom, random);
         String background = backgrounds.isEmpty() ? "" : backgrounds.get(random.nextInt(backgrounds.size()));
-        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2) - (distinctFaces ? FACE_ROOM : randomEthnicity ? 40 : 0) - (portrait(a) ? PORTRAIT_LINE.length() + 2 : 0));
+        int room = maxChars <= 0 ? 0 : Math.max(200, maxChars - (extra.isEmpty() ? 0 : extra.length() + 1) - (action.isEmpty() ? 0 : action.length() + 2) - (background.isEmpty() ? 0 : background.length() + 2) - (distinctFaces ? FACE_ROOM : randomEthnicity ? 40 : 0) - FRAMING_ROOM);
         for (int tries = 0; avatar == null && tries < 50; tries++) avatar = make(texts, chosen, having, random, room, always, used);
         if (avatar == null) break;
         String ethnicity = randomEthnicity && !namesEthnicity(avatar) ? pickEthnicity(mix, random) : null;
@@ -1301,7 +1336,7 @@ public final class Avatar_Randomizer {
         if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
         else if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
-        if (portrait(a)) avatar = withFraming(avatar);
+        avatar = withFraming(avatar, framing(a, pk, random));
         if (!extra.isEmpty()) avatar = avatar + extra + "\n";
         made++;
         String name = "Random_Avatar_" + stamp + "_" + made + ".txt";

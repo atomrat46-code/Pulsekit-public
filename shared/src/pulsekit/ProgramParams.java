@@ -1839,10 +1839,24 @@ public final class ProgramParams {
     String t = p.token;
     if (t.equals("--mode")) {
       p.tab = INPUT;
-      p.label = "Mode: Full body (her whole body) or Portrait (her face and upper body, cropped and zoomed in; what she does shown in her face, her emotion and expression; the background slightly out of focus)";
+      p.label = "Mode: how the picture is framed, one of the Framing table's groups (Utils > Framing Collections: Full body, Portrait and your own; answers' framing sentences go into Unsorted framings), or a random one each avatar";
       p.dropdown = true;
-      p.choices = new String[] {"Full body", "Portrait"};
-      p.choiceValues = new String[] {"", "portrait"};
+      List<String> fg = AvatarGroups.framingGroups();
+      List<String> ch = new ArrayList<String>(), va = new ArrayList<String>();
+      ch.add("Full body");
+      va.add("");
+      ch.add("Random framing");
+      va.add("random");
+      for (String g : fg) if (!g.equalsIgnoreCase("Full body")) {
+        ch.add(g);
+        va.add(g);
+      }
+      if (fg.isEmpty()) {
+        ch.add("Portrait");
+        va.add("Portrait");
+      }
+      p.choices = ch.toArray(new String[0]);
+      p.choiceValues = va.toArray(new String[0]);
     } else if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";

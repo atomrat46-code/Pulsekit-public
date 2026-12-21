@@ -746,6 +746,34 @@ public final class AnswerParts {
   /** "He is behind her, with his hand resting near her hip", "a male figure is positioned beneath her": where her partner is, the action's. */
   static final Pattern PARTNER_POSE = RX.p("(?i)\\b(?:he|the\\s+man|a\\s+man|the\\s+male|a\\s+male(?:\\s+figure)?|the\\s+male\\s+figure|male\\s+figure|her\\s+partner|the\\s+partner)\\s+(?:is\\s+)?(?:positioned\\s+|standing\\s+|kneeling\\s+|lying\\s+)?(?:directly\\s+)?(?:behind|beneath|underneath|under|on\\s+top\\s+of|in\\s+front\\s+of|beside|next\\s+to|between)\\s+her\\b|\\blegs\\s+spread\\b");
 
+  /**
+   * How the picture is framed: its shot (close-up, portrait, headshot, full-body, waist-up), the crop and the camera ("The image is a
+   * medium close-up from the chest up", "shot from a low angle", "The framing is tight on her face"). These sentences are in no
+   * part on purpose (the picture itself): they go to the Framing table instead (Avatar_Randomizer's Mode).
+   */
+  static final Pattern FRAMING_SENTENCE = RX.p("(?i)\\b(?:close-?up|extreme\\s+close|medium\\s+(?:close|shot|long|wide)|headshot|head-and-shoulders|head\\s+and\\s+shoulders|portrait\\s+(?:shot|orientation|format|photo\\w*)|"
+      + "full[- ](?:body|length)\\s+(?:shot|portrait|photo\\w*|view|image)|three-quarter\\s+(?:shot|view|length)|waist[- ]up|chest[- ]up|from\\s+the\\s+(?:waist|chest|knees|hips|shoulders)\\s+up|"
+      + "(?:wide|long|tight|cowboy|establishing)\\s+shot|cropped\\s+(?:at|just|above|below|to)|the\\s+(?:framing|crop|composition)\\s+(?:is|shows|focuses|centers|centres)|framed\\s+(?:from|tightly|at|so)|"
+      + "(?:low|high|eye[- ]level|overhead|bird.?s[- ]eye|dutch|side)\\s+angle|shot\\s+from\\s+(?:above|below|behind|the\\s+side|a\\s+\\w+\\s+angle)|over[- ]the[- ]shoulder|point[- ]of[- ]view|pov\\b|"
+      + "(?:the\\s+)?camera\\s+(?:is|looks|angle|faces|captures|frames|is\\s+positioned)|selfie|mirror\\s+selfie|rule\\s+of\\s+thirds|centered\\s+in\\s+the\\s+frame|fills\\s+the\\s+frame)\\b");
+
+  /** The framing sentences of an answer (FRAMING_SENTENCE), each once, their field names off; "" when none. */
+  public static String framingPart(String text) {
+    if (text == null || text.isEmpty()) return "";
+    java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<String>();
+    for (String line : inlineSplit(text).split("\n")) {
+      if (HEADING.matcher(line).matches()) continue;
+      String body = stopSpaced(RX.all(line, "^\\s*[*\\-+]\\s+", "").replace("**", "").trim());
+      Matcher m = UNSORTED_SENTENCE.matcher(body);
+      while (m.find()) {
+        String sentence = RX.first(m.group().trim(), "^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)+", "").trim();
+        if (sentence.length() < 12 || sentence.length() > 300 || !FRAMING_SENTENCE.matcher(sentence).find()) continue;
+        out.add(Character.toUpperCase(sentence.charAt(0)) + sentence.substring(1));
+      }
+    }
+    return String.join(" ", out);
+  }
+
   /** "moist.A man inserts...": a sentence's stop with no space after it (a text joined by hand) split there. */
   static String stopSpaced(String body) {
     return body.indexOf('.') < 0 && body.indexOf('!') < 0 && body.indexOf('?') < 0 ? body : RX.all(body, "(?<=[a-z]{2})([.!?])(?=[A-Z][a-z])", "$1 ");

@@ -25072,15 +25072,20 @@ public class BehaviorTest {
     java.util.List<JavaRun.FileOut> answered = new java.util.ArrayList<JavaRun.FileOut>();
     answered.add(new JavaRun.FileOut("answer_x-Sogni_Request_261220_1_2.prompt.txt", "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:** A beach.\n".getBytes("UTF-8")));
     out.append("after: ").append(SogniWrites.avatars(answered, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(withAfter)).get(0)[1].replace("\n", "/")).append('\n');
+    // Framings: the table's first two (a group each), Mode's list; an answer's framing sentences found (the shot, the camera).
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    out.append("framings: ").append(AvatarGroups.framingGroups()).append(" | portrait: ").append(AvatarGroups.framings("Portrait").get(0).startsWith("A portrait:")).append('\n');
+    out.append("framing part: ").append(AnswerParts.framingPart("**Character:** Red hair.\n\n**Composition:** The image is a medium close-up from the chest up. She smiles.\n\n**Background:** A beach, shot from a low angle.\n")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 2 Portrait null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 3 Random framing null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
-        + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n")) throw new AssertionError(r);
+        + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
+        + "framings: [Full body, Portrait] | portrait: true\nframing part: The image is a medium close-up from the chest up. A beach, shot from a low angle.\n")) throw new AssertionError(r);
   }
 
   @Test

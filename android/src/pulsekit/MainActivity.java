@@ -784,6 +784,8 @@ public class MainActivity extends UiKit {
         // The Action and Background tables as Section Collections of their own.
         android.widget.TextView actionCols = this.menuItem(menu, SectionCollection.ACTION_COLLECTIONS, "utils-action-collections", false);
         android.widget.TextView backgroundCols = this.menuItem(menu, SectionCollection.BACKGROUND_COLLECTIONS, "utils-background-collections", false);
+        // The Framing table (Avatar_Randomizer's Mode: Full body, Portrait, your own; answers' framing sentences).
+        android.widget.TextView framingCols = this.menuItem(menu, SectionCollection.FRAMING_COLLECTIONS, "utils-framing-collections", false);
         android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
         android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
         // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts): here too.
@@ -822,6 +824,10 @@ public class MainActivity extends UiKit {
         backgroundCols.setOnClickListener(v -> {
             pop.dismiss();
             ProgramCollectionsScreen.showTable(this, PromptVault.BACKGROUND_APP);
+        });
+        framingCols.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.showTable(this, PromptVault.FRAMING_APP);
         });
         pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }

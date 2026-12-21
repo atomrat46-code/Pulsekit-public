@@ -3830,7 +3830,7 @@ final class PyJav {
                 if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: the database could not be opened (" + ex.getMessage() + ")");
             }
         }
-        final int[] tabled = new int[4];
+        final int[] tabled = new int[6];
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3869,6 +3869,13 @@ final class PyJav {
                     if (AnswerParts.processActions) {
                         String ac = AnswerParts.actionPart(text);
                         if (!ac.trim().isEmpty()) tabled[tableVault.addPart(PromptVault.ACTION_PART, source, ac) != null ? 2 : 3]++;
+                    }
+                    // Its framing sentences (the shot, the crop, the camera): into the Framing table's Unsorted framings.
+                    String fr = AnswerParts.framingPart(text);
+                    if (!fr.isEmpty()) {
+                        PromptVault.PartRow fRow = tableVault.addPart(PromptVault.FRAMING_PART, source, fr);
+                        if (fRow != null) tableVault.groupSogniSection(fRow.id, AvatarGroups.FRAMING_UNSORTED);
+                        tabled[fRow != null ? 4 : 5]++;
                     }
                 } catch (Exception ex) {
                     if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
@@ -3945,7 +3952,8 @@ final class PyJav {
             app.pyLog.append("\nNot sorted: text of " + names.size() + " answers went into none of their parts (File > Logs > " + Logs.UNSORTED + ")");
         }
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
-            + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "");
+            + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "")
+            + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "");
         answersSaid = AnswerParts.backgroundsOnly ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + tableNote
             : ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + tableNote;
         if (!madeParts.isEmpty()) {
