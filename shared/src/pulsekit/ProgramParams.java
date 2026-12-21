@@ -1979,12 +1979,23 @@ public final class ProgramParams {
       p.hint = "10 (default)";
     } else if (t.equals("--use_additional_text")) {
       p.tab = RANDOM_CONFIG;
-      p.label = "Use the additional text (unticked: kept, not written)";
+      p.label = "Use additional text 1 (unticked: kept, not written)";
     } else if (t.equals("--additional_text")) {
       p.tab = RANDOM_CONFIG;
       p.textWindow = true;
-      p.label = "Additional text: written last in each avatar, after the random sections";
+      p.label = "Additional text 1: written last in each avatar, after the random sections";
       p.hint = "none";
+    } else if (t.equals("--use_additional_text2")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Use additional text 2 (both ticked: text 2 after text 1)";
+    } else if (t.equals("--additional_text2")) {
+      p.tab = RANDOM_CONFIG;
+      p.textWindow = true;
+      p.label = "Additional text 2";
+      p.hint = "none";
+    } else if (t.equals("--additional_random")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Random additional text: both ticked, text 1, text 2 or both picked at random for each avatar";
     } else if (t.equals("--every_section")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Every ticked section in each avatar (unticked, or no section ticked: each as often as the texts have it: Glasses about one in seven)";

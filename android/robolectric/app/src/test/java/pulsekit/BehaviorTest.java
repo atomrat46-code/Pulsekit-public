@@ -18973,6 +18973,10 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     java.util.List<ProgramParams.Param> rp = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
     for (ProgramParams.Param p : rp) if (p.token.equals("--use_additional_text")) out.append("use: ").append(p.tab).append(' ').append(p.takesValue).append('\n');
+    // Additional text 2 and Random: their rows on Config, after text 1.
+    StringBuilder adds = new StringBuilder();
+    for (ProgramParams.Param p : rp) if (p.token.matches("--(?:use_)?additional_(?:text2?|random)")) adds.append(p.token).append(' ').append(p.tab).append(' ').append(p.takesValue).append(';');
+    out.append("adds: ").append(adds).append('\n');
     // Where Choose file's file was: its folder (a path, or a picked folder's document).
     java.io.File pics = new java.io.File(app.getFilesDir(), "refs-random");
     pics.mkdirs();
@@ -19035,7 +19039,7 @@ public class BehaviorTest {
     PictureOffer.autosendAsk.dismiss();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
+    if (!r.equals("use: Config false\nadds: --use_additional_text Config false;--additional_text Config true;--use_additional_text2 Config false;--additional_text2 Config true;--additional_random Config false;\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
         + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
   }
 
