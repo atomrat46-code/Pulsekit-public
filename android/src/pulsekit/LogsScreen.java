@@ -1556,7 +1556,7 @@ final class LogsScreen {
     /** The `k`th place to read a logged file from (null when that one does not apply). */
     /** The places a preview looks for its file, in turn (named in the popup when none opens it). */
     static final String[] TRIES = {"Its address", "The address this run kept for it", "Download, by its place", "Its path", "Download, by its name", "The phone's pictures and videos, by its name",
-        "File > Downloads (where Move put it)", "The Move folders (Downloads' Images, Videos, Music) and their subfolders, by its name",
+        "File > Downloads (where Move put it)", "The Default move folders (General settings: Images, Videos, Music), Avatar_Randomizer's Output folders, and their subfolders, by its name",
         "Download and its subfolders (a program's destination subfolder), by its name",
         "Copies of its name (\"Testi_59 (1).png\": renamed when moved beside one of the same name), in all those places",
         "The folders you picked for previews (Pick folder) and their subfolders, by its name or a copy's"};
@@ -1780,24 +1780,64 @@ final class LogsScreen {
     }
 
     /** The Move folders of the file's kind and Download, searched by name (copies too when `copies`). */
+    /** The Output folders a logged file may have been written to: Avatar_Randomizer's (its texts and Auto render's pictures). */
+    static java.util.List<String> outputFolders(MainActivity app) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            java.util.List<String> argv = JavaRun.split(PyJavParams.load(app, "Avatar_Randomizer.java"));
+            for (String t : new String[] {"--image_outdir", "--outdir"}) {
+                String v = ChatFolder.arg(argv, t);
+                if (v != null && !v.trim().isEmpty() && !out.contains(v.trim())) out.add(v.trim());
+            }
+        } catch (Exception ignored) {
+            // none
+        }
+        return out;
+    }
+
+    /** A file of the name in a folder (a picked folder's address, with what is written after it; a path) or its subfolders, null when none. */
+    static java.io.InputStream findIn(MainActivity app, String folder, java.util.function.Predicate<String> takes) {
+        if (folder == null || folder.isEmpty()) return null;
+        try {
+            if (folder.startsWith("content:")) {
+                String f = folder.contains("|") ? folder.substring(0, folder.indexOf('|')) : folder;
+                // (The picked folder itself: a subfolder written after it is looked in as one of its subfolders.)
+                int t = f.indexOf("/tree/");
+                int end = t < 0 ? -1 : f.indexOf('/', t + "/tree/".length());
+                if (end > 0) f = f.substring(0, end);
+                android.net.Uri tree = android.net.Uri.parse(f);
+                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
+                MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
+                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
+            } else {
+                java.io.File base = folder.startsWith("Download/") ? new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), folder.substring(9))
+                    : new java.io.File(folder.replaceAll("%.*$", ""));
+                java.io.File hit = findUnder(base, takes, 0);
+                if (hit != null) return fromFile(hit);
+            }
+        } catch (Exception ex) {
+            // (A folder no longer allowed: the next.)
+        }
+        return null;
+    }
+
     static java.io.InputStream openByName(MainActivity app, String name, boolean copies) throws Exception {
         java.util.function.Predicate<String> takes = named(name, copies);
         int kind = MediaDir.kind(name);
-        String folder = DownloadMove.folderOf(kind == MediaDir.PICTURE ? "picture" : kind == MediaDir.VIDEO ? "video" : kind == MediaDir.SOUND ? "audio" : "");
-        if (folder != null && !folder.isEmpty()) {
-            if (folder.startsWith("content:")) {
-                android.net.Uri tree = android.net.Uri.parse(folder.contains("|") ? folder.substring(0, folder.indexOf('|')) : folder);
-                java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
-                try {
-                    MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
-                } catch (Exception ex) {
-                    // (A folder no longer allowed: Download's turn below.)
-                }
-                if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
-            } else {
-                java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
-                if (hit != null) return fromFile(hit);
-            }
+        String k = kind == MediaDir.PICTURE ? "picture" : kind == MediaDir.VIDEO ? "video" : kind == MediaDir.SOUND ? "audio" : "";
+        // (General settings' Default move folders: read when Downloads and the Media browser were not opened yet.)
+        if (!k.isEmpty() && DownloadMove.folderOf(k).isEmpty()) {
+            SogniDownloads.init(app.getFilesDir());
+            DownloadMove.load();
+        }
+        // The Default move folder of its kind, then the Output folders of the programs that made it (Avatar_Randomizer's
+        // pictures and texts), each with its subfolders.
+        java.util.List<String> folders = new java.util.ArrayList<String>();
+        folders.add(DownloadMove.folderOf(k));
+        folders.addAll(outputFolders(app));
+        for (String folder : folders) {
+            java.io.InputStream in = findIn(app, folder, takes);
+            if (in != null) return in;
         }
         if (!copies) return null;
         // The phone's pictures and videos, and Download, by a copy's name (newest first).
@@ -2401,6 +2441,13 @@ final class LogsScreen {
             app.setNow("Opening " + pic[0] + "\u2026");
             new Thread(() -> {
                 byte[] b = BatchZip.read(app, pic[0], pic[1]);
+                // (Moved: the Default move folders and Avatar_Randomizer's Output folders looked in too.)
+                if (b == null) try {
+                    java.io.InputStream in = open(app, pic[0], pic[1], 7);
+                    if (in != null) b = readAll(in);
+                } catch (Exception ignored) {
+                    // its thumbnail
+                }
                 boolean small = b == null;
                 if (small) try {
                     b = java.nio.file.Files.readAllBytes(f.toPath());

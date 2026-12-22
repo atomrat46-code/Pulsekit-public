@@ -363,6 +363,11 @@ public class BehaviorTest {
     ((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).setChecked(true);
     ((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).setSelection(5);
     ((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).setSelection(5);
+    android.widget.Spinner fpose = (android.widget.Spinner) w.findViewWithTag("params-film-posture");
+    fpose.setSelection(fpose.getCount() - 1);
+    idle();
+    out.append("custom shown: ").append(w.findViewWithTag("params-film-posture-custom").getVisibility() == View.VISIBLE).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).setText("Sitting on a swing");
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -377,10 +382,12 @@ public class BehaviorTest {
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append(' ')
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).isChecked()).append(' ')
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).getSelectedItem()).append(" / ")
-        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append('\n');
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-posture")).getSelectedItem()).append(' ')
+        .append(((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).getText()).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on|on|left side|below | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle)\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle)\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing\n", out.toString());
   }
 
   @Test
@@ -428,6 +435,36 @@ public class BehaviorTest {
     }
     org.junit.Assert.assertEquals("avatar: true\nmade: Film scripts: Random_Avatar_x_1_img.png shown with its script | true | [Random_Avatar_x_1_img.png, " + pic.getPath()
         + "] | script Shot 1: she waves.\nthumb: true\nfull: true\ndeleted: false\n", out.toString());
+  }
+
+  @Test
+  public void s425_moved_video_found() throws Exception {
+    // A linked video moved by Move into the Default move folder's dated subfolder: found there by its name.
+    java.io.File moveTo = new java.io.File(app.getFilesDir(), "Vid");
+    java.io.File sub = new java.io.File(moveTo, "22122026");
+    sub.mkdirs();
+    java.nio.file.Files.write(new java.io.File(sub, "sogni-textvideo-x.mp4").toPath(), new byte[] {1, 2, 3});
+    SogniDownloads.init(app.getFilesDir());
+    DownloadMove.load();
+    DownloadMove.setFolder("video", moveTo.getPath(), "Vid");
+    java.io.InputStream in = LogsScreen.open(app, "sogni-textvideo-x.mp4", "Download/sogni-textvideo-x.mp4", 7);
+    String r = "video " + (in != null);
+    if (in != null) in.close();
+    // An avatar picture in Avatar_Randomizer's Output folder for pictures.
+    java.io.File pics = new java.io.File(app.getFilesDir(), "Randomizer");
+    pics.mkdirs();
+    java.nio.file.Files.write(new java.io.File(pics, "Random_Avatar_y_1_img.png").toPath(), new byte[] {1});
+    String was = PyJavParams.load(app, "Avatar_Randomizer.java");
+    PyJavParams.store(app, "Avatar_Randomizer.java", "--image_outdir " + pics.getPath());
+    try {
+      in = LogsScreen.open(app, "Random_Avatar_y_1_img.png", "Download/Random_Avatar_y_1_img.png", 7);
+      r += " picture " + (in != null);
+      if (in != null) in.close();
+    } finally {
+      PyJavParams.store(app, "Avatar_Randomizer.java", was == null ? "" : was);
+      DownloadMove.setFolder("video", "", "");
+    }
+    org.junit.Assert.assertEquals("video true picture true", r);
   }
 
   @Test
@@ -25525,6 +25562,11 @@ public class BehaviorTest {
   /** s412: the earlier window's Output set (again, up to five times) until `to` shows it, a stray line of an earlier test's run aside. */
   static void follow412(MainActivity from, MainActivity to, String text) {
     for (int i = 0; i < 5; i++) {
+      // (A run of an earlier test's posted start, begun in that window late: its "Running…" written over this test's line.)
+      if (i > 0 && from.pyJav.pkLive != null) {
+        from.pyJav.pkLive.abort();
+        from.pyJav.pkLive = null;
+      }
       from.pyJav.pkPyLog.setText(text);
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       if (text.contentEquals(to.pyJav.pkPyLog.getText())) return;
