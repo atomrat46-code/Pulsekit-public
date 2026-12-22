@@ -438,6 +438,36 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s425_moved_video_found() throws Exception {
+    // A linked video moved by Move into the Default move folder's dated subfolder: found there by its name.
+    java.io.File moveTo = new java.io.File(app.getFilesDir(), "Vid");
+    java.io.File sub = new java.io.File(moveTo, "22122026");
+    sub.mkdirs();
+    java.nio.file.Files.write(new java.io.File(sub, "sogni-textvideo-x.mp4").toPath(), new byte[] {1, 2, 3});
+    SogniDownloads.init(app.getFilesDir());
+    DownloadMove.load();
+    DownloadMove.setFolder("video", moveTo.getPath(), "Vid");
+    java.io.InputStream in = LogsScreen.open(app, "sogni-textvideo-x.mp4", "Download/sogni-textvideo-x.mp4", 7);
+    String r = "video " + (in != null);
+    if (in != null) in.close();
+    // An avatar picture in Avatar_Randomizer's Output folder for pictures.
+    java.io.File pics = new java.io.File(app.getFilesDir(), "Randomizer");
+    pics.mkdirs();
+    java.nio.file.Files.write(new java.io.File(pics, "Random_Avatar_y_1_img.png").toPath(), new byte[] {1});
+    String was = PyJavParams.load(app, "Avatar_Randomizer.java");
+    PyJavParams.store(app, "Avatar_Randomizer.java", "--image_outdir " + pics.getPath());
+    try {
+      in = LogsScreen.open(app, "Random_Avatar_y_1_img.png", "Download/Random_Avatar_y_1_img.png", 7);
+      r += " picture " + (in != null);
+      if (in != null) in.close();
+    } finally {
+      PyJavParams.store(app, "Avatar_Randomizer.java", was == null ? "" : was);
+      DownloadMove.setFolder("video", "", "");
+    }
+    org.junit.Assert.assertEquals("video true picture true", r);
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
@@ -25532,6 +25562,11 @@ public class BehaviorTest {
   /** s412: the earlier window's Output set (again, up to five times) until `to` shows it, a stray line of an earlier test's run aside. */
   static void follow412(MainActivity from, MainActivity to, String text) {
     for (int i = 0; i < 5; i++) {
+      // (A run of an earlier test's posted start, begun in that window late: its "Running…" written over this test's line.)
+      if (i > 0 && from.pyJav.pkLive != null) {
+        from.pyJav.pkLive.abort();
+        from.pyJav.pkLive = null;
+      }
       from.pyJav.pkPyLog.setText(text);
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       if (text.contentEquals(to.pyJav.pkPyLog.getText())) return;
