@@ -28,6 +28,14 @@ final class ReadyBack {
      * Run once when Video ready closes (a film script's Render: its log entry opened again where it was left), then forgotten.
      */
     static volatile Runnable afterVideoClose;
+    /** Run once with the video Video ready shows (its name, where it was saved): a film script's Render links it to its entry. */
+    static volatile java.util.function.BiConsumer<String, String> onVideoMade;
+
+    static void videoMade(String name, String where) {
+        java.util.function.BiConsumer<String, String> c = onVideoMade;
+        onVideoMade = null;
+        if (c != null) c.accept(name, where);
+    }
 
     static void videoClosed(MainActivity app) {
         Runnable r = afterVideoClose;

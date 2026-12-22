@@ -159,13 +159,42 @@ public final class Logs {
     return "Saved as a new Film scripts entry";
   }
 
+  /** A rendered video's line in a film script entry ("Video: name (time)"), its @file line after it (where it is). */
+  public static final String VIDEO_MARK = "Video:";
+
+  /**
+   * A video rendered from the entry's script: its name (and when) written after the script, with BatchLog's @file line (where it
+   * is: the name opens it; gone, its folder is asked for, or ignored); its row in the Film script table noted too.
+   */
+  public static synchronized void linkVideo(Entry e, String script, String name, String where) {
+    if (e == null || name == null || name.isEmpty()) return;
+    try {
+      String text = text(e);
+      String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new Date());
+      String add = (text.endsWith("\n") ? "" : "\n") + "\n" + VIDEO_MARK + " " + name + " (" + when + ")\n"
+          + BatchLog.FILE_MARK + name + "\t" + (where == null || where.isEmpty() ? name : where) + "\n";
+      Files.write(e.file.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // the table's note still
+    }
+    AvatarGroups.noteFilmScript(script, VIDEO_MARK + " " + name + (where == null || where.isEmpty() ? "" : " at " + where));
+  }
+
+  /** The videos rendered from an entry's script (their names, oldest first). */
+  public static List<String> videosOf(String text) {
+    List<String> out = new ArrayList<String>();
+    if (text == null) return out;
+    for (String line : text.split("\n")) if (line.startsWith(VIDEO_MARK + " ")) out.add(line.substring(VIDEO_MARK.length() + 1).replaceAll("\\s*\\([^)]*\\)$", "").trim());
+    return out;
+  }
+
   static String markedPart(String text, String mark) {
     if (text == null) return "";
     int at = text.indexOf("\n" + mark + "\n");
     if (at < 0) return "";
     String rest = text.substring(at + mark.length() + 2);
-    // (Up to the other version's line.)
-    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n"}) {
+    // (Up to the other version's line, or the videos rendered from it.)
+    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n", "\n" + VIDEO_MARK + " ", "\n" + BatchLog.FILE_MARK}) {
       int end = rest.indexOf(other);
       if (end >= 0) rest = rest.substring(0, end);
     }

@@ -4615,6 +4615,7 @@ final class PyJav {
     void pkSilentFailed(String program, String kind, String name, String why) {
         // (No video coming: a film script's entry is not opened again when some later Video ready closes.)
         ReadyBack.afterVideoClose = null;
+        ReadyBack.onVideoMade = null;
         String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
         app.setNow(said);
         // (Said where it is seen too: the status line is under the dialog the button was in.)

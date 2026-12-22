@@ -301,6 +301,15 @@ public class BehaviorTest {
       ((android.widget.Spinner) aw.findViewWithTag("film-render-version")).setSelection(1);
       LogsScreen.filmAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
       idle();
+      // The video Video ready shows: linked to the entry (its name, where it is) and the table's row.
+      boolean linking = ReadyBack.onVideoMade != null;
+      ReadyBack.videoMade("Film_clip.mp4", "Movies/Pulsekit/Film_clip.mp4");
+      for (int i = 0; i < 100 && Logs.videosOf(Logs.text(films.get(0))).isEmpty(); i++) Thread.sleep(50);
+      String linked = Logs.text(films.get(0));
+      String note = "";
+      for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(PromptVault.FILM_APP)) if (x.note != null && x.note.contains("Film_clip.mp4")) note = x.note;
+      out.append("video: ").append(linking).append(' ').append(Logs.videosOf(linked)).append(' ').append(BatchLog.files(linked)).append(" | script ")
+          .append(!Logs.scriptOf(linked).contains("Video") && !Logs.scriptOf(linked).contains("@file")).append(" | note ").append(note).append('\n');
       // Video ready closed: the film script's entry opened again.
       boolean waits = ReadyBack.afterVideoClose != null;
       LogsScreen.entry = null;
@@ -329,6 +338,7 @@ public class BehaviorTest {
         + "edit choices: 3\nappearance: Red hair.\n"
         + "appearance saved: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "copied: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "video: true [Film_clip.mp4] {Film_clip.mp4=Movies/Pulsekit/Film_clip.mp4} | script true | note Video: Film_clip.mp4 at Movies/Pulsekit/Film_clip.mp4\n"
         + "reopened: true true true\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
         + "duration: true\n")) throw new AssertionError(r);

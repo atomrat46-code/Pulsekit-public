@@ -386,6 +386,9 @@ final class VideoOffer {
         for (JavaRun.FileOut f : videos) if (f.name.toLowerCase().matches(".+-merged(\\(\\d+\\))?\\.mp4")) clip = f;
         final String path = cacheCopy(app, clip.name, clip.bytes);
         if (path == null) return false;
+        // A film script's Render: this video linked to its script's log entry (where it was saved).
+        String saved = ArtJava.savedAddress(clip.name);
+        ReadyBack.videoMade(clip.name, saved == null ? "" : saved);
         final Player p = new Player();
         p.from = RefImages.take();
         last = p;

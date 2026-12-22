@@ -886,7 +886,7 @@ final class LogsScreen {
         final int y = entryScroll == null ? 0 : entryScroll.getScrollY();
         final Runnable gone = openDeleted == null ? () -> {} : openDeleted;
         // Video ready closed: this entry opened again, scrolled where it was.
-        askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), both ? null : Logs.scriptOf(text), both ? text : null, () -> {
+        askRender(app, e, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), both ? null : Logs.scriptOf(text), both ? text : null, () -> {
             refreshY = y;
             open(app, e, gone);
         });
@@ -896,7 +896,7 @@ final class LogsScreen {
      * Render's question: the video's length and, for an entry with both versions (`entryText`), which one; `script` the text
      * otherwise. Then SogniTextVideo runs; `reopen` when its Video ready closes.
      */
-    static void askRender(final MainActivity app, final String label, final String script, final String entryText, final Runnable reopen) {
+    static void askRender(final MainActivity app, final Logs.Entry e, final String label, final String script, final String entryText, final Runnable reopen) {
         LinearLayout in = app.col();
         in.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
         in.addView(app.text("Length of the video (seconds)", 13, false));
@@ -917,7 +917,9 @@ final class LogsScreen {
                 ReadyBack.afterVideoClose = reopen;
                 if (entry != null) entry.dismiss();
                 if (filmEditor != null) filmEditor.dismiss();
-                String t = entryText == null ? script : version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(entryText) : Logs.scriptOf(entryText);
+                final String t = entryText == null ? script : version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(entryText) : Logs.scriptOf(entryText);
+                // The video made: linked to this entry (its name and where it is) and the table's row.
+                ReadyBack.onVideoMade = (name, where) -> new Thread(() -> Logs.linkVideo(e, t, name, where), "pulsekit-film-video").start();
                 if (app.pyJav != null) app.pyJav.pkTestRender(label, t, FILM_RENDERER, "--duration", ProgramParams.FILM_RENDER_SECONDS[Math.max(0, secs.getSelectedItemPosition())]);
             })
             .setNegativeButton("Cancel", null).show();
@@ -1005,7 +1007,7 @@ final class LogsScreen {
         copy.setTag("film-edit-copy");
         TextView render = app.outline("Render", false, v -> {
             final String now = area.getText().toString();
-            askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + "_edited", now, null, () -> filmEdit(app, e, which, now));
+            askRender(app, e, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + "_edited", now, null, () -> filmEdit(app, e, which, now));
         });
         render.setTag("film-edit-render");
         for (TextView b : new TextView[] {save, saveAs, copy, render}) {

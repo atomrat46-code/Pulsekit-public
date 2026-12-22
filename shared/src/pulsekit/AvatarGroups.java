@@ -244,6 +244,22 @@ public final class AvatarGroups {
     }
   }
 
+  /** A film script's row in the Film script table noted (its description: the videos rendered from it). */
+  public static void noteFilmScript(String script, String note) {
+    String o = script == null ? "" : script.trim().replaceAll("\\s+", " ");
+    if (o.isEmpty()) return;
+    try {
+      PromptVault v = open();
+      for (PromptVault.SogniSection s : v.sogniSections(PromptVault.FILM_APP)) {
+        if (!SogniSections.promptOf(s.text).trim().replaceAll("\\s+", " ").equals(o)) continue;
+        String had = s.note == null ? "" : s.note.trim();
+        v.nameSogniSection(s.id, s.name, had.isEmpty() ? note : had + "\n" + note);
+      }
+    } catch (Exception ignored) {
+      // not noted
+    }
+  }
+
   /** The Additional text table's group Additional text 1 and 2's Save puts them in. */
   public static final String ADDITIONAL_CUSTOM = "Custom";
 
