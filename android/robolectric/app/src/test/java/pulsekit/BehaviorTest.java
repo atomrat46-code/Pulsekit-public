@@ -369,6 +369,7 @@ public class BehaviorTest {
     out.append("custom shown: ").append(w.findViewWithTag("params-film-posture-custom").getVisibility() == View.VISIBLE).append('\n');
     ((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).setText("Sitting on a swing");
     ((android.widget.Spinner) w.findViewWithTag("params-film-light")).setSelection(3);
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).setChecked(true);
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -386,10 +387,15 @@ public class BehaviorTest {
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append(" / ")
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-posture")).getSelectedItem()).append(' ')
         .append(((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).getText()).append(" / ")
-        .append(((android.widget.Spinner) w.findViewWithTag("params-film-light")).getSelectedItem()).append('\n');
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-light")).getSelectedItem()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).isChecked()).append('\n');
+    // Same as image: its place in the list, and back.
+    int same = java.util.Arrays.asList(ProgramParams.filmPostures()).indexOf(ProgramParams.FILM_SAME_POSE);
+    out.append("same: ").append(same).append(' ').append(ProgramParams.filmPostureValue(same, "")).append(' ').append(ProgramParams.filmPostureIndex("same"))
+        .append(' ').append(ProgramParams.filmPostureIndex("kneeling") == java.util.Arrays.asList(ProgramParams.filmPostures()).indexOf("Kneeling")).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour|on | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour, same action as the image\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour true\nsame: 3 same 3 true\n", out.toString());
   }
 
   @Test

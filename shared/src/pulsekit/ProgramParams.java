@@ -98,13 +98,14 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 12);
+    String[] p = (value == null ? "" : value).split("\\|", 13);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
         p.length > 5 && filmFramings().contains(p[5].trim()) ? p[5].trim() : "", p.length > 6 && p[6].trim().equals("on") ? "on" : "",
         p.length > 7 && p[7].trim().equals("on") ? "on" : "", filmChoice(CAMERA_DIRECTION_VALUES, p, 8), filmChoice(CAMERA_HEIGHT_VALUES, p, 9),
-        p.length > 10 ? p[10].trim() : "", filmChoice(FILM_LIGHT_VALUES, p, 11)};
+        p.length > 10 ? p[10].trim() : "", filmChoice(FILM_LIGHT_VALUES, p, 11),
+        p.length > 12 && p[12].trim().equals("on") ? "on" : ""};
   }
 
   /** Film script's Lighting choices (Avatar_Randomizer says each in the request). */
@@ -161,36 +162,48 @@ public final class ProgramParams {
     return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, 0);
   }
 
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, false);
+  }
+
   /** Film script's Posture list: Posture's, with Random custom after Random. */
   public static String[] filmPostures() {
     String[] c = postureChoices();
-    String[] out = new String[c.length + 1];
+    String[] out = new String[c.length + 2];
     out[0] = c[0];
     out[1] = c[1];
     out[2] = "Random custom (a saved custom pose)";
-    System.arraycopy(c, 2, out, 3, c.length - 2);
+    out[3] = FILM_SAME_POSE;
+    System.arraycopy(c, 2, out, 4, c.length - 2);
     return out;
   }
+
+  /** Film script's Posture: the picture's own (Avatar_Randomizer's Posture, as the avatar's Action has her); its value "same". */
+  public static final String FILM_SAME_POSE = "Same as image", FILM_SAME_VALUE = "same";
+  /** Film script's checkbox: the video's action the picture's (its Action section). */
+  public static final String FILM_SAME_ACTION = "Use same Action as image: she does in the video what she does in the picture";
 
   /** Its list's place of a posture value, and the value of a place (Custom: its text). */
   public static int filmPostureIndex(String value) {
     if (value != null && value.trim().equalsIgnoreCase(POSTURE_RANDOM_CUSTOM)) return 2;
+    if (value != null && value.trim().equalsIgnoreCase(FILM_SAME_VALUE)) return 3;
     int i = postureIndex(value);
-    return i <= 1 ? i : i + 1;
+    return i <= 1 ? i : i + 2;
   }
 
   public static String filmPostureValue(int index, String custom) {
     if (index == 2) return POSTURE_RANDOM_CUSTOM;
-    return postureValue(index <= 1 ? index : index - 1, custom);
+    if (index == 3) return FILM_SAME_VALUE;
+    return postureValue(index <= 1 ? index : index - 2, custom);
   }
 
   /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
-  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light) {
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
         CAMERA_DIRECTION_VALUES[Math.max(0, camDir)], CAMERA_HEIGHT_VALUES[Math.max(0, camHeight)],
-        posture == null ? "" : posture.replace("|", "/").replace("\n", " ").trim(), FILM_LIGHT_VALUES[Math.max(0, Math.min(light, FILM_LIGHT_VALUES.length - 1))]};
+        posture == null ? "" : posture.replace("|", "/").replace("\n", " ").trim(), FILM_LIGHT_VALUES[Math.max(0, Math.min(light, FILM_LIGHT_VALUES.length - 1))], sameAction ? "on" : ""};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -217,8 +230,9 @@ public final class ProgramParams {
     if (!p[7].isEmpty()) s += ", NSFW project";
     if (!p[8].isEmpty() || !p[9].isEmpty()) s += ", camera " + (p[8].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[8])].toLowerCase(java.util.Locale.ROOT))
         + (p[8].isEmpty() || p[9].isEmpty() ? "" : ", ") + (p[9].isEmpty() ? "" : CAMERA_HEIGHTS[java.util.Arrays.asList(CAMERA_HEIGHT_VALUES).indexOf(p[9])].toLowerCase(java.util.Locale.ROOT));
-    if (!p[10].isEmpty()) s += ", posture: " + postureSummary(p[10]).toLowerCase(java.util.Locale.ROOT);
+    if (!p[10].isEmpty()) s += ", posture: " + (p[10].equalsIgnoreCase(FILM_SAME_VALUE) ? FILM_SAME_POSE : postureSummary(p[10])).toLowerCase(java.util.Locale.ROOT);
     if (!p[11].isEmpty()) s += ", lighting: " + FILM_LIGHTS[java.util.Arrays.asList(FILM_LIGHT_VALUES).indexOf(p[11])].toLowerCase(java.util.Locale.ROOT);
+    if (!p[12].isEmpty()) s += ", same action as the image";
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 

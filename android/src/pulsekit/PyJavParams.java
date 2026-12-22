@@ -1782,6 +1782,11 @@ public final class PyJavParams {
       });
       in.addView(lil);
       in.addView(light);
+      final android.widget.CheckBox sameAction = new android.widget.CheckBox(activity);
+      sameAction.setTag("params-film-same-action");
+      sameAction.setText(ProgramParams.FILM_SAME_ACTION);
+      sameAction.setChecked("on".equals(c[12]));
+      in.addView(sameAction);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
@@ -1789,7 +1794,7 @@ public final class PyJavParams {
             field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
-                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition()));
+                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
