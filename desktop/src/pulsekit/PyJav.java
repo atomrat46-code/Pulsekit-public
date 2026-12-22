@@ -6709,6 +6709,34 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.textWindow) {
+                // Additional text 1 and 2: Save (into the Additional text table's Custom group) and Load… (one of them) beside it.
+                JButton save = new JButton(ProgramParams.POSE_SAVE);
+                save.setName("params-textwindow-save:" + p.token);
+                save.addActionListener(ev -> {
+                    String t = field.getText().trim();
+                    if (!t.isEmpty()) JOptionPane.showMessageDialog(save, AvatarGroups.addCustomAdditional(t) ? ProgramParams.ADDITIONAL_SAVED : ProgramParams.ADDITIONAL_THERE);
+                });
+                JButton load = new JButton(ProgramParams.POSE_LOAD);
+                load.setName("params-textwindow-load:" + p.token);
+                load.addActionListener(ev -> {
+                    java.util.List<String> texts = AvatarGroups.customAdditional();
+                    if (texts.isEmpty()) {
+                        JOptionPane.showMessageDialog(load, ProgramParams.ADDITIONAL_NONE);
+                        return;
+                    }
+                    Object got = JOptionPane.showInputDialog(load, PromptVault.ADDITIONAL_APP + ": " + AvatarGroups.ADDITIONAL_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, texts.toArray(), texts.get(0));
+                    if (got != null) field.setText(String.valueOf(got));
+                });
+                JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                buttons.add(save);
+                buttons.add(load);
+                JPanel row = new JPanel(new BorderLayout(6, 0));
+                row.add(field, BorderLayout.CENTER);
+                row.add(buttons, BorderLayout.EAST);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
             if (p.postureWindow) {
                 // Posture: Posture… opens its list (Custom: a text of one's own); what is set shown beside it.
                 final JLabel shown = new JLabel(ProgramParams.postureSummary(field.getText()));

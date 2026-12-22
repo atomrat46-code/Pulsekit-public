@@ -19128,10 +19128,26 @@ public class BehaviorTest {
     PyJavParams.lastTextWindow.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("ok: ").append(field.getText()).append(" | ").append(shownText.getText()).append('\n');
+    // Save and Load…: the Additional text table's Custom group.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    root.findViewWithTag("params-textwindow:--additional_text").performClick();
+    idle();
+    w = PyJavParams.lastTextWindow.getWindow().getDecorView();
+    w.findViewWithTag("params-textwindow-save:--additional_text").performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("saved: ").append(AvatarGroups.customAdditional()).append(" ").append(PyJavParams.lastPoseSaid).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-textwindow-area:--additional_text")).setText("");
+    w.findViewWithTag("params-textwindow-load:--additional_text").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastPoseLoad).clickOnItem(0);
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) w.findViewWithTag("params-textwindow-area:--additional_text")).getText()).append('\n');
+    PyJavParams.lastTextWindow.dismiss();
     PyJavParams.shown.dismiss();
     String r = out.toString();
-    System.out.println(r);
-    if (!r.equals("row: true (none)\nok: Photorealistic portrait. Sunlit studio. | Photorealistic portrait. Sunlit studio.\n")) throw new AssertionError(r);
+    if (!r.equals("row: true (none)\nok: Photorealistic portrait. Sunlit studio. | Photorealistic portrait. Sunlit studio.\n"
+        + "saved: [Photorealistic portrait. Sunlit studio.] Saved in Additional texts' Custom\nloaded: Photorealistic portrait. Sunlit studio.\n")) throw new AssertionError(r);
   }
 
   /** Autosend's Configure: an optional Output folder (Use, Browse, Clear), kept with its settings; the autosend batch's results go there. */

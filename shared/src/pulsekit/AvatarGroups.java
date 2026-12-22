@@ -191,6 +191,33 @@ public final class AvatarGroups {
     }
   }
 
+  /** The Additional text table's group Additional text 1 and 2's Save puts them in. */
+  public static final String ADDITIONAL_CUSTOM = "Custom";
+
+  /** The additional texts saved (the Additional text table's Custom group). */
+  public static List<String> customAdditional() {
+    try {
+      return tableTexts(PromptVault.ADDITIONAL_APP, ADDITIONAL_CUSTOM);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
+  /** An additional text kept in the Additional text table's Custom group (one already there: kept once); false when not added. */
+  public static boolean addCustomAdditional(String text) {
+    String t = text == null ? "" : text.replace("\n", " ").trim();
+    if (t.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      PromptVault.PartRow r = v.addPart(PromptVault.ADDITIONAL_PART, "Additional text window", t);
+      if (r == null) return false;
+      v.groupSogniSection(r.id, ADDITIONAL_CUSTOM);
+      return true;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   /** The Action table's group Custom action's texts are saved into (its Save and Load…). */
   public static final String ACTION_CUSTOM = "Custom actions";
 

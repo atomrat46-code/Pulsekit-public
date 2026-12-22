@@ -1927,7 +1927,17 @@ public final class PyJavParams {
       area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
       area.setText(field.getText().toString());
       area.setHint("Written last in each avatar, after the random sections");
-      lastTextWindow = new AlertDialog.Builder(activity).setTitle(ADDITIONAL_TEXT).setView(area)
+      // Save: into the Additional text table's Custom group; Load…: one of them into the text.
+      LinearLayout box = new LinearLayout(activity);
+      box.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      box.setPadding(pad, pad / 2, pad, 0);
+      box.addView(area);
+      box.addView(saveLoadRow(activity, area, "params-textwindow-save:" + p.token, "params-textwindow-load:" + p.token, AvatarGroups.ADDITIONAL_CUSTOM,
+          AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, ProgramParams.ADDITIONAL_SAVED, ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE));
+      android.widget.ScrollView sv = new android.widget.ScrollView(activity);
+      sv.addView(box);
+      lastTextWindow = new AlertDialog.Builder(activity).setTitle(ADDITIONAL_TEXT).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             // (On one line: the Params keep each value on one.)
             field.setText(area.getText().toString().replaceAll("\\s*\\n\\s*", " ").trim());

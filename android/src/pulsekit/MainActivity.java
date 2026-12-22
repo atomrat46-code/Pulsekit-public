@@ -790,6 +790,8 @@ public class MainActivity extends UiKit {
         android.widget.TextView cameraCols = this.menuItem(menu, SectionCollection.CAMERA_COLLECTIONS, "utils-camera-collections", false);
         // The Pose table (answers' pose sentences by posture; the Posture window's Custom poses).
         android.widget.TextView poseCols = this.menuItem(menu, SectionCollection.POSE_COLLECTIONS, "utils-pose-collections", false);
+        // The Additional text table (Avatar_Randomizer's Additional texts saved, its Custom group).
+        android.widget.TextView additionalCols = this.menuItem(menu, SectionCollection.ADDITIONAL_COLLECTIONS, "utils-additional-collections", false);
         android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
         android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
         // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts): here too.
@@ -840,6 +842,10 @@ public class MainActivity extends UiKit {
         poseCols.setOnClickListener(v -> {
             pop.dismiss();
             ProgramCollectionsScreen.showTable(this, PromptVault.POSE_APP);
+        });
+        additionalCols.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.showTable(this, PromptVault.ADDITIONAL_APP);
         });
         pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }

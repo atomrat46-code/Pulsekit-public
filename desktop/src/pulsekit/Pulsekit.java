@@ -840,7 +840,10 @@ public final class Pulsekit extends UiKit {
             JMenuItem poseCols = new JMenuItem(SectionCollection.POSE_COLLECTIONS);
             poseCols.setName("utils-pose-collections");
             poseCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.POSE_APP));
-            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, framingCols, cameraCols, poseCols, chaining, avatars, exclude, plugins}) menu.add(m);
+            JMenuItem additionalCols = new JMenuItem(SectionCollection.ADDITIONAL_COLLECTIONS);
+            additionalCols.setName("utils-additional-collections");
+            additionalCols.addActionListener(e -> SectionCollectionWindow.show(this, PromptVault.ADDITIONAL_APP));
+            for (JMenuItem m : new JMenuItem[] {words, collections, actionCols, backgroundCols, framingCols, cameraCols, poseCols, additionalCols, chaining, avatars, exclude, plugins}) menu.add(m);
             MenuCancel.add(menu);
             menu.show(jButton, 0, jButton.getHeight());
         });
