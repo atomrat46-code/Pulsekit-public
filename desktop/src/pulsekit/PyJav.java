@@ -6794,8 +6794,17 @@ final class PyJav {
                     camDir.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[8])));
                     javax.swing.JComboBox<String> camHeight = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_HEIGHTS);
                     camHeight.setName("params-film-camheight");
+                    final String[] poses = ProgramParams.filmPostures();
+                    javax.swing.JComboBox<String> pose = new javax.swing.JComboBox<String>(poses);
+                    pose.setName("params-film-posture");
+                    pose.setSelectedIndex(ProgramParams.filmPostureIndex(c[10]));
+                    JTextField poseText = new JTextField(ProgramParams.postureCustom(c[10]), 30);
+                    poseText.setName("params-film-posture-custom");
+                    TextMenu.attach(poseText);
+                    poseText.setEnabled(pose.getSelectedIndex() == poses.length - 1);
+                    pose.addActionListener(x -> poseText.setEnabled(pose.getSelectedIndex() == poses.length - 1));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Posture (Custom: your own text below)"), pose, poseText}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
@@ -6803,7 +6812,8 @@ final class PyJav {
                     if (ok != JOptionPane.OK_OPTION) return;
                     field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected(), bg.isSelected(),
                         frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected(), nsfw.isSelected(),
-                        camDir.getSelectedIndex(), camHeight.getSelectedIndex()));
+                        camDir.getSelectedIndex(), camHeight.getSelectedIndex(),
+                        ProgramParams.filmPostureValue(pose.getSelectedIndex(), poseText.getText())));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

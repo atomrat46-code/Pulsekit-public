@@ -363,6 +363,11 @@ public class BehaviorTest {
     ((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).setChecked(true);
     ((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).setSelection(5);
     ((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).setSelection(5);
+    android.widget.Spinner fpose = (android.widget.Spinner) w.findViewWithTag("params-film-posture");
+    fpose.setSelection(fpose.getCount() - 1);
+    idle();
+    out.append("custom shown: ").append(w.findViewWithTag("params-film-posture-custom").getVisibility() == View.VISIBLE).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).setText("Sitting on a swing");
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -377,10 +382,12 @@ public class BehaviorTest {
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append(' ')
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).isChecked()).append(' ')
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).getSelectedItem()).append(" / ")
-        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append('\n');
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-posture")).getSelectedItem()).append(' ')
+        .append(((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).getText()).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on|on|left side|below | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle)\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle)\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing\n", out.toString());
   }
 
   @Test

@@ -98,12 +98,13 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 10);
+    String[] p = (value == null ? "" : value).split("\\|", 11);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
         p.length > 5 && filmFramings().contains(p[5].trim()) ? p[5].trim() : "", p.length > 6 && p[6].trim().equals("on") ? "on" : "",
-        p.length > 7 && p[7].trim().equals("on") ? "on" : "", filmChoice(CAMERA_DIRECTION_VALUES, p, 8), filmChoice(CAMERA_HEIGHT_VALUES, p, 9)};
+        p.length > 7 && p[7].trim().equals("on") ? "on" : "", filmChoice(CAMERA_DIRECTION_VALUES, p, 8), filmChoice(CAMERA_HEIGHT_VALUES, p, 9),
+        p.length > 10 ? p[10].trim() : ""};
   }
 
   /** Camera direction and height: Avatar_Randomizer's choices (Params and the film script's Config). */
@@ -147,12 +148,40 @@ public final class ProgramParams {
     return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, 0, 0);
   }
 
-  /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
   public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, "");
+  }
+
+  /** Film script's Posture list: Posture's, with Random custom after Random. */
+  public static String[] filmPostures() {
+    String[] c = postureChoices();
+    String[] out = new String[c.length + 1];
+    out[0] = c[0];
+    out[1] = c[1];
+    out[2] = "Random custom (a saved custom pose)";
+    System.arraycopy(c, 2, out, 3, c.length - 2);
+    return out;
+  }
+
+  /** Its list's place of a posture value, and the value of a place (Custom: its text). */
+  public static int filmPostureIndex(String value) {
+    if (value != null && value.trim().equalsIgnoreCase(POSTURE_RANDOM_CUSTOM)) return 2;
+    int i = postureIndex(value);
+    return i <= 1 ? i : i + 1;
+  }
+
+  public static String filmPostureValue(int index, String custom) {
+    if (index == 2) return POSTURE_RANDOM_CUSTOM;
+    return postureValue(index <= 1 ? index : index - 1, custom);
+  }
+
+  /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
-        CAMERA_DIRECTION_VALUES[Math.max(0, camDir)], CAMERA_HEIGHT_VALUES[Math.max(0, camHeight)]};
+        CAMERA_DIRECTION_VALUES[Math.max(0, camDir)], CAMERA_HEIGHT_VALUES[Math.max(0, camHeight)],
+        posture == null ? "" : posture.replace("|", "/").replace("\n", " ").trim()};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -179,6 +208,7 @@ public final class ProgramParams {
     if (!p[7].isEmpty()) s += ", NSFW project";
     if (!p[8].isEmpty() || !p[9].isEmpty()) s += ", camera " + (p[8].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[8])].toLowerCase(java.util.Locale.ROOT))
         + (p[8].isEmpty() || p[9].isEmpty() ? "" : ", ") + (p[9].isEmpty() ? "" : CAMERA_HEIGHTS[java.util.Arrays.asList(CAMERA_HEIGHT_VALUES).indexOf(p[9])].toLowerCase(java.util.Locale.ROOT));
+    if (!p[10].isEmpty()) s += ", posture: " + postureSummary(p[10]).toLowerCase(java.util.Locale.ROOT);
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 

@@ -1748,13 +1748,40 @@ public final class PyJavParams {
       camHeight.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
       camHeight.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
       in.addView(camHeight);
+      // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
+      TextView pl = new TextView(activity);
+      pl.setText("Posture");
+      in.addView(pl);
+      final android.widget.Spinner pose = new android.widget.Spinner(activity);
+      pose.setTag("params-film-posture");
+      final String[] poses = ProgramParams.filmPostures();
+      pose.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, poses));
+      pose.setSelection(ProgramParams.filmPostureIndex(c[10]));
+      in.addView(pose);
+      final EditText poseText = new EditText(activity);
+      poseText.setTag("params-film-posture-custom");
+      poseText.setHint("Your own posture, e.g. sitting on a swing");
+      poseText.setText(ProgramParams.postureCustom(c[10]));
+      in.addView(poseText);
+      final Runnable poseShown = () -> poseText.setVisibility(pose.getSelectedItemPosition() == poses.length - 1 ? View.VISIBLE : View.GONE);
+      poseShown.run();
+      pose.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+        @Override
+        public void onItemSelected(android.widget.AdapterView<?> a, View v2, int i, long id) {
+          poseShown.run();
+        }
+
+        @Override
+        public void onNothingSelected(android.widget.AdapterView<?> a) {}
+      });
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
-                camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition()));
+                camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
+                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString())));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
