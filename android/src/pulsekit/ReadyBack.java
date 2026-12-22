@@ -24,6 +24,17 @@ final class ReadyBack {
         back = r;
     }
 
+    /**
+     * Run once when Video ready closes (a film script's Render: its log entry opened again where it was left), then forgotten.
+     */
+    static volatile Runnable afterVideoClose;
+
+    static void videoClosed(MainActivity app) {
+        Runnable r = afterVideoClose;
+        afterVideoClose = null;
+        if (r != null && app != null && !app.isFinishing()) app.handler.post(r);
+    }
+
     static void clear() {
         forProgram = null;
         to = null;

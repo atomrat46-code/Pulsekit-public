@@ -4603,6 +4603,8 @@ final class PyJav {
 
     /** A silent run that could not start: said, and a batch log entry of its own (failed, and why). */
     void pkSilentFailed(String program, String kind, String name, String why) {
+        // (No video coming: a film script's entry is not opened again when some later Video ready closes.)
+        ReadyBack.afterVideoClose = null;
         String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
         app.setNow(said);
         // (Said where it is seen too: the status line is under the dialog the button was in.)

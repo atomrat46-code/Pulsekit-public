@@ -555,6 +555,8 @@ final class VideoOffer {
                 p.awake();
                 p.media = null;
                 p.view.stopPlayback();
+                // A film script's Render: its log entry back, where it was left.
+                ReadyBack.videoClosed(app);
             }
         });
         p.dialog = dialog;

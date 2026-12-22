@@ -237,6 +237,12 @@ public class BehaviorTest {
       ((android.widget.Spinner) aw.findViewWithTag("film-render-version")).setSelection(1);
       LogsScreen.filmAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
       idle();
+      // Video ready closed: the film script's entry opened again.
+      boolean waits = ReadyBack.afterVideoClose != null;
+      LogsScreen.entry = null;
+      ReadyBack.videoClosed(app);
+      idle();
+      out.append("reopened: ").append(waits).append(' ').append(LogsScreen.entry != null && LogsScreen.entry.isShowing()).append(' ').append(ReadyBack.afterVideoClose == null).append('\n');
       out.append("render: ").append(String.valueOf(PyJav.testRenderSaid).replaceAll("Film_script_\\S+", "Film_script_x")).append('\n');
       java.util.List<ProgramParams.Param> tv = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniTextVideo.java"));
       out.append("duration: ").append(AutoRender.withValue(tv, "", "--duration", "8").contains("--duration 8")).append('\n');
@@ -247,6 +253,7 @@ public class BehaviorTest {
         + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.] | [Her appearance: Red hair. Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "copied: Her appearance: Red hair. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "reopened: true true true\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
         + "duration: true\n")) throw new AssertionError(r);
   }

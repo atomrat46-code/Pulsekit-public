@@ -900,6 +900,13 @@ final class LogsScreen {
         }
         filmAsk = new AlertDialog.Builder(app).setTitle("Render with SogniTextVideo").setView(in)
             .setPositiveButton("Render", (d, w) -> {
+                // Video ready closed: this entry opened again, scrolled where it was.
+                final int y = entryScroll == null ? 0 : entryScroll.getScrollY();
+                final Runnable gone = openDeleted == null ? () -> {} : openDeleted;
+                ReadyBack.afterVideoClose = () -> {
+                    refreshY = y;
+                    open(app, e, gone);
+                };
                 if (entry != null) entry.dismiss();
                 String script = both && version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text);
                 if (app.pyJav != null) app.pyJav.pkTestRender("Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), script, FILM_RENDERER, "--duration",
@@ -1330,6 +1337,8 @@ final class LogsScreen {
 
     /** Where Refresh found the entry scrolled to (opened there again). */
     static int refreshY;
+    /** The open entry's scroll (a film script's Render: opened again where it was left). */
+    static ScrollView entryScroll;
 
     /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
     static final String GO_TO = LogTools.GO_TO;
@@ -2463,6 +2472,7 @@ final class LogsScreen {
         final ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         scrolled[0] = scroll;
+        entryScroll = scroll;
         // ▲ and ▼: the text moved a page up or down (a long log by hand took many swipes), at the window's bottom right.
         android.widget.FrameLayout frame = new android.widget.FrameLayout(app);
         frame.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -2));
