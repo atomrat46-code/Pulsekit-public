@@ -99,8 +99,11 @@ public final class SogniWrites {
       if (!both.isEmpty()) AvatarGroups.addFilmScript(role + LOOK_GROUP, both, f.name);
       // Its own log entry too (File > Logs > Film scripts, written whatever Logging on says: data gathered), Render there.
       try {
-        Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + "\n\n" + Logs.SCRIPT_MARK + "\n" + script
-            + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
+        String avatar = AVATAR_OF.remove(f.name);
+        File entry = Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + (avatar == null ? "" : "\n" + Logs.AVATAR_MARK + " " + avatar)
+            + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
+        // Its avatar's picture: noted in the entry (and its thumbnail kept) when it is rendered.
+        if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry);
       } catch (Throwable ignored) {
         // the table has it
       }
@@ -199,6 +202,9 @@ public final class SogniWrites {
   }
 
   /** SogniChat's answers as Avatar_Randomizer's avatars: {Random_Avatar_<date>_<n>.txt, the answer processed as SogniChat's are}. */
+  /** An answer's avatar (its Random_Avatar file name), by the answer's name. */
+  public static final java.util.Map<String, String> AVATAR_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
   public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set) {
     return avatars(answers, set, null);
   }
@@ -215,7 +221,10 @@ public final class SogniWrites {
         java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
         if (rn.find()) t = withAfter(t, afters.get(rn.group())).trim();
       }
-      out.add(new String[] {"Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt", t + "\n"});
+      String name = "Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt";
+      // (Its film script's log entry: the avatar's picture shown with it once rendered.)
+      if (f.name != null) AVATAR_OF.put(f.name, name);
+      out.add(new String[] {name, t + "\n"});
     }
     return out;
   }

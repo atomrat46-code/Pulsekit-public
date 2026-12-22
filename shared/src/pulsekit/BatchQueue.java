@@ -483,6 +483,14 @@ public final class BatchQueue {
           break;
         }
       }
+      // A film script entry of the avatar: its picture shown with the script.
+      if (good && label != null && files != null) for (String f : files) {
+        String n = new File(f).getName();
+        if (!n.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(png|jpe?g|webp)$")) continue;
+        String said = Logs.pictureMade(label, f, named.get(n));
+        if (said != null) this.log.addAfter(said);
+        break;
+      }
       String trace = good && label != null ? BatchLog.trace(label, files) : null;
       if (trace != null) {
         // The answer (as it is renamed with the pictures) and its source picture, where they are.

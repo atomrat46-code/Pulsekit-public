@@ -2383,6 +2383,43 @@ final class LogsScreen {
         }, "pulsekit-log-extract").start();
     }
 
+    /** A film script entry's picture thumbnail (null: none kept); a tap: the picture full screen (its thumbnail when the picture is gone). */
+    static android.view.View filmThumb(final MainActivity app, final Logs.Entry e, String text) {
+        final java.io.File f = Logs.thumbOf(e.file);
+        final String[] pic = Logs.pictureOf(text);
+        if (!f.isFile() || pic == null) return null;
+        android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeFile(f.getPath());
+        if (bm == null) return null;
+        android.widget.ImageView iv = new android.widget.ImageView(app);
+        iv.setTag("logs-film-thumb");
+        iv.setImageBitmap(bm);
+        iv.setAdjustViewBounds(true);
+        iv.setMaxHeight(app.dp(160));
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+        iv.setContentDescription(pic[0]);
+        iv.setOnClickListener(v -> {
+            app.setNow("Opening " + pic[0] + "\u2026");
+            new Thread(() -> {
+                byte[] b = BatchZip.read(app, pic[0], pic[1]);
+                boolean small = b == null;
+                if (small) try {
+                    b = java.nio.file.Files.readAllBytes(f.toPath());
+                } catch (Exception ex) {
+                    b = null;
+                }
+                final byte[] got = b;
+                app.runOnUiThread(() -> {
+                    if (got == null) return;
+                    PictureOffer.fullScreen(app, pic[0] + (small ? " (its thumbnail: the picture was not found)" : ""), got);
+                });
+            }, "pulsekit-film-picture").start();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(app.dp(14), app.dp(8), app.dp(14), 0);
+        iv.setLayoutParams(lp);
+        return iv;
+    }
+
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
         openEntry = e;
         openDeleted = deleted;
@@ -2587,6 +2624,9 @@ final class LogsScreen {
             row2.addView(b, lp);
         }
         col.addView(row2);
+        // A film script's avatar picture (rendered from the same answer): its thumbnail, a tap opens it on the whole screen.
+        android.view.View thumb = Logs.FILMS.equals(e.type) ? filmThumb(app, e, text) : null;
+        if (thumb != null) col.addView(thumb);
         col.addView(body);
         final ScrollView scroll = new ScrollView(app);
         scroll.addView(col);

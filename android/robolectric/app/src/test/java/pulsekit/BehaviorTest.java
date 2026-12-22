@@ -384,6 +384,53 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s424_film_picture_thumb() throws Exception {
+    StringBuilder out = new StringBuilder();
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    final byte[] pngBytes = png.toByteArray();
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Random_Avatar_x_1_img.png");
+    java.nio.file.Files.write(pic.toPath(), pngBytes);
+    java.util.function.Function<String, byte[]> was = AvatarDb.thumbMaker;
+    AvatarDb.thumbMaker = path -> pngBytes;
+    try {
+      // Sogni's answer: its avatar and its film script's entry, which names the avatar.
+      String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Action:** She waves.\n\n**Film script:**\nShot 1: she waves.\n";
+      java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+      answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261222_9_1.prompt.txt", chat.getBytes("UTF-8")));
+      String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), null).get(0)[0];
+      SogniWrites.keepFilmScripts(answers, null, false);
+      Logs.Entry e = Logs.entries(Logs.FILMS).get(0);
+      out.append("avatar: ").append(Logs.text(e).contains("Avatar: " + avatar)).append('\n');
+      // Its picture rendered (the render's label: the avatar's name): noted and its thumbnail kept.
+      out.append("made: ").append(Logs.pictureMade(avatar, pic.getPath(), pic.getPath())).append(" | ").append(Logs.thumbOf(e.file).isFile()).append(" | ")
+          .append(java.util.Arrays.toString(Logs.pictureOf(Logs.text(e)))).append(" | script ").append(Logs.scriptOf(Logs.text(e))).append('\n');
+      app.openKitView("py");
+      idle();
+      LogsScreen.open(app, e, () -> {});
+      idle();
+      View thumb = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-thumb");
+      out.append("thumb: ").append(thumb != null).append('\n');
+      PictureOffer.fullShown = null;
+      if (thumb != null) thumb.performClick();
+      for (int i = 0; i < 100 && PictureOffer.fullShown == null; i++) {
+        Thread.sleep(50);
+        idle();
+      }
+      out.append("full: ").append(PictureOffer.fullShown != null && PictureOffer.fullShown.isShowing()).append('\n');
+      if (PictureOffer.fullShown != null) PictureOffer.fullShown.dismiss();
+      LogsScreen.entry.dismiss();
+      Logs.delete(java.util.Collections.singletonList(e));
+      out.append("deleted: ").append(Logs.thumbOf(e.file).isFile()).append('\n');
+    } finally {
+      AvatarDb.thumbMaker = was;
+    }
+    org.junit.Assert.assertEquals("avatar: true\nmade: Film scripts: Random_Avatar_x_1_img.png shown with its script | true | [Random_Avatar_x_1_img.png, " + pic.getPath()
+        + "] | script Shot 1: she waves.\nthumb: true\nfull: true\ndeleted: false\n", out.toString());
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();

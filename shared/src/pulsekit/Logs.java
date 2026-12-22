@@ -180,6 +180,65 @@ public final class Logs {
     AvatarGroups.noteFilmScript(script, VIDEO_MARK + " " + name + (where == null || where.isEmpty() ? "" : " at " + where));
   }
 
+  /** A film script entry's avatar (its Random_Avatar file) and the picture rendered of it ("Picture: name"). */
+  public static final String AVATAR_MARK = "Avatar:", PICTURE_MARK = "Picture:";
+  /** The film script entries waiting for their avatar's picture, by the avatar's name (the render's label). */
+  static final java.util.Map<String, File> PICTURE_WAITING = new java.util.concurrent.ConcurrentHashMap<String, File>();
+  /** A picture made before its entry was written: kept for it ({local, address}). */
+  static final java.util.Map<String, String[]> PICTURE_EARLY = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** A film script entry's picture thumbnail: beside it. */
+  public static final String THUMB = ".thumb.jpg";
+
+  public static void pictureWaits(String avatar, File entry) {
+    String[] early = PICTURE_EARLY.remove(avatar);
+    PICTURE_WAITING.put(avatar, entry);
+    if (early != null) pictureMade(avatar, early[0], early[1]);
+  }
+
+  /** The render's picture of an avatar (`label`): its film script entry (any) notes it, its thumbnail kept; what to log, or null. */
+  public static String pictureMade(String label, String local, String address) {
+    if (label == null || local == null) return null;
+    File f = PICTURE_WAITING.remove(label);
+    if (f == null) {
+      // (The entry still being written: kept for it a while.)
+      if (label.startsWith("Random_Avatar_") && PICTURE_EARLY.size() < 200) PICTURE_EARLY.put(label, new String[] {local, address});
+      return null;
+    }
+    String name = new File(local).getName(), where = address != null && !address.isEmpty() ? address : local;
+    synchronized (Logs.class) {
+      try {
+        String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        String add = (text.endsWith("\n") ? "" : "\n") + "\n" + PICTURE_MARK + " " + name + "\n" + BatchLog.FILE_MARK + name + "\t" + where + "\n";
+        Files.write(f.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
+      } catch (Exception ex) {
+        return null;
+      }
+    }
+    java.util.function.Function<String, byte[]> maker = AvatarDb.thumbMaker;
+    byte[] jpg = maker == null ? null : maker.apply(local);
+    if (jpg != null) try {
+      Files.write(thumbOf(f).toPath(), jpg);
+    } catch (Exception ignored) {
+      // the name opens it still
+    }
+    return "Film scripts: " + name + " shown with its script";
+  }
+
+  public static File thumbOf(File entry) {
+    return new File(entry.getPath() + THUMB);
+  }
+
+  /** The picture named in a film script entry ({name, where}), null when none. */
+  public static String[] pictureOf(String text) {
+    if (text == null) return null;
+    for (String line : text.split("\n")) if (line.startsWith(PICTURE_MARK + " ")) {
+      String name = line.substring(PICTURE_MARK.length() + 1).trim();
+      String where = BatchLog.files(text).get(name);
+      return new String[] {name, where == null ? name : where};
+    }
+    return null;
+  }
+
   /** The videos rendered from an entry's script (their names, oldest first). */
   public static List<String> videosOf(String text) {
     List<String> out = new ArrayList<String>();
@@ -194,7 +253,7 @@ public final class Logs {
     if (at < 0) return "";
     String rest = text.substring(at + mark.length() + 2);
     // (Up to the other version's line, or the videos rendered from it.)
-    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n", "\n" + VIDEO_MARK + " ", "\n" + BatchLog.FILE_MARK}) {
+    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n", "\n" + VIDEO_MARK + " ", "\n" + PICTURE_MARK + " ", "\n" + BatchLog.FILE_MARK}) {
       int end = rest.indexOf(other);
       if (end >= 0) rest = rest.substring(0, end);
     }
@@ -501,6 +560,7 @@ public final class Logs {
     int n = 0;
     for (Entry e : entries) {
       fullOf(e.file).delete();
+      thumbOf(e.file).delete();
       if (e.file.delete()) n++;
     }
     return n;
@@ -670,6 +730,7 @@ public final class Logs {
     for (int i = keep; i < names.size(); i++) {
       new File(dir(), names.get(i)).delete();
       new File(dir(), names.get(i) + FULL).delete();
+      new File(dir(), names.get(i) + THUMB).delete();
       READ.remove(names.get(i));
     }
   }
@@ -695,6 +756,7 @@ public final class Logs {
       for (int i = keep; i < names.size(); i++) {
         new File(dir(), names.get(i)).delete();
         new File(dir(), names.get(i) + FULL).delete();
+        new File(dir(), names.get(i) + THUMB).delete();
         READ.remove(names.get(i));
       }
     }
