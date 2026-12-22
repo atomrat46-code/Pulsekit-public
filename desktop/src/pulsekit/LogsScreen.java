@@ -880,9 +880,26 @@ final class LogsScreen {
         filmRender.setToolTipText("A Film scripts entry's script rendered with SogniTextVideo");
         filmRender.addActionListener(e -> {
             Logs.Entry at = list.getSelectedValue();
-            String script = at == null || !Logs.FILMS.equals(at.type) ? "" : Logs.scriptOf(Logs.text(at));
-            if (script.isEmpty()) app.setNow("Render film script: pick a Film scripts entry first");
-            else app.pyJav.testRender("Film_script_" + at.file.getName().replaceAll("\\.[^.]*$", ""), script, "SogniTextVideo.java");
+            String all = at == null || !Logs.FILMS.equals(at.type) ? "" : Logs.text(at);
+            String script = Logs.scriptOf(all), both = Logs.scriptWithLookOf(all);
+            if (script.isEmpty()) {
+                app.setNow("Render film script: pick a Film scripts entry first");
+                return;
+            }
+            // How long (SogniTextVideo: 5 to 15 s) and which version.
+            javax.swing.JComboBox<String> secs = new javax.swing.JComboBox<String>(ProgramParams.FILM_RENDER_SECONDS);
+            secs.setSelectedIndex(5);
+            javax.swing.JComboBox<String> version = new javax.swing.JComboBox<String>(ProgramParams.FILM_VERSIONS);
+            JPanel ask = new JPanel(new java.awt.GridLayout(0, 1, 2, 2));
+            ask.add(new JLabel("Length of the video (seconds)"));
+            ask.add(secs);
+            if (!both.isEmpty()) {
+                ask.add(new JLabel("Version"));
+                ask.add(version);
+            }
+            if (javax.swing.JOptionPane.showConfirmDialog(dialog, ask, "Render with SogniTextVideo", javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) return;
+            app.pyJav.testRender("Film_script_" + at.file.getName().replaceAll("\\.[^.]*$", ""), !both.isEmpty() && version.getSelectedIndex() == 1 ? both : script,
+                "SogniTextVideo.java", "--duration", String.valueOf(secs.getSelectedItem()));
         });
         row2.add(filmRender);
         // Extract: a SogniChat run's answers' sections (Avatar, Action, Background) from its log, the rest left out.

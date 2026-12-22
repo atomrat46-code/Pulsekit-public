@@ -38,11 +38,30 @@ public final class Logs {
   /** A film script entry's script starts after this line. */
   public static final String SCRIPT_MARK = "Script:";
 
+  /** Its version with her appearance starts after this line (when kept). */
+  public static final String SCRIPT_LOOK_MARK = "Script with her appearance:";
+
   /** A film script entry's script ("" when it has none). */
   public static String scriptOf(String text) {
+    return markedPart(text, SCRIPT_MARK);
+  }
+
+  /** A film script entry's version with her appearance ("" when it has none). */
+  public static String scriptWithLookOf(String text) {
+    return markedPart(text, SCRIPT_LOOK_MARK);
+  }
+
+  static String markedPart(String text, String mark) {
     if (text == null) return "";
-    int at = text.indexOf("\n" + SCRIPT_MARK + "\n");
-    return at < 0 ? "" : text.substring(at + SCRIPT_MARK.length() + 2).trim();
+    int at = text.indexOf("\n" + mark + "\n");
+    if (at < 0) return "";
+    String rest = text.substring(at + mark.length() + 2);
+    // (Up to the other version's line.)
+    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n"}) {
+      int end = rest.indexOf(other);
+      if (end >= 0) rest = rest.substring(0, end);
+    }
+    return rest.trim();
   }
 
   /** The answers' Not sorted text ({answer name, heading, sentences}) as one entry; nothing when there is none. */

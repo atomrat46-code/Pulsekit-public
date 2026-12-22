@@ -1359,7 +1359,8 @@ final class PyJav {
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
                     // Film script: Sogni's scripts kept in the Film script table (a group by role).
-                    if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters)));
+                    if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
+                        "on".equals(ProgramParams.filmParts(ChatFolder.arg(ra, "--film_config"))[3]))));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();
@@ -4221,6 +4222,11 @@ final class PyJav {
 
     /** As above with another program: a film script's Render runs SogniTextVideo on it. */
     void testRender(String name, String text, String target) {
+        testRender(name, text, target, null, null);
+    }
+
+    /** As above with one row set for this run (a film script's Render: SogniTextVideo's --duration). */
+    void testRender(String name, String text, String target, String token, String value) {
         if (text == null || text.trim().isEmpty()) {
             cleanUpSaid = "Nothing to render: the text is empty";
             app.setNow(cleanUpSaid);
@@ -4237,7 +4243,10 @@ final class PyJav {
             app.setNow(cleanUpSaid);
             return;
         }
-        BatchQueue q = AutoRender.startTest(target, ProgramParams.parse(program), this.loadParams(target), name == null ? "Avatar" : name, text);
+        java.util.List<ProgramParams.Param> tps = ProgramParams.parse(program);
+        String saved = this.loadParams(target);
+        if (token != null && value != null) saved = AutoRender.withValue(tps, saved, token, value);
+        BatchQueue q = AutoRender.startTest(target, tps, saved, name == null ? "Avatar" : name, text);
         if (q == null) return;
         cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with " + SogniSections.app(target) + "\u2026 (" + ("SogniPadd.java".equals(target) ? "Picture ready shows it when it is made" : "its Output says when it is made") + ")";
         app.setNow(cleanUpSaid);
@@ -6760,13 +6769,15 @@ final class PyJav {
                     JTextField note = new JTextField(c[2], 30);
                     note.setName("params-film-note");
                     TextMenu.attach(note);
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note}) {
+                    javax.swing.JCheckBox look = new javax.swing.JCheckBox(ProgramParams.FILM_LOOK, "on".equals(c[3]));
+                    look.setName("params-film-look");
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
                     int ok = JOptionPane.showConfirmDialog(cfg, pane, ProgramParams.FILM_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
-                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText()));
+                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  *   --camera_pov          POV: the picture as seen through the viewer's eyes, she looks into the camera.
  *   --film_script         with --sogni_writes: Sogni also writes a short video scene script for each character, last, under its
  *                         own heading (Pulsekit keeps it in its Film script table, a group by role, not in the avatar).
- *   --film_config R|L|N   the script's role (random, professional, semiprofessional, amateur, pov), its length (10s, 30s, 1min)
- *                         and a note of one's own.
+ *   --film_config R|L|N|A the script's role (random, professional, semiprofessional, amateur, pov), its length (10s, 30s, 1min),
+ *                         a note of one's own, and "on": Pulsekit keeps a version with her appearance too.
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
  *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
@@ -1025,7 +1025,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 3), fc = {"", "", ""};
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 4), fc = {"", "", "", ""};
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
       if (role.isEmpty() || role.equals("random") || !FILM_ROLES.containsKey(role)) role = FILM_ROLE_KEYS[random.nextInt(FILM_ROLE_KEYS.length)];

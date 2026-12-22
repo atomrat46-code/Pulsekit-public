@@ -101,6 +101,13 @@ public final class AutoRender {
     return q;
   }
 
+  /** The program's saved Params with one row's value set (a film script's Render: its --duration). */
+  public static String withValue(List<ProgramParams.Param> ps, String saved, String token, String value) {
+    String[] values = ProgramParams.values(ps, saved == null ? "" : saved, "");
+    for (int i = 0; i < ps.size() && i < values.length; i++) if (ps.get(i).token.equals(token)) values[i] = value;
+    return ProgramParams.build(ps, values);
+  }
+
   /** Render (an avatar text's Text preview): the text rendered once by `program` as the avatar round renders it; null when it is empty. */
   public static BatchQueue startTest(String program, List<ProgramParams.Param> ps, String saved, String label, String text) {
     // An avatar text as the avatar round renders it, a background text as Auto render backgrounds does; any other text

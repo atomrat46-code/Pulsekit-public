@@ -195,6 +195,7 @@ public class BehaviorTest {
     ((android.widget.Spinner) w.findViewWithTag("params-film-role")).setSelection(4);
     ((android.widget.Spinner) w.findViewWithTag("params-film-length")).setSelection(1);
     ((android.widget.EditText) w.findViewWithTag("params-film-note")).setText("A night scene");
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-look")).setChecked(true);
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -207,7 +208,8 @@ public class BehaviorTest {
     afters.put("Sogni_Request_261222_1_1", new String[] {"", "", "", "POV home video"});
     String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters).get(0)[1];
     out.append("avatar: ").append(avatar.contains("Shot 1") || avatar.contains("Film script")).append(' ').append(avatar.contains("A beach.")).append('\n');
-    out.append("kept: ").append(SogniWrites.keepFilmScripts(answers, afters)).append(' ').append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video")).append('\n');
+    out.append("kept: ").append(SogniWrites.keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(field.getText().toString())[3]))).append(' ')
+        .append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video")).append(" | ").append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video" + SogniWrites.LOOK_GROUP)).append('\n');
     // Its own log entry (File > Logs > Film scripts); Render there runs SogniTextVideo on the script.
     java.util.List<Logs.Entry> films = Logs.entries(Logs.FILMS);
     out.append("log: ").append(films.size()).append(' ').append(films.isEmpty() ? "" : Logs.scriptOf(Logs.text(films.get(0))).replace("\n", " / ")).append('\n');
@@ -219,14 +221,23 @@ public class BehaviorTest {
       View ew = LogsScreen.entry.getWindow().getDecorView();
       ew.findViewWithTag("logs-film-render").performClick();
       idle();
+      // Asked how long (5 to 15 s) and which version; the length set for this run.
+      View aw = LogsScreen.filmAsk.getWindow().getDecorView();
+      ((android.widget.Spinner) aw.findViewWithTag("film-render-seconds")).setSelection(3);
+      ((android.widget.Spinner) aw.findViewWithTag("film-render-version")).setSelection(1);
+      LogsScreen.filmAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
       out.append("render: ").append(String.valueOf(PyJav.testRenderSaid).replaceAll("Film_script_\\S+", "Film_script_x")).append('\n');
+      java.util.List<ProgramParams.Param> tv = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniTextVideo.java"));
+      out.append("duration: ").append(AutoRender.withValue(tv, "", "--duration", "8").contains("--duration 8")).append('\n');
     }
     String r = out.toString();
     if (!r.equals("box: false --sogni_writes\nconfig: true --film_script\nbefore: Random, about 10 seconds\n"
-        + "set: pov|30s|A night scene | POV home video, about 30 seconds; A night scene\navatar: false true\n"
-        + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
+        + "set: pov|30s|A night scene|on | POV home video, about 30 seconds, also with her appearance; A night scene\navatar: false true\n"
+        + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.] | [Her appearance: Red hair. Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
-        + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n")) throw new AssertionError(r);
+        + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
+        + "duration: true\n")) throw new AssertionError(r);
   }
 
   /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */

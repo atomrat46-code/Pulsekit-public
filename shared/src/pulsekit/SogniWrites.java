@@ -63,11 +63,31 @@ public final class SogniWrites {
 
   /** The film scripts of SogniChat's answers kept in the Film script table (a group by each request's role); how many were added. */
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters) {
+    return keepFilmScripts(answers, afters, false);
+  }
+
+  /** Her Character section of an answer (her looks), "" when none. */
+  static final java.util.regex.Pattern CHARACTER_SECTION = java.util.regex.Pattern.compile("(?is)\\*\\*\\s*Character\\s*:?\\s*\\*\\*\\s*:?\\s*(.*?)(?=\\n\\s*\\n\\s*(?:#+\\s*)?\\*\\*[^*\\n]{1,40}\\*\\*|$)");
+
+  public static String appearanceOf(String text) {
+    if (text == null) return "";
+    java.util.regex.Matcher m = CHARACTER_SECTION.matcher(withoutFilmScript(text));
+    return m.find() ? m.group(1).trim() : "";
+  }
+
+  /** The script with her appearance before it (Film script's version with her looks). */
+  public static String withAppearance(String look, String script) {
+    return look == null || look.trim().isEmpty() ? script : "Her appearance: " + look.trim().replaceAll("\\s*\\n\\s*", " ") + "\n\n" + script;
+  }
+
+  /** As above; `withLook`: a version with her appearance kept too (in "<role> (with appearance)"). */
+  public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, boolean withLook) {
     int n = 0;
     if (answers != null) for (JavaRun.FileOut f : answers) {
       String raw = TextReady.lastReply(TextReady.text(f.bytes));
       String script = filmScript(raw);
       if (script.isEmpty()) continue;
+      String look = withLook ? appearanceOf(raw) : "";
       String role = "Film scripts";
       java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
       if (afters != null && rn.find()) {
@@ -75,15 +95,21 @@ public final class SogniWrites {
         if (ae != null && ae.length > 3 && !ae[3].isEmpty()) role = ae[3];
       }
       if (AvatarGroups.addFilmScript(role, script, f.name)) n++;
+      String both = look.isEmpty() ? "" : withAppearance(look, script);
+      if (!both.isEmpty()) AvatarGroups.addFilmScript(role + LOOK_GROUP, both, f.name);
       // Its own log entry too (File > Logs > Film scripts, written whatever Logging on says: data gathered), Render there.
       try {
-        Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + "\n\n" + Logs.SCRIPT_MARK + "\n" + script);
+        Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + "\n\n" + Logs.SCRIPT_MARK + "\n" + script
+            + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
       } catch (Throwable ignored) {
         // the table has it
       }
     }
     return n;
   }
+
+  /** The group of the scripts with her appearance: the role's, with this after it. */
+  public static final String LOOK_GROUP = " (with appearance)";
 
   public static String filmSaid(int n) {
     return "Film scripts: " + n + " kept in the Film script table (Utils > Film Script Collections)";

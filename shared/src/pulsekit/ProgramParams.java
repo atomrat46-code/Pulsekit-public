@@ -86,22 +86,34 @@ public final class ProgramParams {
   public static final String[] FILM_LENGTH_VALUES = {"10s", "30s", "1min"};
   public static final String FILM_TITLE = "Film script";
 
-  /** {role, length, extra} of a --film_config value (empty parts: random, about 10 seconds, none). */
+  /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 3);
+    String[] p = (value == null ? "" : value).split("\\|", 4);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
-    return new String[] {role, len, p.length > 2 ? p[2].trim() : ""};
+    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : ""};
   }
 
   public static String filmValue(int role, int length, String extra) {
-    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim());
+    return filmValue(role, length, extra, false);
   }
+
+  public static String filmValue(int role, int length, String extra, boolean look) {
+    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim())
+        + (look ? "|on" : "");
+  }
+
+  /** Film script's version with her appearance kept too (the script alone always). */
+  public static final String FILM_LOOK = "Also a version with her appearance (her Character description before the script)";
+  /** Render's choices: the video's length (SogniTextVideo: 5 to 15 s) and the version. */
+  public static final String[] FILM_RENDER_SECONDS = {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"};
+  public static final String[] FILM_VERSIONS = {"The script only", "With her appearance"};
 
   /** The line under Config…: "Professional video director, about 30 seconds". */
   public static String filmSummary(String value) {
     String[] p = filmParts(value);
     String s = FILM_ROLES[java.util.Arrays.asList(FILM_ROLE_VALUES).indexOf(p[0])] + ", " + FILM_LENGTHS[java.util.Arrays.asList(FILM_LENGTH_VALUES).indexOf(p[1])].toLowerCase(java.util.Locale.ROOT);
+    if (!p[3].isEmpty()) s += ", also with her appearance";
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 

@@ -863,6 +863,36 @@ final class LogsScreen {
     /** Render: a test render of the avatar text by SogniPadd with its Params as they are (off the screen; Picture ready when it is made). */
     /** A film script's Render: the program it runs. */
     static final String FILM_RENDERER = "SogniTextVideo.java";
+    /** Render's question shown last (the tests). */
+    static AlertDialog filmAsk;
+
+    /** A film script's Render: asked how long the video is (SogniTextVideo: 5 to 15 s) and which version, then run. */
+    static void filmRender(final MainActivity app, final Logs.Entry e, final String text) {
+        LinearLayout in = app.col();
+        in.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        in.addView(app.text("Length of the video (seconds)", 13, false));
+        final android.widget.Spinner secs = new android.widget.Spinner(app);
+        secs.setTag("film-render-seconds");
+        secs.setAdapter(new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_RENDER_SECONDS));
+        secs.setSelection(5);
+        in.addView(secs);
+        final boolean both = !Logs.scriptWithLookOf(text).isEmpty();
+        final android.widget.Spinner version = new android.widget.Spinner(app);
+        version.setTag("film-render-version");
+        version.setAdapter(new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_VERSIONS));
+        if (both) {
+            in.addView(app.text("Version", 13, false));
+            in.addView(version);
+        }
+        filmAsk = new AlertDialog.Builder(app).setTitle("Render with SogniTextVideo").setView(in)
+            .setPositiveButton("Render", (d, w) -> {
+                if (entry != null) entry.dismiss();
+                String script = both && version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text);
+                if (app.pyJav != null) app.pyJav.pkTestRender("Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), script, FILM_RENDERER, "--duration",
+                    ProgramParams.FILM_RENDER_SECONDS[Math.max(0, secs.getSelectedItemPosition())]);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
 
     static void testRender(MainActivity app, String name, String text) {
         if (text == null || text.trim().isEmpty()) {
@@ -2331,10 +2361,7 @@ final class LogsScreen {
         second.add(refresh);
         // A film script's entry: Render runs SogniTextVideo on its script (the results tried out).
         if (Logs.FILMS.equals(e.type) && !Logs.scriptOf(text).isEmpty()) {
-            TextView render = app.outline("Render", false, v -> {
-                if (entry != null) entry.dismiss();
-                if (app.pyJav != null) app.pyJav.pkTestRender("Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), Logs.scriptOf(text), FILM_RENDERER);
-            });
+            TextView render = app.outline("Render", false, v -> filmRender(app, e, text));
             render.setTag("logs-film-render");
             second.add(render);
         }

@@ -1694,11 +1694,16 @@ public final class PyJavParams {
       note.setMinLines(2);
       note.setText(c[2]);
       in.addView(note);
+      final android.widget.CheckBox look = new android.widget.CheckBox(activity);
+      look.setTag("params-film-look");
+      look.setText(ProgramParams.FILM_LOOK);
+      look.setChecked("on".equals(c[3]));
+      in.addView(look);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString()));
+            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

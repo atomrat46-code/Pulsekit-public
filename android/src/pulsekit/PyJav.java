@@ -2913,7 +2913,7 @@ final class PyJav {
                 final java.util.List<pulsekit.JavaRun.FileOut> filmAnswers = pulsekit.ChatFolder.answers(made.files);
                 final java.util.Map<String, String[]> filmAfters = afters;
                 Thread ft = new Thread(() -> {
-                    int kept = pulsekit.SogniWrites.keepFilmScripts(filmAnswers, filmAfters);
+                    int kept = pulsekit.SogniWrites.keepFilmScripts(filmAnswers, filmAfters, "on".equals(pulsekit.ProgramParams.filmParts(pulsekit.ChatFolder.arg(raArgv, "--film_config"))[3]));
                     app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.filmSaid(kept)));
                 }, "pulsekit-film-scripts");
                 ft.setDaemon(true);
@@ -3862,6 +3862,11 @@ final class PyJav {
 
     /** As above with another program: a film script's Render runs SogniTextVideo on it. */
     void pkTestRender(String label, String text, String target) {
+        pkTestRender(label, text, target, null, null);
+    }
+
+    /** As above with one row set for this run (a film script's Render: SogniTextVideo's --duration). */
+    void pkTestRender(String label, String text, String target, String token, String value) {
         // (A batch left with no run going, ended: it would keep Render waiting for nothing.)
         this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
@@ -3873,7 +3878,10 @@ final class PyJav {
             this.pkSilentFailed(target, "render", label, target + " not found");
             return;
         }
-        pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), label, text);
+        java.util.List<pulsekit.ProgramParams.Param> tps = pulsekit.ProgramParams.parse(program);
+        String saved = pulsekit.PyJavParams.load(app, target);
+        if (token != null && value != null) saved = pulsekit.AutoRender.withValue(tps, saved, token, value);
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, tps, saved, label, text);
         if (q == null) {
             this.pkSilentFailed(target, "render", label, "nothing to render (" + pulsekit.SogniSections.app(target) + " has no prompt row, or the text is empty)");
             return;
