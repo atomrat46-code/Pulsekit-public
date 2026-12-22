@@ -871,7 +871,7 @@ final class LogsScreen {
             return;
         }
         filmTakeAsk = new AlertDialog.Builder(app).setTitle(what + ": which version?")
-            .setItems(Logs.FILM_TAKE, (d, which) -> take.accept(Logs.filmTake(text, which)))
+            .setItems(Logs.filmTakes(text), (d, which) -> take.accept(Logs.filmTake(text, which)))
             .setNegativeButton("Cancel", null).show();
     }
 
@@ -933,7 +933,7 @@ final class LogsScreen {
             return;
         }
         filmEditAsk = new AlertDialog.Builder(app).setTitle("Edit: which version?")
-            .setItems(ProgramParams.FILM_VERSIONS, (d, which) -> filmEdit(app, e, which, which == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text)))
+            .setItems(Logs.filmEdits(text), (d, which) -> filmEdit(app, e, which, which == 2 ? Logs.appearanceOf(text) : which == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text)))
             .setNegativeButton("Cancel", null).show();
     }
 
@@ -984,7 +984,7 @@ final class LogsScreen {
         ScrollView sv = new ScrollView(app);
         sv.addView(in);
         if (filmEditor != null && filmEditor.isShowing()) filmEditor.dismiss();
-        filmEditor = new AlertDialog.Builder(app).setTitle("Edit film script" + (which == 1 ? " (with her appearance)" : "")).setView(sv)
+        filmEditor = new AlertDialog.Builder(app).setTitle(which == 2 ? "Edit her appearance" : "Edit film script" + (which == 1 ? " (with her appearance)" : "")).setView(sv)
             .setNegativeButton("Close", null).show();
     }
 

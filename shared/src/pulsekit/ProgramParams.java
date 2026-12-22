@@ -49,10 +49,14 @@ public final class ProgramParams {
     return out;
   }
 
+  /** Posture's Random custom: a saved custom pose at random for each avatar (--posture's value). */
+  public static final String POSTURE_RANDOM_CUSTOM = "custom-random", RANDOM_CUSTOM = "Random custom (a different saved custom pose for each picture)";
+
   /** The list's place of a --posture value (custom: Custom). */
   public static int postureIndex(String value) {
     String v = value == null ? "" : value.trim();
     if (v.isEmpty()) return 0;
+    if (v.equalsIgnoreCase(POSTURE_RANDOM_CUSTOM)) return POSTURES.length + 2;
     if (v.equalsIgnoreCase("random")) return 1;
     for (int i = 0; i < POSTURES.length; i++) if (POSTURES[i].equalsIgnoreCase(v)) return i + 2;
     return POSTURES.length + 2;
@@ -61,7 +65,7 @@ public final class ProgramParams {
   /** A custom posture's text (its value without "custom:"). */
   public static String postureCustom(String value) {
     String v = value == null ? "" : value.trim();
-    return postureIndex(v) == POSTURES.length + 2 ? v.replaceFirst("(?i)^custom:\\s*", "") : "";
+    return postureIndex(v) == POSTURES.length + 2 && !v.equalsIgnoreCase(POSTURE_RANDOM_CUSTOM) ? v.replaceFirst("(?i)^custom:\\s*", "") : "";
   }
 
   /** The --posture value of the list's pick (Custom: "custom:" and its text; empty text: not said). */
@@ -73,8 +77,14 @@ public final class ProgramParams {
     return c.isEmpty() ? "" : "custom:" + c;
   }
 
+  /** As postureValue; Random custom ticked (Custom picked): "custom-random". */
+  public static String postureValue(int index, String custom, boolean randomCustom) {
+    return randomCustom && index == POSTURES.length + 2 ? POSTURE_RANDOM_CUSTOM : postureValue(index, custom);
+  }
+
   /** The line under Posture…: what is set. */
   public static String postureSummary(String value) {
+    if (value != null && value.trim().equalsIgnoreCase(POSTURE_RANDOM_CUSTOM)) return "Random custom: a saved custom pose for each picture";
     int i = postureIndex(value);
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
@@ -88,10 +98,10 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 4);
+    String[] p = (value == null ? "" : value).split("\\|", 5);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
-    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : ""};
+    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : ""};
   }
 
   public static String filmValue(int role, int length, String extra) {
@@ -99,9 +109,16 @@ public final class ProgramParams {
   }
 
   public static String filmValue(int role, int length, String extra, boolean look) {
-    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim())
-        + (look ? "|on" : "");
+    return filmValue(role, length, extra, look, false);
   }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background) {
+    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim())
+        + (look || background ? "|" + (look ? "on" : "") : "") + (background ? "|on" : "");
+  }
+
+  /** Film script's option: the background picked (Background type) named in the script's note too. */
+  public static final String FILM_BG = "The background picked (Background type) as a note too, when something specific is picked";
 
   /** Film script's version with her appearance kept too (the script alone always). */
   public static final String FILM_LOOK = "Also a version with her appearance (her Character description before the script)";
@@ -114,6 +131,7 @@ public final class ProgramParams {
     String[] p = filmParts(value);
     String s = FILM_ROLES[java.util.Arrays.asList(FILM_ROLE_VALUES).indexOf(p[0])] + ", " + FILM_LENGTHS[java.util.Arrays.asList(FILM_LENGTH_VALUES).indexOf(p[1])].toLowerCase(java.util.Locale.ROOT);
     if (!p[3].isEmpty()) s += ", also with her appearance";
+    if (!p[4].isEmpty()) s += ", its background noted";
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 

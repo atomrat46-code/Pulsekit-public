@@ -249,6 +249,23 @@ public class BehaviorTest {
       idle();
       out.append("saved as: ").append(LogsScreen.filmEditSaid).append(' ').append(Logs.entries(Logs.FILMS).size()).append('\n');
       LogsScreen.filmEditor.dismiss();
+      // Her appearance alone: offered, edited and put back before the script.
+      LogsScreen.open(app, films.get(0), () -> {});
+      idle();
+      LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-edit").performClick();
+      idle();
+      out.append("edit choices: ").append(LogsScreen.filmEditAsk.getListView().getCount()).append('\n');
+      org.robolectric.Shadows.shadowOf(LogsScreen.filmEditAsk).clickOnItem(2);
+      idle();
+      edw = LogsScreen.filmEditor.getWindow().getDecorView();
+      out.append("appearance: ").append(((android.widget.EditText) edw.findViewWithTag("film-edit-text")).getText()).append('\n');
+      ((android.widget.EditText) edw.findViewWithTag("film-edit-text")).setText("Red hair, green eyes.");
+      LogsScreen.filmEditSaid = null;
+      edw.findViewWithTag("film-edit-save").performClick();
+      for (int i = 0; i < 100 && LogsScreen.filmEditSaid == null; i++) Thread.sleep(50);
+      idle();
+      out.append("appearance saved: ").append(Logs.scriptWithLookOf(Logs.text(films.get(0))).replace("\n", " / ")).append('\n');
+      LogsScreen.filmEditor.dismiss();
       LogsScreen.open(app, films.get(0), () -> {});
       idle();
       // Copy: asked which version; "With her appearance" copied.
@@ -293,7 +310,9 @@ public class BehaviorTest {
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "edited: Saved the film script (the Film script table too) | Shot 1: wide shot of the beach at night. | [Shot 1: wide shot of the beach at night.]\n"
         + "saved as: Saved as a new Film scripts entry 2\n"
-        + "copied: Her appearance: Red hair. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "edit choices: 3\nappearance: Red hair.\n"
+        + "appearance saved: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "copied: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "reopened: true true true\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
         + "duration: true\n")) throw new AssertionError(r);
@@ -25250,11 +25269,25 @@ public class BehaviorTest {
     if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
     idle();
     out.append("as new: ").append(AvatarGroups.customPoses()).append('\n');
+    // Two saved: Random custom offered; ticked, a saved custom pose at random for each picture.
+    PyJavParams.lastPosture.dismiss();
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    ((android.widget.Spinner) w.findViewWithTag("params-posture-list")).setSelection(((android.widget.Spinner) w.findViewWithTag("params-posture-list")).getCount() - 1);
+    idle();
+    android.widget.CheckBox rc = (android.widget.CheckBox) w.findViewWithTag("params-posture-random-custom");
+    out.append("random custom: ").append(rc.getVisibility() == View.VISIBLE);
+    rc.setChecked(true);
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append(' ').append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
     PyJavParams.lastPosture.dismiss();
     String r = out.toString();
     if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
         + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nnot saved by OK: []\nremembered: Sitting on a swing\nsaved: [Sitting on a swing] Saved in Custom poses\nloaded: Sitting on a swing\nasked: true\nreplaced: [Sitting on a swing, both hands on the ropes] Replaced in Custom poses\n"
-        + "as new: [Standing on a swing, Sitting on a swing, both hands on the ropes]\n")) throw new AssertionError(r);
+        + "as new: [Standing on a swing, Sitting on a swing, both hands on the ropes]\n"
+        + "random custom: true custom-random | Random custom: a saved custom pose for each picture\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */

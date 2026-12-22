@@ -52,7 +52,26 @@ public final class Logs {
   }
 
   /** Copy and Export's question for a film script entry with both versions. */
-  public static final String[] FILM_TAKE = {"The script only", "With her appearance", "Both versions"};
+  public static final String[] FILM_TAKE = {"The script only", "With her appearance", "Both versions", "Her appearance only"};
+
+  /** A film script entry's appearance alone (from its version with her appearance), "" when none. */
+  public static String appearanceOf(String text) {
+    String look = scriptWithLookOf(text);
+    if (!look.startsWith("Her appearance:")) return "";
+    int end = look.indexOf("\n\n");
+    return (end < 0 ? look : look.substring(0, end)).substring("Her appearance:".length()).trim();
+  }
+
+  /** Copy and Export's choices for an entry (its appearance alone only when it has one). */
+  public static String[] filmTakes(String text) {
+    return appearanceOf(text).isEmpty() ? java.util.Arrays.copyOf(FILM_TAKE, 3) : FILM_TAKE;
+  }
+
+  /** Edit's choices: the two versions, and the appearance alone when there is one. */
+  public static String[] filmEdits(String text) {
+    String[] v = {"The script only", "With her appearance"};
+    return appearanceOf(text).isEmpty() ? v : new String[] {v[0], v[1], "Her appearance only"};
+  }
 
   /** Whether a log entry's text is a film script with both versions (Copy and Export ask which). */
   public static boolean bothVersions(String text) {
@@ -63,6 +82,7 @@ public final class Logs {
   public static String filmTake(String text, int choice) {
     if (choice == 0) return scriptOf(text);
     if (choice == 1) return scriptWithLookOf(text);
+    if (choice == 3) return appearanceOf(text);
     return SCRIPT_MARK + "\n" + scriptOf(text) + "\n\n" + SCRIPT_LOOK_MARK + "\n" + scriptWithLookOf(text);
   }
 
@@ -74,6 +94,15 @@ public final class Logs {
 
   /** Edit's Save: the entry's version (0 the script, 1 with her appearance) replaced in its file and in the Film script table. */
   public static String saveFilm(Entry e, int which, String edited) throws Exception {
+    // Her appearance alone (2): put back into the version with her appearance, the script after it as it is.
+    if (which == 2) {
+      String t = text(e), look = scriptWithLookOf(t), old = appearanceOf(t);
+      int end = look.indexOf("\n\n");
+      String rest = end < 0 ? "" : look.substring(end);
+      String now = edited == null ? "" : edited.trim().replaceAll("\\s*\\n\\s*", " ");
+      if (now.isEmpty() || old.isEmpty()) return "Nothing saved: no appearance to change";
+      return saveFilm(e, 1, "Her appearance: " + now + rest);
+    }
     String text = text(e), mark = which == 1 ? SCRIPT_LOOK_MARK : SCRIPT_MARK;
     String old = markedPart(text, mark), now = edited == null ? "" : edited.trim();
     if (now.isEmpty()) return "Nothing saved: the script is empty";
@@ -89,6 +118,12 @@ public final class Logs {
 
   /** Edit's Save as: the edited script kept as a new Film scripts entry, and in the Film script table (its role's group). */
   public static String saveFilmAs(Entry e, int which, String edited) {
+    // (Her appearance alone: kept with the script after it, as the version with her appearance.)
+    if (which == 2) {
+      String look = scriptWithLookOf(text(e));
+      int end = look.indexOf("\n\n");
+      return saveFilmAs(e, 1, "Her appearance: " + (edited == null ? "" : edited.trim()) + (end < 0 ? "" : look.substring(end)));
+    }
     String text = text(e), now = edited == null ? "" : edited.trim();
     if (now.isEmpty()) return "Nothing saved: the script is empty";
     String role = roleOf(text), group = role + (which == 1 ? SogniWrites.LOOK_GROUP : "");

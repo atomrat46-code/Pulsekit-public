@@ -1699,11 +1699,16 @@ public final class PyJavParams {
       look.setText(ProgramParams.FILM_LOOK);
       look.setChecked("on".equals(c[3]));
       in.addView(look);
+      final android.widget.CheckBox bg = new android.widget.CheckBox(activity);
+      bg.setTag("params-film-bg");
+      bg.setText(ProgramParams.FILM_BG);
+      bg.setChecked("on".equals(c[4]));
+      in.addView(bg);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked()));
+            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
@@ -1757,15 +1762,24 @@ public final class PyJavParams {
       final LinearLayout buttons = saveLoadRow(activity, own, "params-posture-save", "params-posture-load", AvatarGroups.POSE_CUSTOM, AvatarGroups::customPoses,
           AvatarGroups::addCustomPose, AvatarGroups::replaceCustomPose, ProgramParams.POSE_SAVED, ProgramParams.POSE_THERE, ProgramParams.POSE_NONE);
       in.addView(buttons);
+      // Random custom: a different saved custom pose for each picture (shown with two or more saved).
+      final android.widget.CheckBox randomOwn = new android.widget.CheckBox(activity);
+      randomOwn.setTag("params-posture-random-custom");
+      randomOwn.setText(ProgramParams.RANDOM_CUSTOM);
+      randomOwn.setChecked(ProgramParams.POSTURE_RANDOM_CUSTOM.equalsIgnoreCase(field.getText().toString().trim()));
+      final boolean manyOwn = AvatarGroups.customPoses().size() > 1;
+      in.addView(randomOwn);
       final int at = ProgramParams.postureIndex(field.getText().toString());
       list.setSelection(at);
       own.setVisibility(at == choices.length - 1 ? View.VISIBLE : View.GONE);
       buttons.setVisibility(own.getVisibility());
+      randomOwn.setVisibility(at == choices.length - 1 && manyOwn ? View.VISIBLE : View.GONE);
       list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
         @Override
         public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
           own.setVisibility(position == choices.length - 1 ? View.VISIBLE : View.GONE);
           buttons.setVisibility(own.getVisibility());
+          randomOwn.setVisibility(position == choices.length - 1 && manyOwn ? View.VISIBLE : View.GONE);
         }
 
         @Override
@@ -1774,7 +1788,7 @@ public final class PyJavParams {
       });
       lastPosture = new AlertDialog.Builder(activity).setTitle("Posture").setView(in)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.postureValue(list.getSelectedItemPosition(), own.getText().toString()));
+            field.setText(ProgramParams.postureValue(list.getSelectedItemPosition(), own.getText().toString(), randomOwn.isChecked() && randomOwn.getVisibility() == View.VISIBLE));
             show.run();
             // The custom pose used: the text field starts with it next time.
             AvatarGroups.setLastCustomPose(ProgramParams.postureCustom(field.getText().toString()));
