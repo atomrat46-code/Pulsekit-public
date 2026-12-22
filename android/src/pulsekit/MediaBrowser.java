@@ -218,6 +218,20 @@ final class MediaBrowser {
     }
 
     /**
+     * Choose file with Use this folder too (a log's Browse for a file not found): a file tapped goes to `picked`, the folder open
+     * to `folderGot` (the file looked for in it and its subfolders, even when it is not listed here: a hidden folder's).
+     */
+    static MediaBrowser chooseFileOrFolder(MainActivity app, RefBrowser.Picked picked, java.util.function.Consumer<String> folderGot, Runnable other) {
+        rowPictures = false;
+        load(app);
+        folderChoose = folderGot;
+        return chooseTab(app, MediaDir.openTab(MediaDir.lastRoot.length() > 0), picked, () -> {
+            folderChoose = null;
+            if (other != null) other.run();
+        });
+    }
+
+    /**
      * Choose file for a Params row (`key`, its switch): it opens where that row's file was picked
      * last (each row its own folder: Reference image 1 and 2 apart), else as Choose file does.
      */

@@ -466,7 +466,20 @@ public class BehaviorTest {
       PyJavParams.store(app, "Avatar_Randomizer.java", was == null ? "" : was);
       DownloadMove.setFolder("video", "", "");
     }
-    org.junit.Assert.assertEquals("video true picture true", r);
+    // A film script entry's video and picture: outputs (searched for when moved), not inputs (their address only).
+    String entry = "Script:\nShot 1.\n\nVideo: a.mp4 (2026-12-22 21:51)\n@file a.mp4\tDownload/a.mp4\n\nPicture: b.png\n@file b.png\tDownload/b.png\n";
+    r += " inputs " + LogTools.inputsOf(BatchLog.shown(entry), BatchLog.files(entry));
+    // Browse: the Media browser with Use this folder (a folder whose file is not listed there can be picked).
+    app.openKitView("py");
+    idle();
+    LogsScreen.pickFolder(app, "sogni-textvideo-x.mp4", "Download/sogni-textvideo-x.mp4");
+    idle();
+    android.widget.Button use = MediaBrowser.last == null ? null : MediaBrowser.last.dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+    r += " use " + (use != null && use.getVisibility() == View.VISIBLE ? use.getText() : "none");
+    if (MediaBrowser.last != null) MediaBrowser.last.dialog.dismiss();
+    MediaBrowser.folderChoose = null;
+    MediaBrowser.quiet = false;
+    org.junit.Assert.assertEquals("video true picture true inputs [] use Use this folder", r);
   }
 
   @Test
