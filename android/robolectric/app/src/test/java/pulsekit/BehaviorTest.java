@@ -25103,13 +25103,30 @@ public class BehaviorTest {
     PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("alternate: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // Save and Load… under each text: the Action table's Custom actions.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    w.findViewWithTag("params-custom-save2").performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("saved: ").append(AvatarGroups.customActions()).append(' ').append(PyJavParams.lastPoseSaid).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("");
+    w.findViewWithTag("params-custom-load1").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastPoseLoad).clickOnItem(0);
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) w.findViewWithTag("params-custom-text1")).getText()).append('\n');
+    PyJavParams.lastCustomAction.dismiss();
     String r = out.toString();
     if (!r.equals("param: true --custom_action\nbefore: No texts yet\nmode first: One of the two at random\ntexts ticked first: truetrue\n"
         + "value: beginning|random|She smiles at the viewer.|She waves / happily.|on|on||off|off | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
         + "again: She smiles at the viewer. | Beginning\n"
         + "unticked: beginning|random|She smiles at the viewer.|She waves / happily.|on|off||off|off | \"She smiles at the viewer.\" at the beginning of the action\n"
         + "base: beginning|random|smiling at the viewer.|She waves / happily.|on|off|She is|on|off | \"She is smiling at the viewer.\" at the beginning of the action\n"
-        + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n")) throw new AssertionError(r);
+        + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n"
+        + "saved: [She waves / happily.] Saved in Custom actions\nloaded: She waves / happily.\n")) throw new AssertionError(r);
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
@@ -25188,7 +25205,13 @@ public class BehaviorTest {
       fresh.setNow("SogniPadd.java: Running… 0:10");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
-      // This window's own Output: followed no more.
+      // A stray line written in this window: followed still.
+      fresh.pyJav.pkPyLog.setText("Selected input: loop.wav");
+      old.pyJav.pkPyLog.setText("Batch 2b/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("stray: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      // This window's own run: followed no more.
+      fresh.pyJav.pkLive = new JavaRun.Live();
       fresh.pyJav.pkPyLog.setText("my own sort");
       old.pyJav.pkPyLog.setText("Batch 3/10 running");
       ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -25200,6 +25223,7 @@ public class BehaviorTest {
       old.pyJav.pkPyLog.setText("Batch 4/10 running");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("third: ").append(third.get().pyJav.pkPyLog.getText()).append('\n');
+      fresh.pyJav.pkLive.abort();
       PyJav.RUNS.decrementAndGet();
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       third.pause().stop().destroy();
@@ -25210,7 +25234,7 @@ public class BehaviorTest {
       MainActivity.previous = null;
     }
     String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */

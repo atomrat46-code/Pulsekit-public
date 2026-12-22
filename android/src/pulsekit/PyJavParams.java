@@ -1764,6 +1764,56 @@ public final class PyJavParams {
   }
 
   /** Custom actions: Config… opens two text fields, Beginning or End, and Random one of the two; OK keeps them in the row. */
+  /** The Save and Load… buttons under a text field: Save keeps its text in a group, Load… puts one of the group's into it. */
+  static LinearLayout saveLoadRow(final android.content.Context activity, final EditText own, String saveTag, String loadTag, final String group,
+      final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add, final String saved, final String there, final String none) {
+    int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+    LinearLayout buttons = new LinearLayout(activity);
+    buttons.setOrientation(LinearLayout.HORIZONTAL);
+    android.widget.Button save = new android.widget.Button(activity);
+    save.setText(ProgramParams.POSE_SAVE);
+    save.setTag(saveTag);
+    save.setOnClickListener(v -> {
+      final String t = own.getText().toString().trim();
+      if (t.isEmpty()) return;
+      Thread th = new Thread(() -> {
+        lastPoseSaid = add.test(t) ? saved : there;
+        if (activity instanceof Activity) ((Activity) activity).runOnUiThread(() -> android.widget.Toast.makeText(activity, lastPoseSaid, android.widget.Toast.LENGTH_SHORT).show());
+      }, "pulsekit-custom-save");
+      th.setDaemon(true);
+      th.start();
+      lastPoseSave = th;
+    });
+    android.widget.Button load = new android.widget.Button(activity);
+    load.setText(ProgramParams.POSE_LOAD);
+    load.setTag(loadTag);
+    load.setOnClickListener(v -> {
+      final java.util.List<String> items = list.get();
+      if (items.isEmpty()) {
+        android.widget.Toast.makeText(activity, none, android.widget.Toast.LENGTH_SHORT).show();
+        return;
+      }
+      lastPoseLoad = new AlertDialog.Builder(activity).setTitle(group).setItems(items.toArray(new String[0]), (d2, which) -> own.setText(items.get(which)))
+          .setNegativeButton("Cancel", null).show();
+    });
+    for (android.widget.Button b : new android.widget.Button[] {save, load}) {
+      b.setAllCaps(false);
+      android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+      g.setCornerRadius(gap * 2);
+      g.setStroke(Math.max(1, gap / 4), 0x99FFFFFF);
+      g.setColor(0x00000000);
+      b.setBackground(g);
+      b.setPadding(gap * 2, gap, gap * 2, gap);
+    }
+    LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+    half.setMargins(0, gap, gap / 2, gap);
+    buttons.addView(save, half);
+    LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+    half2.setMargins(gap / 2, gap, 0, gap);
+    buttons.addView(load, half2);
+    return buttons;
+  }
+
   static View customActionRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
     LinearLayout col = new LinearLayout(activity);
     col.setOrientation(LinearLayout.VERTICAL);
@@ -1811,6 +1861,9 @@ public final class PyJavParams {
         texts[k].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         texts[k].setMinLines(2);
         in.addView(texts[k]);
+        // Save: the text into the Action table's Custom actions; Load…: one of them into it.
+        in.addView(saveLoadRow(activity, texts[k], "params-custom-save" + (k + 1), "params-custom-load" + (k + 1), AvatarGroups.ACTION_CUSTOM,
+            AvatarGroups::customActions, AvatarGroups::addCustomAction, ProgramParams.ACTION_SAVED, ProgramParams.ACTION_THERE, ProgramParams.ACTION_NONE));
         bases[k] = new android.widget.CheckBox(activity);
         bases[k].setTag("params-custom-base" + (k + 1));
         bases[k].setText("Base text first (base text + this text)");

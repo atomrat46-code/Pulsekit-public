@@ -1832,9 +1832,33 @@ final class PyJav {
             texts[k].setWrapStyleWord(true);
             texts[k].setName("params-custom-text" + (k + 1));
             TextMenu.attach(texts[k]);
+            final javax.swing.JTextArea area = texts[k];
             javax.swing.JScrollPane sp = new javax.swing.JScrollPane(texts[k]);
             sp.setAlignmentX(0f);
             panel.add(sp);
+            // Save: the text into the Action table's Custom actions; Load…: one of them into it.
+            JButton save = new JButton(ProgramParams.POSE_SAVE);
+            save.setName("params-custom-save" + (k + 1));
+            save.addActionListener(ev -> {
+                String t = area.getText().trim();
+                if (!t.isEmpty()) JOptionPane.showMessageDialog(save, AvatarGroups.addCustomAction(t) ? ProgramParams.ACTION_SAVED : ProgramParams.ACTION_THERE);
+            });
+            JButton load = new JButton(ProgramParams.POSE_LOAD);
+            load.setName("params-custom-load" + (k + 1));
+            load.addActionListener(ev -> {
+                java.util.List<String> acts = AvatarGroups.customActions();
+                if (acts.isEmpty()) {
+                    JOptionPane.showMessageDialog(load, ProgramParams.ACTION_NONE);
+                    return;
+                }
+                Object got = JOptionPane.showInputDialog(load, AvatarGroups.ACTION_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, acts.toArray(), acts.get(0));
+                if (got != null) area.setText(String.valueOf(got));
+            });
+            JPanel saveLoad = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+            saveLoad.setAlignmentX(0f);
+            saveLoad.add(save);
+            saveLoad.add(load);
+            panel.add(saveLoad);
             bases[k] = new javax.swing.JCheckBox("Base text first (base text + this text)", "on".equals(c[7 + k]));
             bases[k].setName("params-custom-base" + (k + 1));
             bases[k].setAlignmentX(0f);

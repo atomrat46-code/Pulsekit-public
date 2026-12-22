@@ -191,6 +191,33 @@ public final class AvatarGroups {
     }
   }
 
+  /** The Action table's group Custom action's texts are saved into (its Save and Load…). */
+  public static final String ACTION_CUSTOM = "Custom actions";
+
+  /** The actions saved from the Custom action window (the Action table's Custom actions). */
+  public static List<String> customActions() {
+    try {
+      return tableTexts(PromptVault.ACTION_APP, ACTION_CUSTOM);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
+  /** A Custom action text kept in the Action table's Custom actions (one already there: kept once); false when not added. */
+  public static boolean addCustomAction(String action) {
+    String t = action == null ? "" : action.replace("\n", " ").trim();
+    if (t.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      PromptVault.PartRow r = v.addPart(PromptVault.ACTION_PART, "Custom action window", t);
+      if (r == null) return false;
+      v.groupSogniSection(r.id, ACTION_CUSTOM);
+      return true;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   /** The last custom pose used (the Posture window's text field starts with it). */
   public static String lastCustomPose() {
     java.io.File f = ChatFolder.doneDir == null ? null : new java.io.File(ChatFolder.doneDir, "last-custom-pose.txt");

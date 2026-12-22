@@ -521,7 +521,10 @@ final class PyJav {
                 try {
                     // This window shows its own (its own live view of the run, a run or sort of its own): followed no more, its
                     // status lines too (each second the other's put back: the two programs' lines flashed in turn).
-                    boolean mine = put[0] != null && !android.text.TextUtils.equals(put[0], pkPyLog.getText());
+                    // Followed no more once this window has a run of its own going (a stray line written here, such as the
+                    // program opened last, stopped it before: the run's Output froze).
+                    pulsekit.JavaRun.Live own = pkLive;
+                    boolean mine = own != null && own != from.pkLive && !own.done && !own.aborted();
                     if (mine) return;
                     if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
@@ -575,6 +578,9 @@ final class PyJav {
 
     void pkOpenLastProgram() {
         if (!"drum_midi.py".equals(app.pyName)) return;
+        // The window made again while a run or batch goes on in the earlier one: not opened (its "Selected input" lines in Output
+        // were taken for this window's own, and the run's Output was followed no more).
+        if (MainActivity.previous != null && MainActivity.previous != app && pkWorkGoing()) return;
         this.pkPyRecentItems = pulsekit.PyJavRecent.load(app.getFilesDir());
         if (this.pkPyRecentItems == null || this.pkPyRecentItems.isEmpty()) return;
         this.pkApplyRecent(1);
