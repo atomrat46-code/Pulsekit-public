@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text>] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text>] [--sogni_writes] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -82,7 +82,8 @@ import java.util.regex.Pattern;
  *   --use_additional_text the additional text used (without it: kept in Params, not written).
  *   --additional_text T   written last in each avatar, after the random sections (its length kept within --max_chars).
  *   --use_additional_text2, --additional_text2 T   a second additional text, after the first when both are used.
- *   --additional_random   both used: text 1, text 2 or both picked at random for each avatar.
+ *   --use_additional_text3, --additional_text3 T   a third, after the others.
+ *   --additional_random   two or three used: any one of them, any two or all of them picked at random for each avatar (in their order).
  *   --every_section       every section picked in each avatar (else each as often as the texts have it: Glasses
  *                         in about one avatar in seven when one text in seven has glasses).
  *   --until_stop          made until Stop is pressed (Pulsekit's Stop), not a count.
@@ -124,7 +125,7 @@ import java.util.regex.Pattern;
 public final class Avatar_Randomizer {
   private Avatar_Randomizer() {}
 
-  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--seed N]";
+  static final String USAGE = "Usage: java Avatar_Randomizer [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--seed N]";
   static final String TITLE = "Randomized character";
 
   public static void main(String[] args) throws Exception {
@@ -775,12 +776,15 @@ public final class Avatar_Randomizer {
   static String additional(String[] a, Random random) {
     String t1 = has(a, "--use_additional_text") ? arg(a, "--additional_text", "").replace("\r", "").trim() : "";
     String t2 = has(a, "--use_additional_text2") ? arg(a, "--additional_text2", "").replace("\r", "").trim() : "";
-    if (random != null && has(a, "--additional_random") && !t1.isEmpty() && !t2.isEmpty()) {
-      int r = random.nextInt(3);
-      if (r == 0) return t1;
-      if (r == 1) return t2;
-    }
-    return t1.isEmpty() ? t2 : t2.isEmpty() ? t1 : t1 + "\n" + t2;
+    String t3 = has(a, "--use_additional_text3") ? arg(a, "--additional_text3", "").replace("\r", "").trim() : "";
+    List<String> used = new ArrayList<String>();
+    for (String t : new String[] {t1, t2, t3}) if (!t.isEmpty()) used.add(t);
+    // Random: any of them, any two or all (each way as likely), in their order.
+    int pick = (1 << used.size()) - 1;
+    if (random != null && has(a, "--additional_random") && used.size() > 1) pick = 1 + random.nextInt(pick);
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < used.size(); i++) if ((pick & (1 << i)) != 0) sb.append(sb.length() == 0 ? "" : "\n").append(used.get(i));
+    return sb.toString();
   }
 
   /** Camera direction's choices: {value, what the request and the Framing section say}. */

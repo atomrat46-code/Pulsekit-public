@@ -151,6 +151,21 @@ public class BehaviorTest {
     if (!r.equals("ticking: true true\na while: Saved 3 answers | SogniMusic.java: Running\u2026 0:00\ntaken back: true true\nother page: true true\n")) throw new AssertionError(r);
   }
 
+  /** Not sorted: "hung at eye level" and "From her waist level, a living room" kept in the background; a passive sex act in the action. */
+  @Test
+  public void s419_eye_level_background() throws Exception {
+    boolean was = AnswerParts.keepNudity;
+    AnswerParts.keepNudity = true;
+    try {
+      String bg = AnswerParts.part("**Character:** A woman.\n\n**Action:** She stands.\n\n**Background:** A kitchen. The wall is painted a warm taupe color, with a framed abstract print hung at eye level. From her waist level, a living room. Her eyes are green.\n", false);
+      String ac = AnswerParts.actionPart("**Character:** A woman. Her nipples are bare, erect, and being sucked by a man.\n\n**Action:** She sits.\n\n**Background:** A bedroom.\n");
+      String r = bg.replace("\n", " / ") + " | " + ac.contains("being sucked by a man");
+      if (!r.equals("**Background:** / A kitchen. The wall is painted a warm taupe color, with a framed abstract print hung at eye level. A living room. | true")) throw new AssertionError(r);
+    } finally {
+      AnswerParts.keepNudity = was;
+    }
+  }
+
   /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
   @Test
   public void s418_stall_report() throws Exception {
@@ -19042,7 +19057,7 @@ public class BehaviorTest {
     for (ProgramParams.Param p : rp) if (p.token.equals("--use_additional_text")) out.append("use: ").append(p.tab).append(' ').append(p.takesValue).append('\n');
     // Additional text 2 and Random: their rows on Config, after text 1.
     StringBuilder adds = new StringBuilder();
-    for (ProgramParams.Param p : rp) if (p.token.matches("--(?:use_)?additional_(?:text2?|random)")) adds.append(p.token).append(' ').append(p.tab).append(' ').append(p.takesValue).append(';');
+    for (ProgramParams.Param p : rp) if (p.token.matches("--(?:use_)?additional_(?:text[23]?|random)")) adds.append(p.token).append(' ').append(p.tab).append(' ').append(p.takesValue).append(';');
     out.append("adds: ").append(adds).append('\n');
     // Where Choose file's file was: its folder (a path, or a picked folder's document).
     java.io.File pics = new java.io.File(app.getFilesDir(), "refs-random");
@@ -19106,7 +19121,7 @@ public class BehaviorTest {
     PictureOffer.autosendAsk.dismiss();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("use: Config false\nadds: --use_additional_text Config false;--additional_text Config true;--use_additional_text2 Config false;--additional_text2 Config true;--additional_random Config false;\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
+    if (!r.equals("use: Config false\nadds: --use_additional_text Config false;--additional_text Config true;--use_additional_text2 Config false;--additional_text2 Config true;--use_additional_text3 Config false;--additional_text3 Config true;--additional_random Config false;\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
         + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
   }
 

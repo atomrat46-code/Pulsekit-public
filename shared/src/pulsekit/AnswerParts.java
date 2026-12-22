@@ -741,7 +741,9 @@ public final class AnswerParts {
   static final Pattern SEX_ACT = RX.p("(?i)\\b(?:penetrat\\w*|intercourse|(?:anal|oral|vaginal)\\s+sex|sex\\s+act|vaginally|anally|straddl\\w*|thrust\\w*|fellatio|cunnilingus|blowjob|handjob"
       + "|penis|cock|dick|shaft|scrotum|testicles|vaginas?|vaginal|vulva|labia(?:\\s+m(?:ajora|inora))?|clitoris|pussy|anus|rectum|genitals?|genital\\s+area|orgasm\\w*|ejaculat\\w*"
       + "|dildo|sex\\s+toy|vibrator|between\\s+her\\s+(?:legs|thighs))\\b"
-      + "|\\b(?:grip\\w*|hold\\w*|strok\\w*|touch\\w*|lick\\w*|suck\\w*)\\b[^.;]{0,40}\\b(?:breasts?|nipples?|buttocks?)\\b");
+      + "|\\b(?:grip\\w*|hold\\w*|strok\\w*|touch\\w*|lick\\w*|suck\\w*)\\b[^.;]{0,40}\\b(?:breasts?|nipples?|buttocks?)\\b"
+      // ("Her nipples are bare, erect, and being sucked by a man": the same done to them, said the other way round.)
+      + "|\\b(?:breasts?|nipples?|buttocks?)\\b[^.;]{0,40}\\b(?:being\\s+)?(?:gripped|held|stroked|touched|licked|sucked|kissed|fondled|groped|squeezed|caressed)\\s+by\\b");
 
   /** "He is behind her, with his hand resting near her hip", "a male figure is positioned beneath her": where her partner is, the action's. */
   static final Pattern PARTNER_POSE = RX.p("(?i)\\b(?:he|the\\s+man|a\\s+man|the\\s+male|a\\s+male(?:\\s+figure)?|the\\s+male\\s+figure|male\\s+figure|her\\s+partner|the\\s+partner)\\s+(?:is\\s+)?(?:positioned\\s+|standing\\s+|kneeling\\s+|lying\\s+)?(?:directly\\s+)?(?:behind|beneath|underneath|under|on\\s+top\\s+of|in\\s+front\\s+of|beside|next\\s+to|between)\\s+her\\b|\\blegs\\s+spread\\b");
@@ -1080,6 +1082,32 @@ public final class AnswerParts {
   }
 
   /** The answer's avatar part (`avatar`) or background part: its fields with their headings, in their order; "" when there is none. */
+  /** "From her waist level, ...": a leading camera height (the place itself after it). */
+  static final Pattern LEVEL_LEAD = RX.p("(?i)(^|\\n|\\*\\*\\s|:\\s|\\.\\s)(?:seen\\s+|viewed\\s+|shot\\s+)?(?:from|at)\\s+(?:her\\s+)?(?:eye|waist|hip|knee|chest|ground|floor)[- ]level,\\s*([a-z])");
+  static final Pattern LEVEL_WORDS = RX.p("(?i)\\b(eye|waist|hip|knee|chest)([- ])(level|height)\\b");
+
+  static String levelMasked(String text) {
+    Matcher m = LEVEL_LEAD.matcher(text);
+    StringBuffer sb = new StringBuffer();
+    while (m.find()) m.appendReplacement(sb, Matcher.quoteReplacement(m.group(1) + m.group(2).toUpperCase(java.util.Locale.ROOT)));
+    m.appendTail(sb);
+    // (Her own "eye level": the place's; "from her eye level" the camera's, not hers.)
+    String t = RX.all(sb.toString(), "(?i)\\b(?:from|at)\\s+her\\s+(eye|waist|hip|knee|chest)[- ](level|height)\\b", "at $1 $2");
+    m = LEVEL_WORDS.matcher(t);
+    sb = new StringBuffer();
+    while (m.find()) m.appendReplacement(sb, Matcher.quoteReplacement("\u2063lvl" + m.group(1) + (m.group(2).equals("-") ? "h" : "s") + m.group(3)));
+    m.appendTail(sb);
+    return sb.toString();
+  }
+
+  static String levelUnmasked(String text) {
+    Matcher m = RX.p("\u2063lvl([A-Za-z]+?)([hs])(level|height|Level|Height|LEVEL|HEIGHT)").matcher(text);
+    StringBuffer sb = new StringBuffer();
+    while (m.find()) m.appendReplacement(sb, Matcher.quoteReplacement(m.group(1) + (m.group(2).equals("h") ? "-" : " ") + m.group(3)));
+    m.appendTail(sb);
+    return sb.toString();
+  }
+
   public static String part(String text, boolean avatar) {
     if (text == null) return "";
     String key = (avatar ? "a" : "b") + actionsOn + placeOnly + noIndoor + keepNudity + cleanSkin + "|" + interesting;
@@ -1088,7 +1116,11 @@ public final class AnswerParts {
       String[] had = PARTS.get((avatar ? "\u0002" : "\u0003") + text);
       if (had != null && had[0].equals(key)) return had[1];
     }
-    String made = rescued(text, avatar, partBase(text, avatar));
+    // The background's: "hung at eye level", "From her waist level, a living room": the camera's or a height, not her eyes or
+    // her body (such sentences were left out of the background, Not sorted). Masked while sorted, put back after.
+    String in = avatar ? text : levelMasked(text);
+    String made = rescued(in, avatar, partBase(in, avatar));
+    if (!avatar) made = levelUnmasked(made);
     synchronized (PARTS) {
       PARTS.put((avatar ? "\u0002" : "\u0003") + text, new String[] {key, made});
     }
