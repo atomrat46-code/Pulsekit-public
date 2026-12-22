@@ -1727,12 +1727,17 @@ public final class PyJavParams {
       };
       frameShown.run();
       frameOn.setOnCheckedChangeListener((b, on) -> frameShown.run());
+      final android.widget.CheckBox nsfw = new android.widget.CheckBox(activity);
+      nsfw.setTag("params-film-nsfw");
+      nsfw.setText(ProgramParams.FILM_NSFW);
+      nsfw.setChecked("on".equals(c[7]));
+      in.addView(nsfw);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
-                frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked()));
+                frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

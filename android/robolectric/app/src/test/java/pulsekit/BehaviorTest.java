@@ -360,6 +360,7 @@ public class BehaviorTest {
     on.setChecked(true);
     ((android.widget.Spinner) w.findViewWithTag("params-film-frame")).setSelection(ProgramParams.filmFramings().indexOf("Full body"));
     ((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).setChecked(true);
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).setChecked(true);
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -371,10 +372,11 @@ public class BehaviorTest {
     w = PyJavParams.lastFilm.getWindow().getDecorView();
     out.append("again: ").append(((android.widget.CheckBox) w.findViewWithTag("params-film-frame-on")).isChecked()).append(' ')
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-frame")).getSelectedItem()).append(' ')
-        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append('\n');
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).isChecked()).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on | Random, about 10 seconds, default framing Full body (no zooming outside it)\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on|on | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true\n", out.toString());
   }
 
   @Test
