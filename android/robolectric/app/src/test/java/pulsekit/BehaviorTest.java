@@ -368,6 +368,7 @@ public class BehaviorTest {
     idle();
     out.append("custom shown: ").append(w.findViewWithTag("params-film-posture-custom").getVisibility() == View.VISIBLE).append('\n');
     ((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).setText("Sitting on a swing");
+    ((android.widget.Spinner) w.findViewWithTag("params-film-light")).setSelection(3);
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -384,10 +385,11 @@ public class BehaviorTest {
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).getSelectedItem()).append(" / ")
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append(" / ")
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-posture")).getSelectedItem()).append(' ')
-        .append(((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).getText()).append('\n');
+        .append(((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).getText()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-light")).getSelectedItem()).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour\n", out.toString());
   }
 
   @Test
@@ -464,7 +466,20 @@ public class BehaviorTest {
       PyJavParams.store(app, "Avatar_Randomizer.java", was == null ? "" : was);
       DownloadMove.setFolder("video", "", "");
     }
-    org.junit.Assert.assertEquals("video true picture true", r);
+    // A film script entry's video and picture: outputs (searched for when moved), not inputs (their address only).
+    String entry = "Script:\nShot 1.\n\nVideo: a.mp4 (2026-12-22 21:51)\n@file a.mp4\tDownload/a.mp4\n\nPicture: b.png\n@file b.png\tDownload/b.png\n";
+    r += " inputs " + LogTools.inputsOf(BatchLog.shown(entry), BatchLog.files(entry));
+    // Browse: the Media browser with Use this folder (a folder whose file is not listed there can be picked).
+    app.openKitView("py");
+    idle();
+    LogsScreen.pickFolder(app, "sogni-textvideo-x.mp4", "Download/sogni-textvideo-x.mp4");
+    idle();
+    android.widget.Button use = MediaBrowser.last == null ? null : MediaBrowser.last.dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+    r += " use " + (use != null && use.getVisibility() == View.VISIBLE ? use.getText() : "none");
+    if (MediaBrowser.last != null) MediaBrowser.last.dialog.dismiss();
+    MediaBrowser.folderChoose = null;
+    MediaBrowser.quiet = false;
+    org.junit.Assert.assertEquals("video true picture true inputs [] use Use this folder", r);
   }
 
   @Test

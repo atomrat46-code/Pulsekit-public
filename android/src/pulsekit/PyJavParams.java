@@ -1763,6 +1763,12 @@ public final class PyJavParams {
       poseText.setHint("Your own posture, e.g. sitting on a swing");
       poseText.setText(ProgramParams.postureCustom(c[10]));
       in.addView(poseText);
+      TextView lil = new TextView(activity);
+      lil.setText("Lighting");
+      final android.widget.Spinner light = new android.widget.Spinner(activity);
+      light.setTag("params-film-light");
+      light.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_LIGHTS));
+      light.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
       final Runnable poseShown = () -> poseText.setVisibility(pose.getSelectedItemPosition() == poses.length - 1 ? View.VISIBLE : View.GONE);
       poseShown.run();
       pose.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -1774,6 +1780,8 @@ public final class PyJavParams {
         @Override
         public void onNothingSelected(android.widget.AdapterView<?> a) {}
       });
+      in.addView(lil);
+      in.addView(light);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
@@ -1781,7 +1789,7 @@ public final class PyJavParams {
             field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
-                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString())));
+                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

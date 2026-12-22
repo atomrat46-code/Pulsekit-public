@@ -138,9 +138,15 @@ public final class LogTools {
     java.util.Set<String> out = new java.util.HashSet<String>(), made = new java.util.HashSet<String>();
     for (String line : shown.split("\n")) {
       int arrow = arrowAt(line);
+      // (A film script entry's video and picture made from it: outputs, looked for where they were moved.)
+      boolean output = line.startsWith(Logs.VIDEO_MARK + " ") || line.startsWith(Logs.PICTURE_MARK + " ");
       for (String n : files.keySet()) {
         int at = BatchLog.nameAt(line, n, 0);
         if (at < 0) continue;
+        if (output) {
+          made.add(n);
+          continue;
+        }
         if (arrow < 0 || at < arrow) out.add(n);
         else made.add(n);
       }

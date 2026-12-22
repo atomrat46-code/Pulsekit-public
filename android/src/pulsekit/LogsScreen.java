@@ -1576,7 +1576,21 @@ final class LogsScreen {
         app.setNow("Open the folder " + name + " is in and tap it");
         MediaBrowser.quiet = true;
         // Other…: a folder the Media browser has no tab for, picked with the system's picker (kept for the next previews).
-        MediaBrowser.choose(app, (tapped, copy) -> browsed(app, log, name, where, tapped, MediaBrowser.chosenFrom, MediaBrowser.chosenDir), () -> pickSystemFolder(app, name, where));
+        // Use this folder: the folder open searched for it (and its subfolders), kept for the next previews.
+        MediaBrowser.chooseFileOrFolder(app, (tapped, copy) -> browsed(app, log, name, where, tapped, MediaBrowser.chosenFrom, MediaBrowser.chosenDir),
+            folder -> folderUsed(app, log, name, where, folder), () -> pickSystemFolder(app, name, where));
+    }
+
+    /** Browse's Use this folder: the folder kept for the previews (searched with its subfolders), the file looked for again. What was said. */
+    static String folderUsed(MainActivity app, Logs.Entry log, String name, String where, String folder) {
+        MediaBrowser.quiet = false;
+        if (folder == null || folder.isEmpty()) return null;
+        keepFolder(app, folder);
+        String said = "Looking for " + name + " in " + PluginBrowser.shown(folder) + " and its subfolders\u2026";
+        app.setNow(said);
+        openEntry = log;
+        preview(app, name, where);
+        return said;
     }
 
     /** Other…: the system's folder picker (its folder searched for the file, and kept). */
@@ -1684,8 +1698,11 @@ final class LogsScreen {
             java.util.function.Predicate<String> takes = named(name, pass == 1);
             if (folder.startsWith("content:")) {
                 android.net.Uri tree = android.net.Uri.parse(folder);
+                // (A folder inside a picked one, Use this folder's: looked in from there.)
+                String start = android.provider.DocumentsContract.isDocumentUri(app, tree) ? android.provider.DocumentsContract.getDocumentId(tree)
+                    : android.provider.DocumentsContract.getTreeDocumentId(tree);
                 java.util.List<String[]> kids = new java.util.ArrayList<String[]>();
-                MidiFolder.listKids(app, takes, tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", true, kids, 0);
+                MidiFolder.listKids(app, takes, tree, start, "", true, kids, 0);
                 if (!kids.isEmpty()) return fromTree(app, tree, kids.get(kids.size() - 1)[0]);
             } else {
                 java.io.File hit = findUnder(new java.io.File(folder), takes, 0);
