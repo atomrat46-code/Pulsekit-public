@@ -760,12 +760,21 @@ public final class AnswerParts {
   /** A camera sentence: where the camera is around her (front, side, behind) or how high (eye level, above, below). */
   static final Pattern CAMERA_SENTENCE = RX.p("(?i)\\b(?:(?:low|high|eye[- ]level|overhead|bird.?s[- ]eye|worm.?s[- ]eye|dutch|side|camera|shooting|three-quarter|oblique)\\s+angle|"
       + "(?:shot|seen|viewed|photographed|captured|taken)\\s+from\\s+(?:above|below|behind|the\\s+(?:side|front|back|left|right|ground)|her\\s+(?:left|right|side)|a\\s+(?:low|high|slight|side)|directly\\s+(?:above|below)|ground\\s+level|eye\\s+level)|"
-      + "at\\s+(?:her\\s+)?eye[- ]level|eye[- ]level\\s+(?:shot|view|camera)|over[- ]the[- ]shoulder|bird.?s[- ]eye\\s+view|worm.?s[- ]eye\\s+view|top[- ]down\\s+view|"
+      + "at\\s+(?:her\\s+)?(?:eye|waist|hip)[- ]level|waist[- ]level\\s+(?:shot|view|camera)|point[- ]of[- ]view|pov|first[- ]person\\s+(?:view|perspective)|eye[- ]level\\s+(?:shot|view|camera)|over[- ]the[- ]shoulder|bird.?s[- ]eye\\s+view|worm.?s[- ]eye\\s+view|top[- ]down\\s+view|"
       + "(?:the\\s+)?camera\\s+(?:is\\s+(?:positioned|placed|low|high|behind|above|below|at)|looks\\s+(?:up|down)|angle)|looking\\s+(?:up|down)\\s+at\\s+her|her\\s+back\\s+(?:is\\s+)?to\\s+the\\s+camera|"
       + "(?:faces|facing)\\s+the\\s+camera|(?:in|from\\s+a)\\s+(?:side\\s+)?profile\\s+view)\\b");
   /** A shot's size (close-up, full body...): a sentence with one is a framing sentence also when it says the camera too. */
   static final Pattern SHOT_SIZE = RX.p("(?i)\\b(?:close-?up|headshot|head[- ]and[- ]shoulders|portrait|full[- ](?:body|length)|three-quarter\\s+(?:shot|length)|waist[- ]up|chest[- ]up|"
       + "from\\s+the\\s+(?:waist|chest|knees|hips|shoulders)\\s+up|(?:wide|long|tight|cowboy|establishing|medium)\\s+shot|cropped|framed|framing|fills\\s+the\\s+frame)\\b");
+
+  /** A pose sentence: how she holds her body (she stands, sits, kneels, lies, leans...). */
+  static final Pattern POSE_SENTENCE = RX.p("(?i)\\b(?:she|her\\s+body|the\\s+woman|the\\s+girl)\\b[^.!?]{0,40}\\b(?:stands?|standing|sits?|sitting|seated|kneels?|kneeling|lies|lying|lays|laying|reclines?|reclining|leans?|leaning|"
+      + "crouch(?:es|ing)?|squat(?:s|ting)?|poses?|posing|perched|sprawled|curled\\s+up|propped)\\b|\\b(?:posture|pose|stance)\\s+(?:is|of)\\b|\\b(?:her\\s+)?weight\\s+(?:on|shifted)\\b|\\bcontrapposto\\b");
+
+  /** The pose sentences of an answer (POSE_SENTENCE), each once, their field names off; "" when none. */
+  public static String posePart(String text) {
+    return partSentences(text, POSE_SENTENCE, null);
+  }
 
   /** The camera sentences of an answer (CAMERA_SENTENCE), each once, their field names off; "" when none. */
   public static String cameraPart(String text) {

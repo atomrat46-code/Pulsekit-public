@@ -373,41 +373,67 @@ final class SectionCollectionScreen {
 
   /** Add new section, its group picked already (a group's menu: that group; null: none). */
   void addSection(String group) {
-    SectionCollection.Form init = new SectionCollection.Form();
+    final SectionCollection.Form init = new SectionCollection.Form();
     if (group != null) init.group = group;
-    try {
-      form(this.activity, SectionCollection.ADD_SECTION, init, SectionCollection.recentLoras(this.vault(), this.app, this.lorasNow),
-          SectionCollection.groupPicks(this.vault(), this.app), this.extras, f -> {
-            try {
-              String bad = SectionCollection.add(this.vault(), this.app, f);
-              if (bad != null) this.say(bad);
-            } catch (Exception ex) {
-              this.say("Could not add the section: " + ex.getMessage());
-            }
-            this.refresh();
-          });
-    } catch (Exception ex) {
-      this.say("Could not read the sections: " + ex.getMessage());
-    }
+    // Its LoRA and group lists read off the screen's thread (a big table's thousands of sections held it: Android closed Pulsekit).
+    Thread t = new Thread(() -> {
+      List<String> loras, groups;
+      try {
+        loras = SectionCollection.recentLoras(this.vault(), this.app, this.lorasNow);
+        groups = SectionCollection.groupPicks(this.vault(), this.app);
+      } catch (Exception ex) {
+        this.activity.runOnUiThread(() -> this.say("Could not read the sections: " + ex.getMessage()));
+        return;
+      }
+      this.activity.runOnUiThread(() -> {
+        if (this.activity.isFinishing()) return;
+        form(this.activity, SectionCollection.ADD_SECTION, init, loras, groups, this.extras, f -> {
+          try {
+            String bad = SectionCollection.add(this.vault(), this.app, f);
+            if (bad != null) this.say(bad);
+          } catch (Exception ex) {
+            this.say("Could not add the section: " + ex.getMessage());
+          }
+          this.refresh();
+        });
+      });
+    }, "pulsekit-add-section");
+    t.setDaemon(true);
+    t.start();
+    lastFormRead = t;
   }
+
+  /** The last form's lists being read (the tests wait for it). */
+  static volatile Thread lastFormRead;
 
   /** Edit data: the section's form, every field (its rows too). */
   void editData(final PromptVault.SogniSection s) {
-    SectionCollection.Form init = SectionCollection.formOf(s);
-    try {
-      form(this.activity, SectionCollection.EDIT_NAME, init, SectionCollection.lorasFor(this.vault(), this.app, this.lorasNow, init),
-          SectionCollection.groupPicks(this.vault(), this.app), this.extras, f -> {
-            try {
-              String bad = f.asNew ? SectionCollection.saveAs(this.vault(), s, f) : SectionCollection.update(this.vault(), s, f);
-              if (bad != null) this.say(bad);
-            } catch (Exception ex) {
-              this.say("Could not save the section: " + ex.getMessage());
-            }
-            this.refresh();
-          });
-    } catch (Exception ex) {
-      this.say("Could not read the sections: " + ex.getMessage());
-    }
+    final SectionCollection.Form init = SectionCollection.formOf(s);
+    Thread t = new Thread(() -> {
+      List<String> loras, groups;
+      try {
+        loras = SectionCollection.lorasFor(this.vault(), this.app, this.lorasNow, init);
+        groups = SectionCollection.groupPicks(this.vault(), this.app);
+      } catch (Exception ex) {
+        this.activity.runOnUiThread(() -> this.say("Could not read the sections: " + ex.getMessage()));
+        return;
+      }
+      this.activity.runOnUiThread(() -> {
+        if (this.activity.isFinishing()) return;
+        form(this.activity, SectionCollection.EDIT_NAME, init, loras, groups, this.extras, f -> {
+          try {
+            String bad = f.asNew ? SectionCollection.saveAs(this.vault(), s, f) : SectionCollection.update(this.vault(), s, f);
+            if (bad != null) this.say(bad);
+          } catch (Exception ex) {
+            this.say("Could not save the section: " + ex.getMessage());
+          }
+          this.refresh();
+        });
+      });
+    }, "pulsekit-edit-section");
+    t.setDaemon(true);
+    t.start();
+    lastFormRead = t;
   }
 
   static EditText field(Activity activity, LinearLayout box, String label, String tag, int lines, String now) {

@@ -50,7 +50,21 @@ public final class ParamDefs {
 
   /** The switch a field name stands for ("Loras" → --loras, "Reference file" → --reference_file). */
   static String token(String name) {
-    String n = name.trim().toLowerCase(Locale.ROOT).replaceAll("[\\s-]+", "_");
+    // (Without a regular expression: every line of every section read goes through here.)
+    String t = name.trim().toLowerCase(Locale.ROOT);
+    StringBuilder sb = new StringBuilder(t.length());
+    boolean gap = false;
+    for (int i = 0; i < t.length(); i++) {
+      char c = t.charAt(i);
+      if (Character.isWhitespace(c) || c == '-') gap = true;
+      else {
+        if (gap) sb.append('_');
+        gap = false;
+        sb.append(c);
+      }
+    }
+    if (gap) sb.append('_');
+    String n = sb.toString();
     if (n.equals("lora")) n = "loras";
     return "--" + n;
   }

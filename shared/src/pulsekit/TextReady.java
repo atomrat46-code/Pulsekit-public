@@ -897,7 +897,7 @@ public final class TextReady {
       String[] p = PLAINS.get(id);
       if (p != null && p[0].equals(k)) return p[1];
     }
-    String p = fingerprint(plain(SectionCollection.formOf(s).prompt));
+    String p = fingerprint(plain(SogniSections.promptOf(t)));
     synchronized (PLAINS) {
       PLAINS.put(id, new String[] {k, p});
       plainsNew++;

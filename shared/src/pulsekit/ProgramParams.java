@@ -17,6 +17,65 @@ import java.util.regex.Pattern;
 public final class ProgramParams {
   private ProgramParams() {}
 
+  /** Posture's list (Avatar_Randomizer's --posture): Not said, Random, the postures and poses, Custom. */
+  public static final String[] POSTURES = {"standing straight", "standing with her weight on one leg", "standing with her hands on her hips", "standing with her arms crossed",
+      "leaning against a wall", "walking towards the camera", "walking away, looking back", "running", "jumping", "dancing", "sitting on a chair", "sitting on the edge of a bed",
+      "sitting cross-legged on the floor", "sitting with her knees pulled up, hugging them", "sitting on her heels", "kneeling", "squatting", "crouching", "lying on her back",
+      "lying on her side, head propped on one hand", "lying on her stomach, feet up", "reclining on one elbow", "stretching her arms above her head", "hands behind her head",
+      "bending forward", "twisting at the waist, looking over her shoulder", "one knee raised, foot on a step", "arms raised"};
+  public static final String POSTURE_NOT_SAID = "Not said", POSTURE_RANDOM = "Random", POSTURE_CUSTOM = "Custom", POSTURE_BUTTON = "Posture\u2026",
+      POSTURE_NEW = "New pose (write it below)", POSE_SAVE = "Save", POSE_LOAD = "Load\u2026", POSE_SAVED = "Saved in Custom poses",
+      POSE_THERE = "In Custom poses already", POSE_NONE = "No custom poses saved yet",
+      ACTION_SAVED = "Saved in Custom actions", ACTION_THERE = "In Custom actions already", ACTION_NONE = "No custom actions saved yet";
+
+  /** The Posture window's Custom list: New pose, then the poses kept in the Pose table's Custom poses. */
+  public static String[] customPoseChoices(java.util.List<String> saved) {
+    java.util.List<String> out = new java.util.ArrayList<String>();
+    out.add(POSTURE_NEW);
+    if (saved != null) for (String s : saved) if (s != null && !s.trim().isEmpty() && !out.contains(s.trim())) out.add(s.trim());
+    return out.toArray(new String[0]);
+  }
+
+  /** The Posture window's list: Not said, Random, each posture, Custom. */
+  public static String[] postureChoices() {
+    String[] out = new String[POSTURES.length + 3];
+    out[0] = POSTURE_NOT_SAID;
+    out[1] = POSTURE_RANDOM;
+    for (int i = 0; i < POSTURES.length; i++) out[i + 2] = Character.toUpperCase(POSTURES[i].charAt(0)) + POSTURES[i].substring(1);
+    out[out.length - 1] = POSTURE_CUSTOM;
+    return out;
+  }
+
+  /** The list's place of a --posture value (custom: Custom). */
+  public static int postureIndex(String value) {
+    String v = value == null ? "" : value.trim();
+    if (v.isEmpty()) return 0;
+    if (v.equalsIgnoreCase("random")) return 1;
+    for (int i = 0; i < POSTURES.length; i++) if (POSTURES[i].equalsIgnoreCase(v)) return i + 2;
+    return POSTURES.length + 2;
+  }
+
+  /** A custom posture's text (its value without "custom:"). */
+  public static String postureCustom(String value) {
+    String v = value == null ? "" : value.trim();
+    return postureIndex(v) == POSTURES.length + 2 ? v.replaceFirst("(?i)^custom:\\s*", "") : "";
+  }
+
+  /** The --posture value of the list's pick (Custom: "custom:" and its text; empty text: not said). */
+  public static String postureValue(int index, String custom) {
+    if (index <= 0) return "";
+    if (index == 1) return "random";
+    if (index - 2 < POSTURES.length) return POSTURES[index - 2];
+    String c = custom == null ? "" : custom.replace("\n", " ").trim();
+    return c.isEmpty() ? "" : "custom:" + c;
+  }
+
+  /** The line under Posture…: what is set. */
+  public static String postureSummary(String value) {
+    int i = postureIndex(value);
+    return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
+  }
+
   public static final class Param {
     /** "--sens" for a switch, or the name of a file or value given in order, such as "drums.mid". */
     public String token = "";
@@ -118,6 +177,8 @@ public final class ProgramParams {
     public boolean checkListWindow;
     /** Avatar_Randomizer's Custom actions: "end|random|text 1|text 2", set in a window of its own (two texts, where, random). */
     public boolean customActionWindow;
+    /** Posture (Avatar_Randomizer): a button opens its window, a list of postures and poses, or Custom with a text of one's own. */
+    public boolean postureWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1867,8 +1928,16 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Camera height: from above, below or her eye level";
       p.dropdown = true;
-      p.choices = new String[] {"Not said", "Random", "Eye level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
-      p.choiceValues = new String[] {"", "random", "eye level", "above", "below", "overhead", "ground level"};
+      p.choices = new String[] {"Not said", "Random", "Eye level", "Waist level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
+      p.choiceValues = new String[] {"", "random", "eye level", "waist level", "above", "below", "overhead", "ground level"};
+    } else if (t.equals("--camera_pov")) {
+      p.tab = INPUT;
+      p.label = "POV: the picture as seen through the viewer's own eyes, close to her, she looks into the camera";
+    } else if (t.equals("--posture")) {
+      p.tab = INPUT;
+      p.label = "Posture: her posture or pose (Posture\u2026 opens the list; Custom: your own), in the Framing section and asked of Sogni when Sogni writes them";
+      p.hint = "not said";
+      p.postureWindow = true;
     } else if (t.equals("--sogni_writes")) {
       p.tab = INPUT;
       p.label = "Sogni writes them: Sogni's chat invents each character at random (Character, Action and Background, precisely) instead of mixing the groups' texts; SogniChat then asks Sogni them in one run (Count: how many), and its answers are sorted as SogniChat's are (its Params: model, word lists, groups, Avatars tab)";
@@ -1979,12 +2048,23 @@ public final class ProgramParams {
       p.hint = "10 (default)";
     } else if (t.equals("--use_additional_text")) {
       p.tab = RANDOM_CONFIG;
-      p.label = "Use the additional text (unticked: kept, not written)";
+      p.label = "Use additional text 1 (unticked: kept, not written)";
     } else if (t.equals("--additional_text")) {
       p.tab = RANDOM_CONFIG;
       p.textWindow = true;
-      p.label = "Additional text: written last in each avatar, after the random sections";
+      p.label = "Additional text 1: written last in each avatar, after the random sections";
       p.hint = "none";
+    } else if (t.equals("--use_additional_text2")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Use additional text 2 (both ticked: text 2 after text 1)";
+    } else if (t.equals("--additional_text2")) {
+      p.tab = RANDOM_CONFIG;
+      p.textWindow = true;
+      p.label = "Additional text 2";
+      p.hint = "none";
+    } else if (t.equals("--additional_random")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Random additional text: both ticked, text 1, text 2 or both picked at random for each avatar";
     } else if (t.equals("--every_section")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Every ticked section in each avatar (unticked, or no section ticked: each as often as the texts have it: Glasses about one in seven)";

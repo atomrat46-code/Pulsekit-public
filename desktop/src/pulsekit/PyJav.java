@@ -1832,9 +1832,33 @@ final class PyJav {
             texts[k].setWrapStyleWord(true);
             texts[k].setName("params-custom-text" + (k + 1));
             TextMenu.attach(texts[k]);
+            final javax.swing.JTextArea area = texts[k];
             javax.swing.JScrollPane sp = new javax.swing.JScrollPane(texts[k]);
             sp.setAlignmentX(0f);
             panel.add(sp);
+            // Save: the text into the Action table's Custom actions; Load…: one of them into it.
+            JButton save = new JButton(ProgramParams.POSE_SAVE);
+            save.setName("params-custom-save" + (k + 1));
+            save.addActionListener(ev -> {
+                String t = area.getText().trim();
+                if (!t.isEmpty()) JOptionPane.showMessageDialog(save, AvatarGroups.addCustomAction(t) ? ProgramParams.ACTION_SAVED : ProgramParams.ACTION_THERE);
+            });
+            JButton load = new JButton(ProgramParams.POSE_LOAD);
+            load.setName("params-custom-load" + (k + 1));
+            load.addActionListener(ev -> {
+                java.util.List<String> acts = AvatarGroups.customActions();
+                if (acts.isEmpty()) {
+                    JOptionPane.showMessageDialog(load, ProgramParams.ACTION_NONE);
+                    return;
+                }
+                Object got = JOptionPane.showInputDialog(load, AvatarGroups.ACTION_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, acts.toArray(), acts.get(0));
+                if (got != null) area.setText(String.valueOf(got));
+            });
+            JPanel saveLoad = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+            saveLoad.setAlignmentX(0f);
+            saveLoad.add(save);
+            saveLoad.add(load);
+            panel.add(saveLoad);
             bases[k] = new javax.swing.JCheckBox("Base text first (base text + this text)", "on".equals(c[7 + k]));
             bases[k].setName("params-custom-base" + (k + 1));
             bases[k].setAlignmentX(0f);
@@ -3830,7 +3854,7 @@ final class PyJav {
                 if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: the database could not be opened (" + ex.getMessage() + ")");
             }
         }
-        final int[] tabled = new int[8];
+        final int[] tabled = new int[10];
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
@@ -3883,6 +3907,13 @@ final class PyJav {
                         PromptVault.PartRow cRow = tableVault.addPart(PromptVault.CAMERA_PART, source, cm);
                         if (cRow != null) tableVault.groupSogniSection(cRow.id, AvatarGroups.cameraGroupFor(cm));
                         tabled[cRow != null ? 6 : 7]++;
+                    }
+                    // Its pose sentences (she stands, sits, kneels...): into the Pose table, a group by posture.
+                    String po = AnswerParts.posePart(text);
+                    if (!po.isEmpty()) {
+                        PromptVault.PartRow pRow = tableVault.addPart(PromptVault.POSE_PART, source, po);
+                        if (pRow != null) tableVault.groupSogniSection(pRow.id, AvatarGroups.poseGroupFor(po));
+                        tabled[pRow != null ? 8 : 9]++;
                     }
                 } catch (Exception ex) {
                     if (app.pyLog != null) app.pyLog.append("\nBackground and Action tables: could not add " + source + " (" + ex.getMessage() + ")");
@@ -3961,7 +3992,8 @@ final class PyJav {
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "")
             + (tabled[4] + tabled[5] > 0 ? "; Framing table: " + tabled[4] + " added" + (tabled[5] > 0 ? " (" + tabled[5] + " there already)" : "") : "")
-            + (tabled[6] + tabled[7] > 0 ? "; Camera table: " + tabled[6] + " added" + (tabled[7] > 0 ? " (" + tabled[7] + " there already)" : "") : "");
+            + (tabled[6] + tabled[7] > 0 ? "; Camera table: " + tabled[6] + " added" + (tabled[7] > 0 ? " (" + tabled[7] + " there already)" : "") : "")
+            + (tabled[8] + tabled[9] > 0 ? "; Pose table: " + tabled[8] + " added" + (tabled[9] > 0 ? " (" + tabled[9] + " there already)" : "") : "");
         answersSaid = AnswerParts.backgroundsOnly ? "Process backgrounds only: " + answers.size() + (answers.size() == 1 ? " answer" : " answers") + " processed, no files written" + ChatFolder.emptyNote(empty) + tableNote
             : ChatFolder.saved(n, dir.getPath(), set) + ChatFolder.sentNote(sent, preset) + ChatFolder.emptyNote(empty) + tableNote;
         if (!madeParts.isEmpty()) {
@@ -6677,6 +6709,72 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.postureWindow) {
+                // Posture: Posture… opens its list (Custom: a text of one's own); what is set shown beside it.
+                final JLabel shown = new JLabel(ProgramParams.postureSummary(field.getText()));
+                shown.setName("params-posture-shown:" + p.token);
+                JButton open = new JButton(ProgramParams.POSTURE_BUTTON);
+                open.setName("params-posture:" + p.token);
+                open.addActionListener(e -> {
+                    final String[] choices = ProgramParams.postureChoices();
+                    JPanel pane = new JPanel();
+                    pane.setLayout(new javax.swing.BoxLayout(pane, javax.swing.BoxLayout.Y_AXIS));
+                    final javax.swing.JComboBox<String> list = new javax.swing.JComboBox<String>(choices);
+                    list.setName("params-posture-list");
+                    list.setAlignmentX(0f);
+                    String nowPose = ProgramParams.postureCustom(field.getText());
+                    final JTextField own = new JTextField(nowPose.isEmpty() ? AvatarGroups.lastCustomPose() : nowPose, 30);
+                    own.setName("params-posture-custom");
+                    own.setAlignmentX(0f);
+                    TextMenu.attach(own);
+                    // Save: into the Pose table's Custom poses; Load: one of them into the text field.
+                    JButton save = new JButton(ProgramParams.POSE_SAVE);
+                    save.setName("params-posture-save");
+                    save.addActionListener(ev -> {
+                        String t = own.getText().trim();
+                        if (t.isEmpty()) return;
+                        JOptionPane.showMessageDialog(save, AvatarGroups.addCustomPose(t) ? ProgramParams.POSE_SAVED : ProgramParams.POSE_THERE);
+                    });
+                    JButton load = new JButton(ProgramParams.POSE_LOAD);
+                    load.setName("params-posture-load");
+                    load.addActionListener(ev -> {
+                        java.util.List<String> poses = AvatarGroups.customPoses();
+                        if (poses.isEmpty()) {
+                            JOptionPane.showMessageDialog(load, ProgramParams.POSE_NONE);
+                            return;
+                        }
+                        Object got = JOptionPane.showInputDialog(load, AvatarGroups.POSE_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, poses.toArray(), poses.get(0));
+                        if (got != null) own.setText(String.valueOf(got));
+                    });
+                    final JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                    buttons.setAlignmentX(0f);
+                    buttons.add(save);
+                    buttons.add(load);
+                    list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
+                    own.setVisible(list.getSelectedIndex() == choices.length - 1);
+                    buttons.setVisible(own.isVisible());
+                    list.addActionListener(ev -> {
+                        own.setVisible(list.getSelectedIndex() == choices.length - 1);
+                        buttons.setVisible(own.isVisible());
+                        pane.revalidate();
+                        java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(pane);
+                        if (w != null) w.pack();
+                    });
+                    pane.add(list);
+                    pane.add(own);
+                    pane.add(buttons);
+                    int ok = JOptionPane.showConfirmDialog(open, pane, "Posture", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    if (ok != JOptionPane.OK_OPTION) return;
+                    field.setText(ProgramParams.postureValue(list.getSelectedIndex(), own.getText()));
+                    shown.setText(ProgramParams.postureSummary(field.getText()));
+                    AvatarGroups.setLastCustomPose(ProgramParams.postureCustom(field.getText()));
+                });
+                JPanel row = new JPanel(new BorderLayout(6, 2));
+                row.add(open, BorderLayout.WEST);
+                row.add(shown, BorderLayout.CENTER);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
             if (p.checkList != null || p.customActionWindow) {
                 // A check list (Action groups, Background groups, Sections) or Custom actions: Config… opens its window, OK
                 // keeps it in the field (which can still be typed in); what is set shown under it.

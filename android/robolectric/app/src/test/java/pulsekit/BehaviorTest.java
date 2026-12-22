@@ -116,6 +116,51 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(View.GONE, stop.getVisibility());
   }
 
+  /** A run's Output and status line written by something else (answers saved again ending): taken back after a while, not frozen. */
+  @Test
+  public void s417_running_line_taken_back() throws Exception {
+    call("show", "py");
+    idle();
+    pickFromMenu("Java \u25be", "SogniMusic.java");
+    JavaRun.Live live = new JavaRun.Live();
+    app.pyJav.pkLive = live;
+    app.pyJav.pkPyLog.setText("start");
+    app.pyJav.pkLiveShown = "start";
+    app.pyJav.pkPyHint.setText("hint");
+    app.pyJav.pkHintShown = "hint";
+    app.pyJav.pkTickLive(live, "SogniMusic.java: ");
+    ShadowLooper.idleMainLooper(1100, java.util.concurrent.TimeUnit.MILLISECONDS);
+    StringBuilder out = new StringBuilder();
+    out.append("ticking: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
+    // SogniChat's saved answers' lines written there.
+    app.pyJav.pkPyHint.setText("Saved 3 answers");
+    app.pyJav.pkPyLog.setText("Saved 3 answers into the groups");
+    ShadowLooper.idleMainLooper(2000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    out.append("a while: ").append(app.pyJav.pkPyHint.getText()).append(" | ").append(app.pyJav.pkPyLog.getText().toString().replaceAll("\\d+:\\d\\d", "0:00")).append('\n');
+    ShadowLooper.idleMainLooper(6000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    out.append("taken back: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
+    // The page on another program (Auto render's run while it shows SogniChat): its own run's lines taken back too.
+    app.pyName = "SogniChat.java";
+    app.pyJav.pkPyHint.setText("SogniChat: saving the answers");
+    app.pyJav.pkPyLog.setText("Saved 3 answers into the groups");
+    ShadowLooper.idleMainLooper(7000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    out.append("other page: ").append(app.pyJav.pkPyHint.getText().toString().startsWith("SogniMusic")).append(' ').append(app.pyJav.pkPyLog.getText().toString().startsWith("SogniMusic.java: ")).append('\n');
+    live.abort();
+    ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+    String r = out.toString();
+    if (!r.equals("ticking: true true\na while: Saved 3 answers | SogniMusic.java: Running\u2026 0:00\ntaken back: true true\nother page: true true\n")) throw new AssertionError(r);
+  }
+
+  /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
+  @Test
+  public void s418_stall_report() throws Exception {
+    String r = PyJav.stallReport(12000, "SogniPadd.java");
+    String first = r.split("\n")[0];
+    boolean ok = first.startsWith("The run's timer has not moved for 12 s (SogniPadd.java, ") && r.contains("\nMemory: ") && r.contains(" MB used of ")
+        && r.contains("\nMain thread state: ") && r.contains("\n\n" + android.os.Looper.getMainLooper().getThread().getName() + " (");
+    if (!ok) throw new AssertionError(r.length() > 600 ? r.substring(0, 600) : r);
+  }
+
   /** 18112026: the instrument sessions ticked in Params stay as they were when SogniMusic is picked again. */
   @Test
   public void s264_sessions_kept_on_reselect() throws Exception {
@@ -8843,6 +8888,28 @@ public class BehaviorTest {
 
   private static void idle() {
     for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    // The Logs list: its files read off the screen's thread, then shown.
+    Thread logs = LogsScreen.lastRead;
+    if (logs != null) {
+      try {
+        logs.join(10000);
+      } catch (InterruptedException ignored) {
+        // shown as it is
+      }
+      LogsScreen.lastRead = null;
+      for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    }
+    // Section Collection's form: its lists read off the screen's thread, then shown.
+    Thread form = SectionCollectionScreen.lastFormRead;
+    if (form != null) {
+      try {
+        form.join(10000);
+      } catch (InterruptedException ignored) {
+        // shown as it is
+      }
+      SectionCollectionScreen.lastFormRead = null;
+      for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    }
     // A run's result stored in the prompt library in the background: wait for it, as a user would see.
     for (int i = 0; i < 500 && (PyJav.KEEPING.get() > 0 || PromptSheet.OPENING.get() > 0); i++) {
       try {
@@ -17826,7 +17893,7 @@ public class BehaviorTest {
     AnswerParts.take("SogniChat.java", new java.util.ArrayList<String>());
     String r = out.toString();
     System.out.println(r);
-    boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already)\n")
+    boolean ok = r.contains("take: truetruetruefalsefalse false\n") && r.contains("saved: 0 | Process backgrounds only: 2 answers processed, no files written; Background table: 1 added (1 there already); Action table: 1 added (1 there already); Pose table: 1 added (1 there already)\n")
         && r.contains("each: Process backgrounds only: answer 1 of 2 (") && r.contains("): its background added to the Background table; nothing else written\n")
         && r.contains("each: Process backgrounds only: answer 2 of 2 (") && r.contains("): its background is in the Background table already; nothing else written\n")
         && r.contains("both: falsetruetruetruetruetrue\n") && r.contains("without do not render: falsefalse\n") && r.contains("actions: 1 true\n")
@@ -18973,6 +19040,10 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     java.util.List<ProgramParams.Param> rp = ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
     for (ProgramParams.Param p : rp) if (p.token.equals("--use_additional_text")) out.append("use: ").append(p.tab).append(' ').append(p.takesValue).append('\n');
+    // Additional text 2 and Random: their rows on Config, after text 1.
+    StringBuilder adds = new StringBuilder();
+    for (ProgramParams.Param p : rp) if (p.token.matches("--(?:use_)?additional_(?:text2?|random)")) adds.append(p.token).append(' ').append(p.tab).append(' ').append(p.takesValue).append(';');
+    out.append("adds: ").append(adds).append('\n');
     // Where Choose file's file was: its folder (a path, or a picked folder's document).
     java.io.File pics = new java.io.File(app.getFilesDir(), "refs-random");
     pics.mkdirs();
@@ -19035,7 +19106,7 @@ public class BehaviorTest {
     PictureOffer.autosendAsk.dismiss();
     String r = out.toString();
     System.out.println(r);
-    if (!r.equals("use: Config false\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
+    if (!r.equals("use: Config false\nadds: --use_additional_text Config false;--additional_text Config true;--use_additional_text2 Config false;--additional_text2 Config true;--additional_random Config false;\nsource: true tree|content://t/tree/primary%3AX|primary:X/Refs the DB's Result files\nrandom: [a.png, b.jpg, c.webp]\noff: true\nruns: true true false\nby name: true true true\nresults: true false true\nunknown: true true\n"
         + "window: true Random from: the DB's Reference files\n")) throw new AssertionError(r);
   }
 
@@ -24898,6 +24969,91 @@ public class BehaviorTest {
     if (!out.equals("kept: **Randomized character** / *   **Hair:** long dark wavy hair / *   **Clothing:** a red dress | empty false | reply: Intro line /  / She has red hair.")) throw new AssertionError(out);
   }
 
+  /** Add new section's lists made fast (a big table's ANR): a section's Loras line found without reading every line. */
+  @Test
+  public void s416_add_section_lists_fast() throws Exception {
+    String r = SectionCollection.lorasLine("App: SogniPadd\nPrompt: a cat\nLoras: detail:0.5\n") + " | " + SectionCollection.lorasLine("Lora: x:1") + " | "
+        + SectionCollection.lorasLine("Prompt: floral pattern\nExplorations: none\n") + " | " + SectionCollection.lorasLine(null);
+    if (!r.equals("detail:0.5 | x:1 | null | null")) throw new AssertionError(r);
+    // Saving answers: a section's prompt read as read() gives it, without reading every line; field names made switches without a regex.
+    String text = "App: SogniPadd\nPrompt:  a cat on a mat \nLoras: x\nReference - file: a.png\n";
+    String r2 = SogniSections.promptOf(text) + " | " + SogniSections.read(text).get("--prompt") + " | " + SogniSections.read(text).containsKey("--reference_file")
+        + " | " + ParamDefs.token(" Seed  value ") + " | " + ParamDefs.token("Lora") + " | '" + SogniSections.promptOf("No prompt here") + "'";
+    if (!r2.equals("a cat on a mat | a cat on a mat | true | --seed_value | --loras | ''")) throw new AssertionError(r2);
+  }
+
+  /** A run of an earlier test still going on a thread of its own (its result shown in whichever window is there). */
+  static boolean runThreadLeft() {
+    for (java.util.Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+      if (e.getKey() == Thread.currentThread() || !e.getKey().isAlive()) continue;
+      for (StackTraceElement f : e.getValue()) if (f.getClassName().startsWith("pulsekit.JavaRun") || f.getClassName().startsWith("pulsekit.ArtJava")) return true;
+    }
+    return false;
+  }
+
+  /** Avatar_Randomizer's Posture: its window (the list; Custom shows a text field), the value and the line under it. */
+  @Test
+  public void s415_posture_window() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--posture")) p = q;
+    StringBuilder out = new StringBuilder("param: " + (p != null && p.postureWindow) + " " + (p == null ? "" : p.tab) + "\n");
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.postureRow(app, p, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    View w = PyJavParams.lastPosture.getWindow().getDecorView();
+    android.widget.Spinner list = (android.widget.Spinner) w.findViewWithTag("params-posture-list");
+    View own = w.findViewWithTag("params-posture-custom");
+    out.append("list: ").append(list.getCount()).append(' ').append(list.getItemAtPosition(2)).append(" | custom shown ").append(own.getVisibility() == View.VISIBLE).append('\n');
+    list.setSelection(16);
+    idle();
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("picked: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    list = (android.widget.Spinner) w.findViewWithTag("params-posture-list");
+    own = w.findViewWithTag("params-posture-custom");
+    list.setSelection(list.getCount() - 1);
+    idle();
+    out.append("custom shown: ").append(own.getVisibility() == View.VISIBLE).append('\n');
+    ((android.widget.EditText) own).setText("Sitting on a swing");
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("custom: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
+    out.append("not saved by OK: ").append(AvatarGroups.customPoses()).append('\n');
+    // Another posture picked; opened again, Custom's text field has the last custom pose.
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    ((android.widget.Spinner) w.findViewWithTag("params-posture-list")).setSelection(3);
+    idle();
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    out.append("remembered: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    // Save: into Custom poses; Load: picked back into the text field.
+    w.findViewWithTag("params-posture-save").performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("saved: ").append(AvatarGroups.customPoses()).append(" ").append(PyJavParams.lastPoseSaid).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-posture-custom")).setText("");
+    w.findViewWithTag("params-posture-load").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastPoseLoad).clickOnItem(0);
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    PyJavParams.lastPosture.dismiss();
+    String r = out.toString();
+    if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
+        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nnot saved by OK: []\nremembered: Sitting on a swing\nsaved: [Sitting on a swing] Saved in Custom poses\nloaded: Sitting on a swing\n")) throw new AssertionError(r);
+  }
+
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */
   @Test
   public void s409_custom_action() throws Exception {
@@ -24947,13 +25103,30 @@ public class BehaviorTest {
     PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("alternate: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-custom-shown:--custom_actions")).getText()).append('\n');
+    // Save and Load… under each text: the Action table's Custom actions.
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    w.findViewWithTag("params-custom-save2").performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("saved: ").append(AvatarGroups.customActions()).append(' ').append(PyJavParams.lastPoseSaid).append('\n');
+    ((android.widget.EditText) w.findViewWithTag("params-custom-text1")).setText("");
+    w.findViewWithTag("params-custom-load1").performClick();
+    idle();
+    org.robolectric.Shadows.shadowOf(PyJavParams.lastPoseLoad).clickOnItem(0);
+    idle();
+    out.append("loaded: ").append(((android.widget.EditText) w.findViewWithTag("params-custom-text1")).getText()).append('\n');
+    PyJavParams.lastCustomAction.dismiss();
     String r = out.toString();
     if (!r.equals("param: true --custom_action\nbefore: No texts yet\nmode first: One of the two at random\ntexts ticked first: truetrue\n"
         + "value: beginning|random|She smiles at the viewer.|She waves / happily.|on|on||off|off | \"She smiles at the viewer.\" or \"She waves / happily.\" at the beginning of the action\n"
         + "again: She smiles at the viewer. | Beginning\n"
         + "unticked: beginning|random|She smiles at the viewer.|She waves / happily.|on|off||off|off | \"She smiles at the viewer.\" at the beginning of the action\n"
         + "base: beginning|random|smiling at the viewer.|She waves / happily.|on|off|She is|on|off | \"She is smiling at the viewer.\" at the beginning of the action\n"
-        + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n")) throw new AssertionError(r);
+        + "alternate: beginning|alternate|smiling at the viewer.|She waves / happily.|on|on|She is|on|off | \"She is smiling at the viewer.\" then \"She waves / happily.\" in turn at the beginning of the action\n"
+        + "saved: [She waves / happily.] Saved in Custom actions\nloaded: She waves / happily.\n")) throw new AssertionError(r);
   }
 
   /** SogniChat's Batch log row: All batch logs or one picked; its texts counted; at the run copied (texts only) and run as the input folder. */
@@ -25005,8 +25178,10 @@ public class BehaviorTest {
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
     StringBuilder out = new StringBuilder();
+    // (Earlier tests' runs left in the running list: their lines shown in this window.)
+    PyJav.PK_RUNNING.clear();
     // (An earlier test's run still ending: its last lines written here late, over this test's.)
-    for (int i = 0; i < 200 && PyJav.pkWorkGoing(); i++) {
+    for (int i = 0; i < 300 && (PyJav.pkWorkGoing() || runThreadLeft()); i++) {
       Thread.sleep(100);
       ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
@@ -25021,13 +25196,22 @@ public class BehaviorTest {
       MainActivity fresh = again.get();
       fresh.openKitView("py");
       idle();
+      // (Written again: an earlier test's run result could land in the earlier window just before.)
+      old.pyJav.pkPyLog.setText("Batch 1/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
       old.pyJav.pkPyLog.setText("Batch 2/10 running");
       // (This window's own timer line: following goes on.)
       fresh.setNow("SogniPadd.java: Running… 0:10");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
-      // This window's own Output: followed no more.
+      // A stray line written in this window: followed still.
+      fresh.pyJav.pkPyLog.setText("Selected input: loop.wav");
+      old.pyJav.pkPyLog.setText("Batch 2b/10 running");
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      out.append("stray: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      // This window's own run: followed no more.
+      fresh.pyJav.pkLive = new JavaRun.Live();
       fresh.pyJav.pkPyLog.setText("my own sort");
       old.pyJav.pkPyLog.setText("Batch 3/10 running");
       ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -25039,6 +25223,7 @@ public class BehaviorTest {
       old.pyJav.pkPyLog.setText("Batch 4/10 running");
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       out.append("third: ").append(third.get().pyJav.pkPyLog.getText()).append('\n');
+      fresh.pyJav.pkLive.abort();
       PyJav.RUNS.decrementAndGet();
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       third.pause().stop().destroy();
@@ -25049,7 +25234,7 @@ public class BehaviorTest {
       MainActivity.previous = null;
     }
     String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
+    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */
@@ -25063,7 +25248,7 @@ public class BehaviorTest {
     for (ProgramParams.Param p : ps) if (p.token.equals(SogniWrites.TOKEN) || p.token.equals("--sogni_prompt"))
       out.append(p.token).append(": ").append(p.tab).append(' ').append(p.takesValue).append(' ').append(p.showWhen).append(' ').append(ProgramParams.longText(p)).append('\n');
     // Background type: its checkbox and the three dropdowns under it.
-    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--mode", "--camera_direction", "--camera_height", "--sogni_ethnicity", "--sogni_action", "--sogni_activity", "--sogni_company", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
+    for (ProgramParams.Param p : ps) if (java.util.Arrays.asList("--mode", "--camera_direction", "--camera_height", "--camera_pov", "--sogni_ethnicity", "--sogni_action", "--sogni_activity", "--sogni_company", "--sogni_scene", "--sogni_setting", "--sogni_area", "--sogni_place").contains(p.token))
       out.append(p.token).append(": ").append(p.dropdown ? p.choices.length + " " + p.choices[1] : "box").append(' ').append(p.showWhen).append('\n');
     // SogniChat's own Params: kept, but its input and prompt the requests'.
     PyJavParams.store(app, "SogniChat.java", "--prompt \"Describe it.\" --input_dir /old --subfolders --max_files 5 " + BatchInput.TOKEN + " all --model qwen");
@@ -25124,23 +25309,29 @@ public class BehaviorTest {
     out.append("camera part: ").append(AnswerParts.cameraPart(camText)).append(" | ").append(AvatarGroups.cameraGroupFor(AnswerParts.cameraPart(camText))).append('\n');
     out.append("camera groups: ").append(AvatarGroups.cameraGroupFor("Seen from her left side.")).append(" / ").append(AvatarGroups.cameraGroupFor("A bird's-eye view of her."))
         .append(" / ").append(AvatarGroups.cameraGroupFor("She faces the camera, shot from below.")).append(" / ").append(AvatarGroups.cameraGroupFor("Over-the-shoulder shot."))
-        .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append('\n');
+        .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append(" / ").append(AvatarGroups.cameraGroupFor("A POV shot, at waist level."))
+        .append(" / ").append(AvatarGroups.framingGroupFor("A tight full-body shot.")).append('\n');
+    String poseText = "**Character:** Red hair.\n\n**Action:** She kneels on the sand, her hands on her thighs. She smiles.\n\n**Background:** A beach.\n";
+    out.append("pose part: ").append(AnswerParts.posePart(poseText)).append(" | ").append(AvatarGroups.poseGroupFor(AnswerParts.posePart(poseText)))
+        .append(" / ").append(AvatarGroups.poseGroupFor("She is lying on her side.")).append(" / ").append(AvatarGroups.poseGroupFor("She sits on a bench."))
+        .append(" / ").append(AvatarGroups.poseGroupFor("She stands, her weight on one leg.")).append(" / ").append(AvatarGroups.poseGroupFor("Her pose is elegant.")).append('\n');
     out.append("framing groups: ").append(AvatarGroups.framingGroupFor("The image is a medium close-up from the chest up.")).append(" / ").append(AvatarGroups.framingGroupFor("Her face in profile, seen from the side."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Shot from a low angle.")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 8 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 7 Random null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 9 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
         + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
-        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
+        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
         + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
-        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras\n"
+        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body\n"
+        + "pose part: She kneels on the sand, her hands on her thighs. | Kneeling / Lying / Sitting / Standing / Unsorted poses\n"
         + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
 

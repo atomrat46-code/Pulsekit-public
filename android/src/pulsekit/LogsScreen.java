@@ -360,16 +360,44 @@ final class LogsScreen {
         }
     }
 
+    /** The last read of the log files (the tests wait for it). */
+    static volatile Thread lastRead;
+
+    /**
+     * The list: the log files read off the screen's thread ("Reading the logs..." meanwhile), then shown. (Read on it, hundreds
+     * of files while SogniChat saved its answers held the screen until Android closed Pulsekit.)
+     */
     static void fill(final MainActivity app, final LinearLayout col) {
+        col.removeAllViews();
+        TextView reading = app.text("Reading the logs\u2026", 12, false);
+        reading.setTag("logs-reading");
+        col.addView(reading);
+        Thread t = new Thread(() -> {
+            List<Logs.Entry> got;
+            try {
+                // (The newest Logs.KEEP of each type kept.)
+                Logs.pruneAll();
+                got = Logs.entries(Logs.ALL);
+            } catch (Throwable ex) {
+                got = new java.util.ArrayList<Logs.Entry>();
+            }
+            final List<Logs.Entry> every = got;
+            app.runOnUiThread(() -> {
+                if (!app.isFinishing()) fillWith(app, col, every);
+            });
+        }, "pulsekit-logs-read");
+        t.setDaemon(true);
+        t.start();
+        lastRead = t;
+    }
+
+    static void fillWith(final MainActivity app, final LinearLayout col, final List<Logs.Entry> every) {
         col.removeAllViews();
         LinearLayout chips = app.row();
         String[] types = new String[Logs.TYPES.length + 1];
         types[0] = Logs.ALL;
         System.arraycopy(Logs.TYPES, 0, types, 1, Logs.TYPES.length);
-        // (The newest Logs.KEEP of each type kept.)
-        Logs.pruneAll();
         // (Every entry read once, counted by type: each type's chip read them all again, hundreds of files, the screen waiting.)
-        final List<Logs.Entry> every = Logs.entries(Logs.ALL);
         final java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();
         for (Logs.Entry e : every) counts.merge(e.type, 1, Integer::sum);
         for (final String t : types) {
@@ -378,7 +406,7 @@ final class LogsScreen {
             TextView chip = app.pill(t + " (" + count + ")", t.equals(type), v -> {
                 type = t;
                 remember(app, TYPE, t);
-                fill(app, col);
+                fillWith(app, col, every);
             });
             chip.setTag("logs-type:" + t);
             // A long press: Clear all of the type's logs, asked first.
