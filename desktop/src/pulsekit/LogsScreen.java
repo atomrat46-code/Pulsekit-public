@@ -510,6 +510,65 @@ final class LogsScreen {
      * Randomize: random texts of the batch (its avatar files, else its answers' avatar parts); a window of their properties with
      * checkboxes; Create: a character of the ticked ones, each from a random text, saved as Random_Avatar<n>.txt in Downloads.
      */
+    /** Copy and Export's question for a film script with both versions: its index in Logs.FILM_TAKE, or -1 (Cancel). */
+    static Integer filmPickAnswer;
+
+    static int filmPick(java.awt.Component parent, String what) {
+        if (filmPickAnswer != null) return filmPickAnswer;
+        // (Edit: the two versions only, not both.)
+        String[] choices = "Edit".equals(what) ? ProgramParams.FILM_VERSIONS : Logs.FILM_TAKE;
+        Object got = javax.swing.JOptionPane.showInputDialog(parent, "Which version?", what, javax.swing.JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
+        return got == null ? -1 : java.util.Arrays.asList(choices).indexOf(got);
+    }
+
+    /** The film script editor: the script editable; Save (this entry and the table), Save as (a new entry), Render (SogniTextVideo). */
+    static void filmEditor(final Pulsekit app, java.awt.Window owner, final Logs.Entry e, final int which, String script, final Runnable refill) {
+        final javax.swing.JDialog d = new javax.swing.JDialog(owner, "Edit film script" + (which == 1 ? " (with her appearance)" : ""));
+        final javax.swing.JTextArea area = new javax.swing.JTextArea(script, 18, 60);
+        area.setName("film-edit-text");
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        TextMenu.attach(area);
+        JButton save = new JButton("Save");
+        save.setName("film-edit-save");
+        save.addActionListener(ev -> {
+            try {
+                app.setNow(Logs.saveFilm(e, which, area.getText()));
+            } catch (Exception ex) {
+                app.setNow("Could not save: " + ex.getMessage());
+            }
+            if (refill != null) refill.run();
+        });
+        JButton saveAs = new JButton("Save as");
+        saveAs.setName("film-edit-save-as");
+        saveAs.addActionListener(ev -> {
+            app.setNow(Logs.saveFilmAs(e, which, area.getText()));
+            if (refill != null) refill.run();
+        });
+        JButton render = new JButton("Render");
+        render.setName("film-edit-render");
+        render.addActionListener(ev -> {
+            javax.swing.JComboBox<String> secs = new javax.swing.JComboBox<String>(ProgramParams.FILM_RENDER_SECONDS);
+            secs.setSelectedIndex(5);
+            if (javax.swing.JOptionPane.showConfirmDialog(d, secs, "Length of the video (seconds)", javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) return;
+            app.pyJav.testRender("Film_script_edited", area.getText(), "SogniTextVideo.java", "--duration", String.valueOf(secs.getSelectedItem()));
+        });
+        JButton close = new JButton("Close");
+        close.addActionListener(ev -> d.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        buttons.add(save);
+        buttons.add(saveAs);
+        buttons.add(render);
+        buttons.add(close);
+        JPanel root = new JPanel(new java.awt.BorderLayout());
+        root.add(buttons, java.awt.BorderLayout.NORTH);
+        root.add(new javax.swing.JScrollPane(area), java.awt.BorderLayout.CENTER);
+        d.setContentPane(root);
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        d.setVisible(true);
+    }
+
     static final String RECOVER = "Recover answers";
     /** What Recover answers said last; Recover's answer in place of its question (the scenarios). */
     static volatile String recoverSaid = "";
@@ -799,6 +858,13 @@ final class LogsScreen {
         copy.addActionListener(e -> {
             String part = text.getSelectedText();
             String all = part != null && part.length() > 0 ? part : text.getText();
+            // A film script with both versions (nothing selected): which one is asked first.
+            Logs.Entry at = list.getSelectedValue();
+            if ((part == null || part.isEmpty()) && at != null && Logs.FILMS.equals(at.type) && Logs.bothVersions(Logs.text(at))) {
+                int which = filmPick(dialog, "Copy");
+                if (which < 0) return;
+                all = Logs.filmTake(Logs.text(at), which);
+            }
             try {
                 java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(all), null);
                 app.setNow("Copied " + all.length() + " characters of the log");
@@ -809,7 +875,25 @@ final class LogsScreen {
         JButton export = new JButton("Export\u2026");
         export.setName("logs-export");
         export.setToolTipText("The entries picked into one text file");
-        export.addActionListener(e -> exportThem(app, dialog, new ArrayList<Logs.Entry>(list.getSelectedValuesList())));
+        export.addActionListener(e -> {
+            List<Logs.Entry> chosen = new ArrayList<Logs.Entry>(list.getSelectedValuesList());
+            // One film script with both versions: which one is asked, it saved as a text file.
+            if (chosen.size() == 1 && Logs.FILMS.equals(chosen.get(0).type) && Logs.bothVersions(Logs.text(chosen.get(0)))) {
+                int which = filmPick(dialog, "Export");
+                if (which < 0) return;
+                javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+                fc.setSelectedFile(new java.io.File(Logs.exportName(Logs.FILMS)));
+                if (fc.showSaveDialog(dialog) != javax.swing.JFileChooser.APPROVE_OPTION) return;
+                try {
+                    java.nio.file.Files.write(fc.getSelectedFile().toPath(), Logs.filmTake(Logs.text(chosen.get(0)), which).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    app.setNow("Exported the film script into " + fc.getSelectedFile());
+                } catch (Exception ex) {
+                    app.setNow("Cannot export: " + ex.getMessage());
+                }
+                return;
+            }
+            exportThem(app, dialog, chosen);
+        });
         JButton exportAll = new JButton("Export all\u2026");
         exportAll.setName("logs-export-all");
         exportAll.setToolTipText("Every entry in the list into one text file");
@@ -874,6 +958,49 @@ final class LogsScreen {
             if (at != null) recoverAnswers(app, dialog, at);
         });
         row2.add(recover);
+        // Render: the selected film script entry's script run with SogniTextVideo (the results tried out).
+        JButton filmRender = new JButton("Render film script");
+        filmRender.setName("logs-film-render");
+        filmRender.setToolTipText("A Film scripts entry's script rendered with SogniTextVideo");
+        filmRender.addActionListener(e -> {
+            Logs.Entry at = list.getSelectedValue();
+            String all = at == null || !Logs.FILMS.equals(at.type) ? "" : Logs.text(at);
+            String script = Logs.scriptOf(all), both = Logs.scriptWithLookOf(all);
+            if (script.isEmpty()) {
+                app.setNow("Render film script: pick a Film scripts entry first");
+                return;
+            }
+            // How long (SogniTextVideo: 5 to 15 s) and which version.
+            javax.swing.JComboBox<String> secs = new javax.swing.JComboBox<String>(ProgramParams.FILM_RENDER_SECONDS);
+            secs.setSelectedIndex(5);
+            javax.swing.JComboBox<String> version = new javax.swing.JComboBox<String>(ProgramParams.FILM_VERSIONS);
+            JPanel ask = new JPanel(new java.awt.GridLayout(0, 1, 2, 2));
+            ask.add(new JLabel("Length of the video (seconds)"));
+            ask.add(secs);
+            if (!both.isEmpty()) {
+                ask.add(new JLabel("Version"));
+                ask.add(version);
+            }
+            if (javax.swing.JOptionPane.showConfirmDialog(dialog, ask, "Render with SogniTextVideo", javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) return;
+            app.pyJav.testRender("Film_script_" + at.file.getName().replaceAll("\\.[^.]*$", ""), !both.isEmpty() && version.getSelectedIndex() == 1 ? both : script,
+                "SogniTextVideo.java", "--duration", String.valueOf(secs.getSelectedItem()));
+        });
+        row2.add(filmRender);
+        // Edit film script: which version (when both), then its editor: Save, Save as, Render.
+        JButton filmEdit = new JButton("Edit film script");
+        filmEdit.setName("logs-film-edit");
+        filmEdit.addActionListener(e -> {
+            Logs.Entry at = list.getSelectedValue();
+            String all = at == null || !Logs.FILMS.equals(at.type) ? "" : Logs.text(at);
+            if (Logs.scriptOf(all).isEmpty()) {
+                app.setNow("Edit film script: pick a Film scripts entry first");
+                return;
+            }
+            int which = Logs.bothVersions(all) ? filmPick(dialog, "Edit") : 0;
+            if (which < 0 || which > 1) return;
+            filmEditor(app, dialog, at, which, which == 1 ? Logs.scriptWithLookOf(all) : Logs.scriptOf(all), fill);
+        });
+        row2.add(filmEdit);
         // Extract: a SogniChat run's answers' sections (Avatar, Action, Background) from its log, the rest left out.
         JButton extract = new JButton(LogExtract.EXTRACT);
         extract.setName("logs-extract");

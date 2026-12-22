@@ -1358,6 +1358,9 @@ final class PyJav {
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    // Film script: Sogni's scripts kept in the Film script table (a group by role).
+                    if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
+                        "on".equals(ProgramParams.filmParts(ChatFolder.arg(ra, "--film_config"))[3]))));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();
@@ -1720,6 +1723,52 @@ final class PyJav {
     static Boolean resetSure;
 
     /** A Config window's contents, and the value it makes when OK is pressed. */
+    /**
+     * Save and Load… for a text: Save keeps it in `group`; Load… puts one of the group's into it; a text loaded and then changed:
+     * Save asks whether to replace the saved one or add it as a new one.
+     */
+    static JPanel saveLoadPanel(final javax.swing.text.JTextComponent own, String saveName, String loadName, final String group,
+            final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add,
+            final java.util.function.BiPredicate<String, String> replace, final String saved, final String there, final String none) {
+        final String[] loaded = {null};
+        JButton save = new JButton(ProgramParams.POSE_SAVE);
+        save.setName(saveName);
+        save.addActionListener(ev -> {
+            String t = own.getText().replace("\n", " ").trim();
+            if (t.isEmpty()) return;
+            String was = loaded[0];
+            String said;
+            if (replace != null && was != null && !was.equals(t)) {
+                Object[] opts = {ProgramParams.SAVE_REPLACE, ProgramParams.SAVE_AS_NEW, "Cancel"};
+                int pick = JOptionPane.showOptionDialog(save, String.format(ProgramParams.SAVE_CHANGED, group), ProgramParams.POSE_SAVE,
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+                if (pick == 0) said = replace.test(was, t) ? String.format(ProgramParams.SAVE_REPLACED, group) : add.test(t) ? ProgramParams.SAVE_GONE : there;
+                else if (pick == 1) said = add.test(t) ? saved : there;
+                else return;
+            } else said = add.test(t) ? saved : there;
+            loaded[0] = t;
+            JOptionPane.showMessageDialog(save, said);
+        });
+        JButton load = new JButton(ProgramParams.POSE_LOAD);
+        load.setName(loadName);
+        load.addActionListener(ev -> {
+            java.util.List<String> items = list.get();
+            if (items.isEmpty()) {
+                JOptionPane.showMessageDialog(load, none);
+                return;
+            }
+            Object got = JOptionPane.showInputDialog(load, group, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+            if (got == null) return;
+            own.setText(String.valueOf(got));
+            loaded[0] = String.valueOf(got);
+        });
+        JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        buttons.setAlignmentX(0f);
+        buttons.add(save);
+        buttons.add(load);
+        return buttons;
+    }
+
     static final class ConfigPane {
         JPanel panel;
         java.util.function.Supplier<String> value;
@@ -1837,28 +1886,8 @@ final class PyJav {
             sp.setAlignmentX(0f);
             panel.add(sp);
             // Save: the text into the Action table's Custom actions; Load…: one of them into it.
-            JButton save = new JButton(ProgramParams.POSE_SAVE);
-            save.setName("params-custom-save" + (k + 1));
-            save.addActionListener(ev -> {
-                String t = area.getText().trim();
-                if (!t.isEmpty()) JOptionPane.showMessageDialog(save, AvatarGroups.addCustomAction(t) ? ProgramParams.ACTION_SAVED : ProgramParams.ACTION_THERE);
-            });
-            JButton load = new JButton(ProgramParams.POSE_LOAD);
-            load.setName("params-custom-load" + (k + 1));
-            load.addActionListener(ev -> {
-                java.util.List<String> acts = AvatarGroups.customActions();
-                if (acts.isEmpty()) {
-                    JOptionPane.showMessageDialog(load, ProgramParams.ACTION_NONE);
-                    return;
-                }
-                Object got = JOptionPane.showInputDialog(load, AvatarGroups.ACTION_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, acts.toArray(), acts.get(0));
-                if (got != null) area.setText(String.valueOf(got));
-            });
-            JPanel saveLoad = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-            saveLoad.setAlignmentX(0f);
-            saveLoad.add(save);
-            saveLoad.add(load);
-            panel.add(saveLoad);
+            panel.add(saveLoadPanel(area, "params-custom-save" + (k + 1), "params-custom-load" + (k + 1), AvatarGroups.ACTION_CUSTOM, AvatarGroups::customActions,
+                AvatarGroups::addCustomAction, AvatarGroups::replaceCustomAction, ProgramParams.ACTION_SAVED, ProgramParams.ACTION_THERE, ProgramParams.ACTION_NONE));
             bases[k] = new javax.swing.JCheckBox("Base text first (base text + this text)", "on".equals(c[7 + k]));
             bases[k].setName("params-custom-base" + (k + 1));
             bases[k].setAlignmentX(0f);
@@ -4188,7 +4217,16 @@ final class PyJav {
 
     /** Render (an avatar text's Text preview): the text rendered once by SogniPadd as the avatar round renders it. */
     void testRender(String name, String text) {
-        String target = "SogniPadd.java";
+        testRender(name, text, "SogniPadd.java");
+    }
+
+    /** As above with another program: a film script's Render runs SogniTextVideo on it. */
+    void testRender(String name, String text, String target) {
+        testRender(name, text, target, null, null);
+    }
+
+    /** As above with one row set for this run (a film script's Render: SogniTextVideo's --duration). */
+    void testRender(String name, String text, String target, String token, String value) {
         if (text == null || text.trim().isEmpty()) {
             cleanUpSaid = "Nothing to render: the text is empty";
             app.setNow(cleanUpSaid);
@@ -4205,9 +4243,12 @@ final class PyJav {
             app.setNow(cleanUpSaid);
             return;
         }
-        BatchQueue q = AutoRender.startTest(target, ProgramParams.parse(program), this.loadParams(target), name == null ? "Avatar" : name, text);
+        java.util.List<ProgramParams.Param> tps = ProgramParams.parse(program);
+        String saved = this.loadParams(target);
+        if (token != null && value != null) saved = AutoRender.withValue(tps, saved, token, value);
+        BatchQueue q = AutoRender.startTest(target, tps, saved, name == null ? "Avatar" : name, text);
         if (q == null) return;
-        cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with " + SogniSections.app(target) + "\u2026 (" + ("SogniPadd.java".equals(target) ? "Picture ready shows it when it is made" : "its Output says when it is made") + ")";
         app.setNow(cleanUpSaid);
         this.testNote(cleanUpSaid);
         this.batchNext(q);
@@ -6709,6 +6750,53 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.filmWindow) {
+                // Film script's Config…: Role, Length and a note; what is set shown beside it.
+                final JLabel shown = new JLabel(ProgramParams.filmSummary(field.getText()));
+                shown.setName("params-film-shown:" + p.token);
+                JButton cfg = new JButton("Config\u2026");
+                cfg.setName("params-film-config:" + p.token);
+                cfg.addActionListener(e -> {
+                    String[] c = ProgramParams.filmParts(field.getText());
+                    JPanel pane = new JPanel();
+                    pane.setLayout(new javax.swing.BoxLayout(pane, javax.swing.BoxLayout.Y_AXIS));
+                    javax.swing.JComboBox<String> role = new javax.swing.JComboBox<String>(ProgramParams.FILM_ROLES);
+                    role.setName("params-film-role");
+                    role.setSelectedIndex(java.util.Arrays.asList(ProgramParams.FILM_ROLE_VALUES).indexOf(c[0]));
+                    javax.swing.JComboBox<String> length = new javax.swing.JComboBox<String>(ProgramParams.FILM_LENGTHS);
+                    length.setName("params-film-length");
+                    length.setSelectedIndex(java.util.Arrays.asList(ProgramParams.FILM_LENGTH_VALUES).indexOf(c[1]));
+                    JTextField note = new JTextField(c[2], 30);
+                    note.setName("params-film-note");
+                    TextMenu.attach(note);
+                    javax.swing.JCheckBox look = new javax.swing.JCheckBox(ProgramParams.FILM_LOOK, "on".equals(c[3]));
+                    look.setName("params-film-look");
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look}) {
+                        ((javax.swing.JComponent) x).setAlignmentX(0f);
+                        pane.add(x);
+                    }
+                    int ok = JOptionPane.showConfirmDialog(cfg, pane, ProgramParams.FILM_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    if (ok != JOptionPane.OK_OPTION) return;
+                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected()));
+                    shown.setText(ProgramParams.filmSummary(field.getText()));
+                });
+                JPanel row = new JPanel(new BorderLayout(6, 2));
+                row.add(cfg, BorderLayout.WEST);
+                row.add(shown, BorderLayout.CENTER);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
+            if (p.textWindow) {
+                // Additional text 1 and 2: Save (into the Additional text table's Custom group) and Load… (one of them) beside it.
+                JPanel buttons = saveLoadPanel(field, "params-textwindow-save:" + p.token, "params-textwindow-load:" + p.token, AvatarGroups.ADDITIONAL_CUSTOM,
+                    AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, ProgramParams.ADDITIONAL_SAVED,
+                    ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE);
+                JPanel row = new JPanel(new BorderLayout(6, 0));
+                row.add(field, BorderLayout.CENTER);
+                row.add(buttons, BorderLayout.EAST);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
             if (p.postureWindow) {
                 // Posture: Posture… opens its list (Custom: a text of one's own); what is set shown beside it.
                 final JLabel shown = new JLabel(ProgramParams.postureSummary(field.getText()));
@@ -6728,28 +6816,8 @@ final class PyJav {
                     own.setAlignmentX(0f);
                     TextMenu.attach(own);
                     // Save: into the Pose table's Custom poses; Load: one of them into the text field.
-                    JButton save = new JButton(ProgramParams.POSE_SAVE);
-                    save.setName("params-posture-save");
-                    save.addActionListener(ev -> {
-                        String t = own.getText().trim();
-                        if (t.isEmpty()) return;
-                        JOptionPane.showMessageDialog(save, AvatarGroups.addCustomPose(t) ? ProgramParams.POSE_SAVED : ProgramParams.POSE_THERE);
-                    });
-                    JButton load = new JButton(ProgramParams.POSE_LOAD);
-                    load.setName("params-posture-load");
-                    load.addActionListener(ev -> {
-                        java.util.List<String> poses = AvatarGroups.customPoses();
-                        if (poses.isEmpty()) {
-                            JOptionPane.showMessageDialog(load, ProgramParams.POSE_NONE);
-                            return;
-                        }
-                        Object got = JOptionPane.showInputDialog(load, AvatarGroups.POSE_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, poses.toArray(), poses.get(0));
-                        if (got != null) own.setText(String.valueOf(got));
-                    });
-                    final JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-                    buttons.setAlignmentX(0f);
-                    buttons.add(save);
-                    buttons.add(load);
+                    final JPanel buttons = saveLoadPanel(own, "params-posture-save", "params-posture-load", AvatarGroups.POSE_CUSTOM, AvatarGroups::customPoses,
+                        AvatarGroups::addCustomPose, AvatarGroups::replaceCustomPose, ProgramParams.POSE_SAVED, ProgramParams.POSE_THERE, ProgramParams.POSE_NONE);
                     list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
                     own.setVisible(list.getSelectedIndex() == choices.length - 1);
                     buttons.setVisible(own.isVisible());

@@ -504,7 +504,9 @@ final class PyJav {
         MainActivity.previous = null;
         // The earlier window was itself following one (Pulsekit left twice during the run): that one is where the work writes;
         // the one between stopped when it went (this Output showed its last, frozen).
-        if (was != null && was.pyJav != null && was.pyJav.pkMirrorFrom != null && was.pyJav.pkMirrorFrom.get() != null) was = was.pyJav.pkMirrorFrom.get();
+        // (Only while it still follows it, and that one is not gone: a link left from an ended following led to a long finished window.)
+        MainActivity hop = was != null && was.pyJav != null && was.pyJav.pkMirrorFrom != null ? was.pyJav.pkMirrorFrom.get() : null;
+        if (hop != null && !hop.isFinishing() && !hop.isDestroyed()) was = hop;
         final MainActivity old = was;
         if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
         final java.lang.ref.WeakReference<MainActivity> oldRef = new java.lang.ref.WeakReference<MainActivity>(old);
@@ -515,7 +517,12 @@ final class PyJav {
             @Override
             public void run() {
                 MainActivity o = oldRef.get();
-                if (o == null || o.pyJav == null || MainActivity.current != app || app.isFinishing() || pkPyLog == null) return;
+                if (o == null || o.pyJav == null || app.isFinishing() || pkPyLog == null) {
+                    pkMirrorFrom = null;
+                    return;
+                }
+                // (Another window made since: it follows the window the work writes to through this link; kept.)
+                if (MainActivity.current != app) return;
                 PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
                 try {
@@ -525,6 +532,7 @@ final class PyJav {
                     // program opened last, stopped it before: the run's Output froze).
                     pulsekit.JavaRun.Live own = pkLive;
                     boolean mine = own != null && own != from.pkLive && !own.done && !own.aborted();
+                    // (The link kept: the earlier window is still where the work writes, for a window made later.)
                     if (mine) return;
                     if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
@@ -542,11 +550,15 @@ final class PyJav {
                     return;
                 }
                 if (going) app.handler.postDelayed(this, 1000);
+                // The work over: followed no more, the link forgotten (a window made later never led to this finished one).
+                else pkMirrorFrom = null;
             }
         });
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The last film scripts' keeping (the tests). */
+    static volatile Thread pkFilmThread;
     /** The window this one's Output follows (pkMirrorEarlier), for a window made after this one. */
     java.lang.ref.WeakReference<MainActivity> pkMirrorFrom;
 
@@ -2906,6 +2918,18 @@ final class PyJav {
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
+            // Film script: Sogni's scripts kept in the Film script table (a group by role), off the screen's thread (the database saved).
+            if (raArgv.contains("--film_script")) {
+                final java.util.List<pulsekit.JavaRun.FileOut> filmAnswers = pulsekit.ChatFolder.answers(made.files);
+                final java.util.Map<String, String[]> filmAfters = afters;
+                Thread ft = new Thread(() -> {
+                    int kept = pulsekit.SogniWrites.keepFilmScripts(filmAnswers, filmAfters, "on".equals(pulsekit.ProgramParams.filmParts(pulsekit.ChatFolder.arg(raArgv, "--film_config"))[3]));
+                    app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.filmSaid(kept)));
+                }, "pulsekit-film-scripts");
+                ft.setDaemon(true);
+                ft.start();
+                pkFilmThread = ft;
+            }
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
@@ -3843,7 +3867,16 @@ final class PyJav {
 
     /** Render (an avatar text's Text preview): SogniPadd renders it once, in the background; Picture ready shows it. */
     void pkTestRender(String label, String text) {
-        String target = "SogniPadd.java";
+        pkTestRender(label, text, "SogniPadd.java");
+    }
+
+    /** As above with another program: a film script's Render runs SogniTextVideo on it. */
+    void pkTestRender(String label, String text, String target) {
+        pkTestRender(label, text, target, null, null);
+    }
+
+    /** As above with one row set for this run (a film script's Render: SogniTextVideo's --duration). */
+    void pkTestRender(String label, String text, String target, String token, String value) {
         // (A batch left with no run going, ended: it would keep Render waiting for nothing.)
         this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
@@ -3855,13 +3888,16 @@ final class PyJav {
             this.pkSilentFailed(target, "render", label, target + " not found");
             return;
         }
-        pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), label, text);
+        java.util.List<pulsekit.ProgramParams.Param> tps = pulsekit.ProgramParams.parse(program);
+        String saved = pulsekit.PyJavParams.load(app, target);
+        if (token != null && value != null) saved = pulsekit.AutoRender.withValue(tps, saved, token, value);
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, tps, saved, label, text);
         if (q == null) {
-            this.pkSilentFailed(target, "render", label, "nothing to render (SogniPadd has no prompt row, or the text is empty)");
+            this.pkSilentFailed(target, "render", label, "nothing to render (" + pulsekit.SogniSections.app(target) + " has no prompt row, or the text is empty)");
             return;
         }
         this.pkSilent(q);
-        testRenderSaid = "Rendering " + label + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        testRenderSaid = "Rendering " + label + " with " + pulsekit.SogniSections.app(target) + "\u2026 (" + ("SogniPadd.java".equals(target) ? "Picture ready shows it when it is made" : "its Output says when it is made") + ")";
         app.setNow(testRenderSaid);
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
@@ -4577,6 +4613,8 @@ final class PyJav {
 
     /** A silent run that could not start: said, and a batch log entry of its own (failed, and why). */
     void pkSilentFailed(String program, String kind, String name, String why) {
+        // (No video coming: a film script's entry is not opened again when some later Video ready closes.)
+        ReadyBack.afterVideoClose = null;
         String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
         app.setNow(said);
         // (Said where it is seen too: the status line is under the dialog the button was in.)

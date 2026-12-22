@@ -861,6 +861,136 @@ final class LogsScreen {
     }
 
     /** Render: a test render of the avatar text by SogniPadd with its Params as they are (off the screen; Picture ready when it is made). */
+    /** Copy and Export's question shown last (the tests). */
+    static AlertDialog filmTakeAsk;
+
+    /** Copy or Export: a film script entry with both versions asks which (the script, with her appearance, or both); else the entry. */
+    static void filmChoice(final MainActivity app, final Logs.Entry e, final String text, final String shown, String what, final java.util.function.Consumer<String> take) {
+        if (!Logs.FILMS.equals(e.type) || !Logs.bothVersions(text)) {
+            take.accept(shown);
+            return;
+        }
+        filmTakeAsk = new AlertDialog.Builder(app).setTitle(what + ": which version?")
+            .setItems(Logs.FILM_TAKE, (d, which) -> take.accept(Logs.filmTake(text, which)))
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** A film script's Render: the program it runs. */
+    static final String FILM_RENDERER = "SogniTextVideo.java";
+    /** Render's question shown last (the tests). */
+    static AlertDialog filmAsk;
+
+    /** A film script's Render: asked how long the video is (SogniTextVideo: 5 to 15 s) and which version, then run. */
+    static void filmRender(final MainActivity app, final Logs.Entry e, final String text) {
+        final boolean both = !Logs.scriptWithLookOf(text).isEmpty();
+        final int y = entryScroll == null ? 0 : entryScroll.getScrollY();
+        final Runnable gone = openDeleted == null ? () -> {} : openDeleted;
+        // Video ready closed: this entry opened again, scrolled where it was.
+        askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), both ? null : Logs.scriptOf(text), both ? text : null, () -> {
+            refreshY = y;
+            open(app, e, gone);
+        });
+    }
+
+    /**
+     * Render's question: the video's length and, for an entry with both versions (`entryText`), which one; `script` the text
+     * otherwise. Then SogniTextVideo runs; `reopen` when its Video ready closes.
+     */
+    static void askRender(final MainActivity app, final String label, final String script, final String entryText, final Runnable reopen) {
+        LinearLayout in = app.col();
+        in.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        in.addView(app.text("Length of the video (seconds)", 13, false));
+        final android.widget.Spinner secs = new android.widget.Spinner(app);
+        secs.setTag("film-render-seconds");
+        secs.setAdapter(new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_RENDER_SECONDS));
+        secs.setSelection(5);
+        in.addView(secs);
+        final android.widget.Spinner version = new android.widget.Spinner(app);
+        version.setTag("film-render-version");
+        version.setAdapter(new android.widget.ArrayAdapter<String>(app, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_VERSIONS));
+        if (entryText != null) {
+            in.addView(app.text("Version", 13, false));
+            in.addView(version);
+        }
+        filmAsk = new AlertDialog.Builder(app).setTitle("Render with SogniTextVideo").setView(in)
+            .setPositiveButton("Render", (d, w) -> {
+                ReadyBack.afterVideoClose = reopen;
+                if (entry != null) entry.dismiss();
+                if (filmEditor != null) filmEditor.dismiss();
+                String t = entryText == null ? script : version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(entryText) : Logs.scriptOf(entryText);
+                if (app.pyJav != null) app.pyJav.pkTestRender(label, t, FILM_RENDERER, "--duration", ProgramParams.FILM_RENDER_SECONDS[Math.max(0, secs.getSelectedItemPosition())]);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** The film script editor shown last, and Edit's question (the tests). */
+    static AlertDialog filmEditor, filmEditAsk;
+
+    /** Edit: which version first (an entry with both), then the editor. */
+    static void filmEditAsk(final MainActivity app, final Logs.Entry e, final String text) {
+        if (!Logs.bothVersions(text)) {
+            filmEdit(app, e, 0, Logs.scriptOf(text));
+            return;
+        }
+        filmEditAsk = new AlertDialog.Builder(app).setTitle("Edit: which version?")
+            .setItems(ProgramParams.FILM_VERSIONS, (d, which) -> filmEdit(app, e, which, which == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text)))
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** The film script editor: the script editable; Save (this entry and the table), Save as (a new entry), Render (SogniTextVideo). */
+    static void filmEdit(final MainActivity app, final Logs.Entry e, final int which, String script) {
+        LinearLayout in = app.col();
+        in.setPadding(app.dp(12), app.dp(4), app.dp(12), 0);
+        final android.widget.EditText area = new android.widget.EditText(app);
+        area.setTag("film-edit-text");
+        area.setText(script);
+        area.setMinLines(10);
+        area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        area.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        LinearLayout buttons = app.row();
+        final java.util.function.Consumer<java.util.function.Supplier<String>> saveWith = work -> new Thread(() -> {
+            String said;
+            try {
+                said = work.get();
+            } catch (Throwable ex) {
+                said = "Could not save: " + ex.getMessage();
+            }
+            filmEditSaid = said;
+            final String s2 = said;
+            app.runOnUiThread(() -> app.setNow(s2));
+        }, "pulsekit-film-save").start();
+        TextView save = app.outline("Save", false, v -> saveWith.accept(() -> {
+            try {
+                return Logs.saveFilm(e, which, area.getText().toString());
+            } catch (Exception ex) {
+                return "Could not save: " + ex.getMessage();
+            }
+        }));
+        save.setTag("film-edit-save");
+        TextView saveAs = app.outline("Save as", false, v -> saveWith.accept(() -> Logs.saveFilmAs(e, which, area.getText().toString())));
+        saveAs.setTag("film-edit-save-as");
+        TextView render = app.outline("Render", false, v -> {
+            final String now = area.getText().toString();
+            askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + "_edited", now, null, () -> filmEdit(app, e, which, now));
+        });
+        render.setTag("film-edit-render");
+        for (TextView b : new TextView[] {save, saveAs, render}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(8);
+            buttons.addView(b, lp);
+        }
+        in.addView(buttons);
+        in.addView(area, new LinearLayout.LayoutParams(-1, -2));
+        ScrollView sv = new ScrollView(app);
+        sv.addView(in);
+        if (filmEditor != null && filmEditor.isShowing()) filmEditor.dismiss();
+        filmEditor = new AlertDialog.Builder(app).setTitle("Edit film script" + (which == 1 ? " (with her appearance)" : "")).setView(sv)
+            .setNegativeButton("Close", null).show();
+    }
+
+    /** What Save or Save as said last (the tests). */
+    static volatile String filmEditSaid;
+
     static void testRender(MainActivity app, String name, String text) {
         if (text == null || text.trim().isEmpty()) {
             app.setNow("Nothing to render: the text is empty");
@@ -1283,6 +1413,8 @@ final class LogsScreen {
 
     /** Where Refresh found the entry scrolled to (opened there again). */
     static int refreshY;
+    /** The open entry's scroll (a film script's Render: opened again where it was left). */
+    static ScrollView entryScroll;
 
     /** Image preview's and Text preview's Go to: a file of the open batch log by its number. */
     static final String GO_TO = LogTools.GO_TO;
@@ -2326,6 +2458,16 @@ final class LogsScreen {
         row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
         java.util.List<TextView> second = new java.util.ArrayList<TextView>();
         second.add(refresh);
+        // A film script's entry: Render runs SogniTextVideo on its script (the results tried out).
+        if (Logs.FILMS.equals(e.type) && !Logs.scriptOf(text).isEmpty()) {
+            TextView render = app.outline("Render", false, v -> filmRender(app, e, text));
+            render.setTag("logs-film-render");
+            second.add(render);
+            // Edit: which version (when both), then its own window: Save, Save as, Render.
+            TextView edit = app.outline("Edit", false, v -> filmEditAsk(app, e, text));
+            edit.setTag("logs-film-edit");
+            second.add(edit);
+        }
         // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
         // (On the second row: the first one is full with Delete, Previous and Next.)
         if (ChatRecover.has(text)) {
@@ -2410,6 +2552,7 @@ final class LogsScreen {
         final ScrollView scroll = new ScrollView(app);
         scroll.addView(col);
         scrolled[0] = scroll;
+        entryScroll = scroll;
         // ▲ and ▼: the text moved a page up or down (a long log by hand took many swipes), at the window's bottom right.
         android.widget.FrameLayout frame = new android.widget.FrameLayout(app);
         frame.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -2));
@@ -2445,12 +2588,13 @@ final class LogsScreen {
         refreshY = 0;
         if (entry != null && entry.isShowing()) entry.dismiss();
         entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(frame)
-            .setPositiveButton("Copy", (d, w) -> {
+            // (A film script with both versions: which one is asked first; its version taken.)
+            .setPositiveButton("Copy", (d, w) -> filmChoice(app, e, text, shown, "Copy", t -> {
                 android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", shown));
-                app.setNow("Copied the log entry (" + shown.length() + " characters)");
-            })
-            .setNeutralButton("Export", (d, w) -> SaveText.save(app, Logs.exportName(e.type), shown))
+                clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", t));
+                app.setNow("Copied " + (t == shown ? "the log entry" : "the film script") + " (" + t.length() + " characters)");
+            }))
+            .setNeutralButton("Export", (d, w) -> filmChoice(app, e, text, shown, "Export", t -> SaveText.save(app, Logs.exportName(e.type), t)))
             .setNegativeButton("Close", null)
             .create();
         // Kept while it is open (Pulsekit closed on it opens it again); Close forgets it.

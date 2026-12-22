@@ -1282,7 +1282,20 @@ public class ImageUpscaler {
       if (noFilter) body.append(",\"safe_content_filter\":false");
       body.append('}');
       long started = System.currentTimeMillis();
-      Object reply = this.request("POST", "/v1/creative-agent/workflows", body.toString());
+      // Sogni's workflow capacity full ("100 active workflows", 429): waited for and asked again, not failed, up to 30 minutes.
+      Object reply = null;
+      for (long until = System.currentTimeMillis() + 30 * 60000L;;) {
+        try {
+          reply = this.request("POST", "/v1/creative-agent/workflows", body.toString());
+          break;
+        } catch (ApiException ex) {
+          if (!capacityFull(ex) || System.currentTimeMillis() > until) throw ex;
+          int wait = Math.max(ex.retryAfter, 30);
+          System.out.println("Queued: Sogni's workflow capacity is full right now (not your usage); trying again in " + wait + " s");
+          System.out.flush();
+          sleep(wait * 1000L);
+        }
+      }
       Map<String, Object> wf = workflowOf(reply);
       String id = str(wf.get("workflowId"));
       if (id == null) id = str(wf.get("id"));
@@ -2256,6 +2269,11 @@ public class ImageUpscaler {
         if ("safety_review_required".equals(why)) {
           return "Sogni's safety check paused this run (safety_review_required)" + (noFilter ? "" : ": try another picture or prompt, or run again with --no_filter (Content filter off)");
         }
+        // ("permission_required": a pay-as-you-go model, Seedance, spends Premium Spark even on an Unlimited Plan; Sogni asks first.)
+        if ("permission_required".equals(why)) {
+          return "Sogni waits for a permission here (permission_required): this model, such as Seedance, is pay-as-you-go (Premium Spark) even on an Unlimited Plan, "
+              + "and Confirm the charge (--confirm_cost) does not answer it. Pick a model the plan covers, such as LTX";
+        }
         return "Sogni is waiting for input: " + (why == null ? "unknown reason" : why);
       }
       List<String> why = new ArrayList<String>();
@@ -2451,6 +2469,12 @@ public class ImageUpscaler {
       } finally {
         in.close();
       }
+    }
+
+    /** Sogni's own capacity full ("Creative workflow capacity is currently full (100 active workflows)"): busy, not the user's limit. */
+    public static boolean capacityFull(ApiException ex) {
+      String m = String.valueOf(ex.getMessage()).toLowerCase(java.util.Locale.ROOT);
+      return ex.status == 429 && (m.contains("capacity") || m.contains("active workflows"));
     }
 
     static void sleep(long ms) throws IOException {

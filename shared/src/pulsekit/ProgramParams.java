@@ -26,7 +26,10 @@ public final class ProgramParams {
   public static final String POSTURE_NOT_SAID = "Not said", POSTURE_RANDOM = "Random", POSTURE_CUSTOM = "Custom", POSTURE_BUTTON = "Posture\u2026",
       POSTURE_NEW = "New pose (write it below)", POSE_SAVE = "Save", POSE_LOAD = "Load\u2026", POSE_SAVED = "Saved in Custom poses",
       POSE_THERE = "In Custom poses already", POSE_NONE = "No custom poses saved yet",
-      ACTION_SAVED = "Saved in Custom actions", ACTION_THERE = "In Custom actions already", ACTION_NONE = "No custom actions saved yet";
+      ACTION_SAVED = "Saved in Custom actions", ACTION_THERE = "In Custom actions already", ACTION_NONE = "No custom actions saved yet",
+      SAVE_CHANGED = "This text was loaded from %s and changed. Replace the saved one with it, or add it as a new one?",
+      SAVE_REPLACE = "Replace", SAVE_AS_NEW = "Add as new", SAVE_REPLACED = "Replaced in %s", SAVE_GONE = "The loaded one is gone: added as new",
+      ADDITIONAL_SAVED = "Saved in Additional texts' Custom", ADDITIONAL_THERE = "In Additional texts' Custom already", ADDITIONAL_NONE = "No additional texts saved yet";
 
   /** The Posture window's Custom list: New pose, then the poses kept in the Pose table's Custom poses. */
   public static String[] customPoseChoices(java.util.List<String> saved) {
@@ -74,6 +77,44 @@ public final class ProgramParams {
   public static String postureSummary(String value) {
     int i = postureIndex(value);
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
+  }
+
+  /** Film script's Config: its roles (who writes the script) and lengths; the value "role|length|extra". */
+  public static final String[] FILM_ROLES = {"Random", "Professional video director", "Semi-professional", "Amateur", "POV home video"};
+  public static final String[] FILM_ROLE_VALUES = {"random", "professional", "semiprofessional", "amateur", "pov"};
+  public static final String[] FILM_LENGTHS = {"About 10 seconds", "About 30 seconds", "About 1 minute"};
+  public static final String[] FILM_LENGTH_VALUES = {"10s", "30s", "1min"};
+  public static final String FILM_TITLE = "Film script";
+
+  /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
+  public static String[] filmParts(String value) {
+    String[] p = (value == null ? "" : value).split("\\|", 4);
+    String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
+    String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
+    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : ""};
+  }
+
+  public static String filmValue(int role, int length, String extra) {
+    return filmValue(role, length, extra, false);
+  }
+
+  public static String filmValue(int role, int length, String extra, boolean look) {
+    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim())
+        + (look ? "|on" : "");
+  }
+
+  /** Film script's version with her appearance kept too (the script alone always). */
+  public static final String FILM_LOOK = "Also a version with her appearance (her Character description before the script)";
+  /** Render's choices: the video's length (SogniTextVideo: 5 to 15 s) and the version. */
+  public static final String[] FILM_RENDER_SECONDS = {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"};
+  public static final String[] FILM_VERSIONS = {"The script only", "With her appearance"};
+
+  /** The line under Config…: "Professional video director, about 30 seconds". */
+  public static String filmSummary(String value) {
+    String[] p = filmParts(value);
+    String s = FILM_ROLES[java.util.Arrays.asList(FILM_ROLE_VALUES).indexOf(p[0])] + ", " + FILM_LENGTHS[java.util.Arrays.asList(FILM_LENGTH_VALUES).indexOf(p[1])].toLowerCase(java.util.Locale.ROOT);
+    if (!p[3].isEmpty()) s += ", also with her appearance";
+    return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 
   public static final class Param {
@@ -179,6 +220,8 @@ public final class ProgramParams {
     public boolean customActionWindow;
     /** Posture (Avatar_Randomizer): a button opens its window, a list of postures and poses, or Custom with a text of one's own. */
     public boolean postureWindow;
+    /** Film script's Config (Avatar_Randomizer): its window, the role, the length and a note of one's own. */
+    public boolean filmWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1933,6 +1976,16 @@ public final class ProgramParams {
     } else if (t.equals("--camera_pov")) {
       p.tab = INPUT;
       p.label = "POV: the picture as seen through the viewer's own eyes, close to her, she looks into the camera";
+    } else if (t.equals("--film_script")) {
+      p.tab = INPUT;
+      p.label = "Additional film script: Sogni also writes a short video scene script for each character (its role in Config\u2026), kept in the Film scripts table (Utils > Film Script Collections), not in the avatar";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--film_config")) {
+      p.tab = INPUT;
+      p.label = "Film script's Config: who writes it (Role) and how long the scene is";
+      p.hint = "random|10s|";
+      p.filmWindow = true;
+      p.showWhen = "--film_script";
     } else if (t.equals("--posture")) {
       p.tab = INPUT;
       p.label = "Posture: her posture or pose (Posture\u2026 opens the list; Custom: your own), in the Framing section and asked of Sogni when Sogni writes them";
@@ -2062,9 +2115,17 @@ public final class ProgramParams {
       p.textWindow = true;
       p.label = "Additional text 2";
       p.hint = "none";
+    } else if (t.equals("--use_additional_text3")) {
+      p.tab = RANDOM_CONFIG;
+      p.label = "Use additional text 3 (after texts 1 and 2)";
+    } else if (t.equals("--additional_text3")) {
+      p.tab = RANDOM_CONFIG;
+      p.textWindow = true;
+      p.label = "Additional text 3";
+      p.hint = "none";
     } else if (t.equals("--additional_random")) {
       p.tab = RANDOM_CONFIG;
-      p.label = "Random additional text: both ticked, text 1, text 2 or both picked at random for each avatar";
+      p.label = "Random additional text: two or three ticked, any one, any two or all of them picked at random for each avatar";
     } else if (t.equals("--every_section")) {
       p.tab = RANDOM_CONFIG;
       p.label = "Every ticked section in each avatar (unticked, or no section ticked: each as often as the texts have it: Glasses about one in seven)";
@@ -2618,8 +2679,10 @@ public final class ProgramParams {
     } else if (p.token.equals("--model")) {
       p.label = "Model";
       p.dropdown = true;
-      p.choices = new String[] {"Auto (Sogni picks; default)", "LTX 2.5", "LTX 2.3", "Seedance 2", "Seedance 2 Mini", "Seedance 2 Mini uncensored", "Seedance 2.5", "Seedance 2.5 Flash", "Seedance 2.5 Flash uncensored", "Seedance 2.5 uncensored"};
-      p.choiceValues = new String[] {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
+      p.choices = new String[] {"Auto (Sogni picks; default)", "LTX 2.5", "LTX 2.3", "Seedance 2", "Seedance 2 Mini", "Seedance 2 Mini uncensored", "Seedance 2.5", "Seedance 2.5 Flash", "Seedance 2.5 Flash uncensored", "Seedance 2.5 uncensored",
+          "Seedance 2.6", "Seedance 2.6 Flash", "Seedance 2.6 Flash uncensored", "Seedance 2.6 uncensored", "HappyWan", "HappyWan Prime", "HappyWan uncensored", "HappyWan Prime uncensored"};
+      p.choiceValues = new String[] {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored",
+          "seedance2-6", "seedance2-6-flash", "seedance2-6-flash-uncensored", "seedance2-6-uncensored", "happywan", "happywan-prime", "happywan-uncensored", "happywan-prime-uncensored"};
     } else if (p.token.equals("--resolution")) {
       p.label = "Resolution";
       p.dropdown = true;

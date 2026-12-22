@@ -32,7 +32,84 @@ public final class Logs {
   public static final String WORDS = "Words and groups";
   /** SogniChat's answers' text that went into none of their parts (avatar, action, background). */
   public static final String UNSORTED = "Not sorted";
-  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, UNSORTED, ERRORS, SOUND, KITS, STARTS};
+  /** Sogni's film scripts (Avatar_Randomizer's Additional film script): one entry each, its Render runs SogniTextVideo on it. */
+  public static final String FILMS = "Film scripts";
+  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, UNSORTED, FILMS, ERRORS, SOUND, KITS, STARTS};
+  /** A film script entry's script starts after this line. */
+  public static final String SCRIPT_MARK = "Script:";
+
+  /** Its version with her appearance starts after this line (when kept). */
+  public static final String SCRIPT_LOOK_MARK = "Script with her appearance:";
+
+  /** A film script entry's script ("" when it has none). */
+  public static String scriptOf(String text) {
+    return markedPart(text, SCRIPT_MARK);
+  }
+
+  /** A film script entry's version with her appearance ("" when it has none). */
+  public static String scriptWithLookOf(String text) {
+    return markedPart(text, SCRIPT_LOOK_MARK);
+  }
+
+  /** Copy and Export's question for a film script entry with both versions. */
+  public static final String[] FILM_TAKE = {"The script only", "With her appearance", "Both versions"};
+
+  /** Whether a log entry's text is a film script with both versions (Copy and Export ask which). */
+  public static boolean bothVersions(String text) {
+    return !scriptOf(text).isEmpty() && !scriptWithLookOf(text).isEmpty();
+  }
+
+  /** The text Copy and Export take for the choice (FILM_TAKE's index): the script, the one with her appearance, or both. */
+  public static String filmTake(String text, int choice) {
+    if (choice == 0) return scriptOf(text);
+    if (choice == 1) return scriptWithLookOf(text);
+    return SCRIPT_MARK + "\n" + scriptOf(text) + "\n\n" + SCRIPT_LOOK_MARK + "\n" + scriptWithLookOf(text);
+  }
+
+  /** A film script entry's role (its "Role:" line), "Film scripts" when none. */
+  public static String roleOf(String text) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^Role: (.+)$").matcher(text == null ? "" : text);
+    return m.find() ? m.group(1).trim() : "Film scripts";
+  }
+
+  /** Edit's Save: the entry's version (0 the script, 1 with her appearance) replaced in its file and in the Film script table. */
+  public static String saveFilm(Entry e, int which, String edited) throws Exception {
+    String text = text(e), mark = which == 1 ? SCRIPT_LOOK_MARK : SCRIPT_MARK;
+    String old = markedPart(text, mark), now = edited == null ? "" : edited.trim();
+    if (now.isEmpty()) return "Nothing saved: the script is empty";
+    int at = text.indexOf("\n" + mark + "\n");
+    if (at < 0) return "Nothing saved: the entry has no such script";
+    int from = at + mark.length() + 2, to = from + text.substring(from).indexOf(old) + old.length();
+    String body = text.substring(0, from) + now + text.substring(Math.max(from, to));
+    Files.write(e.file.toPath(), body.getBytes(StandardCharsets.UTF_8));
+    String group = roleOf(text) + (which == 1 ? SogniWrites.LOOK_GROUP : "");
+    boolean table = AvatarGroups.replaceCustom(PromptVault.FILM_APP, group, old, now) || AvatarGroups.addFilmScript(group, now, "edited");
+    return "Saved the film script" + (table ? " (the Film script table too)" : "");
+  }
+
+  /** Edit's Save as: the edited script kept as a new Film scripts entry, and in the Film script table (its role's group). */
+  public static String saveFilmAs(Entry e, int which, String edited) {
+    String text = text(e), now = edited == null ? "" : edited.trim();
+    if (now.isEmpty()) return "Nothing saved: the script is empty";
+    String role = roleOf(text), group = role + (which == 1 ? SogniWrites.LOOK_GROUP : "");
+    // (One version: the text as edited, with her appearance or not.)
+    put(FILMS, role + ": edited", "Role: " + role + "\nEdited from: " + e.title + (which == 1 ? " (with her appearance)" : "") + "\n\n" + SCRIPT_MARK + "\n" + now);
+    AvatarGroups.addFilmScript(group, now, "edited");
+    return "Saved as a new Film scripts entry";
+  }
+
+  static String markedPart(String text, String mark) {
+    if (text == null) return "";
+    int at = text.indexOf("\n" + mark + "\n");
+    if (at < 0) return "";
+    String rest = text.substring(at + mark.length() + 2);
+    // (Up to the other version's line.)
+    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n"}) {
+      int end = rest.indexOf(other);
+      if (end >= 0) rest = rest.substring(0, end);
+    }
+    return rest.trim();
+  }
 
   /** The answers' Not sorted text ({answer name, heading, sentences}) as one entry; nothing when there is none. */
   public static void unsorted(String from, List<String[]> rows) {

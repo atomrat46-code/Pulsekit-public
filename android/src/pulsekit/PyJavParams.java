@@ -651,6 +651,11 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.filmWindow) {
+        // Film script's Config…: its window (Role, Length, a note); what is set shown under it.
+        box.addView(filmRow(activity, p, field));
+        continue;
+      }
       if (p.postureWindow) {
         // Posture (Avatar_Randomizer): Posture… opens the list; what is set shown under it.
         box.addView(postureRow(activity, p, field));
@@ -1643,6 +1648,71 @@ public final class PyJavParams {
 
   /** Custom actions' window shown last (the tests). */
   static AlertDialog lastCustomAction;
+  /** The Film script window shown last (the tests). */
+  static AlertDialog lastFilm;
+
+  static View filmRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-film-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.filmSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-film-config:" + p.token);
+    open.setOnClickListener(v -> {
+      String[] c = ProgramParams.filmParts(field.getText().toString());
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      TextView rl = new TextView(activity);
+      rl.setText("Role: who writes the scene");
+      in.addView(rl);
+      final android.widget.Spinner role = new android.widget.Spinner(activity);
+      role.setTag("params-film-role");
+      role.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_ROLES));
+      role.setSelection(java.util.Arrays.asList(ProgramParams.FILM_ROLE_VALUES).indexOf(c[0]));
+      in.addView(role);
+      TextView ll = new TextView(activity);
+      ll.setText("Length of the scene");
+      in.addView(ll);
+      final android.widget.Spinner length = new android.widget.Spinner(activity);
+      length.setTag("params-film-length");
+      length.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_LENGTHS));
+      length.setSelection(java.util.Arrays.asList(ProgramParams.FILM_LENGTH_VALUES).indexOf(c[1]));
+      in.addView(length);
+      final EditText note = new EditText(activity);
+      note.setTag("params-film-note");
+      note.setHint("(optional) a note for the script, e.g. a night scene, no dialogue");
+      note.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      note.setMinLines(2);
+      note.setText(c[2]);
+      in.addView(note);
+      final android.widget.CheckBox look = new android.widget.CheckBox(activity);
+      look.setTag("params-film-look");
+      look.setText(ProgramParams.FILM_LOOK);
+      look.setChecked("on".equals(c[3]));
+      in.addView(look);
+      ScrollView sv = new ScrollView(activity);
+      sv.addView(in);
+      lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked()));
+            show.run();
+          })
+          .setNegativeButton("Cancel", null).show();
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
   /** The Posture window shown last (the tests). */
   static AlertDialog lastPosture;
   /** The last custom pose's save (the tests wait for it). */
@@ -1684,55 +1754,8 @@ public final class PyJavParams {
       String now = ProgramParams.postureCustom(field.getText().toString());
       own.setText(now.isEmpty() ? AvatarGroups.lastCustomPose() : now);
       in.addView(own);
-      LinearLayout buttons = new LinearLayout(activity);
-      buttons.setOrientation(LinearLayout.HORIZONTAL);
-      android.widget.Button save = new android.widget.Button(activity);
-      save.setText(ProgramParams.POSE_SAVE);
-      save.setAllCaps(false);
-      save.setTag("params-posture-save");
-      save.setOnClickListener(b2 -> {
-        final String t = own.getText().toString().trim();
-        if (t.isEmpty()) return;
-        Thread th = new Thread(() -> {
-          boolean added = AvatarGroups.addCustomPose(t);
-          lastPoseSaid = added ? ProgramParams.POSE_SAVED : ProgramParams.POSE_THERE;
-          if (activity instanceof Activity) ((Activity) activity).runOnUiThread(() -> android.widget.Toast.makeText(activity, lastPoseSaid, android.widget.Toast.LENGTH_SHORT).show());
-        }, "pulsekit-custom-pose");
-        th.setDaemon(true);
-        th.start();
-        lastPoseSave = th;
-      });
-      // (Side by side with room between them: they ran together as "SaveLoad…".)
-      int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
-      LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-      half.setMargins(0, gap, gap / 2, 0);
-      buttons.addView(save, half);
-      android.widget.Button load = new android.widget.Button(activity);
-      load.setText(ProgramParams.POSE_LOAD);
-      load.setAllCaps(false);
-      load.setTag("params-posture-load");
-      load.setOnClickListener(b2 -> {
-        final java.util.List<String> poses = AvatarGroups.customPoses();
-        if (poses.isEmpty()) {
-          android.widget.Toast.makeText(activity, ProgramParams.POSE_NONE, android.widget.Toast.LENGTH_SHORT).show();
-          return;
-        }
-        lastPoseLoad = new AlertDialog.Builder(activity).setTitle(AvatarGroups.POSE_CUSTOM)
-            .setItems(poses.toArray(new String[0]), (d2, which) -> own.setText(poses.get(which)))
-            .setNegativeButton("Cancel", null).show();
-      });
-      for (android.widget.Button b3 : new android.widget.Button[] {save, load}) {
-        // An outline of their own (in this window the buttons showed as bare words).
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setCornerRadius(gap * 2);
-        g.setStroke(Math.max(1, gap / 4), 0x99FFFFFF);
-        g.setColor(0x00000000);
-        b3.setBackground(g);
-        b3.setPadding(gap * 2, gap, gap * 2, gap);
-      }
-      LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-      half2.setMargins(gap / 2, gap, 0, 0);
-      buttons.addView(load, half2);
+      final LinearLayout buttons = saveLoadRow(activity, own, "params-posture-save", "params-posture-load", AvatarGroups.POSE_CUSTOM, AvatarGroups::customPoses,
+          AvatarGroups::addCustomPose, AvatarGroups::replaceCustomPose, ProgramParams.POSE_SAVED, ProgramParams.POSE_THERE, ProgramParams.POSE_NONE);
       in.addView(buttons);
       final int at = ProgramParams.postureIndex(field.getText().toString());
       list.setSelection(at);
@@ -1764,9 +1787,34 @@ public final class PyJavParams {
   }
 
   /** Custom actions: Config… opens two text fields, Beginning or End, and Random one of the two; OK keeps them in the row. */
+  /** Save's question shown last (the tests). */
+  static AlertDialog lastSaveAsk;
+
+  /** A save done off the screen's thread, its answer shown as a toast; `after` on the screen's thread. */
+  static void saveInBackground(final android.content.Context activity, final java.util.function.Supplier<String> work, final Runnable after) {
+    Thread th = new Thread(() -> {
+      lastPoseSaid = work.get();
+      if (activity instanceof Activity) ((Activity) activity).runOnUiThread(() -> {
+        after.run();
+        android.widget.Toast.makeText(activity, lastPoseSaid, android.widget.Toast.LENGTH_SHORT).show();
+      });
+    }, "pulsekit-custom-save");
+    th.setDaemon(true);
+    th.start();
+    lastPoseSave = th;
+  }
+
   /** The Save and Load… buttons under a text field: Save keeps its text in a group, Load… puts one of the group's into it. */
   static LinearLayout saveLoadRow(final android.content.Context activity, final EditText own, String saveTag, String loadTag, final String group,
       final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add, final String saved, final String there, final String none) {
+    return saveLoadRow(activity, own, saveTag, loadTag, group, list, add, null, saved, there, none);
+  }
+
+  /** As above; a text loaded and then changed: Save asks whether to replace the saved one (`replace`) or add it as a new one. */
+  static LinearLayout saveLoadRow(final android.content.Context activity, final EditText own, String saveTag, String loadTag, final String group,
+      final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add,
+      final java.util.function.BiPredicate<String, String> replace, final String saved, final String there, final String none) {
+    final String[] loaded = {null};
     int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
     LinearLayout buttons = new LinearLayout(activity);
     buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -1776,13 +1824,19 @@ public final class PyJavParams {
     save.setOnClickListener(v -> {
       final String t = own.getText().toString().trim();
       if (t.isEmpty()) return;
-      Thread th = new Thread(() -> {
-        lastPoseSaid = add.test(t) ? saved : there;
-        if (activity instanceof Activity) ((Activity) activity).runOnUiThread(() -> android.widget.Toast.makeText(activity, lastPoseSaid, android.widget.Toast.LENGTH_SHORT).show());
-      }, "pulsekit-custom-save");
-      th.setDaemon(true);
-      th.start();
-      lastPoseSave = th;
+      final String was = loaded[0];
+      // Loaded from the group and changed: replace the saved one, or add it as a new one (asked).
+      if (replace != null && was != null && !was.equals(t)) {
+        lastSaveAsk = new AlertDialog.Builder(activity).setTitle(ProgramParams.POSE_SAVE).setMessage(String.format(ProgramParams.SAVE_CHANGED, group))
+            .setPositiveButton(ProgramParams.SAVE_REPLACE, (d, w) -> saveInBackground(activity, () -> {
+              if (replace.test(was, t)) return String.format(ProgramParams.SAVE_REPLACED, group);
+              return add.test(t) ? ProgramParams.SAVE_GONE : there;
+            }, () -> loaded[0] = t))
+            .setNeutralButton(ProgramParams.SAVE_AS_NEW, (d, w) -> saveInBackground(activity, () -> add.test(t) ? saved : there, () -> loaded[0] = t))
+            .setNegativeButton("Cancel", null).show();
+        return;
+      }
+      saveInBackground(activity, () -> add.test(t) ? saved : there, () -> loaded[0] = t);
     });
     android.widget.Button load = new android.widget.Button(activity);
     load.setText(ProgramParams.POSE_LOAD);
@@ -1793,7 +1847,10 @@ public final class PyJavParams {
         android.widget.Toast.makeText(activity, none, android.widget.Toast.LENGTH_SHORT).show();
         return;
       }
-      lastPoseLoad = new AlertDialog.Builder(activity).setTitle(group).setItems(items.toArray(new String[0]), (d2, which) -> own.setText(items.get(which)))
+      lastPoseLoad = new AlertDialog.Builder(activity).setTitle(group).setItems(items.toArray(new String[0]), (d2, which) -> {
+            own.setText(items.get(which));
+            loaded[0] = items.get(which);
+          })
           .setNegativeButton("Cancel", null).show();
     });
     for (android.widget.Button b : new android.widget.Button[] {save, load}) {
@@ -1863,7 +1920,7 @@ public final class PyJavParams {
         in.addView(texts[k]);
         // Save: the text into the Action table's Custom actions; Load…: one of them into it.
         in.addView(saveLoadRow(activity, texts[k], "params-custom-save" + (k + 1), "params-custom-load" + (k + 1), AvatarGroups.ACTION_CUSTOM,
-            AvatarGroups::customActions, AvatarGroups::addCustomAction, ProgramParams.ACTION_SAVED, ProgramParams.ACTION_THERE, ProgramParams.ACTION_NONE));
+            AvatarGroups::customActions, AvatarGroups::addCustomAction, AvatarGroups::replaceCustomAction, ProgramParams.ACTION_SAVED, ProgramParams.ACTION_THERE, ProgramParams.ACTION_NONE));
         bases[k] = new android.widget.CheckBox(activity);
         bases[k].setTag("params-custom-base" + (k + 1));
         bases[k].setText("Base text first (base text + this text)");
@@ -1927,7 +1984,17 @@ public final class PyJavParams {
       area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
       area.setText(field.getText().toString());
       area.setHint("Written last in each avatar, after the random sections");
-      lastTextWindow = new AlertDialog.Builder(activity).setTitle(ADDITIONAL_TEXT).setView(area)
+      // Save: into the Additional text table's Custom group; Load…: one of them into the text.
+      LinearLayout box = new LinearLayout(activity);
+      box.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      box.setPadding(pad, pad / 2, pad, 0);
+      box.addView(area);
+      box.addView(saveLoadRow(activity, area, "params-textwindow-save:" + p.token, "params-textwindow-load:" + p.token, AvatarGroups.ADDITIONAL_CUSTOM,
+          AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, ProgramParams.ADDITIONAL_SAVED, ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE));
+      android.widget.ScrollView sv = new android.widget.ScrollView(activity);
+      sv.addView(box);
+      lastTextWindow = new AlertDialog.Builder(activity).setTitle(ADDITIONAL_TEXT).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             // (On one line: the Params keep each value on one.)
             field.setText(area.getText().toString().replaceAll("\\s*\\n\\s*", " ").trim());

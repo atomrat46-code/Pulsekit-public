@@ -27,7 +27,8 @@ import java.util.Map;
  * what happens next (the three-field H3 prompt works too). --duration is the length rendered, 5 to 15 s (the
  * new part is about a second shorter: the render opens on the source's last 22 frames). --model is extend_video's
  * videoModel: auto (the default: Sogni picks), ltx25, ltx23, seedance2, seedance2-mini, seedance2-mini-uncensored,
- * seedance2-5, seedance2-5-flash, seedance2-5-flash-uncensored or seedance2-5-uncensored (turbo, 2stage, standard and
+ * seedance2-5, seedance2-5-flash, seedance2-5-flash-uncensored, seedance2-5-uncensored, seedance2-6, seedance2-6-flash,
+ * seedance2-6-flash-uncensored, seedance2-6-uncensored, happywan, happywan-prime, happywan-uncensored or happywan-prime-uncensored (turbo, 2stage, standard and
  * balanced, MiniMax H3's, saved before: auto).
  * The source: an MP4, MOV or WebM of at least a second, up to 100 MB; Sogni scales, crops and retimes it.
  * Sogni adds an extension fee (about 12 Spark for FastH3) to the clip's price.
@@ -46,8 +47,9 @@ public final class SogniJoin {
 
   static final String VERSION = "SogniJoin 2026-12-07b";
   static final int UPLOAD_MAX = 100 * 1024 * 1024;
-  /** Sogni's extend_video models (its validation's list, 2026-12-07); the MiniMax H3 names saved before taken as auto. */
-  static final String[] MODELS = {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
+  /** Sogni's extend_video models (its validation's list, 2026-12-22); the MiniMax H3 names saved before taken as auto. */
+  static final String[] MODELS = {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored",
+      "seedance2-6", "seedance2-6-flash", "seedance2-6-flash-uncensored", "seedance2-6-uncensored", "happywan", "happywan-prime", "happywan-uncensored", "happywan-prime-uncensored"};
   static final String[] OLD_MODELS = {"turbo", "2stage", "standard", "balanced"};
 
   static String work;
@@ -345,7 +347,7 @@ public final class SogniJoin {
   }
 
   static void usage() {
-    say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model auto|ltx25|ltx23|seedance2|seedance2-mini|seedance2-mini-uncensored|seedance2-5|seedance2-5-flash|seedance2-5-flash-uncensored|seedance2-5-uncensored] "
+    say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model auto|ltx25|ltx23|seedance2|seedance2-mini|seedance2-mini-uncensored|seedance2-5|seedance2-5-flash|seedance2-5-flash-uncensored|seedance2-5-uncensored|seedance2-6|seedance2-6-flash|seedance2-6-flash-uncensored|seedance2-6-uncensored|happywan|happywan-prime|happywan-uncensored|happywan-prime-uncensored] "
         + "[--resolution 768|720|1080|1440] [--no_audio] [--exact] [--tool extend_video] [--arg name=value] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--unlimited] [--no_filter] [--workflow id] [--delete_from_sogni]");
   }
 
@@ -878,7 +880,20 @@ public final class SogniJoin {
       if (noFilter) body.append(",\"safe_content_filter\":false");
       body.append('}');
       long started = System.currentTimeMillis();
-      Object reply = this.request("POST", "/v1/creative-agent/workflows", body.toString());
+      // Sogni's workflow capacity full ("100 active workflows", 429): waited for and asked again, not failed, up to 30 minutes.
+      Object reply = null;
+      for (long until = System.currentTimeMillis() + 30 * 60000L;;) {
+        try {
+          reply = this.request("POST", "/v1/creative-agent/workflows", body.toString());
+          break;
+        } catch (ApiException ex) {
+          if (!capacityFull(ex) || System.currentTimeMillis() > until) throw ex;
+          int wait = Math.max(ex.retryAfter, 30);
+          System.out.println("Queued: Sogni's workflow capacity is full right now (not your usage); trying again in " + wait + " s");
+          System.out.flush();
+          sleep(wait * 1000L);
+        }
+      }
       Map<String, Object> wf = workflowOf(reply);
       String id = str(wf.get("workflowId"));
       if (id == null) id = str(wf.get("id"));
@@ -1852,6 +1867,11 @@ public final class SogniJoin {
         if ("safety_review_required".equals(why)) {
           return "Sogni's safety check paused this run (safety_review_required)" + (noFilter ? "" : ": try another picture or prompt, or run again with --no_filter (Content filter off)");
         }
+        // ("permission_required": a pay-as-you-go model, Seedance, spends Premium Spark even on an Unlimited Plan; Sogni asks first.)
+        if ("permission_required".equals(why)) {
+          return "Sogni waits for a permission here (permission_required): this model, such as Seedance, is pay-as-you-go (Premium Spark) even on an Unlimited Plan, "
+              + "and Confirm the charge (--confirm_cost) does not answer it. Pick a model the plan covers, such as LTX";
+        }
         return "Sogni is waiting for input: " + (why == null ? "unknown reason" : why);
       }
       List<String> why = new ArrayList<String>();
@@ -2047,6 +2067,12 @@ public final class SogniJoin {
       } finally {
         in.close();
       }
+    }
+
+    /** Sogni's own capacity full ("Creative workflow capacity is currently full (100 active workflows)"): busy, not the user's limit. */
+    public static boolean capacityFull(ApiException ex) {
+      String m = String.valueOf(ex.getMessage()).toLowerCase(java.util.Locale.ROOT);
+      return ex.status == 429 && (m.contains("capacity") || m.contains("active workflows"));
     }
 
     static void sleep(long ms) throws IOException {
