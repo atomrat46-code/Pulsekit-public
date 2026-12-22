@@ -3857,7 +3857,11 @@ final class PyJav {
 
     /** Render (an avatar text's Text preview): SogniPadd renders it once, in the background; Picture ready shows it. */
     void pkTestRender(String label, String text) {
-        String target = "SogniPadd.java";
+        pkTestRender(label, text, "SogniPadd.java");
+    }
+
+    /** As above with another program: a film script's Render runs SogniTextVideo on it. */
+    void pkTestRender(String label, String text, String target) {
         // (A batch left with no run going, ended: it would keep Render waiting for nothing.)
         this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
@@ -3871,11 +3875,11 @@ final class PyJav {
         }
         pulsekit.BatchQueue q = pulsekit.AutoRender.startTest(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), label, text);
         if (q == null) {
-            this.pkSilentFailed(target, "render", label, "nothing to render (SogniPadd has no prompt row, or the text is empty)");
+            this.pkSilentFailed(target, "render", label, "nothing to render (" + pulsekit.SogniSections.app(target) + " has no prompt row, or the text is empty)");
             return;
         }
         this.pkSilent(q);
-        testRenderSaid = "Rendering " + label + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        testRenderSaid = "Rendering " + label + " with " + pulsekit.SogniSections.app(target) + "\u2026 (" + ("SogniPadd.java".equals(target) ? "Picture ready shows it when it is made" : "its Output says when it is made") + ")";
         app.setNow(testRenderSaid);
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);

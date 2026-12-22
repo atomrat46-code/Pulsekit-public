@@ -861,6 +861,9 @@ final class LogsScreen {
     }
 
     /** Render: a test render of the avatar text by SogniPadd with its Params as they are (off the screen; Picture ready when it is made). */
+    /** A film script's Render: the program it runs. */
+    static final String FILM_RENDERER = "SogniTextVideo.java";
+
     static void testRender(MainActivity app, String name, String text) {
         if (text == null || text.trim().isEmpty()) {
             app.setNow("Nothing to render: the text is empty");
@@ -2326,6 +2329,15 @@ final class LogsScreen {
         row2.setPadding(app.dp(14), app.dp(4), app.dp(14), 0);
         java.util.List<TextView> second = new java.util.ArrayList<TextView>();
         second.add(refresh);
+        // A film script's entry: Render runs SogniTextVideo on its script (the results tried out).
+        if (Logs.FILMS.equals(e.type) && !Logs.scriptOf(text).isEmpty()) {
+            TextView render = app.outline("Render", false, v -> {
+                if (entry != null) entry.dismiss();
+                if (app.pyJav != null) app.pyJav.pkTestRender("Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), Logs.scriptOf(text), FILM_RENDERER);
+            });
+            render.setTag("logs-film-render");
+            second.add(render);
+        }
         // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
         // (On the second row: the first one is full with Delete, Previous and Next.)
         if (ChatRecover.has(text)) {

@@ -32,7 +32,18 @@ public final class Logs {
   public static final String WORDS = "Words and groups";
   /** SogniChat's answers' text that went into none of their parts (avatar, action, background). */
   public static final String UNSORTED = "Not sorted";
-  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, UNSORTED, ERRORS, SOUND, KITS, STARTS};
+  /** Sogni's film scripts (Avatar_Randomizer's Additional film script): one entry each, its Render runs SogniTextVideo on it. */
+  public static final String FILMS = "Film scripts";
+  public static final String[] TYPES = {RUNS, BatchLog.TYPE, WORDS, UNSORTED, FILMS, ERRORS, SOUND, KITS, STARTS};
+  /** A film script entry's script starts after this line. */
+  public static final String SCRIPT_MARK = "Script:";
+
+  /** A film script entry's script ("" when it has none). */
+  public static String scriptOf(String text) {
+    if (text == null) return "";
+    int at = text.indexOf("\n" + SCRIPT_MARK + "\n");
+    return at < 0 ? "" : text.substring(at + SCRIPT_MARK.length() + 2).trim();
+  }
 
   /** The answers' Not sorted text ({answer name, heading, sentences}) as one entry; nothing when there is none. */
   public static void unsorted(String from, List<String[]> rows) {

@@ -874,6 +874,17 @@ final class LogsScreen {
             if (at != null) recoverAnswers(app, dialog, at);
         });
         row2.add(recover);
+        // Render: the selected film script entry's script run with SogniTextVideo (the results tried out).
+        JButton filmRender = new JButton("Render film script");
+        filmRender.setName("logs-film-render");
+        filmRender.setToolTipText("A Film scripts entry's script rendered with SogniTextVideo");
+        filmRender.addActionListener(e -> {
+            Logs.Entry at = list.getSelectedValue();
+            String script = at == null || !Logs.FILMS.equals(at.type) ? "" : Logs.scriptOf(Logs.text(at));
+            if (script.isEmpty()) app.setNow("Render film script: pick a Film scripts entry first");
+            else app.pyJav.testRender("Film_script_" + at.file.getName().replaceAll("\\.[^.]*$", ""), script, "SogniTextVideo.java");
+        });
+        row2.add(filmRender);
         // Extract: a SogniChat run's answers' sections (Avatar, Action, Background) from its log, the rest left out.
         JButton extract = new JButton(LogExtract.EXTRACT);
         extract.setName("logs-extract");

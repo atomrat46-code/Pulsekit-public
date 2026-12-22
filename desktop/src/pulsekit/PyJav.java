@@ -4216,7 +4216,11 @@ final class PyJav {
 
     /** Render (an avatar text's Text preview): the text rendered once by SogniPadd as the avatar round renders it. */
     void testRender(String name, String text) {
-        String target = "SogniPadd.java";
+        testRender(name, text, "SogniPadd.java");
+    }
+
+    /** As above with another program: a film script's Render runs SogniTextVideo on it. */
+    void testRender(String name, String text, String target) {
         if (text == null || text.trim().isEmpty()) {
             cleanUpSaid = "Nothing to render: the text is empty";
             app.setNow(cleanUpSaid);
@@ -4235,7 +4239,7 @@ final class PyJav {
         }
         BatchQueue q = AutoRender.startTest(target, ProgramParams.parse(program), this.loadParams(target), name == null ? "Avatar" : name, text);
         if (q == null) return;
-        cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with SogniPadd\u2026 (Picture ready shows it when it is made)";
+        cleanUpSaid = "Rendering " + (name == null ? "the avatar text" : name) + " with " + SogniSections.app(target) + "\u2026 (" + ("SogniPadd.java".equals(target) ? "Picture ready shows it when it is made" : "its Output says when it is made") + ")";
         app.setNow(cleanUpSaid);
         this.testNote(cleanUpSaid);
         this.batchNext(q);

@@ -75,6 +75,12 @@ public final class SogniWrites {
         if (ae != null && ae.length > 3 && !ae[3].isEmpty()) role = ae[3];
       }
       if (AvatarGroups.addFilmScript(role, script, f.name)) n++;
+      // Its own log entry too (File > Logs > Film scripts, written whatever Logging on says: data gathered), Render there.
+      try {
+        Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + "\n\n" + Logs.SCRIPT_MARK + "\n" + script);
+      } catch (Throwable ignored) {
+        // the table has it
+      }
     }
     return n;
   }
