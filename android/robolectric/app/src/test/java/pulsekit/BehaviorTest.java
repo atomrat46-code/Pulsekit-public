@@ -166,6 +166,15 @@ public class BehaviorTest {
     }
   }
 
+  /** Sogni's capacity full ("100 active workflows", 429): busy, waited for; not taken for the fair use limit. */
+  @Test
+  public void s420_capacity_full_not_fair_use() throws Exception {
+    String r = SogniApi.capacityFull(new SogniApi.ApiException("Sogni rate limit (429): Creative workflow capacity is currently full (100 active workflows). Try again after another workflow completes.", 429, 0))
+        + " " + SogniApi.capacityFull(new SogniApi.ApiException("Sogni rate limit (429): daily fair use limit reached", 429, 3600))
+        + " " + SogniApi.capacityFull(new SogniApi.ApiException("Sogni API error 500: capacity", 500, 0));
+    if (!r.equals("true false false")) throw new AssertionError(r);
+  }
+
   /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
   @Test
   public void s418_stall_report() throws Exception {
