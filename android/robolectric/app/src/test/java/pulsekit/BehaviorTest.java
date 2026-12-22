@@ -183,7 +183,7 @@ public class BehaviorTest {
     wf.put("status", "waiting_for_user");
     wf.put("waitingReason", "permission_required");
     String said = SogniApi.problem(wf);
-    if (!said.startsWith("Sogni asks permission to charge Premium Spark (permission_required)") || !said.contains("--confirm_cost")) throw new AssertionError(said);
+    if (!said.startsWith("Sogni waits for a permission here (permission_required)") || !said.contains("such as LTX")) throw new AssertionError(said);
   }
 
   /** Additional film script: its rows, its Config window (Role, Length, a note), the script out of the avatar and kept by role. */

@@ -1867,8 +1867,8 @@ public final class SogniJoin {
         }
         // ("permission_required": a pay-as-you-go model, Seedance, spends Premium Spark even on an Unlimited Plan; Sogni asks first.)
         if ("permission_required".equals(why)) {
-          return "Sogni asks permission to charge Premium Spark (permission_required): this model, such as Seedance, is pay-as-you-go even on an Unlimited Plan. "
-              + "Run again with --confirm_cost (Confirm the charge; --max_cost caps it), or pick a model the plan covers, such as LTX";
+          return "Sogni waits for a permission here (permission_required): this model, such as Seedance, is pay-as-you-go (Premium Spark) even on an Unlimited Plan, "
+              + "and Confirm the charge (--confirm_cost) does not answer it. Pick a model the plan covers, such as LTX";
         }
         return "Sogni is waiting for input: " + (why == null ? "unknown reason" : why);
       }
