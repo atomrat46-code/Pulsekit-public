@@ -6789,14 +6789,21 @@ final class PyJav {
                     frameOn.addActionListener(x -> frameShown.run());
                     javax.swing.JCheckBox nsfw = new javax.swing.JCheckBox(ProgramParams.FILM_NSFW, "on".equals(c[7]));
                     nsfw.setName("params-film-nsfw");
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw}) {
+                    javax.swing.JComboBox<String> camDir = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_DIRECTIONS);
+                    camDir.setName("params-film-camdir");
+                    camDir.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[8])));
+                    javax.swing.JComboBox<String> camHeight = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_HEIGHTS);
+                    camHeight.setName("params-film-camheight");
+                    camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
                     int ok = JOptionPane.showConfirmDialog(cfg, pane, ProgramParams.FILM_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
                     field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected(), bg.isSelected(),
-                        frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected(), nsfw.isSelected()));
+                        frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected(), nsfw.isSelected(),
+                        camDir.getSelectedIndex(), camHeight.getSelectedIndex()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

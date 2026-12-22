@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -33,11 +33,12 @@ import java.util.regex.Pattern;
  *   --camera_pov          POV: the picture as seen through the viewer's eyes, she looks into the camera.
  *   --film_script         with --sogni_writes: Sogni also writes a short video scene script for each character, last, under its
  *                         own heading (Pulsekit keeps it in its Film script table, a group by role, not in the avatar).
- *   --film_config R|L|N|A|B|F|Z|X the script's role (random, professional, semiprofessional, amateur, pov), its length (10s, 30s,
+ *   --film_config R|L|N|A|B|F|Z|X|D|H the script's role (random, professional, semiprofessional, amateur, pov), its length (10s, 30s,
  *                         1min), a note of one's own, "on": Pulsekit keeps a version with her appearance too, and "on": the
  *                         background picked (Background type) named in the script's note, F: the video's default framing
  *                         (e.g. Full body; restored after any zoom in), "on": no zooming outside that framing, and "on": an NSFW
- *                         (adult) project.
+ *                         (adult) project, and the video's camera direction and height (as --camera_direction and
+ *                         --camera_height; empty: not said).
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
  *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
@@ -1049,7 +1050,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 8), fc = {"", "", "", "", "", "", "", ""};
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 10), fc = {"", "", "", "", "", "", "", "", "", ""};
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
       if (role.isEmpty() || role.equals("random") || !FILM_ROLES.containsKey(role)) role = FILM_ROLE_KEYS[random.nextInt(FILM_ROLE_KEYS.length)];
@@ -1066,6 +1067,9 @@ public final class Avatar_Randomizer {
         sb.append(" The video's default framing: ").append(filmFrame).append("; the shots are in this framing, and after any zoom in the camera returns to it.");
         if (fc[6].trim().equals("on")) sb.append(" No zooming outside its boundaries: no zoom in or out that breaks this framing (nothing of it cut off, nothing wider); the camera may move, the framing stays.");
       }
+      // Camera direction and height: where the video's camera is.
+      String fd = cameraPart(CAMERA_DIRECTIONS, fc[8], random), fh = cameraPart(CAMERA_HEIGHTS, fc[9], random);
+      if (fd != null || fh != null) sb.append(" The video's camera: ").append(fd == null ? fh : fh == null ? fd : fd + ", " + fh).append(".");
       // NSFW project: the script written for an adult video.
       if (fc[7].trim().equals("on")) sb.append(" This is an NSFW project: the script is for an adult video, and it may be sensual and explicit.");
       lastAfter += "film\t" + FILM_ROLE_NAMES.get(role) + "\n";

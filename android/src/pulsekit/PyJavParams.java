@@ -1732,12 +1732,29 @@ public final class PyJavParams {
       nsfw.setText(ProgramParams.FILM_NSFW);
       nsfw.setChecked("on".equals(c[7]));
       in.addView(nsfw);
+      TextView dl = new TextView(activity);
+      dl.setText("Camera direction");
+      in.addView(dl);
+      final android.widget.Spinner camDir = new android.widget.Spinner(activity);
+      camDir.setTag("params-film-camdir");
+      camDir.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_DIRECTIONS));
+      camDir.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[8])));
+      in.addView(camDir);
+      TextView hl = new TextView(activity);
+      hl.setText("Camera height");
+      in.addView(hl);
+      final android.widget.Spinner camHeight = new android.widget.Spinner(activity);
+      camHeight.setTag("params-film-camheight");
+      camHeight.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
+      camHeight.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
+      in.addView(camHeight);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
-                frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked()));
+                frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
+                camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

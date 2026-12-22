@@ -361,6 +361,8 @@ public class BehaviorTest {
     ((android.widget.Spinner) w.findViewWithTag("params-film-frame")).setSelection(ProgramParams.filmFramings().indexOf("Full body"));
     ((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).setChecked(true);
     ((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).setSelection(5);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).setSelection(5);
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -373,10 +375,12 @@ public class BehaviorTest {
     out.append("again: ").append(((android.widget.CheckBox) w.findViewWithTag("params-film-frame-on")).isChecked()).append(' ')
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-frame")).getSelectedItem()).append(' ')
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append(' ')
-        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).isChecked()).append('\n');
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).isChecked()).append(' ')
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).getSelectedItem()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on|on | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on|on|left side|below | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle)\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle)\n", out.toString());
   }
 
   @Test
