@@ -871,7 +871,7 @@ final class LogsScreen {
             return;
         }
         filmTakeAsk = new AlertDialog.Builder(app).setTitle(what + ": which version?")
-            .setItems(Logs.FILM_TAKE, (d, which) -> take.accept(Logs.filmTake(text, which)))
+            .setItems(Logs.filmTakes(text), (d, which) -> take.accept(Logs.filmTake(text, which)))
             .setNegativeButton("Cancel", null).show();
     }
 
@@ -886,7 +886,7 @@ final class LogsScreen {
         final int y = entryScroll == null ? 0 : entryScroll.getScrollY();
         final Runnable gone = openDeleted == null ? () -> {} : openDeleted;
         // Video ready closed: this entry opened again, scrolled where it was.
-        askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), both ? null : Logs.scriptOf(text), both ? text : null, () -> {
+        askRender(app, e, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), both ? null : Logs.scriptOf(text), both ? text : null, () -> {
             refreshY = y;
             open(app, e, gone);
         });
@@ -896,7 +896,7 @@ final class LogsScreen {
      * Render's question: the video's length and, for an entry with both versions (`entryText`), which one; `script` the text
      * otherwise. Then SogniTextVideo runs; `reopen` when its Video ready closes.
      */
-    static void askRender(final MainActivity app, final String label, final String script, final String entryText, final Runnable reopen) {
+    static void askRender(final MainActivity app, final Logs.Entry e, final String label, final String script, final String entryText, final Runnable reopen) {
         LinearLayout in = app.col();
         in.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
         in.addView(app.text("Length of the video (seconds)", 13, false));
@@ -917,7 +917,9 @@ final class LogsScreen {
                 ReadyBack.afterVideoClose = reopen;
                 if (entry != null) entry.dismiss();
                 if (filmEditor != null) filmEditor.dismiss();
-                String t = entryText == null ? script : version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(entryText) : Logs.scriptOf(entryText);
+                final String t = entryText == null ? script : version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(entryText) : Logs.scriptOf(entryText);
+                // The video made: linked to this entry (its name and where it is) and the table's row.
+                ReadyBack.onVideoMade = (name, where) -> new Thread(() -> Logs.linkVideo(e, t, name, where), "pulsekit-film-video").start();
                 if (app.pyJav != null) app.pyJav.pkTestRender(label, t, FILM_RENDERER, "--duration", ProgramParams.FILM_RENDER_SECONDS[Math.max(0, secs.getSelectedItemPosition())]);
             })
             .setNegativeButton("Cancel", null).show();
@@ -933,7 +935,7 @@ final class LogsScreen {
             return;
         }
         filmEditAsk = new AlertDialog.Builder(app).setTitle("Edit: which version?")
-            .setItems(ProgramParams.FILM_VERSIONS, (d, which) -> filmEdit(app, e, which, which == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text)))
+            .setItems(Logs.filmEdits(text), (d, which) -> filmEdit(app, e, which, which == 2 ? Logs.appearanceOf(text) : which == 1 ? Logs.scriptWithLookOf(text) : Logs.scriptOf(text)))
             .setNegativeButton("Cancel", null).show();
     }
 
@@ -967,14 +969,48 @@ final class LogsScreen {
             }
         }));
         save.setTag("film-edit-save");
-        TextView saveAs = app.outline("Save as", false, v -> saveWith.accept(() -> Logs.saveFilmAs(e, which, area.getText().toString())));
+        // Save as: into which group (the Film script table's, or New group…: its name asked, then made).
+        TextView saveAs = app.outline("Save as", false, v -> {
+            final java.util.List<String> groups = Logs.filmGroups();
+            final java.util.List<String> items = new java.util.ArrayList<String>(groups);
+            items.add(Logs.NEW_GROUP);
+            filmGroupAsk = new AlertDialog.Builder(app).setTitle("Save as: into which group?").setItems(items.toArray(new String[0]), (d, w) -> {
+                final String text = area.getText().toString();
+                if (w < groups.size()) {
+                    final String g = groups.get(w);
+                    saveWith.accept(() -> Logs.saveFilmAs(e, which, text, g));
+                    return;
+                }
+                final android.widget.EditText name = new android.widget.EditText(app);
+                name.setTag("film-new-group");
+                name.setHint("The new group's name");
+                name.setSingleLine(true);
+                filmNewGroup = new AlertDialog.Builder(app).setTitle(Logs.NEW_GROUP).setView(name)
+                    .setPositiveButton("Make and save", (d2, w2) -> {
+                        final String g = name.getText().toString().trim();
+                        if (g.isEmpty()) {
+                            app.setNow("Save as: the group needs a name");
+                            return;
+                        }
+                        saveWith.accept(() -> Logs.saveFilmAs(e, which, text, g));
+                    })
+                    .setNegativeButton("Cancel", null).show();
+            }).setNegativeButton("Cancel", null).show();
+        });
         saveAs.setTag("film-edit-save-as");
+        // Copy: the text as it is in the editor.
+        TextView copy = app.outline("Copy", false, v -> {
+            android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit film script", area.getText().toString()));
+            app.setNow("Copied " + area.getText().length() + " characters");
+        });
+        copy.setTag("film-edit-copy");
         TextView render = app.outline("Render", false, v -> {
             final String now = area.getText().toString();
-            askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + "_edited", now, null, () -> filmEdit(app, e, which, now));
+            askRender(app, e, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + "_edited", now, null, () -> filmEdit(app, e, which, now));
         });
         render.setTag("film-edit-render");
-        for (TextView b : new TextView[] {save, saveAs, render}) {
+        for (TextView b : new TextView[] {save, saveAs, copy, render}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = app.dp(8);
             buttons.addView(b, lp);
@@ -984,9 +1020,12 @@ final class LogsScreen {
         ScrollView sv = new ScrollView(app);
         sv.addView(in);
         if (filmEditor != null && filmEditor.isShowing()) filmEditor.dismiss();
-        filmEditor = new AlertDialog.Builder(app).setTitle("Edit film script" + (which == 1 ? " (with her appearance)" : "")).setView(sv)
+        filmEditor = new AlertDialog.Builder(app).setTitle(which == 2 ? "Edit her appearance" : "Edit film script" + (which == 1 ? " (with her appearance)" : "")).setView(sv)
             .setNegativeButton("Close", null).show();
     }
+
+    /** Save as's group question and New group's name, shown last (the tests). */
+    static AlertDialog filmGroupAsk, filmNewGroup;
 
     /** What Save or Save as said last (the tests). */
     static volatile String filmEditSaid;
@@ -2344,6 +2383,43 @@ final class LogsScreen {
         }, "pulsekit-log-extract").start();
     }
 
+    /** A film script entry's picture thumbnail (null: none kept); a tap: the picture full screen (its thumbnail when the picture is gone). */
+    static android.view.View filmThumb(final MainActivity app, final Logs.Entry e, String text) {
+        final java.io.File f = Logs.thumbOf(e.file);
+        final String[] pic = Logs.pictureOf(text);
+        if (!f.isFile() || pic == null) return null;
+        android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeFile(f.getPath());
+        if (bm == null) return null;
+        android.widget.ImageView iv = new android.widget.ImageView(app);
+        iv.setTag("logs-film-thumb");
+        iv.setImageBitmap(bm);
+        iv.setAdjustViewBounds(true);
+        iv.setMaxHeight(app.dp(160));
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+        iv.setContentDescription(pic[0]);
+        iv.setOnClickListener(v -> {
+            app.setNow("Opening " + pic[0] + "\u2026");
+            new Thread(() -> {
+                byte[] b = BatchZip.read(app, pic[0], pic[1]);
+                boolean small = b == null;
+                if (small) try {
+                    b = java.nio.file.Files.readAllBytes(f.toPath());
+                } catch (Exception ex) {
+                    b = null;
+                }
+                final byte[] got = b;
+                app.runOnUiThread(() -> {
+                    if (got == null) return;
+                    PictureOffer.fullScreen(app, pic[0] + (small ? " (its thumbnail: the picture was not found)" : ""), got);
+                });
+            }, "pulsekit-film-picture").start();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(app.dp(14), app.dp(8), app.dp(14), 0);
+        iv.setLayoutParams(lp);
+        return iv;
+    }
+
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
         openEntry = e;
         openDeleted = deleted;
@@ -2548,6 +2624,9 @@ final class LogsScreen {
             row2.addView(b, lp);
         }
         col.addView(row2);
+        // A film script's avatar picture (rendered from the same answer): its thumbnail, a tap opens it on the whole screen.
+        android.view.View thumb = Logs.FILMS.equals(e.type) ? filmThumb(app, e, text) : null;
+        if (thumb != null) col.addView(thumb);
         col.addView(body);
         final ScrollView scroll = new ScrollView(app);
         scroll.addView(col);

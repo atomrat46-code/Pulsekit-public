@@ -1699,11 +1699,62 @@ public final class PyJavParams {
       look.setText(ProgramParams.FILM_LOOK);
       look.setChecked("on".equals(c[3]));
       in.addView(look);
+      final android.widget.CheckBox bg = new android.widget.CheckBox(activity);
+      bg.setTag("params-film-bg");
+      bg.setText(ProgramParams.FILM_BG);
+      bg.setChecked("on".equals(c[4]));
+      in.addView(bg);
+      // Default framing: the video's framing (restored after a zoom in); No zooming outside its boundaries.
+      final java.util.List<String> frames = ProgramParams.filmFramings();
+      final android.widget.CheckBox frameOn = new android.widget.CheckBox(activity);
+      frameOn.setTag("params-film-frame-on");
+      frameOn.setText(ProgramParams.FILM_FRAME);
+      frameOn.setChecked(!c[5].isEmpty());
+      in.addView(frameOn);
+      final android.widget.Spinner frame = new android.widget.Spinner(activity);
+      frame.setTag("params-film-frame");
+      frame.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, frames));
+      frame.setSelection(Math.max(0, frames.indexOf(c[5])));
+      in.addView(frame);
+      final android.widget.CheckBox noZoom = new android.widget.CheckBox(activity);
+      noZoom.setTag("params-film-nozoom");
+      noZoom.setText(ProgramParams.FILM_NO_ZOOM);
+      noZoom.setChecked("on".equals(c[6]));
+      in.addView(noZoom);
+      final Runnable frameShown = () -> {
+        frame.setEnabled(frameOn.isChecked());
+        noZoom.setEnabled(frameOn.isChecked());
+      };
+      frameShown.run();
+      frameOn.setOnCheckedChangeListener((b, on) -> frameShown.run());
+      final android.widget.CheckBox nsfw = new android.widget.CheckBox(activity);
+      nsfw.setTag("params-film-nsfw");
+      nsfw.setText(ProgramParams.FILM_NSFW);
+      nsfw.setChecked("on".equals(c[7]));
+      in.addView(nsfw);
+      TextView dl = new TextView(activity);
+      dl.setText("Camera direction");
+      in.addView(dl);
+      final android.widget.Spinner camDir = new android.widget.Spinner(activity);
+      camDir.setTag("params-film-camdir");
+      camDir.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_DIRECTIONS));
+      camDir.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[8])));
+      in.addView(camDir);
+      TextView hl = new TextView(activity);
+      hl.setText("Camera height");
+      in.addView(hl);
+      final android.widget.Spinner camHeight = new android.widget.Spinner(activity);
+      camHeight.setTag("params-film-camheight");
+      camHeight.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
+      camHeight.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
+      in.addView(camHeight);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked()));
+            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
+                frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
+                camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
@@ -1757,15 +1808,24 @@ public final class PyJavParams {
       final LinearLayout buttons = saveLoadRow(activity, own, "params-posture-save", "params-posture-load", AvatarGroups.POSE_CUSTOM, AvatarGroups::customPoses,
           AvatarGroups::addCustomPose, AvatarGroups::replaceCustomPose, ProgramParams.POSE_SAVED, ProgramParams.POSE_THERE, ProgramParams.POSE_NONE);
       in.addView(buttons);
+      // Random custom: a different saved custom pose for each picture (shown with two or more saved).
+      final android.widget.CheckBox randomOwn = new android.widget.CheckBox(activity);
+      randomOwn.setTag("params-posture-random-custom");
+      randomOwn.setText(ProgramParams.RANDOM_CUSTOM);
+      randomOwn.setChecked(ProgramParams.POSTURE_RANDOM_CUSTOM.equalsIgnoreCase(field.getText().toString().trim()));
+      final boolean manyOwn = AvatarGroups.customPoses().size() > 1;
+      in.addView(randomOwn);
       final int at = ProgramParams.postureIndex(field.getText().toString());
       list.setSelection(at);
       own.setVisibility(at == choices.length - 1 ? View.VISIBLE : View.GONE);
       buttons.setVisibility(own.getVisibility());
+      randomOwn.setVisibility(at == choices.length - 1 && manyOwn ? View.VISIBLE : View.GONE);
       list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
         @Override
         public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
           own.setVisibility(position == choices.length - 1 ? View.VISIBLE : View.GONE);
           buttons.setVisibility(own.getVisibility());
+          randomOwn.setVisibility(position == choices.length - 1 && manyOwn ? View.VISIBLE : View.GONE);
         }
 
         @Override
@@ -1774,7 +1834,7 @@ public final class PyJavParams {
       });
       lastPosture = new AlertDialog.Builder(activity).setTitle("Posture").setView(in)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.postureValue(list.getSelectedItemPosition(), own.getText().toString()));
+            field.setText(ProgramParams.postureValue(list.getSelectedItemPosition(), own.getText().toString(), randomOwn.isChecked() && randomOwn.getVisibility() == View.VISIBLE));
             show.run();
             // The custom pose used: the text field starts with it next time.
             AvatarGroups.setLastCustomPose(ProgramParams.postureCustom(field.getText().toString()));

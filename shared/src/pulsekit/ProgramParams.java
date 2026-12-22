@@ -49,10 +49,14 @@ public final class ProgramParams {
     return out;
   }
 
+  /** Posture's Random custom: a saved custom pose at random for each avatar (--posture's value). */
+  public static final String POSTURE_RANDOM_CUSTOM = "custom-random", RANDOM_CUSTOM = "Random custom (a different saved custom pose for each picture)";
+
   /** The list's place of a --posture value (custom: Custom). */
   public static int postureIndex(String value) {
     String v = value == null ? "" : value.trim();
     if (v.isEmpty()) return 0;
+    if (v.equalsIgnoreCase(POSTURE_RANDOM_CUSTOM)) return POSTURES.length + 2;
     if (v.equalsIgnoreCase("random")) return 1;
     for (int i = 0; i < POSTURES.length; i++) if (POSTURES[i].equalsIgnoreCase(v)) return i + 2;
     return POSTURES.length + 2;
@@ -61,7 +65,7 @@ public final class ProgramParams {
   /** A custom posture's text (its value without "custom:"). */
   public static String postureCustom(String value) {
     String v = value == null ? "" : value.trim();
-    return postureIndex(v) == POSTURES.length + 2 ? v.replaceFirst("(?i)^custom:\\s*", "") : "";
+    return postureIndex(v) == POSTURES.length + 2 && !v.equalsIgnoreCase(POSTURE_RANDOM_CUSTOM) ? v.replaceFirst("(?i)^custom:\\s*", "") : "";
   }
 
   /** The --posture value of the list's pick (Custom: "custom:" and its text; empty text: not said). */
@@ -73,8 +77,14 @@ public final class ProgramParams {
     return c.isEmpty() ? "" : "custom:" + c;
   }
 
+  /** As postureValue; Random custom ticked (Custom picked): "custom-random". */
+  public static String postureValue(int index, String custom, boolean randomCustom) {
+    return randomCustom && index == POSTURES.length + 2 ? POSTURE_RANDOM_CUSTOM : postureValue(index, custom);
+  }
+
   /** The line under Posture…: what is set. */
   public static String postureSummary(String value) {
+    if (value != null && value.trim().equalsIgnoreCase(POSTURE_RANDOM_CUSTOM)) return "Random custom: a saved custom pose for each picture";
     int i = postureIndex(value);
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
@@ -88,20 +98,70 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 4);
+    String[] p = (value == null ? "" : value).split("\\|", 10);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
-    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : ""};
+    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
+        p.length > 5 && filmFramings().contains(p[5].trim()) ? p[5].trim() : "", p.length > 6 && p[6].trim().equals("on") ? "on" : "",
+        p.length > 7 && p[7].trim().equals("on") ? "on" : "", filmChoice(CAMERA_DIRECTION_VALUES, p, 8), filmChoice(CAMERA_HEIGHT_VALUES, p, 9)};
   }
+
+  /** Camera direction and height: Avatar_Randomizer's choices (Params and the film script's Config). */
+  public static final String[] CAMERA_DIRECTIONS = {"Not said", "Random", "Front", "Three-quarter left", "Three-quarter right", "Left side", "Right side", "Behind", "Over the shoulder"};
+  public static final String[] CAMERA_DIRECTION_VALUES = {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder"};
+  public static final String[] CAMERA_HEIGHTS = {"Not said", "Random", "Eye level", "Waist level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
+  public static final String[] CAMERA_HEIGHT_VALUES = {"", "random", "eye level", "waist level", "above", "below", "overhead", "ground level"};
+
+  static String filmChoice(String[] values, String[] p, int i) {
+    return p.length > i && java.util.Arrays.asList(values).contains(p[i].trim()) ? p[i].trim() : "";
+  }
+
+  /** Film script's default framings: the Framing table's ready framings. */
+  public static java.util.List<String> filmFramings() {
+    java.util.List<String> l = new java.util.ArrayList<String>();
+    for (String[] f : AvatarGroups.FRAMING_DEFAULTS) l.add(f[0]);
+    return l;
+  }
+
+  public static final String FILM_FRAME = "Default framing: the video's framing, restored after any zoom in";
+  public static final String FILM_NSFW = "NSFW project: the script is for an adult (NSFW) video";
+  public static final String FILM_NO_ZOOM = "No zooming outside its boundaries: zooming that breaks the default framing avoided";
 
   public static String filmValue(int role, int length, String extra) {
     return filmValue(role, length, extra, false);
   }
 
   public static String filmValue(int role, int length, String extra, boolean look) {
-    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim())
-        + (look ? "|on" : "");
+    return filmValue(role, length, extra, look, false);
   }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background) {
+    return filmValue(role, length, extra, look, background, null, false);
+  }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, false);
+  }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, 0, 0);
+  }
+
+  /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight) {
+    String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
+    String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
+        look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
+        CAMERA_DIRECTION_VALUES[Math.max(0, camDir)], CAMERA_HEIGHT_VALUES[Math.max(0, camHeight)]};
+    int n = p.length;
+    while (n > 3 && p[n - 1].isEmpty()) n--;
+    StringBuilder sb = new StringBuilder(p[0]);
+    for (int i = 1; i < n; i++) sb.append('|').append(p[i]);
+    return sb.toString();
+  }
+
+  /** Film script's option: the background picked (Background type) named in the script's note too. */
+  public static final String FILM_BG = "The background picked (Background type) as a note too, when something specific is picked";
 
   /** Film script's version with her appearance kept too (the script alone always). */
   public static final String FILM_LOOK = "Also a version with her appearance (her Character description before the script)";
@@ -114,6 +174,11 @@ public final class ProgramParams {
     String[] p = filmParts(value);
     String s = FILM_ROLES[java.util.Arrays.asList(FILM_ROLE_VALUES).indexOf(p[0])] + ", " + FILM_LENGTHS[java.util.Arrays.asList(FILM_LENGTH_VALUES).indexOf(p[1])].toLowerCase(java.util.Locale.ROOT);
     if (!p[3].isEmpty()) s += ", also with her appearance";
+    if (!p[4].isEmpty()) s += ", its background noted";
+    if (!p[5].isEmpty()) s += ", default framing " + p[5] + (p[6].isEmpty() ? "" : " (no zooming outside it)");
+    if (!p[7].isEmpty()) s += ", NSFW project";
+    if (!p[8].isEmpty() || !p[9].isEmpty()) s += ", camera " + (p[8].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[8])].toLowerCase(java.util.Locale.ROOT))
+        + (p[8].isEmpty() || p[9].isEmpty() ? "" : ", ") + (p[9].isEmpty() ? "" : CAMERA_HEIGHTS[java.util.Arrays.asList(CAMERA_HEIGHT_VALUES).indexOf(p[9])].toLowerCase(java.util.Locale.ROOT));
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 
@@ -1965,14 +2030,14 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Camera direction: where the camera is around her (in the Framing section, and asked of Sogni when Sogni writes them)";
       p.dropdown = true;
-      p.choices = new String[] {"Not said", "Random", "Front", "Three-quarter left", "Three-quarter right", "Left side", "Right side", "Behind", "Over the shoulder"};
-      p.choiceValues = new String[] {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder"};
+      p.choices = CAMERA_DIRECTIONS;
+      p.choiceValues = CAMERA_DIRECTION_VALUES;
     } else if (t.equals("--camera_height")) {
       p.tab = INPUT;
       p.label = "Camera height: from above, below or her eye level";
       p.dropdown = true;
-      p.choices = new String[] {"Not said", "Random", "Eye level", "Waist level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
-      p.choiceValues = new String[] {"", "random", "eye level", "waist level", "above", "below", "overhead", "ground level"};
+      p.choices = CAMERA_HEIGHTS;
+      p.choiceValues = CAMERA_HEIGHT_VALUES;
     } else if (t.equals("--camera_pov")) {
       p.tab = INPUT;
       p.label = "POV: the picture as seen through the viewer's own eyes, close to her, she looks into the camera";

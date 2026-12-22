@@ -513,17 +513,17 @@ final class LogsScreen {
     /** Copy and Export's question for a film script with both versions: its index in Logs.FILM_TAKE, or -1 (Cancel). */
     static Integer filmPickAnswer;
 
-    static int filmPick(java.awt.Component parent, String what) {
+    static int filmPick(java.awt.Component parent, String what, String text) {
         if (filmPickAnswer != null) return filmPickAnswer;
-        // (Edit: the two versions only, not both.)
-        String[] choices = "Edit".equals(what) ? ProgramParams.FILM_VERSIONS : Logs.FILM_TAKE;
+        // (Edit: the versions and her appearance alone, not both; Copy and Export: her appearance alone when there is one.)
+        String[] choices = "Edit".equals(what) ? Logs.filmEdits(text) : Logs.filmTakes(text);
         Object got = javax.swing.JOptionPane.showInputDialog(parent, "Which version?", what, javax.swing.JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
         return got == null ? -1 : java.util.Arrays.asList(choices).indexOf(got);
     }
 
     /** The film script editor: the script editable; Save (this entry and the table), Save as (a new entry), Render (SogniTextVideo). */
     static void filmEditor(final Pulsekit app, java.awt.Window owner, final Logs.Entry e, final int which, String script, final Runnable refill) {
-        final javax.swing.JDialog d = new javax.swing.JDialog(owner, "Edit film script" + (which == 1 ? " (with her appearance)" : ""));
+        final javax.swing.JDialog d = new javax.swing.JDialog(owner, which == 2 ? "Edit her appearance" : "Edit film script" + (which == 1 ? " (with her appearance)" : ""));
         final javax.swing.JTextArea area = new javax.swing.JTextArea(script, 18, 60);
         area.setName("film-edit-text");
         area.setLineWrap(true);
@@ -541,9 +541,29 @@ final class LogsScreen {
         });
         JButton saveAs = new JButton("Save as");
         saveAs.setName("film-edit-save-as");
+        // Save as: into which group (the Film script table's, or New group…: its name asked, then made).
         saveAs.addActionListener(ev -> {
-            app.setNow(Logs.saveFilmAs(e, which, area.getText()));
+            java.util.List<String> items = new java.util.ArrayList<String>(Logs.filmGroups());
+            items.add(Logs.NEW_GROUP);
+            Object got = javax.swing.JOptionPane.showInputDialog(d, "Into which group?", "Save as", javax.swing.JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+            if (got == null) return;
+            String g = String.valueOf(got);
+            if (g.equals(Logs.NEW_GROUP)) {
+                g = javax.swing.JOptionPane.showInputDialog(d, "The new group's name", Logs.NEW_GROUP, javax.swing.JOptionPane.PLAIN_MESSAGE);
+                if (g == null || g.trim().isEmpty()) return;
+            }
+            app.setNow(Logs.saveFilmAs(e, which, area.getText(), g.trim()));
             if (refill != null) refill.run();
+        });
+        JButton copy = new JButton("Copy");
+        copy.setName("film-edit-copy");
+        copy.addActionListener(ev -> {
+            try {
+                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(area.getText()), null);
+                app.setNow("Copied " + area.getText().length() + " characters");
+            } catch (Exception ex) {
+                app.setNow("Cannot copy: " + ex.getMessage());
+            }
         });
         JButton render = new JButton("Render");
         render.setName("film-edit-render");
@@ -558,6 +578,7 @@ final class LogsScreen {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         buttons.add(save);
         buttons.add(saveAs);
+        buttons.add(copy);
         buttons.add(render);
         buttons.add(close);
         JPanel root = new JPanel(new java.awt.BorderLayout());
@@ -861,7 +882,7 @@ final class LogsScreen {
             // A film script with both versions (nothing selected): which one is asked first.
             Logs.Entry at = list.getSelectedValue();
             if ((part == null || part.isEmpty()) && at != null && Logs.FILMS.equals(at.type) && Logs.bothVersions(Logs.text(at))) {
-                int which = filmPick(dialog, "Copy");
+                int which = filmPick(dialog, "Copy", Logs.text(at));
                 if (which < 0) return;
                 all = Logs.filmTake(Logs.text(at), which);
             }
@@ -879,7 +900,7 @@ final class LogsScreen {
             List<Logs.Entry> chosen = new ArrayList<Logs.Entry>(list.getSelectedValuesList());
             // One film script with both versions: which one is asked, it saved as a text file.
             if (chosen.size() == 1 && Logs.FILMS.equals(chosen.get(0).type) && Logs.bothVersions(Logs.text(chosen.get(0)))) {
-                int which = filmPick(dialog, "Export");
+                int which = filmPick(dialog, "Export", Logs.text(chosen.get(0)));
                 if (which < 0) return;
                 javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
                 fc.setSelectedFile(new java.io.File(Logs.exportName(Logs.FILMS)));
@@ -996,9 +1017,9 @@ final class LogsScreen {
                 app.setNow("Edit film script: pick a Film scripts entry first");
                 return;
             }
-            int which = Logs.bothVersions(all) ? filmPick(dialog, "Edit") : 0;
-            if (which < 0 || which > 1) return;
-            filmEditor(app, dialog, at, which, which == 1 ? Logs.scriptWithLookOf(all) : Logs.scriptOf(all), fill);
+            int which = Logs.bothVersions(all) ? filmPick(dialog, "Edit", all) : 0;
+            if (which < 0 || which > 2) return;
+            filmEditor(app, dialog, at, which, which == 2 ? Logs.appearanceOf(all) : which == 1 ? Logs.scriptWithLookOf(all) : Logs.scriptOf(all), fill);
         });
         row2.add(filmEdit);
         // Extract: a SogniChat run's answers' sections (Avatar, Action, Background) from its log, the rest left out.

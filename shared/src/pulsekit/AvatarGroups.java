@@ -225,16 +225,38 @@ public final class AvatarGroups {
 
   /** A film script Sogni wrote kept in the Film script table, in its role's group; false when not added (empty or there already). */
   public static boolean addFilmScript(String role, String script, String source) {
+    return addFilmScript(role, script, source, false);
+  }
+
+  /** As above; `intoGroup`: kept in that group even when the same text is in another one (Save as into a group). */
+  public static boolean addFilmScript(String role, String script, String source, boolean intoGroup) {
     String t = script == null ? "" : script.trim();
     if (t.isEmpty()) return false;
     try {
       PromptVault v = open();
-      PromptVault.PartRow r = v.addPart(PromptVault.FILM_PART, source == null ? "" : source, t);
+      String g = role == null || role.trim().isEmpty() ? "Film scripts" : role.trim();
+      PromptVault.PartRow r = v.addPart(PromptVault.FILM_PART, source == null ? "" : source, t, intoGroup ? g : null);
       if (r == null) return false;
       v.groupSogniSection(r.id, role == null || role.trim().isEmpty() ? "Film scripts" : role.trim());
       return true;
     } catch (Exception e) {
       return false;
+    }
+  }
+
+  /** A film script's row in the Film script table noted (its description: the videos rendered from it). */
+  public static void noteFilmScript(String script, String note) {
+    String o = script == null ? "" : script.trim().replaceAll("\\s+", " ");
+    if (o.isEmpty()) return;
+    try {
+      PromptVault v = open();
+      for (PromptVault.SogniSection s : v.sogniSections(PromptVault.FILM_APP)) {
+        if (!SogniSections.promptOf(s.text).trim().replaceAll("\\s+", " ").equals(o)) continue;
+        String had = s.note == null ? "" : s.note.trim();
+        v.nameSogniSection(s.id, s.name, had.isEmpty() ? note : had + "\n" + note);
+      }
+    } catch (Exception ignored) {
+      // not noted
     }
   }
 

@@ -243,11 +243,43 @@ public class BehaviorTest {
       idle();
       out.append("edited: ").append(LogsScreen.filmEditSaid).append(" | ").append(Logs.scriptOf(Logs.text(films.get(0)))).append(" | ")
           .append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video")).append('\n');
+      // Copy: the editor's text.
+      edw.findViewWithTag("film-edit-copy").performClick();
+      idle();
+      android.content.ClipboardManager eclips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+      out.append("editor copy: ").append(eclips.getPrimaryClip().getItemAt(0).getText()).append('\n');
+      // Save as: which group; New group… asks its name, makes it, saves there.
       LogsScreen.filmEditSaid = null;
       edw.findViewWithTag("film-edit-save-as").performClick();
+      idle();
+      android.widget.ListView gl = LogsScreen.filmGroupAsk.getListView();
+      out.append("groups: ").append(gl.getItemAtPosition(gl.getCount() - 1)).append('\n');
+      org.robolectric.Shadows.shadowOf(LogsScreen.filmGroupAsk).clickOnItem(gl.getCount() - 1);
+      idle();
+      ((android.widget.EditText) LogsScreen.filmNewGroup.getWindow().getDecorView().findViewWithTag("film-new-group")).setText("Night scenes");
+      LogsScreen.filmNewGroup.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
       for (int i = 0; i < 100 && LogsScreen.filmEditSaid == null; i++) Thread.sleep(50);
       idle();
+      out.append("new group: ").append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "Night scenes")).append('\n');
       out.append("saved as: ").append(LogsScreen.filmEditSaid).append(' ').append(Logs.entries(Logs.FILMS).size()).append('\n');
+      LogsScreen.filmEditor.dismiss();
+      // Her appearance alone: offered, edited and put back before the script.
+      LogsScreen.open(app, films.get(0), () -> {});
+      idle();
+      LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-edit").performClick();
+      idle();
+      out.append("edit choices: ").append(LogsScreen.filmEditAsk.getListView().getCount()).append('\n');
+      org.robolectric.Shadows.shadowOf(LogsScreen.filmEditAsk).clickOnItem(2);
+      idle();
+      edw = LogsScreen.filmEditor.getWindow().getDecorView();
+      out.append("appearance: ").append(((android.widget.EditText) edw.findViewWithTag("film-edit-text")).getText()).append('\n');
+      ((android.widget.EditText) edw.findViewWithTag("film-edit-text")).setText("Red hair, green eyes.");
+      LogsScreen.filmEditSaid = null;
+      edw.findViewWithTag("film-edit-save").performClick();
+      for (int i = 0; i < 100 && LogsScreen.filmEditSaid == null; i++) Thread.sleep(50);
+      idle();
+      out.append("appearance saved: ").append(Logs.scriptWithLookOf(Logs.text(films.get(0))).replace("\n", " / ")).append('\n');
       LogsScreen.filmEditor.dismiss();
       LogsScreen.open(app, films.get(0), () -> {});
       idle();
@@ -269,6 +301,15 @@ public class BehaviorTest {
       ((android.widget.Spinner) aw.findViewWithTag("film-render-version")).setSelection(1);
       LogsScreen.filmAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
       idle();
+      // The video Video ready shows: linked to the entry (its name, where it is) and the table's row.
+      boolean linking = ReadyBack.onVideoMade != null;
+      ReadyBack.videoMade("Film_clip.mp4", "Movies/Pulsekit/Film_clip.mp4");
+      for (int i = 0; i < 100 && Logs.videosOf(Logs.text(films.get(0))).isEmpty(); i++) Thread.sleep(50);
+      String linked = Logs.text(films.get(0));
+      String note = "";
+      for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(PromptVault.FILM_APP)) if (x.note != null && x.note.contains("Film_clip.mp4")) note = x.note;
+      out.append("video: ").append(linking).append(' ').append(Logs.videosOf(linked)).append(' ').append(BatchLog.files(linked)).append(" | script ")
+          .append(!Logs.scriptOf(linked).contains("Video") && !Logs.scriptOf(linked).contains("@file")).append(" | note ").append(note).append('\n');
       // Video ready closed: the film script's entry opened again.
       boolean waits = ReadyBack.afterVideoClose != null;
       LogsScreen.entry = null;
@@ -292,14 +333,103 @@ public class BehaviorTest {
         + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.] | [Her appearance: Red hair. Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "edited: Saved the film script (the Film script table too) | Shot 1: wide shot of the beach at night. | [Shot 1: wide shot of the beach at night.]\n"
-        + "saved as: Saved as a new Film scripts entry 2\n"
-        + "copied: Her appearance: Red hair. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "editor copy: Shot 1: wide shot of the beach at night.\ngroups: New group\u2026\nnew group: [Shot 1: wide shot of the beach at night.]\n"
+        + "saved as: Saved as a new Film scripts entry, in the group Night scenes 2\n"
+        + "edit choices: 3\nappearance: Red hair.\n"
+        + "appearance saved: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "copied: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "video: true [Film_clip.mp4] {Film_clip.mp4=Movies/Pulsekit/Film_clip.mp4} | script true | note Video: Film_clip.mp4 at Movies/Pulsekit/Film_clip.mp4\n"
         + "reopened: true true true\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
         + "duration: true\n")) throw new AssertionError(r);
   }
 
   /** Picture ready's Full screen preview: the picture on the whole screen, Close. */
+  @Test
+  public void s423_film_framing() throws Exception {
+    StringBuilder out = new StringBuilder();
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.filmRow(app, cfg, field);
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    View w = PyJavParams.lastFilm.getWindow().getDecorView();
+    android.widget.CheckBox on = (android.widget.CheckBox) w.findViewWithTag("params-film-frame-on");
+    out.append("off: ").append(w.findViewWithTag("params-film-frame").isEnabled()).append(' ').append(w.findViewWithTag("params-film-nozoom").isEnabled()).append('\n');
+    on.setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-frame")).setSelection(ProgramParams.filmFramings().indexOf("Full body"));
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).setChecked(true);
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).setSelection(5);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).setSelection(5);
+    PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
+    String[] p = ProgramParams.filmParts(field.getText().toString());
+    out.append("parts: ").append(p[5]).append(' ').append(p[6]).append(" | plain: ").append(ProgramParams.filmValue(0, 0, "", false, false)).append('\n');
+    // Opened again: as set.
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    w = PyJavParams.lastFilm.getWindow().getDecorView();
+    out.append("again: ").append(((android.widget.CheckBox) w.findViewWithTag("params-film-frame-on")).isChecked()).append(' ')
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-frame")).getSelectedItem()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nsfw")).isChecked()).append(' ')
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camdir")).getSelectedItem()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append('\n');
+    PyJavParams.lastFilm.dismiss();
+    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on|on|left side|below | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle)\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle)\n", out.toString());
+  }
+
+  @Test
+  public void s424_film_picture_thumb() throws Exception {
+    StringBuilder out = new StringBuilder();
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    final byte[] pngBytes = png.toByteArray();
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Random_Avatar_x_1_img.png");
+    java.nio.file.Files.write(pic.toPath(), pngBytes);
+    java.util.function.Function<String, byte[]> was = AvatarDb.thumbMaker;
+    AvatarDb.thumbMaker = path -> pngBytes;
+    try {
+      // Sogni's answer: its avatar and its film script's entry, which names the avatar.
+      String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Action:** She waves.\n\n**Film script:**\nShot 1: she waves.\n";
+      java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+      answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261222_9_1.prompt.txt", chat.getBytes("UTF-8")));
+      String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), null).get(0)[0];
+      SogniWrites.keepFilmScripts(answers, null, false);
+      Logs.Entry e = Logs.entries(Logs.FILMS).get(0);
+      out.append("avatar: ").append(Logs.text(e).contains("Avatar: " + avatar)).append('\n');
+      // Its picture rendered (the render's label: the avatar's name): noted and its thumbnail kept.
+      out.append("made: ").append(Logs.pictureMade(avatar, pic.getPath(), pic.getPath())).append(" | ").append(Logs.thumbOf(e.file).isFile()).append(" | ")
+          .append(java.util.Arrays.toString(Logs.pictureOf(Logs.text(e)))).append(" | script ").append(Logs.scriptOf(Logs.text(e))).append('\n');
+      app.openKitView("py");
+      idle();
+      LogsScreen.open(app, e, () -> {});
+      idle();
+      View thumb = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-thumb");
+      out.append("thumb: ").append(thumb != null).append('\n');
+      PictureOffer.fullShown = null;
+      if (thumb != null) thumb.performClick();
+      for (int i = 0; i < 100 && PictureOffer.fullShown == null; i++) {
+        Thread.sleep(50);
+        idle();
+      }
+      out.append("full: ").append(PictureOffer.fullShown != null && PictureOffer.fullShown.isShowing()).append('\n');
+      if (PictureOffer.fullShown != null) PictureOffer.fullShown.dismiss();
+      LogsScreen.entry.dismiss();
+      Logs.delete(java.util.Collections.singletonList(e));
+      out.append("deleted: ").append(Logs.thumbOf(e.file).isFile()).append('\n');
+    } finally {
+      AvatarDb.thumbMaker = was;
+    }
+    org.junit.Assert.assertEquals("avatar: true\nmade: Film scripts: Random_Avatar_x_1_img.png shown with its script | true | [Random_Avatar_x_1_img.png, " + pic.getPath()
+        + "] | script Shot 1: she waves.\nthumb: true\nfull: true\ndeleted: false\n", out.toString());
+  }
+
   @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
@@ -25250,11 +25380,25 @@ public class BehaviorTest {
     if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
     idle();
     out.append("as new: ").append(AvatarGroups.customPoses()).append('\n');
+    // Two saved: Random custom offered; ticked, a saved custom pose at random for each picture.
+    PyJavParams.lastPosture.dismiss();
+    row.findViewWithTag("params-posture:--posture").performClick();
+    idle();
+    w = PyJavParams.lastPosture.getWindow().getDecorView();
+    ((android.widget.Spinner) w.findViewWithTag("params-posture-list")).setSelection(((android.widget.Spinner) w.findViewWithTag("params-posture-list")).getCount() - 1);
+    idle();
+    android.widget.CheckBox rc = (android.widget.CheckBox) w.findViewWithTag("params-posture-random-custom");
+    out.append("random custom: ").append(rc.getVisibility() == View.VISIBLE);
+    rc.setChecked(true);
+    PyJavParams.lastPosture.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append(' ').append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-posture-shown:--posture")).getText()).append('\n');
     PyJavParams.lastPosture.dismiss();
     String r = out.toString();
     if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
         + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nnot saved by OK: []\nremembered: Sitting on a swing\nsaved: [Sitting on a swing] Saved in Custom poses\nloaded: Sitting on a swing\nasked: true\nreplaced: [Sitting on a swing, both hands on the ropes] Replaced in Custom poses\n"
-        + "as new: [Standing on a swing, Sitting on a swing, both hands on the ropes]\n")) throw new AssertionError(r);
+        + "as new: [Standing on a swing, Sitting on a swing, both hands on the ropes]\n"
+        + "random custom: true custom-random | Random custom: a saved custom pose for each picture\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */

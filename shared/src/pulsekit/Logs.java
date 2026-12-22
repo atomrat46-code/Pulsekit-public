@@ -52,7 +52,26 @@ public final class Logs {
   }
 
   /** Copy and Export's question for a film script entry with both versions. */
-  public static final String[] FILM_TAKE = {"The script only", "With her appearance", "Both versions"};
+  public static final String[] FILM_TAKE = {"The script only", "With her appearance", "Both versions", "Her appearance only"};
+
+  /** A film script entry's appearance alone (from its version with her appearance), "" when none. */
+  public static String appearanceOf(String text) {
+    String look = scriptWithLookOf(text);
+    if (!look.startsWith("Her appearance:")) return "";
+    int end = look.indexOf("\n\n");
+    return (end < 0 ? look : look.substring(0, end)).substring("Her appearance:".length()).trim();
+  }
+
+  /** Copy and Export's choices for an entry (its appearance alone only when it has one). */
+  public static String[] filmTakes(String text) {
+    return appearanceOf(text).isEmpty() ? java.util.Arrays.copyOf(FILM_TAKE, 3) : FILM_TAKE;
+  }
+
+  /** Edit's choices: the two versions, and the appearance alone when there is one. */
+  public static String[] filmEdits(String text) {
+    String[] v = {"The script only", "With her appearance"};
+    return appearanceOf(text).isEmpty() ? v : new String[] {v[0], v[1], "Her appearance only"};
+  }
 
   /** Whether a log entry's text is a film script with both versions (Copy and Export ask which). */
   public static boolean bothVersions(String text) {
@@ -63,6 +82,7 @@ public final class Logs {
   public static String filmTake(String text, int choice) {
     if (choice == 0) return scriptOf(text);
     if (choice == 1) return scriptWithLookOf(text);
+    if (choice == 3) return appearanceOf(text);
     return SCRIPT_MARK + "\n" + scriptOf(text) + "\n\n" + SCRIPT_LOOK_MARK + "\n" + scriptWithLookOf(text);
   }
 
@@ -74,6 +94,15 @@ public final class Logs {
 
   /** Edit's Save: the entry's version (0 the script, 1 with her appearance) replaced in its file and in the Film script table. */
   public static String saveFilm(Entry e, int which, String edited) throws Exception {
+    // Her appearance alone (2): put back into the version with her appearance, the script after it as it is.
+    if (which == 2) {
+      String t = text(e), look = scriptWithLookOf(t), old = appearanceOf(t);
+      int end = look.indexOf("\n\n");
+      String rest = end < 0 ? "" : look.substring(end);
+      String now = edited == null ? "" : edited.trim().replaceAll("\\s*\\n\\s*", " ");
+      if (now.isEmpty() || old.isEmpty()) return "Nothing saved: no appearance to change";
+      return saveFilm(e, 1, "Her appearance: " + now + rest);
+    }
     String text = text(e), mark = which == 1 ? SCRIPT_LOOK_MARK : SCRIPT_MARK;
     String old = markedPart(text, mark), now = edited == null ? "" : edited.trim();
     if (now.isEmpty()) return "Nothing saved: the script is empty";
@@ -88,7 +117,39 @@ public final class Logs {
   }
 
   /** Edit's Save as: the edited script kept as a new Film scripts entry, and in the Film script table (its role's group). */
+  /** Save as's groups: the Film script table's groups, A to Z. */
+  public static List<String> filmGroups() {
+    List<String> out = new ArrayList<String>();
+    for (String g : AvatarGroups.tableGroups(PromptVault.FILM_APP)) if (!g.equals(AvatarGroups.NO_GROUP)) out.add(g);
+    return out;
+  }
+
+  /** Save as's list: its groups, then New group…. */
+  public static final String NEW_GROUP = "New group\u2026";
+
+  /** Save as into `group` (picked, or made with New group): a new entry, and the table's row in that group. */
+  public static String saveFilmAs(Entry e, int which, String edited, String group) {
+    String g = group == null ? "" : group.trim();
+    if (g.isEmpty()) return saveFilmAs(e, which, edited);
+    String text = text(e), now = edited == null ? "" : edited.trim();
+    if (which == 2) {
+      String look = scriptWithLookOf(text);
+      int end = look.indexOf("\n\n");
+      now = "Her appearance: " + now + (end < 0 ? "" : look.substring(end));
+    }
+    if (now.isEmpty()) return "Nothing saved: the script is empty";
+    put(FILMS, g + ": edited", "Role: " + roleOf(text) + "\nGroup: " + g + "\nEdited from: " + e.title + "\n\n" + SCRIPT_MARK + "\n" + now);
+    AvatarGroups.addFilmScript(g, now, "edited", true);
+    return "Saved as a new Film scripts entry, in the group " + g;
+  }
+
   public static String saveFilmAs(Entry e, int which, String edited) {
+    // (Her appearance alone: kept with the script after it, as the version with her appearance.)
+    if (which == 2) {
+      String look = scriptWithLookOf(text(e));
+      int end = look.indexOf("\n\n");
+      return saveFilmAs(e, 1, "Her appearance: " + (edited == null ? "" : edited.trim()) + (end < 0 ? "" : look.substring(end)));
+    }
     String text = text(e), now = edited == null ? "" : edited.trim();
     if (now.isEmpty()) return "Nothing saved: the script is empty";
     String role = roleOf(text), group = role + (which == 1 ? SogniWrites.LOOK_GROUP : "");
@@ -98,13 +159,101 @@ public final class Logs {
     return "Saved as a new Film scripts entry";
   }
 
+  /** A rendered video's line in a film script entry ("Video: name (time)"), its @file line after it (where it is). */
+  public static final String VIDEO_MARK = "Video:";
+
+  /**
+   * A video rendered from the entry's script: its name (and when) written after the script, with BatchLog's @file line (where it
+   * is: the name opens it; gone, its folder is asked for, or ignored); its row in the Film script table noted too.
+   */
+  public static synchronized void linkVideo(Entry e, String script, String name, String where) {
+    if (e == null || name == null || name.isEmpty()) return;
+    try {
+      String text = text(e);
+      String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new Date());
+      String add = (text.endsWith("\n") ? "" : "\n") + "\n" + VIDEO_MARK + " " + name + " (" + when + ")\n"
+          + BatchLog.FILE_MARK + name + "\t" + (where == null || where.isEmpty() ? name : where) + "\n";
+      Files.write(e.file.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // the table's note still
+    }
+    AvatarGroups.noteFilmScript(script, VIDEO_MARK + " " + name + (where == null || where.isEmpty() ? "" : " at " + where));
+  }
+
+  /** A film script entry's avatar (its Random_Avatar file) and the picture rendered of it ("Picture: name"). */
+  public static final String AVATAR_MARK = "Avatar:", PICTURE_MARK = "Picture:";
+  /** The film script entries waiting for their avatar's picture, by the avatar's name (the render's label). */
+  static final java.util.Map<String, File> PICTURE_WAITING = new java.util.concurrent.ConcurrentHashMap<String, File>();
+  /** A picture made before its entry was written: kept for it ({local, address}). */
+  static final java.util.Map<String, String[]> PICTURE_EARLY = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** A film script entry's picture thumbnail: beside it. */
+  public static final String THUMB = ".thumb.jpg";
+
+  public static void pictureWaits(String avatar, File entry) {
+    String[] early = PICTURE_EARLY.remove(avatar);
+    PICTURE_WAITING.put(avatar, entry);
+    if (early != null) pictureMade(avatar, early[0], early[1]);
+  }
+
+  /** The render's picture of an avatar (`label`): its film script entry (any) notes it, its thumbnail kept; what to log, or null. */
+  public static String pictureMade(String label, String local, String address) {
+    if (label == null || local == null) return null;
+    File f = PICTURE_WAITING.remove(label);
+    if (f == null) {
+      // (The entry still being written: kept for it a while.)
+      if (label.startsWith("Random_Avatar_") && PICTURE_EARLY.size() < 200) PICTURE_EARLY.put(label, new String[] {local, address});
+      return null;
+    }
+    String name = new File(local).getName(), where = address != null && !address.isEmpty() ? address : local;
+    synchronized (Logs.class) {
+      try {
+        String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        String add = (text.endsWith("\n") ? "" : "\n") + "\n" + PICTURE_MARK + " " + name + "\n" + BatchLog.FILE_MARK + name + "\t" + where + "\n";
+        Files.write(f.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
+      } catch (Exception ex) {
+        return null;
+      }
+    }
+    java.util.function.Function<String, byte[]> maker = AvatarDb.thumbMaker;
+    byte[] jpg = maker == null ? null : maker.apply(local);
+    if (jpg != null) try {
+      Files.write(thumbOf(f).toPath(), jpg);
+    } catch (Exception ignored) {
+      // the name opens it still
+    }
+    return "Film scripts: " + name + " shown with its script";
+  }
+
+  public static File thumbOf(File entry) {
+    return new File(entry.getPath() + THUMB);
+  }
+
+  /** The picture named in a film script entry ({name, where}), null when none. */
+  public static String[] pictureOf(String text) {
+    if (text == null) return null;
+    for (String line : text.split("\n")) if (line.startsWith(PICTURE_MARK + " ")) {
+      String name = line.substring(PICTURE_MARK.length() + 1).trim();
+      String where = BatchLog.files(text).get(name);
+      return new String[] {name, where == null ? name : where};
+    }
+    return null;
+  }
+
+  /** The videos rendered from an entry's script (their names, oldest first). */
+  public static List<String> videosOf(String text) {
+    List<String> out = new ArrayList<String>();
+    if (text == null) return out;
+    for (String line : text.split("\n")) if (line.startsWith(VIDEO_MARK + " ")) out.add(line.substring(VIDEO_MARK.length() + 1).replaceAll("\\s*\\([^)]*\\)$", "").trim());
+    return out;
+  }
+
   static String markedPart(String text, String mark) {
     if (text == null) return "";
     int at = text.indexOf("\n" + mark + "\n");
     if (at < 0) return "";
     String rest = text.substring(at + mark.length() + 2);
-    // (Up to the other version's line.)
-    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n"}) {
+    // (Up to the other version's line, or the videos rendered from it.)
+    for (String other : new String[] {"\n" + SCRIPT_MARK + "\n", "\n" + SCRIPT_LOOK_MARK + "\n", "\n" + VIDEO_MARK + " ", "\n" + PICTURE_MARK + " ", "\n" + BatchLog.FILE_MARK}) {
       int end = rest.indexOf(other);
       if (end >= 0) rest = rest.substring(0, end);
     }
@@ -411,6 +560,7 @@ public final class Logs {
     int n = 0;
     for (Entry e : entries) {
       fullOf(e.file).delete();
+      thumbOf(e.file).delete();
       if (e.file.delete()) n++;
     }
     return n;
@@ -580,6 +730,7 @@ public final class Logs {
     for (int i = keep; i < names.size(); i++) {
       new File(dir(), names.get(i)).delete();
       new File(dir(), names.get(i) + FULL).delete();
+      new File(dir(), names.get(i) + THUMB).delete();
       READ.remove(names.get(i));
     }
   }
@@ -605,6 +756,7 @@ public final class Logs {
       for (int i = keep; i < names.size(); i++) {
         new File(dir(), names.get(i)).delete();
         new File(dir(), names.get(i) + FULL).delete();
+        new File(dir(), names.get(i) + THUMB).delete();
         READ.remove(names.get(i));
       }
     }

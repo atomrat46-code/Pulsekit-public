@@ -4615,6 +4615,7 @@ final class PyJav {
     void pkSilentFailed(String program, String kind, String name, String why) {
         // (No video coming: a film script's entry is not opened again when some later Video ready closes.)
         ReadyBack.afterVideoClose = null;
+        ReadyBack.onVideoMade = null;
         String said = pulsekit.SogniSections.app(program) + " " + kind + ": " + name + " not run: " + why;
         app.setNow(said);
         // (Said where it is seen too: the status line is under the dialog the button was in.)
@@ -5070,6 +5071,8 @@ final class PyJav {
                 // Where each avatar's text file was saved (its name in the batch log opens it).
                 final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
                 for (String[] r : toRender) where.put(r[0], ArtJava.savedAddress(r[0]));
+                // (Film scripts' entries: their avatar's picture's thumbnail.)
+                if (pulsekit.AvatarDb.thumbMaker == null) pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
                 final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
                 // Stop at usage: carried on to the render, its autosends and its chain.
                 final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));

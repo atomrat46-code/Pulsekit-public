@@ -2123,12 +2123,18 @@ public final class PromptVault {
 
   /** The text into the table, from the answer `source`; null when empty or the table has the same text already. */
   public synchronized PartRow addPart(int kind, String source, String text) throws Exception {
+    return addPart(kind, source, text, null);
+  }
+
+  /** As above; `inGroup`: the same text in another group still added (only one in that group is "there already"). */
+  public synchronized PartRow addPart(int kind, String source, String text, String inGroup) throws Exception {
     partsNow();
     String t = text == null ? "" : text.trim().replaceAll("\\s*\n\\s*", " ");
     if (t.isEmpty()) return null;
     String fp = TextReady.fingerprint(t.replaceAll("\\s+", " "));
     String app = partApp(kind);
-    for (SogniSection x : sogniSections) if (x.app.equalsIgnoreCase(app) && fp.equals(sectionPartFp(x))) return null;
+    for (SogniSection x : sogniSections) if (x.app.equalsIgnoreCase(app) && fp.equals(sectionPartFp(x))
+        && (inGroup == null || (x.group == null ? "" : x.group.trim()).equalsIgnoreCase(inGroup.trim()))) return null;
     SogniSection sec = new SogniSection();
     sec.id = nextId++;
     sec.app = app;

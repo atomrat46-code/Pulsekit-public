@@ -6771,13 +6771,39 @@ final class PyJav {
                     TextMenu.attach(note);
                     javax.swing.JCheckBox look = new javax.swing.JCheckBox(ProgramParams.FILM_LOOK, "on".equals(c[3]));
                     look.setName("params-film-look");
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look}) {
+                    javax.swing.JCheckBox bg = new javax.swing.JCheckBox(ProgramParams.FILM_BG, "on".equals(c[4]));
+                    bg.setName("params-film-bg");
+                    final java.util.List<String> frames = ProgramParams.filmFramings();
+                    javax.swing.JCheckBox frameOn = new javax.swing.JCheckBox(ProgramParams.FILM_FRAME, !c[5].isEmpty());
+                    frameOn.setName("params-film-frame-on");
+                    javax.swing.JComboBox<String> frame = new javax.swing.JComboBox<String>(frames.toArray(new String[0]));
+                    frame.setName("params-film-frame");
+                    frame.setSelectedIndex(Math.max(0, frames.indexOf(c[5])));
+                    javax.swing.JCheckBox noZoom = new javax.swing.JCheckBox(ProgramParams.FILM_NO_ZOOM, "on".equals(c[6]));
+                    noZoom.setName("params-film-nozoom");
+                    Runnable frameShown = () -> {
+                        frame.setEnabled(frameOn.isSelected());
+                        noZoom.setEnabled(frameOn.isSelected());
+                    };
+                    frameShown.run();
+                    frameOn.addActionListener(x -> frameShown.run());
+                    javax.swing.JCheckBox nsfw = new javax.swing.JCheckBox(ProgramParams.FILM_NSFW, "on".equals(c[7]));
+                    nsfw.setName("params-film-nsfw");
+                    javax.swing.JComboBox<String> camDir = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_DIRECTIONS);
+                    camDir.setName("params-film-camdir");
+                    camDir.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[8])));
+                    javax.swing.JComboBox<String> camHeight = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_HEIGHTS);
+                    camHeight.setName("params-film-camheight");
+                    camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
                     int ok = JOptionPane.showConfirmDialog(cfg, pane, ProgramParams.FILM_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
-                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected()));
+                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected(), bg.isSelected(),
+                        frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected(), nsfw.isSelected(),
+                        camDir.getSelectedIndex(), camHeight.getSelectedIndex()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));
@@ -6818,12 +6844,19 @@ final class PyJav {
                     // Save: into the Pose table's Custom poses; Load: one of them into the text field.
                     final JPanel buttons = saveLoadPanel(own, "params-posture-save", "params-posture-load", AvatarGroups.POSE_CUSTOM, AvatarGroups::customPoses,
                         AvatarGroups::addCustomPose, AvatarGroups::replaceCustomPose, ProgramParams.POSE_SAVED, ProgramParams.POSE_THERE, ProgramParams.POSE_NONE);
+                    // Random custom: a different saved custom pose for each picture (with two or more saved).
+                    final javax.swing.JCheckBox randomOwn = new javax.swing.JCheckBox(ProgramParams.RANDOM_CUSTOM, ProgramParams.POSTURE_RANDOM_CUSTOM.equalsIgnoreCase(field.getText().trim()));
+                    randomOwn.setName("params-posture-random-custom");
+                    randomOwn.setAlignmentX(0f);
+                    final boolean manyOwn = AvatarGroups.customPoses().size() > 1;
                     list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
                     own.setVisible(list.getSelectedIndex() == choices.length - 1);
                     buttons.setVisible(own.isVisible());
+                    randomOwn.setVisible(own.isVisible() && manyOwn);
                     list.addActionListener(ev -> {
                         own.setVisible(list.getSelectedIndex() == choices.length - 1);
                         buttons.setVisible(own.isVisible());
+                        randomOwn.setVisible(own.isVisible() && manyOwn);
                         pane.revalidate();
                         java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(pane);
                         if (w != null) w.pack();
@@ -6831,9 +6864,10 @@ final class PyJav {
                     pane.add(list);
                     pane.add(own);
                     pane.add(buttons);
+                    pane.add(randomOwn);
                     int ok = JOptionPane.showConfirmDialog(open, pane, "Posture", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
-                    field.setText(ProgramParams.postureValue(list.getSelectedIndex(), own.getText()));
+                    field.setText(ProgramParams.postureValue(list.getSelectedIndex(), own.getText(), randomOwn.isSelected() && randomOwn.isVisible()));
                     shown.setText(ProgramParams.postureSummary(field.getText()));
                     AvatarGroups.setLastCustomPose(ProgramParams.postureCustom(field.getText()));
                 });
