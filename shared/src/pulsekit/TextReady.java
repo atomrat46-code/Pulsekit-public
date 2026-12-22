@@ -1209,6 +1209,8 @@ public final class TextReady {
 
   public static String result(String text, String[] set) {
     text = withoutChatHead(text);
+    // (A film script asked with Sogni writes them: kept in the Film script table, not sorted into the groups or the avatar.)
+    text = SogniWrites.withoutFilmScript(text);
     // Sogni cut first: SogniChat's "=== Sogni ===" blocks (the line, the lines after it, to a blank line) out of the text.
     // (A SogniChat conversation, its raw chat: its last reply only. The question before it, a request's own "**Character:**
     // her looks only..." lines, is no answer; and Sogni cut took the reply's first paragraph, a whole Character section.)

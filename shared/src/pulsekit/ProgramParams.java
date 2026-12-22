@@ -79,6 +79,32 @@ public final class ProgramParams {
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
 
+  /** Film script's Config: its roles (who writes the script) and lengths; the value "role|length|extra". */
+  public static final String[] FILM_ROLES = {"Random", "Professional video director", "Semi-professional", "Amateur", "POV home video"};
+  public static final String[] FILM_ROLE_VALUES = {"random", "professional", "semiprofessional", "amateur", "pov"};
+  public static final String[] FILM_LENGTHS = {"About 10 seconds", "About 30 seconds", "About 1 minute"};
+  public static final String[] FILM_LENGTH_VALUES = {"10s", "30s", "1min"};
+  public static final String FILM_TITLE = "Film script";
+
+  /** {role, length, extra} of a --film_config value (empty parts: random, about 10 seconds, none). */
+  public static String[] filmParts(String value) {
+    String[] p = (value == null ? "" : value).split("\\|", 3);
+    String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
+    String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
+    return new String[] {role, len, p.length > 2 ? p[2].trim() : ""};
+  }
+
+  public static String filmValue(int role, int length, String extra) {
+    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim());
+  }
+
+  /** The line under Config…: "Professional video director, about 30 seconds". */
+  public static String filmSummary(String value) {
+    String[] p = filmParts(value);
+    String s = FILM_ROLES[java.util.Arrays.asList(FILM_ROLE_VALUES).indexOf(p[0])] + ", " + FILM_LENGTHS[java.util.Arrays.asList(FILM_LENGTH_VALUES).indexOf(p[1])].toLowerCase(java.util.Locale.ROOT);
+    return p[2].isEmpty() ? s : s + "; " + p[2];
+  }
+
   public static final class Param {
     /** "--sens" for a switch, or the name of a file or value given in order, such as "drums.mid". */
     public String token = "";
@@ -182,6 +208,8 @@ public final class ProgramParams {
     public boolean customActionWindow;
     /** Posture (Avatar_Randomizer): a button opens its window, a list of postures and poses, or Custom with a text of one's own. */
     public boolean postureWindow;
+    /** Film script's Config (Avatar_Randomizer): its window, the role, the length and a note of one's own. */
+    public boolean filmWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1936,6 +1964,16 @@ public final class ProgramParams {
     } else if (t.equals("--camera_pov")) {
       p.tab = INPUT;
       p.label = "POV: the picture as seen through the viewer's own eyes, close to her, she looks into the camera";
+    } else if (t.equals("--film_script")) {
+      p.tab = INPUT;
+      p.label = "Additional film script: Sogni also writes a short video scene script for each character (its role in Config\u2026), kept in the Film scripts table (Utils > Film Script Collections), not in the avatar";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--film_config")) {
+      p.tab = INPUT;
+      p.label = "Film script's Config: who writes it (Role) and how long the scene is";
+      p.hint = "random|10s|";
+      p.filmWindow = true;
+      p.showWhen = "--film_script";
     } else if (t.equals("--posture")) {
       p.tab = INPUT;
       p.label = "Posture: her posture or pose (Posture\u2026 opens the list; Custom: your own), in the Framing section and asked of Sogni when Sogni writes them";

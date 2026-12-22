@@ -792,6 +792,8 @@ public class MainActivity extends UiKit {
         android.widget.TextView poseCols = this.menuItem(menu, SectionCollection.POSE_COLLECTIONS, "utils-pose-collections", false);
         // The Additional text table (Avatar_Randomizer's Additional texts saved, its Custom group).
         android.widget.TextView additionalCols = this.menuItem(menu, SectionCollection.ADDITIONAL_COLLECTIONS, "utils-additional-collections", false);
+        // The Film script table (Sogni's film scripts written with Sogni writes them, a group by role).
+        android.widget.TextView filmCols = this.menuItem(menu, SectionCollection.FILM_COLLECTIONS, "utils-film-collections", false);
         android.widget.TextView chaining = this.menuItem(menu, Chains.TITLE, "utils-chaining", false);
         android.widget.TextView avatars = this.menuItem(menu, AvatarDb.TITLE, "utils-avatar-editor", false);
         // Auto-exclude's Word list (SogniChat's Batch tab, and Avatar_Randomizer's texts): here too.
@@ -846,6 +848,10 @@ public class MainActivity extends UiKit {
         additionalCols.setOnClickListener(v -> {
             pop.dismiss();
             ProgramCollectionsScreen.showTable(this, PromptVault.ADDITIONAL_APP);
+        });
+        filmCols.setOnClickListener(v -> {
+            pop.dismiss();
+            ProgramCollectionsScreen.showTable(this, PromptVault.FILM_APP);
         });
         pop.showAsDropDown(anchor, 0, this.dp(4), 8388613);
     }

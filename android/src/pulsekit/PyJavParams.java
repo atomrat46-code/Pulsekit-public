@@ -651,6 +651,11 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.filmWindow) {
+        // Film script's Config…: its window (Role, Length, a note); what is set shown under it.
+        box.addView(filmRow(activity, p, field));
+        continue;
+      }
       if (p.postureWindow) {
         // Posture (Avatar_Randomizer): Posture… opens the list; what is set shown under it.
         box.addView(postureRow(activity, p, field));
@@ -1643,6 +1648,66 @@ public final class PyJavParams {
 
   /** Custom actions' window shown last (the tests). */
   static AlertDialog lastCustomAction;
+  /** The Film script window shown last (the tests). */
+  static AlertDialog lastFilm;
+
+  static View filmRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-film-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.filmSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-film-config:" + p.token);
+    open.setOnClickListener(v -> {
+      String[] c = ProgramParams.filmParts(field.getText().toString());
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      TextView rl = new TextView(activity);
+      rl.setText("Role: who writes the scene");
+      in.addView(rl);
+      final android.widget.Spinner role = new android.widget.Spinner(activity);
+      role.setTag("params-film-role");
+      role.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_ROLES));
+      role.setSelection(java.util.Arrays.asList(ProgramParams.FILM_ROLE_VALUES).indexOf(c[0]));
+      in.addView(role);
+      TextView ll = new TextView(activity);
+      ll.setText("Length of the scene");
+      in.addView(ll);
+      final android.widget.Spinner length = new android.widget.Spinner(activity);
+      length.setTag("params-film-length");
+      length.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_LENGTHS));
+      length.setSelection(java.util.Arrays.asList(ProgramParams.FILM_LENGTH_VALUES).indexOf(c[1]));
+      in.addView(length);
+      final EditText note = new EditText(activity);
+      note.setTag("params-film-note");
+      note.setHint("(optional) a note for the script, e.g. a night scene, no dialogue");
+      note.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      note.setMinLines(2);
+      note.setText(c[2]);
+      in.addView(note);
+      ScrollView sv = new ScrollView(activity);
+      sv.addView(in);
+      lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString()));
+            show.run();
+          })
+          .setNegativeButton("Cancel", null).show();
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
   /** The Posture window shown last (the tests). */
   static AlertDialog lastPosture;
   /** The last custom pose's save (the tests wait for it). */

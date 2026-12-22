@@ -175,6 +175,45 @@ public class BehaviorTest {
     if (!r.equals("true false false")) throw new AssertionError(r);
   }
 
+  /** Additional film script: its rows, its Config window (Role, Length, a note), the script out of the avatar and kept by role. */
+  @Test
+  public void s421_film_script() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) {
+      if (q.token.equals("--film_script")) out.append("box: ").append(q.takesValue).append(' ').append(q.showWhen).append('\n');
+      if (q.token.equals("--film_config")) cfg = q;
+    }
+    out.append("config: ").append(cfg != null && cfg.filmWindow).append(' ').append(cfg == null ? "" : cfg.showWhen).append('\n');
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.filmRow(app, cfg, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    View w = PyJavParams.lastFilm.getWindow().getDecorView();
+    ((android.widget.Spinner) w.findViewWithTag("params-film-role")).setSelection(4);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-length")).setSelection(1);
+    ((android.widget.EditText) w.findViewWithTag("params-film-note")).setText("A night scene");
+    PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
+    // Sogni's answer: its film script out of the avatar, kept in the Film script table in its role's group.
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman. Then, as the very last section, under the heading **Film script:** on its own line, write a scene.\n\n"
+        + "=== Sogni ===\n**Character:** Red hair.\n\n**Action:** She waves.\n\n**Background:** A beach.\n\n**Film script:**\nShot 1: wide shot of the beach.\nShot 2: she turns to the camera.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261222_1_1.prompt.txt", chat.getBytes("UTF-8")));
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    afters.put("Sogni_Request_261222_1_1", new String[] {"", "", "", "POV home video"});
+    String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters).get(0)[1];
+    out.append("avatar: ").append(avatar.contains("Shot 1") || avatar.contains("Film script")).append(' ').append(avatar.contains("A beach.")).append('\n');
+    out.append("kept: ").append(SogniWrites.keepFilmScripts(answers, afters)).append(' ').append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video")).append('\n');
+    String r = out.toString();
+    if (!r.equals("box: false --sogni_writes\nconfig: true --film_script\nbefore: Random, about 10 seconds\n"
+        + "set: pov|30s|A night scene | POV home video, about 30 seconds; A night scene\navatar: false true\n"
+        + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n")) throw new AssertionError(r);
+  }
+
   /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
   @Test
   public void s418_stall_report() throws Exception {

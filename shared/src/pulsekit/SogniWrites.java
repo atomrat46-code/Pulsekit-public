@@ -29,11 +29,12 @@ public final class SogniWrites {
     java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
     if (files != null) for (JavaRun.FileOut f : files) {
       if (f == null || f.name == null || f.bytes == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".after")) continue;
-      String[] ae = {"", "", ""};
+      String[] ae = {"", "", "", ""};
       for (String line : new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
         if (line.startsWith("action\t")) ae[0] = line.substring(7).trim();
         else if (line.startsWith("extra\t")) ae[1] = line.substring(6).trim();
         else if (line.startsWith("frame\t")) ae[2] = line.substring(6).trim();
+        else if (line.startsWith("film\t")) ae[3] = line.substring(5).trim();
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
@@ -42,6 +43,45 @@ public final class SogniWrites {
 
   static final java.util.regex.Pattern REQUEST_NAME = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(PREFIX) + "[0-9]+_[0-9]+_[0-9]+");
   static final java.util.regex.Pattern ACTION_SECTION = java.util.regex.Pattern.compile("(?is)(\\*\\*\\s*Action\\s*:?\\s*\\*\\*:?.*?)(\\s*\\n\\s*\\n\\s*\\*\\*|\\s*$)");
+
+  /** The Film script section Sogni was asked for last ("**Film script:**" to the end). */
+  static final java.util.regex.Pattern FILM_SECTION = java.util.regex.Pattern.compile("(?ims)^[ \\t]*(?:#+[ \\t]*)?(?:\\*\\*[ \\t]*Film\\s+script[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?|#+[ \\t]*Film\\s+script[ \\t]*:?|Film\\s+script[ \\t]*:[ \\t]*$)[ \\t]*(.*)$");
+
+  /** An answer's film script ("" when none). */
+  public static String filmScript(String text) {
+    if (text == null) return "";
+    java.util.regex.Matcher m = FILM_SECTION.matcher(text);
+    return m.find() ? m.group(1).trim() : "";
+  }
+
+  /** The answer without its film script (the avatar and the sorting never see it). */
+  public static String withoutFilmScript(String text) {
+    if (text == null) return null;
+    java.util.regex.Matcher m = FILM_SECTION.matcher(text);
+    return m.find() ? text.substring(0, m.start()).replaceAll("\\s+$", "") + "\n" : text;
+  }
+
+  /** The film scripts of SogniChat's answers kept in the Film script table (a group by each request's role); how many were added. */
+  public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters) {
+    int n = 0;
+    if (answers != null) for (JavaRun.FileOut f : answers) {
+      String raw = TextReady.lastReply(TextReady.text(f.bytes));
+      String script = filmScript(raw);
+      if (script.isEmpty()) continue;
+      String role = "Film scripts";
+      java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
+      if (afters != null && rn.find()) {
+        String[] ae = afters.get(rn.group());
+        if (ae != null && ae.length > 3 && !ae[3].isEmpty()) role = ae[3];
+      }
+      if (AvatarGroups.addFilmScript(role, script, f.name)) n++;
+    }
+    return n;
+  }
+
+  public static String filmSaid(int n) {
+    return "Film scripts: " + n + " kept in the Film script table (Utils > Film Script Collections)";
+  }
 
   /** An answer with its request's Custom action (at the end of its Action section, else after it) and Additional text (last). */
   public static String withAfter(String text, String[] ae) {
@@ -137,7 +177,7 @@ public final class SogniWrites {
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
-      String t = TextReady.result(TextReady.lastReply(TextReady.text(f.bytes)), set).trim();
+      String t = TextReady.result(withoutFilmScript(TextReady.lastReply(TextReady.text(f.bytes))), set).trim();
       if (t.isEmpty()) continue;
       if (afters != null && !afters.isEmpty()) {
         java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);

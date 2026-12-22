@@ -1358,6 +1358,8 @@ final class PyJav {
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    // Film script: Sogni's scripts kept in the Film script table (a group by role).
+                    if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters)));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();
@@ -6735,6 +6737,40 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.filmWindow) {
+                // Film script's Config…: Role, Length and a note; what is set shown beside it.
+                final JLabel shown = new JLabel(ProgramParams.filmSummary(field.getText()));
+                shown.setName("params-film-shown:" + p.token);
+                JButton cfg = new JButton("Config\u2026");
+                cfg.setName("params-film-config:" + p.token);
+                cfg.addActionListener(e -> {
+                    String[] c = ProgramParams.filmParts(field.getText());
+                    JPanel pane = new JPanel();
+                    pane.setLayout(new javax.swing.BoxLayout(pane, javax.swing.BoxLayout.Y_AXIS));
+                    javax.swing.JComboBox<String> role = new javax.swing.JComboBox<String>(ProgramParams.FILM_ROLES);
+                    role.setName("params-film-role");
+                    role.setSelectedIndex(java.util.Arrays.asList(ProgramParams.FILM_ROLE_VALUES).indexOf(c[0]));
+                    javax.swing.JComboBox<String> length = new javax.swing.JComboBox<String>(ProgramParams.FILM_LENGTHS);
+                    length.setName("params-film-length");
+                    length.setSelectedIndex(java.util.Arrays.asList(ProgramParams.FILM_LENGTH_VALUES).indexOf(c[1]));
+                    JTextField note = new JTextField(c[2], 30);
+                    note.setName("params-film-note");
+                    TextMenu.attach(note);
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note}) {
+                        ((javax.swing.JComponent) x).setAlignmentX(0f);
+                        pane.add(x);
+                    }
+                    int ok = JOptionPane.showConfirmDialog(cfg, pane, ProgramParams.FILM_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                    if (ok != JOptionPane.OK_OPTION) return;
+                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText()));
+                    shown.setText(ProgramParams.filmSummary(field.getText()));
+                });
+                JPanel row = new JPanel(new BorderLayout(6, 2));
+                row.add(cfg, BorderLayout.WEST);
+                row.add(shown, BorderLayout.CENTER);
+                form.add(this.withUse(p, i, row, field, uses, off));
+                continue;
+            }
             if (p.textWindow) {
                 // Additional text 1 and 2: Save (into the Additional text table's Custom group) and Load… (one of them) beside it.
                 JPanel buttons = saveLoadPanel(field, "params-textwindow-save:" + p.token, "params-textwindow-load:" + p.token, AvatarGroups.ADDITIONAL_CUSTOM,

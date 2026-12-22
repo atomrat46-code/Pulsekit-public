@@ -222,6 +222,21 @@ public final class AvatarGroups {
     return replaceCustom(PromptVault.ADDITIONAL_APP, ADDITIONAL_CUSTOM, oldText, newText);
   }
 
+  /** A film script Sogni wrote kept in the Film script table, in its role's group; false when not added (empty or there already). */
+  public static boolean addFilmScript(String role, String script, String source) {
+    String t = script == null ? "" : script.trim();
+    if (t.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      PromptVault.PartRow r = v.addPart(PromptVault.FILM_PART, source == null ? "" : source, t);
+      if (r == null) return false;
+      v.groupSogniSection(r.id, role == null || role.trim().isEmpty() ? "Film scripts" : role.trim());
+      return true;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   /** The Additional text table's group Additional text 1 and 2's Save puts them in. */
   public static final String ADDITIONAL_CUSTOM = "Custom";
 

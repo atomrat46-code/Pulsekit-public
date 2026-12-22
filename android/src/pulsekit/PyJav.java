@@ -547,6 +547,8 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The last film scripts' keeping (the tests). */
+    static volatile Thread pkFilmThread;
     /** The window this one's Output follows (pkMirrorEarlier), for a window made after this one. */
     java.lang.ref.WeakReference<MainActivity> pkMirrorFrom;
 
@@ -2906,6 +2908,18 @@ final class PyJav {
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
+            // Film script: Sogni's scripts kept in the Film script table (a group by role), off the screen's thread (the database saved).
+            if (raArgv.contains("--film_script")) {
+                final java.util.List<pulsekit.JavaRun.FileOut> filmAnswers = pulsekit.ChatFolder.answers(made.files);
+                final java.util.Map<String, String[]> filmAfters = afters;
+                Thread ft = new Thread(() -> {
+                    int kept = pulsekit.SogniWrites.keepFilmScripts(filmAnswers, filmAfters);
+                    app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.filmSaid(kept)));
+                }, "pulsekit-film-scripts");
+                ft.setDaemon(true);
+                ft.start();
+                pkFilmThread = ft;
+            }
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
