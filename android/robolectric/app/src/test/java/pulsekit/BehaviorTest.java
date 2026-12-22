@@ -178,6 +178,12 @@ public class BehaviorTest {
         + " " + SogniApi.capacityFull(new SogniApi.ApiException("Sogni rate limit (429): daily fair use limit reached", 429, 3600))
         + " " + SogniApi.capacityFull(new SogniApi.ApiException("Sogni API error 500: capacity", 500, 0));
     if (!r.equals("true false false")) throw new AssertionError(r);
+    // A pay-as-you-go model (Seedance) on an Unlimited Plan: Sogni asks permission to charge Premium Spark.
+    java.util.Map<String, Object> wf = new java.util.HashMap<String, Object>();
+    wf.put("status", "waiting_for_user");
+    wf.put("waitingReason", "permission_required");
+    String said = SogniApi.problem(wf);
+    if (!said.startsWith("Sogni asks permission to charge Premium Spark (permission_required)") || !said.contains("--confirm_cost")) throw new AssertionError(said);
   }
 
   /** Additional film script: its rows, its Config window (Role, Length, a note), the script out of the avatar and kept by role. */
@@ -224,6 +230,27 @@ public class BehaviorTest {
       LogsScreen.open(app, films.get(0), () -> {});
       idle();
       View ew = LogsScreen.entry.getWindow().getDecorView();
+      // Edit: which version, then the editor; Save puts it in the entry and the table; Save as keeps a new entry.
+      LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-edit").performClick();
+      idle();
+      org.robolectric.Shadows.shadowOf(LogsScreen.filmEditAsk).clickOnItem(0);
+      idle();
+      View edw = LogsScreen.filmEditor.getWindow().getDecorView();
+      ((android.widget.EditText) edw.findViewWithTag("film-edit-text")).setText("Shot 1: wide shot of the beach at night.");
+      LogsScreen.filmEditSaid = null;
+      edw.findViewWithTag("film-edit-save").performClick();
+      for (int i = 0; i < 100 && LogsScreen.filmEditSaid == null; i++) Thread.sleep(50);
+      idle();
+      out.append("edited: ").append(LogsScreen.filmEditSaid).append(" | ").append(Logs.scriptOf(Logs.text(films.get(0)))).append(" | ")
+          .append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video")).append('\n');
+      LogsScreen.filmEditSaid = null;
+      edw.findViewWithTag("film-edit-save-as").performClick();
+      for (int i = 0; i < 100 && LogsScreen.filmEditSaid == null; i++) Thread.sleep(50);
+      idle();
+      out.append("saved as: ").append(LogsScreen.filmEditSaid).append(' ').append(Logs.entries(Logs.FILMS).size()).append('\n');
+      LogsScreen.filmEditor.dismiss();
+      LogsScreen.open(app, films.get(0), () -> {});
+      idle();
       // Copy: asked which version; "With her appearance" copied.
       LogsScreen.entry.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
       idle();
@@ -249,6 +276,13 @@ public class BehaviorTest {
       idle();
       out.append("reopened: ").append(waits).append(' ').append(LogsScreen.entry != null && LogsScreen.entry.isShowing()).append(' ').append(ReadyBack.afterVideoClose == null).append('\n');
       out.append("render: ").append(String.valueOf(PyJav.testRenderSaid).replaceAll("Film_script_\\S+", "Film_script_x")).append('\n');
+      // (The render it started stopped: its running line otherwise went on in later tests' windows.)
+      app.pyJav.pkStopBatchNow();
+      if (app.pyJav.pkLive != null) app.pyJav.pkLive.abort();
+      for (int i = 0; i < 100 && (PyJav.pkWorkGoing() || runThreadLeft()); i++) {
+        Thread.sleep(50);
+        ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+      }
       java.util.List<ProgramParams.Param> tv = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniTextVideo.java"));
       out.append("duration: ").append(AutoRender.withValue(tv, "", "--duration", "8").contains("--duration 8")).append('\n');
     }
@@ -257,6 +291,8 @@ public class BehaviorTest {
         + "set: pov|30s|A night scene|on | POV home video, about 30 seconds, also with her appearance; A night scene\navatar: false true\n"
         + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.] | [Her appearance: Red hair. Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "edited: Saved the film script (the Film script table too) | Shot 1: wide shot of the beach at night. | [Shot 1: wide shot of the beach at night.]\n"
+        + "saved as: Saved as a new Film scripts entry 2\n"
         + "copied: Her appearance: Red hair. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "reopened: true true true\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"

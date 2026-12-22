@@ -202,7 +202,8 @@ public final class AvatarGroups {
       PromptVault v = open();
       for (PromptVault.SogniSection s : v.sogniSections(tableApp)) {
         if (s.group == null || !s.group.trim().equalsIgnoreCase(group)) continue;
-        if (SogniSections.promptOf(s.text).trim().equals(o)) return v.updatePart(s.id, n);
+        // (The table keeps a text on one line: compared with its spaces as one.)
+        if (SogniSections.promptOf(s.text).trim().replaceAll("\\s+", " ").equals(o.replaceAll("\\s+", " "))) return v.updatePart(s.id, n);
       }
     } catch (Exception ignored) {
       // not replaced

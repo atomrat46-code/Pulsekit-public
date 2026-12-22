@@ -515,8 +515,58 @@ final class LogsScreen {
 
     static int filmPick(java.awt.Component parent, String what) {
         if (filmPickAnswer != null) return filmPickAnswer;
-        Object got = javax.swing.JOptionPane.showInputDialog(parent, "Which version?", what, javax.swing.JOptionPane.PLAIN_MESSAGE, null, Logs.FILM_TAKE, Logs.FILM_TAKE[0]);
-        return got == null ? -1 : java.util.Arrays.asList(Logs.FILM_TAKE).indexOf(got);
+        // (Edit: the two versions only, not both.)
+        String[] choices = "Edit".equals(what) ? ProgramParams.FILM_VERSIONS : Logs.FILM_TAKE;
+        Object got = javax.swing.JOptionPane.showInputDialog(parent, "Which version?", what, javax.swing.JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
+        return got == null ? -1 : java.util.Arrays.asList(choices).indexOf(got);
+    }
+
+    /** The film script editor: the script editable; Save (this entry and the table), Save as (a new entry), Render (SogniTextVideo). */
+    static void filmEditor(final Pulsekit app, java.awt.Window owner, final Logs.Entry e, final int which, String script, final Runnable refill) {
+        final javax.swing.JDialog d = new javax.swing.JDialog(owner, "Edit film script" + (which == 1 ? " (with her appearance)" : ""));
+        final javax.swing.JTextArea area = new javax.swing.JTextArea(script, 18, 60);
+        area.setName("film-edit-text");
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        TextMenu.attach(area);
+        JButton save = new JButton("Save");
+        save.setName("film-edit-save");
+        save.addActionListener(ev -> {
+            try {
+                app.setNow(Logs.saveFilm(e, which, area.getText()));
+            } catch (Exception ex) {
+                app.setNow("Could not save: " + ex.getMessage());
+            }
+            if (refill != null) refill.run();
+        });
+        JButton saveAs = new JButton("Save as");
+        saveAs.setName("film-edit-save-as");
+        saveAs.addActionListener(ev -> {
+            app.setNow(Logs.saveFilmAs(e, which, area.getText()));
+            if (refill != null) refill.run();
+        });
+        JButton render = new JButton("Render");
+        render.setName("film-edit-render");
+        render.addActionListener(ev -> {
+            javax.swing.JComboBox<String> secs = new javax.swing.JComboBox<String>(ProgramParams.FILM_RENDER_SECONDS);
+            secs.setSelectedIndex(5);
+            if (javax.swing.JOptionPane.showConfirmDialog(d, secs, "Length of the video (seconds)", javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) return;
+            app.pyJav.testRender("Film_script_edited", area.getText(), "SogniTextVideo.java", "--duration", String.valueOf(secs.getSelectedItem()));
+        });
+        JButton close = new JButton("Close");
+        close.addActionListener(ev -> d.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        buttons.add(save);
+        buttons.add(saveAs);
+        buttons.add(render);
+        buttons.add(close);
+        JPanel root = new JPanel(new java.awt.BorderLayout());
+        root.add(buttons, java.awt.BorderLayout.NORTH);
+        root.add(new javax.swing.JScrollPane(area), java.awt.BorderLayout.CENTER);
+        d.setContentPane(root);
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        d.setVisible(true);
     }
 
     static final String RECOVER = "Recover answers";
@@ -936,6 +986,21 @@ final class LogsScreen {
                 "SogniTextVideo.java", "--duration", String.valueOf(secs.getSelectedItem()));
         });
         row2.add(filmRender);
+        // Edit film script: which version (when both), then its editor: Save, Save as, Render.
+        JButton filmEdit = new JButton("Edit film script");
+        filmEdit.setName("logs-film-edit");
+        filmEdit.addActionListener(e -> {
+            Logs.Entry at = list.getSelectedValue();
+            String all = at == null || !Logs.FILMS.equals(at.type) ? "" : Logs.text(at);
+            if (Logs.scriptOf(all).isEmpty()) {
+                app.setNow("Edit film script: pick a Film scripts entry first");
+                return;
+            }
+            int which = Logs.bothVersions(all) ? filmPick(dialog, "Edit") : 0;
+            if (which < 0 || which > 1) return;
+            filmEditor(app, dialog, at, which, which == 1 ? Logs.scriptWithLookOf(all) : Logs.scriptOf(all), fill);
+        });
+        row2.add(filmEdit);
         // Extract: a SogniChat run's answers' sections (Avatar, Action, Background) from its log, the rest left out.
         JButton extract = new JButton(LogExtract.EXTRACT);
         extract.setName("logs-extract");

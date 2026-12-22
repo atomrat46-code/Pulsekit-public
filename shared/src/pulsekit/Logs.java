@@ -66,6 +66,38 @@ public final class Logs {
     return SCRIPT_MARK + "\n" + scriptOf(text) + "\n\n" + SCRIPT_LOOK_MARK + "\n" + scriptWithLookOf(text);
   }
 
+  /** A film script entry's role (its "Role:" line), "Film scripts" when none. */
+  public static String roleOf(String text) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^Role: (.+)$").matcher(text == null ? "" : text);
+    return m.find() ? m.group(1).trim() : "Film scripts";
+  }
+
+  /** Edit's Save: the entry's version (0 the script, 1 with her appearance) replaced in its file and in the Film script table. */
+  public static String saveFilm(Entry e, int which, String edited) throws Exception {
+    String text = text(e), mark = which == 1 ? SCRIPT_LOOK_MARK : SCRIPT_MARK;
+    String old = markedPart(text, mark), now = edited == null ? "" : edited.trim();
+    if (now.isEmpty()) return "Nothing saved: the script is empty";
+    int at = text.indexOf("\n" + mark + "\n");
+    if (at < 0) return "Nothing saved: the entry has no such script";
+    int from = at + mark.length() + 2, to = from + text.substring(from).indexOf(old) + old.length();
+    String body = text.substring(0, from) + now + text.substring(Math.max(from, to));
+    Files.write(e.file.toPath(), body.getBytes(StandardCharsets.UTF_8));
+    String group = roleOf(text) + (which == 1 ? SogniWrites.LOOK_GROUP : "");
+    boolean table = AvatarGroups.replaceCustom(PromptVault.FILM_APP, group, old, now) || AvatarGroups.addFilmScript(group, now, "edited");
+    return "Saved the film script" + (table ? " (the Film script table too)" : "");
+  }
+
+  /** Edit's Save as: the edited script kept as a new Film scripts entry, and in the Film script table (its role's group). */
+  public static String saveFilmAs(Entry e, int which, String edited) {
+    String text = text(e), now = edited == null ? "" : edited.trim();
+    if (now.isEmpty()) return "Nothing saved: the script is empty";
+    String role = roleOf(text), group = role + (which == 1 ? SogniWrites.LOOK_GROUP : "");
+    // (One version: the text as edited, with her appearance or not.)
+    put(FILMS, role + ": edited", "Role: " + role + "\nEdited from: " + e.title + (which == 1 ? " (with her appearance)" : "") + "\n\n" + SCRIPT_MARK + "\n" + now);
+    AvatarGroups.addFilmScript(group, now, "edited");
+    return "Saved as a new Film scripts entry";
+  }
+
   static String markedPart(String text, String mark) {
     if (text == null) return "";
     int at = text.indexOf("\n" + mark + "\n");

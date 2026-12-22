@@ -1994,6 +1994,11 @@ public final class SogniPadd {
         if ("safety_review_required".equals(why)) {
           return "Sogni's safety check paused this run (safety_review_required)" + (noFilter ? "" : ": try another picture or prompt, or run again with --no_filter (Content filter off)");
         }
+        // ("permission_required": a pay-as-you-go model, Seedance, spends Premium Spark even on an Unlimited Plan; Sogni asks first.)
+        if ("permission_required".equals(why)) {
+          return "Sogni asks permission to charge Premium Spark (permission_required): this model, such as Seedance, is pay-as-you-go even on an Unlimited Plan. "
+              + "Run again with --confirm_cost (Confirm the charge; --max_cost caps it), or pick a model the plan covers, such as LTX";
+        }
         return "Sogni is waiting for input: " + (why == null ? "unknown reason" : why);
       }
       List<String> why = new ArrayList<String>();
