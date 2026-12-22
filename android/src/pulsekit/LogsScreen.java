@@ -967,14 +967,48 @@ final class LogsScreen {
             }
         }));
         save.setTag("film-edit-save");
-        TextView saveAs = app.outline("Save as", false, v -> saveWith.accept(() -> Logs.saveFilmAs(e, which, area.getText().toString())));
+        // Save as: into which group (the Film script table's, or New group…: its name asked, then made).
+        TextView saveAs = app.outline("Save as", false, v -> {
+            final java.util.List<String> groups = Logs.filmGroups();
+            final java.util.List<String> items = new java.util.ArrayList<String>(groups);
+            items.add(Logs.NEW_GROUP);
+            filmGroupAsk = new AlertDialog.Builder(app).setTitle("Save as: into which group?").setItems(items.toArray(new String[0]), (d, w) -> {
+                final String text = area.getText().toString();
+                if (w < groups.size()) {
+                    final String g = groups.get(w);
+                    saveWith.accept(() -> Logs.saveFilmAs(e, which, text, g));
+                    return;
+                }
+                final android.widget.EditText name = new android.widget.EditText(app);
+                name.setTag("film-new-group");
+                name.setHint("The new group's name");
+                name.setSingleLine(true);
+                filmNewGroup = new AlertDialog.Builder(app).setTitle(Logs.NEW_GROUP).setView(name)
+                    .setPositiveButton("Make and save", (d2, w2) -> {
+                        final String g = name.getText().toString().trim();
+                        if (g.isEmpty()) {
+                            app.setNow("Save as: the group needs a name");
+                            return;
+                        }
+                        saveWith.accept(() -> Logs.saveFilmAs(e, which, text, g));
+                    })
+                    .setNegativeButton("Cancel", null).show();
+            }).setNegativeButton("Cancel", null).show();
+        });
         saveAs.setTag("film-edit-save-as");
+        // Copy: the text as it is in the editor.
+        TextView copy = app.outline("Copy", false, v -> {
+            android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit film script", area.getText().toString()));
+            app.setNow("Copied " + area.getText().length() + " characters");
+        });
+        copy.setTag("film-edit-copy");
         TextView render = app.outline("Render", false, v -> {
             final String now = area.getText().toString();
             askRender(app, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + "_edited", now, null, () -> filmEdit(app, e, which, now));
         });
         render.setTag("film-edit-render");
-        for (TextView b : new TextView[] {save, saveAs, render}) {
+        for (TextView b : new TextView[] {save, saveAs, copy, render}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = app.dp(8);
             buttons.addView(b, lp);
@@ -987,6 +1021,9 @@ final class LogsScreen {
         filmEditor = new AlertDialog.Builder(app).setTitle(which == 2 ? "Edit her appearance" : "Edit film script" + (which == 1 ? " (with her appearance)" : "")).setView(sv)
             .setNegativeButton("Close", null).show();
     }
+
+    /** Save as's group question and New group's name, shown last (the tests). */
+    static AlertDialog filmGroupAsk, filmNewGroup;
 
     /** What Save or Save as said last (the tests). */
     static volatile String filmEditSaid;

@@ -243,10 +243,25 @@ public class BehaviorTest {
       idle();
       out.append("edited: ").append(LogsScreen.filmEditSaid).append(" | ").append(Logs.scriptOf(Logs.text(films.get(0)))).append(" | ")
           .append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "POV home video")).append('\n');
+      // Copy: the editor's text.
+      edw.findViewWithTag("film-edit-copy").performClick();
+      idle();
+      android.content.ClipboardManager eclips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+      out.append("editor copy: ").append(eclips.getPrimaryClip().getItemAt(0).getText()).append('\n');
+      // Save as: which group; New group… asks its name, makes it, saves there.
       LogsScreen.filmEditSaid = null;
       edw.findViewWithTag("film-edit-save-as").performClick();
+      idle();
+      android.widget.ListView gl = LogsScreen.filmGroupAsk.getListView();
+      out.append("groups: ").append(gl.getItemAtPosition(gl.getCount() - 1)).append('\n');
+      org.robolectric.Shadows.shadowOf(LogsScreen.filmGroupAsk).clickOnItem(gl.getCount() - 1);
+      idle();
+      ((android.widget.EditText) LogsScreen.filmNewGroup.getWindow().getDecorView().findViewWithTag("film-new-group")).setText("Night scenes");
+      LogsScreen.filmNewGroup.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
       for (int i = 0; i < 100 && LogsScreen.filmEditSaid == null; i++) Thread.sleep(50);
       idle();
+      out.append("new group: ").append(AvatarGroups.tableTexts(PromptVault.FILM_APP, "Night scenes")).append('\n');
       out.append("saved as: ").append(LogsScreen.filmEditSaid).append(' ').append(Logs.entries(Logs.FILMS).size()).append('\n');
       LogsScreen.filmEditor.dismiss();
       // Her appearance alone: offered, edited and put back before the script.
@@ -309,7 +324,8 @@ public class BehaviorTest {
         + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.] | [Her appearance: Red hair. Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "edited: Saved the film script (the Film script table too) | Shot 1: wide shot of the beach at night. | [Shot 1: wide shot of the beach at night.]\n"
-        + "saved as: Saved as a new Film scripts entry 2\n"
+        + "editor copy: Shot 1: wide shot of the beach at night.\ngroups: New group\u2026\nnew group: [Shot 1: wide shot of the beach at night.]\n"
+        + "saved as: Saved as a new Film scripts entry, in the group Night scenes 2\n"
         + "edit choices: 3\nappearance: Red hair.\n"
         + "appearance saved: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "copied: Her appearance: Red hair, green eyes. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"

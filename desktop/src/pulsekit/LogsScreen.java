@@ -541,9 +541,29 @@ final class LogsScreen {
         });
         JButton saveAs = new JButton("Save as");
         saveAs.setName("film-edit-save-as");
+        // Save as: into which group (the Film script table's, or New group…: its name asked, then made).
         saveAs.addActionListener(ev -> {
-            app.setNow(Logs.saveFilmAs(e, which, area.getText()));
+            java.util.List<String> items = new java.util.ArrayList<String>(Logs.filmGroups());
+            items.add(Logs.NEW_GROUP);
+            Object got = javax.swing.JOptionPane.showInputDialog(d, "Into which group?", "Save as", javax.swing.JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+            if (got == null) return;
+            String g = String.valueOf(got);
+            if (g.equals(Logs.NEW_GROUP)) {
+                g = javax.swing.JOptionPane.showInputDialog(d, "The new group's name", Logs.NEW_GROUP, javax.swing.JOptionPane.PLAIN_MESSAGE);
+                if (g == null || g.trim().isEmpty()) return;
+            }
+            app.setNow(Logs.saveFilmAs(e, which, area.getText(), g.trim()));
             if (refill != null) refill.run();
+        });
+        JButton copy = new JButton("Copy");
+        copy.setName("film-edit-copy");
+        copy.addActionListener(ev -> {
+            try {
+                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(area.getText()), null);
+                app.setNow("Copied " + area.getText().length() + " characters");
+            } catch (Exception ex) {
+                app.setNow("Cannot copy: " + ex.getMessage());
+            }
         });
         JButton render = new JButton("Render");
         render.setName("film-edit-render");
@@ -558,6 +578,7 @@ final class LogsScreen {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         buttons.add(save);
         buttons.add(saveAs);
+        buttons.add(copy);
         buttons.add(render);
         buttons.add(close);
         JPanel root = new JPanel(new java.awt.BorderLayout());

@@ -117,6 +117,32 @@ public final class Logs {
   }
 
   /** Edit's Save as: the edited script kept as a new Film scripts entry, and in the Film script table (its role's group). */
+  /** Save as's groups: the Film script table's groups, A to Z. */
+  public static List<String> filmGroups() {
+    List<String> out = new ArrayList<String>();
+    for (String g : AvatarGroups.tableGroups(PromptVault.FILM_APP)) if (!g.equals(AvatarGroups.NO_GROUP)) out.add(g);
+    return out;
+  }
+
+  /** Save as's list: its groups, then New group…. */
+  public static final String NEW_GROUP = "New group\u2026";
+
+  /** Save as into `group` (picked, or made with New group): a new entry, and the table's row in that group. */
+  public static String saveFilmAs(Entry e, int which, String edited, String group) {
+    String g = group == null ? "" : group.trim();
+    if (g.isEmpty()) return saveFilmAs(e, which, edited);
+    String text = text(e), now = edited == null ? "" : edited.trim();
+    if (which == 2) {
+      String look = scriptWithLookOf(text);
+      int end = look.indexOf("\n\n");
+      now = "Her appearance: " + now + (end < 0 ? "" : look.substring(end));
+    }
+    if (now.isEmpty()) return "Nothing saved: the script is empty";
+    put(FILMS, g + ": edited", "Role: " + roleOf(text) + "\nGroup: " + g + "\nEdited from: " + e.title + "\n\n" + SCRIPT_MARK + "\n" + now);
+    AvatarGroups.addFilmScript(g, now, "edited", true);
+    return "Saved as a new Film scripts entry, in the group " + g;
+  }
+
   public static String saveFilmAs(Entry e, int which, String edited) {
     // (Her appearance alone: kept with the script after it, as the version with her appearance.)
     if (which == 2) {
