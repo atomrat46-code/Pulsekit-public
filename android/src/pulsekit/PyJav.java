@@ -504,7 +504,9 @@ final class PyJav {
         MainActivity.previous = null;
         // The earlier window was itself following one (Pulsekit left twice during the run): that one is where the work writes;
         // the one between stopped when it went (this Output showed its last, frozen).
-        if (was != null && was.pyJav != null && was.pyJav.pkMirrorFrom != null && was.pyJav.pkMirrorFrom.get() != null) was = was.pyJav.pkMirrorFrom.get();
+        // (Only while it still follows it, and that one is not gone: a link left from an ended following led to a long finished window.)
+        MainActivity hop = was != null && was.pyJav != null && was.pyJav.pkMirrorFrom != null ? was.pyJav.pkMirrorFrom.get() : null;
+        if (hop != null && !hop.isFinishing() && !hop.isDestroyed()) was = hop;
         final MainActivity old = was;
         if (old == null || old == app || old.pyJav == null || old.pyJav == this || !pkWorkGoing()) return;
         final java.lang.ref.WeakReference<MainActivity> oldRef = new java.lang.ref.WeakReference<MainActivity>(old);
@@ -515,7 +517,12 @@ final class PyJav {
             @Override
             public void run() {
                 MainActivity o = oldRef.get();
-                if (o == null || o.pyJav == null || MainActivity.current != app || app.isFinishing() || pkPyLog == null) return;
+                if (o == null || o.pyJav == null || app.isFinishing() || pkPyLog == null) {
+                    pkMirrorFrom = null;
+                    return;
+                }
+                // (Another window made since: it follows the window the work writes to through this link; kept.)
+                if (MainActivity.current != app) return;
                 PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
                 try {
@@ -525,6 +532,7 @@ final class PyJav {
                     // program opened last, stopped it before: the run's Output froze).
                     pulsekit.JavaRun.Live own = pkLive;
                     boolean mine = own != null && own != from.pkLive && !own.done && !own.aborted();
+                    // (The link kept: the earlier window is still where the work writes, for a window made later.)
                     if (mine) return;
                     if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
@@ -542,6 +550,8 @@ final class PyJav {
                     return;
                 }
                 if (going) app.handler.postDelayed(this, 1000);
+                // The work over: followed no more, the link forgotten (a window made later never led to this finished one).
+                else pkMirrorFrom = null;
             }
         });
     }

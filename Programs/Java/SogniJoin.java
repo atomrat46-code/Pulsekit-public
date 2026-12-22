@@ -27,7 +27,8 @@ import java.util.Map;
  * what happens next (the three-field H3 prompt works too). --duration is the length rendered, 5 to 15 s (the
  * new part is about a second shorter: the render opens on the source's last 22 frames). --model is extend_video's
  * videoModel: auto (the default: Sogni picks), ltx25, ltx23, seedance2, seedance2-mini, seedance2-mini-uncensored,
- * seedance2-5, seedance2-5-flash, seedance2-5-flash-uncensored or seedance2-5-uncensored (turbo, 2stage, standard and
+ * seedance2-5, seedance2-5-flash, seedance2-5-flash-uncensored, seedance2-5-uncensored, seedance2-6, seedance2-6-flash,
+ * seedance2-6-flash-uncensored, seedance2-6-uncensored, happywan, happywan-prime, happywan-uncensored or happywan-prime-uncensored (turbo, 2stage, standard and
  * balanced, MiniMax H3's, saved before: auto).
  * The source: an MP4, MOV or WebM of at least a second, up to 100 MB; Sogni scales, crops and retimes it.
  * Sogni adds an extension fee (about 12 Spark for FastH3) to the clip's price.
@@ -46,8 +47,9 @@ public final class SogniJoin {
 
   static final String VERSION = "SogniJoin 2026-12-07b";
   static final int UPLOAD_MAX = 100 * 1024 * 1024;
-  /** Sogni's extend_video models (its validation's list, 2026-12-07); the MiniMax H3 names saved before taken as auto. */
-  static final String[] MODELS = {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
+  /** Sogni's extend_video models (its validation's list, 2026-12-22); the MiniMax H3 names saved before taken as auto. */
+  static final String[] MODELS = {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored",
+      "seedance2-6", "seedance2-6-flash", "seedance2-6-flash-uncensored", "seedance2-6-uncensored", "happywan", "happywan-prime", "happywan-uncensored", "happywan-prime-uncensored"};
   static final String[] OLD_MODELS = {"turbo", "2stage", "standard", "balanced"};
 
   static String work;
@@ -345,7 +347,7 @@ public final class SogniJoin {
   }
 
   static void usage() {
-    say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model auto|ltx25|ltx23|seedance2|seedance2-mini|seedance2-mini-uncensored|seedance2-5|seedance2-5-flash|seedance2-5-flash-uncensored|seedance2-5-uncensored] "
+    say("Usage: java SogniJoin <input.mp4> [output.mp4] [--prompt TEXT] [--duration 5-15] [--extend_output extended|continuation] [--model auto|ltx25|ltx23|seedance2|seedance2-mini|seedance2-mini-uncensored|seedance2-5|seedance2-5-flash|seedance2-5-flash-uncensored|seedance2-5-uncensored|seedance2-6|seedance2-6-flash|seedance2-6-flash-uncensored|seedance2-6-uncensored|happywan|happywan-prime|happywan-uncensored|happywan-prime-uncensored] "
         + "[--resolution 768|720|1080|1440] [--no_audio] [--exact] [--tool extend_video] [--arg name=value] [--key_file credentials.txt] [--confirm_cost] [--max_cost N] [--unlimited] [--no_filter] [--workflow id] [--delete_from_sogni]");
   }
 

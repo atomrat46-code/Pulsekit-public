@@ -25378,6 +25378,15 @@ public class BehaviorTest {
   }
 
   /** The window made again while a batch goes on (Pulsekit left): the new window's Output follows the earlier one's, then stops. */
+  /** s412: the earlier window's Output set (again, up to five times) until `to` shows it, a stray line of an earlier test's run aside. */
+  static void follow412(MainActivity from, MainActivity to, String text) {
+    for (int i = 0; i < 5; i++) {
+      from.pyJav.pkPyLog.setText(text);
+      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      if (text.contentEquals(to.pyJav.pkPyLog.getText())) return;
+    }
+  }
+
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
     StringBuilder out = new StringBuilder();
@@ -25391,6 +25400,11 @@ public class BehaviorTest {
     app.openKitView("py");
     idle();
     ShadowLooper.idleMainLooper(1000, java.util.concurrent.TimeUnit.MILLISECONDS);
+    // (No run of an earlier test taken as this window's: its running line written here each second.)
+    if (app.pyJav.pkLive != null) app.pyJav.pkLive.abort();
+    app.pyJav.pkLive = null;
+    app.pyName = "s412-none";
+    ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
     MainActivity old = app;
     old.pyJav.pkPyLog.setText("Batch 1/10 running");
     PyJav.RUNS.incrementAndGet();
@@ -25399,19 +25413,16 @@ public class BehaviorTest {
       MainActivity fresh = again.get();
       fresh.openKitView("py");
       idle();
-      // (Written again: an earlier test's run result could land in the earlier window just before.)
-      old.pyJav.pkPyLog.setText("Batch 1/10 running");
-      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      // (Written again until followed: an earlier test's run result can land in either window once.)
+      follow412(old, fresh, "Batch 1/10 running");
       out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
-      old.pyJav.pkPyLog.setText("Batch 2/10 running");
       // (This window's own timer line: following goes on.)
       fresh.setNow("SogniPadd.java: Running… 0:10");
-      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      follow412(old, fresh, "Batch 2/10 running");
       out.append("next: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
       // A stray line written in this window: followed still.
       fresh.pyJav.pkPyLog.setText("Selected input: loop.wav");
-      old.pyJav.pkPyLog.setText("Batch 2b/10 running");
-      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      follow412(old, fresh, "Batch 2b/10 running");
       out.append("stray: ").append(fresh.pyJav.pkPyLog.getText()).append('\n');
       // This window's own run: followed no more.
       fresh.pyJav.pkLive = new JavaRun.Live();
@@ -25423,8 +25434,7 @@ public class BehaviorTest {
       org.robolectric.android.controller.ActivityController<MainActivity> third = Robolectric.buildActivity(MainActivity.class).setup();
       third.get().openKitView("py");
       idle();
-      old.pyJav.pkPyLog.setText("Batch 4/10 running");
-      ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+      follow412(old, third.get(), "Batch 4/10 running");
       out.append("third: ").append(third.get().pyJav.pkPyLog.getText()).append('\n');
       fresh.pyJav.pkLive.abort();
       PyJav.RUNS.decrementAndGet();
@@ -25522,6 +25532,11 @@ public class BehaviorTest {
         .append(" / ").append(AvatarGroups.framingGroupFor("A head-and-shoulders shot.")).append(" / ").append(AvatarGroups.framingGroupFor("She is seated, framed from the waist up."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A three-quarter shot from the knees up.")).append(" / ").append(AvatarGroups.framingGroupFor("An extreme close-up of her face."))
         .append(" / ").append(AvatarGroups.framingGroupFor("A full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Shot from a low angle.")).append('\n');
+    // (A run it started ends here: its late result landed in the next test's window.)
+    for (int i = 0; i < 300 && (PyJav.pkWorkGoing() || runThreadLeft()); i++) {
+      Thread.sleep(100);
+      ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
         + "--mode: 10 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"

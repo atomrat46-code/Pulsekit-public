@@ -2679,8 +2679,10 @@ public final class ProgramParams {
     } else if (p.token.equals("--model")) {
       p.label = "Model";
       p.dropdown = true;
-      p.choices = new String[] {"Auto (Sogni picks; default)", "LTX 2.5", "LTX 2.3", "Seedance 2", "Seedance 2 Mini", "Seedance 2 Mini uncensored", "Seedance 2.5", "Seedance 2.5 Flash", "Seedance 2.5 Flash uncensored", "Seedance 2.5 uncensored"};
-      p.choiceValues = new String[] {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored"};
+      p.choices = new String[] {"Auto (Sogni picks; default)", "LTX 2.5", "LTX 2.3", "Seedance 2", "Seedance 2 Mini", "Seedance 2 Mini uncensored", "Seedance 2.5", "Seedance 2.5 Flash", "Seedance 2.5 Flash uncensored", "Seedance 2.5 uncensored",
+          "Seedance 2.6", "Seedance 2.6 Flash", "Seedance 2.6 Flash uncensored", "Seedance 2.6 uncensored", "HappyWan", "HappyWan Prime", "HappyWan uncensored", "HappyWan Prime uncensored"};
+      p.choiceValues = new String[] {"auto", "ltx25", "ltx23", "seedance2", "seedance2-mini", "seedance2-mini-uncensored", "seedance2-5", "seedance2-5-flash", "seedance2-5-flash-uncensored", "seedance2-5-uncensored",
+          "seedance2-6", "seedance2-6-flash", "seedance2-6-flash-uncensored", "seedance2-6-uncensored", "happywan", "happywan-prime", "happywan-uncensored", "happywan-prime-uncensored"};
     } else if (p.token.equals("--resolution")) {
       p.label = "Resolution";
       p.dropdown = true;
