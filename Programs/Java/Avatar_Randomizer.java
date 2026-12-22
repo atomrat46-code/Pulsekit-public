@@ -765,6 +765,7 @@ public final class Avatar_Randomizer {
       boolean any = mode.equalsIgnoreCase("random");
       if (any || mode.toLowerCase(Locale.ROOT).startsWith("portrait")) texts.add(PORTRAIT_LINE);
       if (any || mode.toLowerCase(Locale.ROOT).startsWith("full")) texts.add(FULL_BODY_LINE);
+      if (any || mode.toLowerCase(Locale.ROOT).startsWith("torso")) texts.add(TORSO_LINE);
     }
     return texts.isEmpty() ? null : texts.get(random.nextInt(texts.size())).trim();
   }
@@ -854,6 +855,8 @@ public final class Avatar_Randomizer {
   static String framingRequest(String f) {
     if (f == null) return FULL_BODY_REQUEST;
     String r = "Framing: " + f.replaceAll("\\s+$", "") + (f.trim().endsWith(".") ? "" : ".") + " Write the Action and Background sections to fit this framing.";
+    // A torso close-up: her face out of it, what she does in her body and hands; nothing below her waist.
+    if (Pattern.compile("(?i)\\b(?:torso|midriff)\\b").matcher(f).find()) return r + " Show what she does through her body and hands. Describe only what is visible in this framing: no face details, legs, feet, shoes or lower clothing.";
     if (faceFraming(f)) r += " Show what she does mostly through her face: her emotion, expression and gaze, and her hands when near her face. The place is seen behind her, slightly out of focus."
         // (The Character's shoes and the Action's legs pulled the render back to her whole body; a side profile may show all of her.)
         + (Pattern.compile("(?i)\\bprofile\\b").matcher(f).find() && !Pattern.compile("(?i)\\b(?:portrait|close-?up|headshot|head and shoulders)\\b").matcher(f).find() ? ""
@@ -864,6 +867,8 @@ public final class Avatar_Randomizer {
   /** The room kept for the Framing section. */
   static final int FRAMING_ROOM = 260;
   static final String FULL_BODY_REQUEST = "Framing: her whole body in the picture, head to feet.";
+  static final String TORSO_LINE = "Torso close-up: her chest and upper body fill the frame, from just below her chin to her waist, zoomed in as close as it goes; "
+      + "her face out of the frame or only her chin at the top edge; her skin, clothing and what her hands do in sharp detail.";
   static final String FULL_BODY_LINE = "Her whole body in the picture, head to feet.";
   static final String PORTRAIT_LINE = "A portrait: a close-up of her face and upper body, cropped and zoomed in; what she does shows in her "
       + "expression and emotion; the background behind her slightly out of focus.";

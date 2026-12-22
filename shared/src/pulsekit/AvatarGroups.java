@@ -113,11 +113,14 @@ public final class AvatarGroups {
           + "background slightly out of focus."},
       {"Side profile", "Side profile: she is seen from the side, her face in profile, its line clear against the background."},
       {"Seated half body", "Seated, half body: she sits, framed from her head to her hips, her hands and lap in view."},
-      {"Three-quarter", "Three-quarter shot: framed from her head to just above her knees."}};
+      {"Three-quarter", "Three-quarter shot: framed from her head to just above her knees."},
+      {"Torso close-up", "Torso close-up: her chest and upper body fill the frame, from just below her chin to her waist, zoomed in as close as it goes; "
+          + "her face out of the frame or only her chin at the top edge; her skin, clothing and what her hands do in sharp detail."}};
   /** The group the framing sentences of answers go into when none of the ready framings' words is in them. */
   public static final String FRAMING_UNSORTED = "Unsorted framings";
   /** Which ready framing an answer's framing sentences are (the first whose words they have): its group. */
   static final String[][] FRAMING_WORDS = {
+      {"Torso close-up", "(?i)\\b(?:torso|midriff|chest\\s+and\\s+(?:upper\\s+body|stomach|belly)|from\\s+(?:just\\s+)?below\\s+her\\s+chin|chin\\s+to\\s+(?:her\\s+)?waist|neck\\s+(?:down\\s+)?to\\s+(?:her\\s+)?waist)\\b"},
       {"Side profile", "(?i)\\b(?:profile|side\\s+view|from\\s+the\\s+side|seen\\s+side-?on)\\b"},
       {"Close-up face portrait", "(?i)\\b(?:extreme\\s+close-?up|close-?up\\s+(?:of\\s+her\\s+face|portrait|headshot|shot\\s+of\\s+her\\s+face)|headshot|face\\s+fills|tight(?:ly)?\\s+(?:framed\\s+)?on\\s+her\\s+face)\\b"},
       {"Head and shoulders", "(?i)\\b(?:head[- ]and[- ]shoulders|shoulders\\s+up|bust\\s+shot|from\\s+the\\s+shoulders\\s+up)\\b"},

@@ -25368,7 +25368,7 @@ public class BehaviorTest {
     out.append("camera groups: ").append(AvatarGroups.cameraGroupFor("Seen from her left side.")).append(" / ").append(AvatarGroups.cameraGroupFor("A bird's-eye view of her."))
         .append(" / ").append(AvatarGroups.cameraGroupFor("She faces the camera, shot from below.")).append(" / ").append(AvatarGroups.cameraGroupFor("Over-the-shoulder shot."))
         .append(" / ").append(AvatarGroups.cameraGroupFor("A nice camera.")).append(" / ").append(AvatarGroups.cameraGroupFor("A POV shot, at waist level."))
-        .append(" / ").append(AvatarGroups.framingGroupFor("A tight full-body shot.")).append('\n');
+        .append(" / ").append(AvatarGroups.framingGroupFor("A tight full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Her torso fills the frame.")).append('\n');
     String poseText = "**Character:** Red hair.\n\n**Action:** She kneels on the sand, her hands on her thighs. She smiles.\n\n**Background:** A beach.\n";
     out.append("pose part: ").append(AnswerParts.posePart(poseText)).append(" | ").append(AvatarGroups.poseGroupFor(AnswerParts.posePart(poseText)))
         .append(" / ").append(AvatarGroups.poseGroupFor("She is lying on her side.")).append(" / ").append(AvatarGroups.poseGroupFor("She sits on a bench."))
@@ -25379,16 +25379,16 @@ public class BehaviorTest {
         .append(" / ").append(AvatarGroups.framingGroupFor("A full-body shot.")).append(" / ").append(AvatarGroups.framingGroupFor("Shot from a low angle.")).append('\n');
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 9 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
         + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
-        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
+        + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body, Torso close-up] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
         + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
-        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body\n"
+        + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body / Torso close-up\n"
         + "pose part: She kneels on the sand, her hands on her thighs. | Kneeling / Lying / Sitting / Standing / Unsorted poses\n"
         + "framing groups: Portrait / Side profile / Head and shoulders / Seated half body / Three-quarter / Close-up face portrait / Full body / Unsorted framings\n")) throw new AssertionError(r);
   }
