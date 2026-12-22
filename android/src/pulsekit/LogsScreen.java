@@ -861,6 +861,20 @@ final class LogsScreen {
     }
 
     /** Render: a test render of the avatar text by SogniPadd with its Params as they are (off the screen; Picture ready when it is made). */
+    /** Copy and Export's question shown last (the tests). */
+    static AlertDialog filmTakeAsk;
+
+    /** Copy or Export: a film script entry with both versions asks which (the script, with her appearance, or both); else the entry. */
+    static void filmChoice(final MainActivity app, final Logs.Entry e, final String text, final String shown, String what, final java.util.function.Consumer<String> take) {
+        if (!Logs.FILMS.equals(e.type) || !Logs.bothVersions(text)) {
+            take.accept(shown);
+            return;
+        }
+        filmTakeAsk = new AlertDialog.Builder(app).setTitle(what + ": which version?")
+            .setItems(Logs.FILM_TAKE, (d, which) -> take.accept(Logs.filmTake(text, which)))
+            .setNegativeButton("Cancel", null).show();
+    }
+
     /** A film script's Render: the program it runs. */
     static final String FILM_RENDERER = "SogniTextVideo.java";
     /** Render's question shown last (the tests). */
@@ -2484,12 +2498,13 @@ final class LogsScreen {
         refreshY = 0;
         if (entry != null && entry.isShowing()) entry.dismiss();
         entry = new AlertDialog.Builder(app).setTitle(e.type + ": " + e.title).setView(frame)
-            .setPositiveButton("Copy", (d, w) -> {
+            // (A film script with both versions: which one is asked first; its version taken.)
+            .setPositiveButton("Copy", (d, w) -> filmChoice(app, e, text, shown, "Copy", t -> {
                 android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", shown));
-                app.setNow("Copied the log entry (" + shown.length() + " characters)");
-            })
-            .setNeutralButton("Export", (d, w) -> SaveText.save(app, Logs.exportName(e.type), shown))
+                clips.setPrimaryClip(android.content.ClipData.newPlainText("Pulsekit log", t));
+                app.setNow("Copied " + (t == shown ? "the log entry" : "the film script") + " (" + t.length() + " characters)");
+            }))
+            .setNeutralButton("Export", (d, w) -> filmChoice(app, e, text, shown, "Export", t -> SaveText.save(app, Logs.exportName(e.type), t)))
             .setNegativeButton("Close", null)
             .create();
         // Kept while it is open (Pulsekit closed on it opens it again); Close forgets it.

@@ -51,6 +51,21 @@ public final class Logs {
     return markedPart(text, SCRIPT_LOOK_MARK);
   }
 
+  /** Copy and Export's question for a film script entry with both versions. */
+  public static final String[] FILM_TAKE = {"The script only", "With her appearance", "Both versions"};
+
+  /** Whether a log entry's text is a film script with both versions (Copy and Export ask which). */
+  public static boolean bothVersions(String text) {
+    return !scriptOf(text).isEmpty() && !scriptWithLookOf(text).isEmpty();
+  }
+
+  /** The text Copy and Export take for the choice (FILM_TAKE's index): the script, the one with her appearance, or both. */
+  public static String filmTake(String text, int choice) {
+    if (choice == 0) return scriptOf(text);
+    if (choice == 1) return scriptWithLookOf(text);
+    return SCRIPT_MARK + "\n" + scriptOf(text) + "\n\n" + SCRIPT_LOOK_MARK + "\n" + scriptWithLookOf(text);
+  }
+
   static String markedPart(String text, String mark) {
     if (text == null) return "";
     int at = text.indexOf("\n" + mark + "\n");

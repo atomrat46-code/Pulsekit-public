@@ -510,6 +510,15 @@ final class LogsScreen {
      * Randomize: random texts of the batch (its avatar files, else its answers' avatar parts); a window of their properties with
      * checkboxes; Create: a character of the ticked ones, each from a random text, saved as Random_Avatar<n>.txt in Downloads.
      */
+    /** Copy and Export's question for a film script with both versions: its index in Logs.FILM_TAKE, or -1 (Cancel). */
+    static Integer filmPickAnswer;
+
+    static int filmPick(java.awt.Component parent, String what) {
+        if (filmPickAnswer != null) return filmPickAnswer;
+        Object got = javax.swing.JOptionPane.showInputDialog(parent, "Which version?", what, javax.swing.JOptionPane.PLAIN_MESSAGE, null, Logs.FILM_TAKE, Logs.FILM_TAKE[0]);
+        return got == null ? -1 : java.util.Arrays.asList(Logs.FILM_TAKE).indexOf(got);
+    }
+
     static final String RECOVER = "Recover answers";
     /** What Recover answers said last; Recover's answer in place of its question (the scenarios). */
     static volatile String recoverSaid = "";
@@ -799,6 +808,13 @@ final class LogsScreen {
         copy.addActionListener(e -> {
             String part = text.getSelectedText();
             String all = part != null && part.length() > 0 ? part : text.getText();
+            // A film script with both versions (nothing selected): which one is asked first.
+            Logs.Entry at = list.getSelectedValue();
+            if ((part == null || part.isEmpty()) && at != null && Logs.FILMS.equals(at.type) && Logs.bothVersions(Logs.text(at))) {
+                int which = filmPick(dialog, "Copy");
+                if (which < 0) return;
+                all = Logs.filmTake(Logs.text(at), which);
+            }
             try {
                 java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(all), null);
                 app.setNow("Copied " + all.length() + " characters of the log");
@@ -809,7 +825,25 @@ final class LogsScreen {
         JButton export = new JButton("Export\u2026");
         export.setName("logs-export");
         export.setToolTipText("The entries picked into one text file");
-        export.addActionListener(e -> exportThem(app, dialog, new ArrayList<Logs.Entry>(list.getSelectedValuesList())));
+        export.addActionListener(e -> {
+            List<Logs.Entry> chosen = new ArrayList<Logs.Entry>(list.getSelectedValuesList());
+            // One film script with both versions: which one is asked, it saved as a text file.
+            if (chosen.size() == 1 && Logs.FILMS.equals(chosen.get(0).type) && Logs.bothVersions(Logs.text(chosen.get(0)))) {
+                int which = filmPick(dialog, "Export");
+                if (which < 0) return;
+                javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+                fc.setSelectedFile(new java.io.File(Logs.exportName(Logs.FILMS)));
+                if (fc.showSaveDialog(dialog) != javax.swing.JFileChooser.APPROVE_OPTION) return;
+                try {
+                    java.nio.file.Files.write(fc.getSelectedFile().toPath(), Logs.filmTake(Logs.text(chosen.get(0)), which).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    app.setNow("Exported the film script into " + fc.getSelectedFile());
+                } catch (Exception ex) {
+                    app.setNow("Cannot export: " + ex.getMessage());
+                }
+                return;
+            }
+            exportThem(app, dialog, chosen);
+        });
         JButton exportAll = new JButton("Export all\u2026");
         exportAll.setName("logs-export-all");
         exportAll.setToolTipText("Every entry in the list into one text file");

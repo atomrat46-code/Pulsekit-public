@@ -219,6 +219,16 @@ public class BehaviorTest {
       LogsScreen.open(app, films.get(0), () -> {});
       idle();
       View ew = LogsScreen.entry.getWindow().getDecorView();
+      // Copy: asked which version; "With her appearance" copied.
+      LogsScreen.entry.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
+      org.robolectric.Shadows.shadowOf(LogsScreen.filmTakeAsk).clickOnItem(1);
+      idle();
+      android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+      out.append("copied: ").append(String.valueOf(clips.getPrimaryClip().getItemAt(0).getText()).replace("\n", " / ")).append('\n');
+      LogsScreen.open(app, films.get(0), () -> {});
+      idle();
+      ew = LogsScreen.entry.getWindow().getDecorView();
       ew.findViewWithTag("logs-film-render").performClick();
       idle();
       // Asked how long (5 to 15 s) and which version; the length set for this run.
@@ -236,6 +246,7 @@ public class BehaviorTest {
         + "set: pov|30s|A night scene|on | POV home video, about 30 seconds, also with her appearance; A night scene\navatar: false true\n"
         + "kept: 1 [Shot 1: wide shot of the beach. Shot 2: she turns to the camera.] | [Her appearance: Red hair. Shot 1: wide shot of the beach. Shot 2: she turns to the camera.]\n"
         + "log: 1 Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
+        + "copied: Her appearance: Red hair. /  / Shot 1: wide shot of the beach. / Shot 2: she turns to the camera.\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
         + "duration: true\n")) throw new AssertionError(r);
   }
