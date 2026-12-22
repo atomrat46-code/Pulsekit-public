@@ -16,6 +16,87 @@ import java.util.List;
  * folder); this only shows them.
  */
 final class PictureOffer {
+    /** Picture ready's Full screen preview: the picture on the whole screen, pinch to zoom, drag to look around, Close. */
+    static final String FULL_SCREEN = "Full screen preview";
+    /** The full screen preview shown last (the tests). */
+    static android.app.Dialog fullShown;
+
+    static void fullScreen(final MainActivity app, String name, byte[] bytes) {
+        android.util.DisplayMetrics dm = app.getResources().getDisplayMetrics();
+        int side = Math.max(dm.widthPixels, dm.heightPixels);
+        // (Read no bigger than the screen: a large render held full size ran short of memory.)
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+        int sample = 1;
+        while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= side) sample *= 2;
+        o = new android.graphics.BitmapFactory.Options();
+        o.inSampleSize = sample;
+        android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+        if (bm == null) {
+            app.setNow("Full screen preview: the picture could not be read");
+            return;
+        }
+        final android.app.Dialog d = new android.app.Dialog(app, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(app);
+        frame.setBackgroundColor(0xff000000);
+        final android.widget.ImageView image = new android.widget.ImageView(app);
+        image.setTag("picture-full");
+        image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        image.setImageBitmap(bm);
+        frame.addView(image, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        TextView title = app.text(name, 13, false);
+        title.setPadding(app.dp(12), app.dp(10), app.dp(12), app.dp(6));
+        title.setBackgroundColor(0x88000000);
+        frame.addView(title, new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.TOP));
+        TextView close = app.pill("Close", true, v -> d.dismiss());
+        close.setTag("picture-full-close");
+        android.widget.FrameLayout.LayoutParams cl = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        cl.setMargins(0, 0, app.dp(12), app.dp(12));
+        frame.addView(close, cl);
+        // Pinch to zoom (1x to 6x); one finger moves a zoomed picture; a double tap back to the whole picture.
+        final android.view.ScaleGestureDetector pinch = new android.view.ScaleGestureDetector(app, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(android.view.ScaleGestureDetector g) {
+                float s = Math.max(1f, Math.min(6f, image.getScaleX() * g.getScaleFactor()));
+                image.setScaleX(s);
+                image.setScaleY(s);
+                if (s == 1f) {
+                    image.setTranslationX(0);
+                    image.setTranslationY(0);
+                }
+                return true;
+            }
+        });
+        final android.view.GestureDetector taps = new android.view.GestureDetector(app, new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDoubleTap(android.view.MotionEvent e) {
+                image.setScaleX(1f);
+                image.setScaleY(1f);
+                image.setTranslationX(0);
+                image.setTranslationY(0);
+                return true;
+            }
+
+            @Override
+            public boolean onScroll(android.view.MotionEvent e1, android.view.MotionEvent e2, float dx, float dy) {
+                if (image.getScaleX() <= 1f || pinch.isInProgress()) return false;
+                image.setTranslationX(image.getTranslationX() - dx);
+                image.setTranslationY(image.getTranslationY() - dy);
+                return true;
+            }
+        });
+        frame.setOnTouchListener((v, ev) -> {
+            pinch.onTouchEvent(ev);
+            taps.onTouchEvent(ev);
+            return true;
+        });
+        d.setContentView(frame);
+        d.setOnDismissListener(x -> image.setImageDrawable(null));
+        fullShown = d;
+        d.show();
+    }
+
     private PictureOffer() {}
 
     static boolean isPicture(String name) {
@@ -112,12 +193,14 @@ final class PictureOffer {
                 base.add(EDIT_IMAGE);
                 base.add(AutoRender.CLEAN_UP);
                 base.add(AutoRender.REMOVE_PEOPLE);
+                base.add(FULL_SCREEN);
                 final String[] picItems = TagDialogs.withUseLast(app, base.toArray(new String[0]), ReadyRecent.IMAGE);
                 menu = new AlertDialog.Builder(app)
                     .setTitle(pic.name)
                     .setItems(picItems, (d, w) -> {
                         String it = picItems[w];
-                        if (it.equals(CropBox.CROP) && crop[0] != null) crop[0].start();
+                        if (it.equals(FULL_SCREEN)) fullScreen(app, pic.name, pic.bytes);
+                        else if (it.equals(CropBox.CROP) && crop[0] != null) crop[0].start();
                         else if (it.equals(UPSCALE)) upscale(app, pic.name, pic.bytes);
                         else if (it.equals(CollectionsScreen.CROP_ADD_AVATARS) && crop[0] != null) crop[0].startForAvatars();
                         else if (it.equals(CollectionsScreen.ADD_AVATARS_ITEM)) CollectionsScreen.addToAvatars(app, MediaCollections.KIND_FILE, addressOf(pic.name), pic.name, pic.bytes.length);

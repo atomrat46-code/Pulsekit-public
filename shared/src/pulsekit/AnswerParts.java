@@ -729,6 +729,9 @@ public final class AnswerParts {
     b = RX.first(b, "(?i)^(?:beyond|behind|around|near|beside|above|below|in\\s+front\\s+of|next\\s+to)\\s+her,?\\s+", "");
     // ("The surface she lies on is a low office table", "Shallow water surrounding her": the thing itself.)
     b = RX.first(b, "(?i)^(?:the\\s+)?(?:surface|ground|floor|bed|spot|place|area|bench|chair|sofa|seat|table|blanket|towel|rock)\\s+(?:that\\s+|on\\s+which\\s+|where\\s+)?she\\s+[\\w-]+(?:\\s+(?:on|in|at|against|upon))?\\s+(?:is|are)\\s+", "");
+    // ("A gray sofa is to her left, its armrest under her lifted foot": the sofa to the left; what her body does on it, the action's.)
+    b = RX.all(b, "(?i),?\\s+(?:its|with\\s+its|the)\\s+[\\w-]+(?:\\s+[\\w-]+)?\\s+(?:under|beneath|underneath|against|supporting|behind|holding|touching)\\s+her\\b[^,.;]*", "");
+    b = RX.all(b, "(?i)\\b(to|on)\\s+her\\s+(left|right)\\b", "$1 the $2");
     b = RX.all(b, "(?i),?\\s+(?:surrounding|around|beneath|under|underneath|behind|beside|below|above|in\\s+front\\s+of|next\\s+to)\\s+her\\b", "");
     b = RX.all(b, "(?i),?\\s+(?:[\\w-]+\\s+)?(?:where|on\\s+which|in\\s+which)\\s+she\\s+[\\w-]+(?:\\s+(?:on|in|at))?(?=[,.;]|$)", "");
     return b.isEmpty() ? bare : Character.toUpperCase(b.charAt(0)) + b.substring(1);
@@ -746,7 +749,7 @@ public final class AnswerParts {
       + "|\\b(?:breasts?|nipples?|buttocks?)\\b[^.;]{0,40}\\b(?:being\\s+)?(?:gripped|held|stroked|touched|licked|sucked|kissed|fondled|groped|squeezed|caressed)\\s+by\\b");
 
   /** "He is behind her, with his hand resting near her hip", "a male figure is positioned beneath her": where her partner is, the action's. */
-  static final Pattern PARTNER_POSE = RX.p("(?i)\\b(?:he|the\\s+man|a\\s+man|the\\s+male|a\\s+male(?:\\s+figure)?|the\\s+male\\s+figure|male\\s+figure|her\\s+partner|the\\s+partner)\\s+(?:is\\s+)?(?:positioned\\s+|standing\\s+|kneeling\\s+|lying\\s+)?(?:directly\\s+)?(?:behind|beneath|underneath|under|on\\s+top\\s+of|in\\s+front\\s+of|beside|next\\s+to|between)\\s+her\\b|\\blegs\\s+spread\\b");
+  static final Pattern PARTNER_POSE = RX.p("(?i)\\b(?:he|the\\s+man|a\\s+man|one\\s+man|another\\s+man|a\\s+second\\s+man|the\\s+other\\s+man|the\\s+male|a\\s+male(?:\\s+figure)?|the\\s+male\\s+figure|male\\s+figure|her\\s+partner|the\\s+partner)\\s+(?:is\\s+)?(?:positioned\\s+|standing\\s+|kneeling\\s+|lying\\s+)?(?:directly\\s+)?(?:behind|beneath|underneath|under|on\\s+top\\s+of|in\\s+front\\s+of|beside|next\\s+to|between)\\s+her\\b|\\blegs\\s+spread\\b");
 
   /**
    * How the picture is framed: its shot (close-up, portrait, headshot, full-body, waist-up), the crop and the camera ("The image is a

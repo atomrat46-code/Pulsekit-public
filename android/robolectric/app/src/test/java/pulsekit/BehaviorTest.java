@@ -161,6 +161,11 @@ public class BehaviorTest {
       String ac = AnswerParts.actionPart("**Character:** A woman. Her nipples are bare, erect, and being sucked by a man.\n\n**Action:** She sits.\n\n**Background:** A bedroom.\n");
       String r = bg.replace("\n", " / ") + " | " + ac.contains("being sucked by a man");
       if (!r.equals("**Background:** / A kitchen. The wall is painted a warm taupe color, with a framed abstract print hung at eye level. A living room. | true")) throw new AssertionError(r);
+      // "A gray sofa is to her left, its armrest under her lifted foot": the sofa to the left; "One man is behind her, lifting...": the action's.
+      String sofa = AnswerParts.part("**Character:** A woman.\n\n**Action:** She lies on the floor.\n\n**Background:** A living room. A gray sofa is to her left, its armrest under her lifted foot.\n", false);
+      String man = AnswerParts.actionPart("**Character:** A woman.\n\n**Action:** She is lifted. One man is behind her, lifting her upper thighs.\n\n**Background:** A bedroom.\n");
+      String r2 = sofa.contains("A gray sofa is to the left.") + " " + !sofa.contains("lifted foot") + " " + man.contains("One man is behind her, lifting her upper thighs.");
+      if (!r2.equals("true true true")) throw new AssertionError(r2 + " | " + sofa + " | " + man);
     } finally {
       AnswerParts.keepNudity = was;
     }
@@ -256,6 +261,22 @@ public class BehaviorTest {
         + "reopened: true true true\n"
         + "render: Rendering Film_script_x with SogniTextVideo\u2026 (its Output says when it is made)\n"
         + "duration: true\n")) throw new AssertionError(r);
+  }
+
+  /** Picture ready's Full screen preview: the picture on the whole screen, Close. */
+  @Test
+  public void s422_picture_full_screen() throws Exception {
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png);
+    PictureOffer.fullScreen(app, "x.png", png.toByteArray());
+    idle();
+    View w = PictureOffer.fullShown.getWindow().getDecorView();
+    String r = PictureOffer.fullShown.isShowing() + " " + (w.findViewWithTag("picture-full") != null);
+    w.findViewWithTag("picture-full-close").performClick();
+    idle();
+    r += " " + PictureOffer.fullShown.isShowing();
+    if (!r.equals("true true false")) throw new AssertionError(r);
   }
 
   /** A run's timer frozen: the watch's report (how long, memory, the main thread first). */
@@ -9582,7 +9603,7 @@ public class BehaviorTest {
     String kept = def2.items.get(def2.items.size() - 1).file;
     out.append("added: ").append(((TextView) get("now")).getText()).append(", kept ").append(kept.replace(dir.getAbsolutePath(), "<files>")).append(", there ").append(new File(kept).isFile()).append('\n');
     // Add to playlist, then Crop image (the picture's crop frame).
-    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + PictureOffer.EDIT_IMAGE + " | " + AutoRender.CLEAN_UP + " | " + AutoRender.REMOVE_PEOPLE) && def2.items.size() == 2 && new File(kept).isFile();
+    boolean readyOk = readyMenu.endsWith(Playlist.ADD + " | " + CropBox.CROP + " | " + PictureOffer.UPSCALE + " | " + CollectionsScreen.ADD_AVATARS_ITEM + " | " + CollectionsScreen.CROP_ADD_AVATARS + " | " + PictureOffer.EDIT_IMAGE + " | " + AutoRender.CLEAN_UP + " | " + AutoRender.REMOVE_PEOPLE + " | " + PictureOffer.FULL_SCREEN) && def2.items.size() == 2 && new File(kept).isFile();
     PictureOffer.last.dismiss();
     write("s153_playlist_menus_cancel", out.toString());
     if (!galleryOk || !mediaOk || !readyOk) throw new AssertionError(out.toString());
