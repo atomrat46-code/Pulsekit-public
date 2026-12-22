@@ -25064,10 +25064,28 @@ public class BehaviorTest {
     org.robolectric.Shadows.shadowOf(PyJavParams.lastPoseLoad).clickOnItem(0);
     idle();
     out.append("loaded: ").append(((android.widget.EditText) w.findViewWithTag("params-posture-custom")).getText()).append('\n');
+    // Loaded, changed and saved: asked; Replace puts the changed one in its place.
+    ((android.widget.EditText) w.findViewWithTag("params-posture-custom")).setText("Sitting on a swing, both hands on the ropes");
+    w.findViewWithTag("params-posture-save").performClick();
+    idle();
+    out.append("asked: ").append(PyJavParams.lastSaveAsk != null && PyJavParams.lastSaveAsk.isShowing()).append('\n');
+    PyJavParams.lastSaveAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("replaced: ").append(AvatarGroups.customPoses()).append(' ').append(PyJavParams.lastPoseSaid).append('\n');
+    // Changed again: Add as new keeps both.
+    ((android.widget.EditText) w.findViewWithTag("params-posture-custom")).setText("Standing on a swing");
+    w.findViewWithTag("params-posture-save").performClick();
+    idle();
+    PyJavParams.lastSaveAsk.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    if (PyJavParams.lastPoseSave != null) PyJavParams.lastPoseSave.join(10000);
+    idle();
+    out.append("as new: ").append(AvatarGroups.customPoses()).append('\n');
     PyJavParams.lastPosture.dismiss();
     String r = out.toString();
     if (!r.equals("param: true Input\nbefore: Not said\nlist: 31 Standing straight | custom shown false\npicked: sitting on her heels | Sitting on her heels\ncustom shown: true\n"
-        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nnot saved by OK: []\nremembered: Sitting on a swing\nsaved: [Sitting on a swing] Saved in Custom poses\nloaded: Sitting on a swing\n")) throw new AssertionError(r);
+        + "custom: custom:Sitting on a swing | Custom: Sitting on a swing\nnot saved by OK: []\nremembered: Sitting on a swing\nsaved: [Sitting on a swing] Saved in Custom poses\nloaded: Sitting on a swing\nasked: true\nreplaced: [Sitting on a swing, both hands on the ropes] Replaced in Custom poses\n"
+        + "as new: [Standing on a swing, Sitting on a swing, both hands on the ropes]\n")) throw new AssertionError(r);
   }
 
   /** Avatar_Randomizer's Custom action: its Config window (two texts, Beginning or End, Random one), the value and the line under it. */

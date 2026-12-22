@@ -27,6 +27,8 @@ public final class ProgramParams {
       POSTURE_NEW = "New pose (write it below)", POSE_SAVE = "Save", POSE_LOAD = "Load\u2026", POSE_SAVED = "Saved in Custom poses",
       POSE_THERE = "In Custom poses already", POSE_NONE = "No custom poses saved yet",
       ACTION_SAVED = "Saved in Custom actions", ACTION_THERE = "In Custom actions already", ACTION_NONE = "No custom actions saved yet",
+      SAVE_CHANGED = "This text was loaded from %s and changed. Replace the saved one with it, or add it as a new one?",
+      SAVE_REPLACE = "Replace", SAVE_AS_NEW = "Add as new", SAVE_REPLACED = "Replaced in %s", SAVE_GONE = "The loaded one is gone: added as new",
       ADDITIONAL_SAVED = "Saved in Additional texts' Custom", ADDITIONAL_THERE = "In Additional texts' Custom already", ADDITIONAL_NONE = "No additional texts saved yet";
 
   /** The Posture window's Custom list: New pose, then the poses kept in the Pose table's Custom poses. */

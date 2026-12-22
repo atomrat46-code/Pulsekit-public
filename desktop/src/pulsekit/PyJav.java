@@ -1720,6 +1720,52 @@ final class PyJav {
     static Boolean resetSure;
 
     /** A Config window's contents, and the value it makes when OK is pressed. */
+    /**
+     * Save and Load… for a text: Save keeps it in `group`; Load… puts one of the group's into it; a text loaded and then changed:
+     * Save asks whether to replace the saved one or add it as a new one.
+     */
+    static JPanel saveLoadPanel(final javax.swing.text.JTextComponent own, String saveName, String loadName, final String group,
+            final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add,
+            final java.util.function.BiPredicate<String, String> replace, final String saved, final String there, final String none) {
+        final String[] loaded = {null};
+        JButton save = new JButton(ProgramParams.POSE_SAVE);
+        save.setName(saveName);
+        save.addActionListener(ev -> {
+            String t = own.getText().replace("\n", " ").trim();
+            if (t.isEmpty()) return;
+            String was = loaded[0];
+            String said;
+            if (replace != null && was != null && !was.equals(t)) {
+                Object[] opts = {ProgramParams.SAVE_REPLACE, ProgramParams.SAVE_AS_NEW, "Cancel"};
+                int pick = JOptionPane.showOptionDialog(save, String.format(ProgramParams.SAVE_CHANGED, group), ProgramParams.POSE_SAVE,
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+                if (pick == 0) said = replace.test(was, t) ? String.format(ProgramParams.SAVE_REPLACED, group) : add.test(t) ? ProgramParams.SAVE_GONE : there;
+                else if (pick == 1) said = add.test(t) ? saved : there;
+                else return;
+            } else said = add.test(t) ? saved : there;
+            loaded[0] = t;
+            JOptionPane.showMessageDialog(save, said);
+        });
+        JButton load = new JButton(ProgramParams.POSE_LOAD);
+        load.setName(loadName);
+        load.addActionListener(ev -> {
+            java.util.List<String> items = list.get();
+            if (items.isEmpty()) {
+                JOptionPane.showMessageDialog(load, none);
+                return;
+            }
+            Object got = JOptionPane.showInputDialog(load, group, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+            if (got == null) return;
+            own.setText(String.valueOf(got));
+            loaded[0] = String.valueOf(got);
+        });
+        JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        buttons.setAlignmentX(0f);
+        buttons.add(save);
+        buttons.add(load);
+        return buttons;
+    }
+
     static final class ConfigPane {
         JPanel panel;
         java.util.function.Supplier<String> value;
@@ -1837,28 +1883,8 @@ final class PyJav {
             sp.setAlignmentX(0f);
             panel.add(sp);
             // Save: the text into the Action table's Custom actions; Load…: one of them into it.
-            JButton save = new JButton(ProgramParams.POSE_SAVE);
-            save.setName("params-custom-save" + (k + 1));
-            save.addActionListener(ev -> {
-                String t = area.getText().trim();
-                if (!t.isEmpty()) JOptionPane.showMessageDialog(save, AvatarGroups.addCustomAction(t) ? ProgramParams.ACTION_SAVED : ProgramParams.ACTION_THERE);
-            });
-            JButton load = new JButton(ProgramParams.POSE_LOAD);
-            load.setName("params-custom-load" + (k + 1));
-            load.addActionListener(ev -> {
-                java.util.List<String> acts = AvatarGroups.customActions();
-                if (acts.isEmpty()) {
-                    JOptionPane.showMessageDialog(load, ProgramParams.ACTION_NONE);
-                    return;
-                }
-                Object got = JOptionPane.showInputDialog(load, AvatarGroups.ACTION_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, acts.toArray(), acts.get(0));
-                if (got != null) area.setText(String.valueOf(got));
-            });
-            JPanel saveLoad = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-            saveLoad.setAlignmentX(0f);
-            saveLoad.add(save);
-            saveLoad.add(load);
-            panel.add(saveLoad);
+            panel.add(saveLoadPanel(area, "params-custom-save" + (k + 1), "params-custom-load" + (k + 1), AvatarGroups.ACTION_CUSTOM, AvatarGroups::customActions,
+                AvatarGroups::addCustomAction, AvatarGroups::replaceCustomAction, ProgramParams.ACTION_SAVED, ProgramParams.ACTION_THERE, ProgramParams.ACTION_NONE));
             bases[k] = new javax.swing.JCheckBox("Base text first (base text + this text)", "on".equals(c[7 + k]));
             bases[k].setName("params-custom-base" + (k + 1));
             bases[k].setAlignmentX(0f);
@@ -6711,26 +6737,9 @@ final class PyJav {
             fields[i] = field;
             if (p.textWindow) {
                 // Additional text 1 and 2: Save (into the Additional text table's Custom group) and Load… (one of them) beside it.
-                JButton save = new JButton(ProgramParams.POSE_SAVE);
-                save.setName("params-textwindow-save:" + p.token);
-                save.addActionListener(ev -> {
-                    String t = field.getText().trim();
-                    if (!t.isEmpty()) JOptionPane.showMessageDialog(save, AvatarGroups.addCustomAdditional(t) ? ProgramParams.ADDITIONAL_SAVED : ProgramParams.ADDITIONAL_THERE);
-                });
-                JButton load = new JButton(ProgramParams.POSE_LOAD);
-                load.setName("params-textwindow-load:" + p.token);
-                load.addActionListener(ev -> {
-                    java.util.List<String> texts = AvatarGroups.customAdditional();
-                    if (texts.isEmpty()) {
-                        JOptionPane.showMessageDialog(load, ProgramParams.ADDITIONAL_NONE);
-                        return;
-                    }
-                    Object got = JOptionPane.showInputDialog(load, PromptVault.ADDITIONAL_APP + ": " + AvatarGroups.ADDITIONAL_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, texts.toArray(), texts.get(0));
-                    if (got != null) field.setText(String.valueOf(got));
-                });
-                JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-                buttons.add(save);
-                buttons.add(load);
+                JPanel buttons = saveLoadPanel(field, "params-textwindow-save:" + p.token, "params-textwindow-load:" + p.token, AvatarGroups.ADDITIONAL_CUSTOM,
+                    AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, ProgramParams.ADDITIONAL_SAVED,
+                    ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE);
                 JPanel row = new JPanel(new BorderLayout(6, 0));
                 row.add(field, BorderLayout.CENTER);
                 row.add(buttons, BorderLayout.EAST);
@@ -6756,28 +6765,8 @@ final class PyJav {
                     own.setAlignmentX(0f);
                     TextMenu.attach(own);
                     // Save: into the Pose table's Custom poses; Load: one of them into the text field.
-                    JButton save = new JButton(ProgramParams.POSE_SAVE);
-                    save.setName("params-posture-save");
-                    save.addActionListener(ev -> {
-                        String t = own.getText().trim();
-                        if (t.isEmpty()) return;
-                        JOptionPane.showMessageDialog(save, AvatarGroups.addCustomPose(t) ? ProgramParams.POSE_SAVED : ProgramParams.POSE_THERE);
-                    });
-                    JButton load = new JButton(ProgramParams.POSE_LOAD);
-                    load.setName("params-posture-load");
-                    load.addActionListener(ev -> {
-                        java.util.List<String> poses = AvatarGroups.customPoses();
-                        if (poses.isEmpty()) {
-                            JOptionPane.showMessageDialog(load, ProgramParams.POSE_NONE);
-                            return;
-                        }
-                        Object got = JOptionPane.showInputDialog(load, AvatarGroups.POSE_CUSTOM, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, poses.toArray(), poses.get(0));
-                        if (got != null) own.setText(String.valueOf(got));
-                    });
-                    final JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-                    buttons.setAlignmentX(0f);
-                    buttons.add(save);
-                    buttons.add(load);
+                    final JPanel buttons = saveLoadPanel(own, "params-posture-save", "params-posture-load", AvatarGroups.POSE_CUSTOM, AvatarGroups::customPoses,
+                        AvatarGroups::addCustomPose, AvatarGroups::replaceCustomPose, ProgramParams.POSE_SAVED, ProgramParams.POSE_THERE, ProgramParams.POSE_NONE);
                     list.setSelectedIndex(ProgramParams.postureIndex(field.getText()));
                     own.setVisible(list.getSelectedIndex() == choices.length - 1);
                     buttons.setVisible(own.isVisible());

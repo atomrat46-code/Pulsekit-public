@@ -191,6 +191,34 @@ public final class AvatarGroups {
     }
   }
 
+  /** A saved text replaced by its changed one (Save after Load…, Replace): false when it is not there any more. */
+  public static boolean replaceCustom(String tableApp, String group, String oldText, String newText) {
+    String o = oldText == null ? "" : oldText.trim(), n = newText == null ? "" : newText.replace("\n", " ").trim();
+    if (o.isEmpty() || n.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      for (PromptVault.SogniSection s : v.sogniSections(tableApp)) {
+        if (s.group == null || !s.group.trim().equalsIgnoreCase(group)) continue;
+        if (SogniSections.promptOf(s.text).trim().equals(o)) return v.updatePart(s.id, n);
+      }
+    } catch (Exception ignored) {
+      // not replaced
+    }
+    return false;
+  }
+
+  public static boolean replaceCustomPose(String oldText, String newText) {
+    return replaceCustom(PromptVault.POSE_APP, POSE_CUSTOM, oldText, newText);
+  }
+
+  public static boolean replaceCustomAction(String oldText, String newText) {
+    return replaceCustom(PromptVault.ACTION_APP, ACTION_CUSTOM, oldText, newText);
+  }
+
+  public static boolean replaceCustomAdditional(String oldText, String newText) {
+    return replaceCustom(PromptVault.ADDITIONAL_APP, ADDITIONAL_CUSTOM, oldText, newText);
+  }
+
   /** The Additional text table's group Additional text 1 and 2's Save puts them in. */
   public static final String ADDITIONAL_CUSTOM = "Custom";
 
