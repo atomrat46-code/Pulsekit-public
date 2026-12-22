@@ -1704,11 +1704,35 @@ public final class PyJavParams {
       bg.setText(ProgramParams.FILM_BG);
       bg.setChecked("on".equals(c[4]));
       in.addView(bg);
+      // Default framing: the video's framing (restored after a zoom in); No zooming outside its boundaries.
+      final java.util.List<String> frames = ProgramParams.filmFramings();
+      final android.widget.CheckBox frameOn = new android.widget.CheckBox(activity);
+      frameOn.setTag("params-film-frame-on");
+      frameOn.setText(ProgramParams.FILM_FRAME);
+      frameOn.setChecked(!c[5].isEmpty());
+      in.addView(frameOn);
+      final android.widget.Spinner frame = new android.widget.Spinner(activity);
+      frame.setTag("params-film-frame");
+      frame.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, frames));
+      frame.setSelection(Math.max(0, frames.indexOf(c[5])));
+      in.addView(frame);
+      final android.widget.CheckBox noZoom = new android.widget.CheckBox(activity);
+      noZoom.setTag("params-film-nozoom");
+      noZoom.setText(ProgramParams.FILM_NO_ZOOM);
+      noZoom.setChecked("on".equals(c[6]));
+      in.addView(noZoom);
+      final Runnable frameShown = () -> {
+        frame.setEnabled(frameOn.isChecked());
+        noZoom.setEnabled(frameOn.isChecked());
+      };
+      frameShown.run();
+      frameOn.setOnCheckedChangeListener((b, on) -> frameShown.run());
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
           .setPositiveButton("OK", (d, w) -> {
-            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked()));
+            field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
+                frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

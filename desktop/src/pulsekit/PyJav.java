@@ -6773,13 +6773,28 @@ final class PyJav {
                     look.setName("params-film-look");
                     javax.swing.JCheckBox bg = new javax.swing.JCheckBox(ProgramParams.FILM_BG, "on".equals(c[4]));
                     bg.setName("params-film-bg");
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg}) {
+                    final java.util.List<String> frames = ProgramParams.filmFramings();
+                    javax.swing.JCheckBox frameOn = new javax.swing.JCheckBox(ProgramParams.FILM_FRAME, !c[5].isEmpty());
+                    frameOn.setName("params-film-frame-on");
+                    javax.swing.JComboBox<String> frame = new javax.swing.JComboBox<String>(frames.toArray(new String[0]));
+                    frame.setName("params-film-frame");
+                    frame.setSelectedIndex(Math.max(0, frames.indexOf(c[5])));
+                    javax.swing.JCheckBox noZoom = new javax.swing.JCheckBox(ProgramParams.FILM_NO_ZOOM, "on".equals(c[6]));
+                    noZoom.setName("params-film-nozoom");
+                    Runnable frameShown = () -> {
+                        frame.setEnabled(frameOn.isSelected());
+                        noZoom.setEnabled(frameOn.isSelected());
+                    };
+                    frameShown.run();
+                    frameOn.addActionListener(x -> frameShown.run());
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
                     int ok = JOptionPane.showConfirmDialog(cfg, pane, ProgramParams.FILM_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                     if (ok != JOptionPane.OK_OPTION) return;
-                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected(), bg.isSelected()));
+                    field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected(), bg.isSelected(),
+                        frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

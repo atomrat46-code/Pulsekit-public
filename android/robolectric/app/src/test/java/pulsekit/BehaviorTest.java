@@ -346,6 +346,38 @@ public class BehaviorTest {
 
   /** Picture ready's Full screen preview: the picture on the whole screen, Close. */
   @Test
+  public void s423_film_framing() throws Exception {
+    StringBuilder out = new StringBuilder();
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.filmRow(app, cfg, field);
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    View w = PyJavParams.lastFilm.getWindow().getDecorView();
+    android.widget.CheckBox on = (android.widget.CheckBox) w.findViewWithTag("params-film-frame-on");
+    out.append("off: ").append(w.findViewWithTag("params-film-frame").isEnabled()).append(' ').append(w.findViewWithTag("params-film-nozoom").isEnabled()).append('\n');
+    on.setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-frame")).setSelection(ProgramParams.filmFramings().indexOf("Full body"));
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).setChecked(true);
+    PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
+    String[] p = ProgramParams.filmParts(field.getText().toString());
+    out.append("parts: ").append(p[5]).append(' ').append(p[6]).append(" | plain: ").append(ProgramParams.filmValue(0, 0, "", false, false)).append('\n');
+    // Opened again: as set.
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    w = PyJavParams.lastFilm.getWindow().getDecorView();
+    out.append("again: ").append(((android.widget.CheckBox) w.findViewWithTag("params-film-frame-on")).isChecked()).append(' ')
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-frame")).getSelectedItem()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-nozoom")).isChecked()).append('\n');
+    PyJavParams.lastFilm.dismiss();
+    org.junit.Assert.assertEquals("off: false false\nset: random|10s||||Full body|on | Random, about 10 seconds, default framing Full body (no zooming outside it)\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true\n", out.toString());
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();

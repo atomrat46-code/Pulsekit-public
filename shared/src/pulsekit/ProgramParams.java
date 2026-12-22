@@ -98,11 +98,22 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 5);
+    String[] p = (value == null ? "" : value).split("\\|", 7);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
-    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : ""};
+    return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
+        p.length > 5 && filmFramings().contains(p[5].trim()) ? p[5].trim() : "", p.length > 6 && p[6].trim().equals("on") ? "on" : ""};
   }
+
+  /** Film script's default framings: the Framing table's ready framings. */
+  public static java.util.List<String> filmFramings() {
+    java.util.List<String> l = new java.util.ArrayList<String>();
+    for (String[] f : AvatarGroups.FRAMING_DEFAULTS) l.add(f[0]);
+    return l;
+  }
+
+  public static final String FILM_FRAME = "Default framing: the video's framing, restored after any zoom in";
+  public static final String FILM_NO_ZOOM = "No zooming outside its boundaries: zooming that breaks the default framing avoided";
 
   public static String filmValue(int role, int length, String extra) {
     return filmValue(role, length, extra, false);
@@ -113,8 +124,19 @@ public final class ProgramParams {
   }
 
   public static String filmValue(int role, int length, String extra, boolean look, boolean background) {
-    return FILM_ROLE_VALUES[Math.max(0, role)] + "|" + FILM_LENGTH_VALUES[Math.max(0, length)] + "|" + (extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim())
-        + (look || background ? "|" + (look ? "on" : "") : "") + (background ? "|on" : "");
+    return filmValue(role, length, extra, look, background, null, false);
+  }
+
+  /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom) {
+    String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
+    String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
+        look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : ""};
+    int n = p.length;
+    while (n > 3 && p[n - 1].isEmpty()) n--;
+    StringBuilder sb = new StringBuilder(p[0]);
+    for (int i = 1; i < n; i++) sb.append('|').append(p[i]);
+    return sb.toString();
   }
 
   /** Film script's option: the background picked (Background type) named in the script's note too. */
@@ -132,6 +154,7 @@ public final class ProgramParams {
     String s = FILM_ROLES[java.util.Arrays.asList(FILM_ROLE_VALUES).indexOf(p[0])] + ", " + FILM_LENGTHS[java.util.Arrays.asList(FILM_LENGTH_VALUES).indexOf(p[1])].toLowerCase(java.util.Locale.ROOT);
     if (!p[3].isEmpty()) s += ", also with her appearance";
     if (!p[4].isEmpty()) s += ", its background noted";
+    if (!p[5].isEmpty()) s += ", default framing " + p[5] + (p[6].isEmpty() ? "" : " (no zooming outside it)");
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 
