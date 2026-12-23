@@ -1764,6 +1764,23 @@ public final class PyJavParams {
       move.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_MOVES));
       move.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[16])));
       in.addView(move);
+      // From halfway: the camera's second direction and movement (the scene's first half with the ones above).
+      TextView d2l = new TextView(activity);
+      d2l.setText("Camera direction 2 (from halfway)");
+      in.addView(d2l);
+      final android.widget.Spinner camDir2 = new android.widget.Spinner(activity);
+      camDir2.setTag("params-film-camdir2");
+      camDir2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_DIRECTIONS));
+      camDir2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[23])));
+      in.addView(camDir2);
+      TextView m2l = new TextView(activity);
+      m2l.setText("Camera movement 2 (from halfway)");
+      in.addView(m2l);
+      final android.widget.Spinner move2 = new android.widget.Spinner(activity);
+      move2.setTag("params-film-move2");
+      move2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_MOVES));
+      move2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[24])));
+      in.addView(move2);
       // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
       TextView pl = new TextView(activity);
       pl.setText("Posture");
@@ -1865,7 +1882,8 @@ public final class PyJavParams {
                 ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked(),
                 shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition(),
                 autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())],
-                add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString()));
+                add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString(),
+                camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

@@ -98,7 +98,7 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 23);
+    String[] p = (value == null ? "" : value).split("\\|", 25);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
@@ -108,7 +108,8 @@ public final class ProgramParams {
         p.length > 12 && p[12].trim().equals("on") ? "on" : "", p.length > 13 && p[13].trim().matches("[2-6]") ? p[13].trim() : "",
         p.length > 14 && p[14].trim().equals("on") ? "on" : "", p.length > 15 ? p[15].trim() : "", filmChoice(FILM_MOVES_VALUES, p, 16),
         p.length > 17 && p[17].trim().equals("on") ? "on" : "", p.length > 18 && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(p[18].trim()) ? p[18].trim() : "",
-        p.length > 19 && p[19].trim().equals("on") ? "on" : "", p.length > 20 ? p[20].trim() : "", p.length > 21 && p[21].trim().equals("on") ? "on" : "", p.length > 22 ? p[22].trim() : ""};
+        p.length > 19 && p[19].trim().equals("on") ? "on" : "", p.length > 20 ? p[20].trim() : "", p.length > 21 && p[21].trim().equals("on") ? "on" : "", p.length > 22 ? p[22].trim() : "",
+        filmChoice(CAMERA_DIRECTION_VALUES, p, 23), filmChoice(FILM_MOVES_VALUES, p, 24)};
   }
 
   /** Film script's Custom additional text 1 and 2: added after the script when Custom action text 1 (or 2) was used in its avatar. */
@@ -228,6 +229,10 @@ public final class ProgramParams {
     return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, false, "", false, "");
   }
 
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, 0, 0);
+  }
+
   /** Film script's Posture list: Posture's, with Random custom after Random. */
   public static String[] filmPostures() {
     String[] c = postureChoices();
@@ -260,7 +265,7 @@ public final class ProgramParams {
   }
 
   /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
-  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2) {
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
@@ -269,7 +274,8 @@ public final class ProgramParams {
         shots > 1 && shots <= 6 ? String.valueOf(shots) : "", addOn ? "on" : "", add == null ? "" : add.replace("|", "/").replace("\n", " ").trim(),
         FILM_MOVES_VALUES[Math.max(0, Math.min(move, FILM_MOVES_VALUES.length - 1))], autoVideo ? "on" : "",
         autoVideo && videoProgram != null && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(videoProgram) ? videoProgram : "",
-        add1On ? "on" : "", add1 == null ? "" : add1.replace("|", "/").replace("\n", " ").trim(), add2On ? "on" : "", add2 == null ? "" : add2.replace("|", "/").replace("\n", " ").trim()};
+        add1On ? "on" : "", add1 == null ? "" : add1.replace("|", "/").replace("\n", " ").trim(), add2On ? "on" : "", add2 == null ? "" : add2.replace("|", "/").replace("\n", " ").trim(),
+        CAMERA_DIRECTION_VALUES[Math.max(0, Math.min(camDir2, CAMERA_DIRECTION_VALUES.length - 1))], FILM_MOVES_VALUES[Math.max(0, Math.min(move2, FILM_MOVES_VALUES.length - 1))]};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -301,6 +307,8 @@ public final class ProgramParams {
     if (!p[12].isEmpty()) s += ", same action as the image";
     if (!p[13].isEmpty()) s += ", " + p[13] + " shots";
     if (!p[16].isEmpty()) s += ", camera movement: " + FILM_MOVES[java.util.Arrays.asList(FILM_MOVES_VALUES).indexOf(p[16])].toLowerCase(java.util.Locale.ROOT);
+    if (!p[23].isEmpty() || !p[24].isEmpty()) s += ", from halfway: " + (p[23].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[23])].toLowerCase(java.util.Locale.ROOT))
+        + (p[23].isEmpty() || p[24].isEmpty() ? "" : ", ") + (p[24].isEmpty() ? "" : FILM_MOVES[java.util.Arrays.asList(FILM_MOVES_VALUES).indexOf(p[24])].toLowerCase(java.util.Locale.ROOT));
     if (!p[14].isEmpty() && !p[15].isEmpty()) s += ", additional text after it";
     if (!p[19].isEmpty() && !p[20].isEmpty() || !p[21].isEmpty() && !p[22].isEmpty()) s += ", additional texts with the custom actions";
     if (!p[17].isEmpty()) s += ", auto render with " + SogniSections.app(p[18].isEmpty() ? FILM_VIDEO_PROGRAMS[0] : p[18]);
