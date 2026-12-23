@@ -550,18 +550,31 @@ public class BehaviorTest {
       for (String[] x : sends) runs.add(new String[] {x[1], x[2], x[3]});
       String program = PyJavParams.programTextOf(app, "SogniVideo.java");
       BatchQueue q = runs.isEmpty() ? null : AutoRender.startFilmSend("SogniVideo.java", ProgramParams.parse(program), "", runs, PyJavHints.status("SogniVideo.java", program, null));
-      out.append("batch: ").append(q != null).append(q == null ? "" : " " + q.kind + " " + q.params.get(0).contains(pic.getPath()) + " " + q.params.get(0).contains("Shot 1: she waves.")).append('\n');
+      out.append("batch: ").append(q != null).append(q == null ? "" : " " + q.kind + " " + q.params.get(0).contains(pic.getPath()) + " " + q.params.get(0).contains("Shot 1: she waves.") + " noShow " + q.noShow).append('\n');
       BatchQueue.stop();
       // Its video made: linked to the entry.
-      out.append("linked: ").append(Logs.filmVideoMade(pic.getName(), "Random_Avatar_v_1_img_video.mp4", "Movies/x.mp4")).append(" | ")
-          .append(Logs.videosOf(Logs.text(e))).append('\n');
+      android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(32, 48, android.graphics.Bitmap.Config.ARGB_8888);
+      java.io.ByteArrayOutputStream jpg = new java.io.ByteArrayOutputStream();
+      bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, jpg);
+      final byte[] frame = jpg.toByteArray();
+      AvatarDb.thumbMaker = path -> frame;
+      out.append("linked: ").append(Logs.filmVideoMade(pic.getName(), "Random_Avatar_v_1_img_video.mp4", "Movies/x.mp4", pic.getPath())).append(" | ")
+          .append(Logs.videosOf(Logs.text(e))).append(" | thumb ").append(Logs.videoThumbOf(e.file, "Random_Avatar_v_1_img_video.mp4").isFile()).append('\n');
+      // The entry: the video's thumbnail shown.
+      app.openKitView("py");
+      idle();
+      LogsScreen.open(app, e, () -> {});
+      idle();
+      out.append("shown: ").append(LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-video-thumb:Random_Avatar_v_1_img_video.mp4") != null).append('\n');
+      LogsScreen.entry.dismiss();
       Logs.delete(java.util.Collections.singletonList(e));
+      out.append("deleted: ").append(Logs.videoThumbOf(e.file, "Random_Avatar_v_1_img_video.mp4").isFile()).append('\n');
     } finally {
       AvatarDb.thumbMaker = was;
     }
     org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
-        + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true\n"
-        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4]\n", out.toString());
+        + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true\n"
+        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\ndeleted: false\n", out.toString());
   }
 
   @Test

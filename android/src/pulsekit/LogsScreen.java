@@ -2521,6 +2521,40 @@ final class LogsScreen {
     }
 
     /** A film script entry's picture thumbnail (null: none kept); a tap: the picture full screen (its thumbnail when the picture is gone). */
+    /** A film entry's videos' thumbnails in a row (null: none kept); a tap opens the video as its name in the entry does. */
+    static android.view.View filmVideoThumbs(final MainActivity app, final Logs.Entry e, String text) {
+        final java.util.Map<String, String> files = BatchLog.files(text);
+        LinearLayout row = app.row();
+        int n = 0;
+        for (final String v : Logs.videosOf(text)) {
+            java.io.File t = Logs.videoThumbOf(e.file, v);
+            android.graphics.Bitmap bm = t.isFile() ? android.graphics.BitmapFactory.decodeFile(t.getPath()) : null;
+            if (bm == null) continue;
+            android.widget.ImageView iv = new android.widget.ImageView(app);
+            iv.setTag("logs-film-video-thumb:" + v);
+            iv.setImageBitmap(bm);
+            iv.setAdjustViewBounds(true);
+            iv.setMaxHeight(app.dp(120));
+            iv.setContentDescription(v);
+            iv.setOnClickListener(x -> {
+                openEntry = e;
+                entryFiles = files;
+                inputs = new java.util.HashSet<String>();
+                preview(app, v, files.containsKey(v) ? files.get(v) : v);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = app.dp(8);
+            row.addView(iv, lp);
+            n++;
+        }
+        if (n == 0) return null;
+        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(app);
+        strip.setTag("logs-film-video-thumbs");
+        strip.addView(row);
+        strip.setPadding(app.dp(14), app.dp(8), app.dp(14), 0);
+        return strip;
+    }
+
     static android.view.View filmThumb(final MainActivity app, final Logs.Entry e, String text) {
         final java.io.File f = Logs.thumbOf(e.file);
         final String[] pic = Logs.pictureOf(text);
@@ -2777,6 +2811,9 @@ final class LogsScreen {
         // A film script's avatar picture (rendered from the same answer): its thumbnail, a tap opens it on the whole screen.
         android.view.View thumb = Logs.FILMS.equals(e.type) ? filmThumb(app, e, text) : null;
         if (thumb != null) col.addView(thumb);
+        // Its videos' thumbnails (their first frames): a tap plays the video.
+        android.view.View vthumbs = Logs.FILMS.equals(e.type) ? filmVideoThumbs(app, e, text) : null;
+        if (vthumbs != null) col.addView(vthumbs);
         col.addView(body);
         final ScrollView scroll = new ScrollView(app);
         scroll.addView(col);

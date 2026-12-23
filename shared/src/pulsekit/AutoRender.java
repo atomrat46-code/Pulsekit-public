@@ -226,6 +226,8 @@ public final class AutoRender {
     for (String l : labels) q.outNames.add(l.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_video");
     q.silent = true;
     q.kind = FILM_KIND;
+    // (No Video ready for each: the videos are linked in their film entries, with thumbnails, and in the batch log.)
+    q.noShow = true;
     q.sentPictures.addAll(pics);
     if (path0 != null) q.inputPath = path0;
     q.notes.add("Film scripts' Auto render: each picture to " + program + " with its film script as the prompt; each video linked to its script; its Params put back after");

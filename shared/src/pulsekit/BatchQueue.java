@@ -487,7 +487,7 @@ public final class BatchQueue {
       if (good && label != null && files != null) for (String f : files) {
         String n = new File(f).getName();
         if (MediaDir.kind(n) != MediaDir.VIDEO) continue;
-        String said = Logs.filmVideoMade(label, n, named.get(n));
+        String said = Logs.filmVideoMade(label, n, named.get(n), f);
         if (said != null) this.log.addAfter(said);
         break;
       }

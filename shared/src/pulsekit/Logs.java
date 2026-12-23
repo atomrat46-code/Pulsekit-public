@@ -288,17 +288,40 @@ public final class Logs {
 
   /** A run of the video send made `name` (a video) of picture `label`: linked in its film entry; what to log, or null. */
   public static String filmVideoMade(String label, String name, String where) {
+    return filmVideoMade(label, name, where, null);
+  }
+
+  /** As above; `local`: the video's file, its first frame kept as its thumbnail in the entry. */
+  public static String filmVideoMade(String label, String name, String where, String local) {
     String[] w = label == null ? null : VIDEO_WAITING.remove(label);
     if (w == null) return null;
     File f = new File(w[0]);
     Entry e = f.isFile() ? cachedRead(f) : null;
     if (e == null) return null;
     linkVideo(e, w[1], name, where);
+    java.util.function.Function<String, byte[]> maker = AvatarDb.thumbMaker;
+    byte[] jpg = maker == null || local == null ? null : maker.apply(local);
+    if (jpg != null) try {
+      Files.write(videoThumbOf(e.file, name).toPath(), jpg);
+    } catch (Exception ignored) {
+      // its name opens it still
+    }
     return "Film scripts: " + name + " linked to its script";
   }
 
   public static File thumbOf(File entry) {
     return new File(entry.getPath() + THUMB);
+  }
+
+  /** A video's thumbnail (its first frame) beside its film entry. */
+  public static File videoThumbOf(File entry, String video) {
+    return new File(entry.getPath() + ".v-" + video.replaceAll("[^A-Za-z0-9._-]", "_") + ".jpg");
+  }
+
+  /** The files kept beside an entry (its thumbnails), removed with it. */
+  static void deleteBeside(File entry) {
+    File[] all = entry.getParentFile() == null ? null : entry.getParentFile().listFiles();
+    if (all != null) for (File f : all) if (f.getName().startsWith(entry.getName() + ".") && f.getName().endsWith(".jpg")) f.delete();
   }
 
   /** The picture named in a film script entry ({name, where}), null when none. */
@@ -634,6 +657,7 @@ public final class Logs {
     for (Entry e : entries) {
       fullOf(e.file).delete();
       thumbOf(e.file).delete();
+      deleteBeside(e.file);
       if (e.file.delete()) n++;
     }
     return n;
@@ -804,6 +828,7 @@ public final class Logs {
       new File(dir(), names.get(i)).delete();
       new File(dir(), names.get(i) + FULL).delete();
       new File(dir(), names.get(i) + THUMB).delete();
+      deleteBeside(new File(dir(), names.get(i)));
       READ.remove(names.get(i));
     }
   }
@@ -830,6 +855,7 @@ public final class Logs {
         new File(dir(), names.get(i)).delete();
         new File(dir(), names.get(i) + FULL).delete();
         new File(dir(), names.get(i) + THUMB).delete();
+        deleteBeside(new File(dir(), names.get(i)));
         READ.remove(names.get(i));
       }
     }

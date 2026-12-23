@@ -4535,6 +4535,8 @@ final class PyJav {
             return;
         }
         pkFilmVideoWaiting = false;
+        // (The videos' first frames as their thumbnails in the film entries.)
+        if (pulsekit.AvatarDb.thumbMaker == null) pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
         java.util.List<String[]> sends = pulsekit.Logs.takeFilmSends();
         if (sends.isEmpty()) return;
         String target = sends.get(0)[0];
