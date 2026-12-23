@@ -613,7 +613,18 @@ public class BehaviorTest {
     java.util.List<PromptSave.Pending> pending = PromptSave.sheets(r);
     PromptSave.Saved saved = PromptSave.storeAuto(app.getFilesDir(), pending.get(0), r, new java.util.ArrayList<String>());
     out.append("stored: ").append(saved.note.contains(PromptSave.AUTO_SUB)).append(' ').append(saved.note.toLowerCase(java.util.Locale.ROOT).contains("video")).append('\n');
-    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\n", out.toString());
+    // Custom additional text 1: after the script of an avatar given Custom action text 1 (its .after says it).
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Film script:**\nShot 1: she smiles.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261223_8_1.prompt.txt", chat.getBytes("UTF-8")));
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    made.add(new JavaRun.FileOut("Sogni_Request_261223_8_1.after", "film\tAmateur\nfilmadd\tSmile slowly.\n".getBytes("UTF-8")));
+    SogniWrites.keepFilmScripts(answers, SogniWrites.afters(made), "random|10s|");
+    Logs.Entry fe = Logs.entries(Logs.FILMS).get(0);
+    out.append("add1: ").append(Logs.scriptOf(Logs.text(fe)).replace("\n", "/")).append(" | ").append(ProgramParams.filmAddFor(
+        ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", true, "One", false, "Two"), 1)).append('\n');
+    Logs.delete(java.util.Collections.singletonList(fe));
+    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n", out.toString());
   }
 
   @Test

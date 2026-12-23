@@ -29,12 +29,13 @@ public final class SogniWrites {
     java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
     if (files != null) for (JavaRun.FileOut f : files) {
       if (f == null || f.name == null || f.bytes == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".after")) continue;
-      String[] ae = {"", "", "", ""};
+      String[] ae = {"", "", "", "", ""};
       for (String line : new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
         if (line.startsWith("action\t")) ae[0] = line.substring(7).trim();
         else if (line.startsWith("extra\t")) ae[1] = line.substring(6).trim();
         else if (line.startsWith("frame\t")) ae[2] = line.substring(6).trim();
         else if (line.startsWith("film\t")) ae[3] = line.substring(5).trim();
+        else if (line.startsWith("filmadd\t")) ae[4] = line.substring(8).trim();
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
@@ -107,6 +108,10 @@ public final class SogniWrites {
       String script = filmScript(raw);
       if (script.isEmpty()) continue;
       if (add != null && !add.trim().isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + add.trim();
+      // Custom additional text 1 or 2: the one of the Custom action text its avatar was given (Avatar_Randomizer says it in the .after).
+      java.util.regex.Matcher an = REQUEST_NAME.matcher(f.name);
+      String[] ae0 = afters != null && an.find() ? afters.get(an.group()) : null;
+      if (ae0 != null && ae0.length > 4 && !ae0[4].isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[4].trim();
       String look = withLook ? appearanceOf(raw) : "";
       String role = "Film scripts";
       java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);

@@ -6820,6 +6820,20 @@ final class PyJav {
                     TextMenu.attach(add);
                     add.setEnabled(addOn.isSelected());
                     addOn.addActionListener(x -> add.setEnabled(addOn.isSelected()));
+                    javax.swing.JCheckBox add1On = new javax.swing.JCheckBox(ProgramParams.FILM_ADD1, "on".equals(c[19]));
+                    add1On.setName("params-film-add1-on");
+                    JTextField add1 = new JTextField(c[20], 30);
+                    add1.setName("params-film-add1");
+                    TextMenu.attach(add1);
+                    add1.setEnabled(add1On.isSelected());
+                    add1On.addActionListener(x -> add1.setEnabled(add1On.isSelected()));
+                    javax.swing.JCheckBox add2On = new javax.swing.JCheckBox(ProgramParams.FILM_ADD2, "on".equals(c[21]));
+                    add2On.setName("params-film-add2-on");
+                    JTextField add2 = new JTextField(c[22], 30);
+                    add2.setName("params-film-add2");
+                    TextMenu.attach(add2);
+                    add2.setEnabled(add2On.isSelected());
+                    add2On.addActionListener(x -> add2.setEnabled(add2On.isSelected()));
                     javax.swing.JCheckBox autoVideo = new javax.swing.JCheckBox(ProgramParams.FILM_AUTO_VIDEO, "on".equals(c[17]));
                     autoVideo.setName("params-film-auto-video");
                     javax.swing.JComboBox<String> videoProgram = new javax.swing.JComboBox<String>(ProgramParams.FILM_VIDEO_PROGRAMS);
@@ -6829,7 +6843,7 @@ final class PyJav {
                     autoVideo.addActionListener(x -> videoProgram.setEnabled(autoVideo.isSelected()));
                     light.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Camera movement"), move, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, autoVideo, videoProgram}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Camera movement"), move, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, add1On, add1, add2On, add2, autoVideo, videoProgram}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
@@ -6840,7 +6854,7 @@ final class PyJav {
                         camDir.getSelectedIndex(), camHeight.getSelectedIndex(),
                         ProgramParams.filmPostureValue(pose.getSelectedIndex(), poseText.getText()), light.getSelectedIndex(), sameAction.isSelected(),
                         shots.getSelectedIndex() + 1, addOn.isSelected(), add.getText(), move.getSelectedIndex(),
-                        autoVideo.isSelected(), (String) videoProgram.getSelectedItem()));
+                        autoVideo.isSelected(), (String) videoProgram.getSelectedItem(), add1On.isSelected(), add1.getText(), add2On.isSelected(), add2.getText()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

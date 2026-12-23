@@ -1817,6 +1817,31 @@ public final class PyJavParams {
       add.setEnabled(addOn.isChecked());
       addOn.setOnCheckedChangeListener((b2, on2) -> add.setEnabled(on2));
       in.addView(add);
+      // Custom additional text 1 and 2: with Custom action text 1 or 2 (the one its avatar was given).
+      final android.widget.CheckBox add1On = new android.widget.CheckBox(activity);
+      add1On.setTag("params-film-add1-on");
+      add1On.setText(ProgramParams.FILM_ADD1);
+      add1On.setChecked("on".equals(c[19]));
+      in.addView(add1On);
+      final EditText add1 = new EditText(activity);
+      add1.setTag("params-film-add1");
+      add1.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      add1.setText(c[20]);
+      add1.setEnabled(add1On.isChecked());
+      add1On.setOnCheckedChangeListener((b4, on4) -> add1.setEnabled(on4));
+      in.addView(add1);
+      final android.widget.CheckBox add2On = new android.widget.CheckBox(activity);
+      add2On.setTag("params-film-add2-on");
+      add2On.setText(ProgramParams.FILM_ADD2);
+      add2On.setChecked("on".equals(c[21]));
+      in.addView(add2On);
+      final EditText add2 = new EditText(activity);
+      add2.setTag("params-film-add2");
+      add2.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      add2.setText(c[22]);
+      add2.setEnabled(add2On.isChecked());
+      add2On.setOnCheckedChangeListener((b5, on5) -> add2.setEnabled(on5));
+      in.addView(add2);
       // Auto render the video: the picture and the script to a program (once Auto render made the picture).
       final android.widget.CheckBox autoVideo = new android.widget.CheckBox(activity);
       autoVideo.setTag("params-film-auto-video");
@@ -1839,7 +1864,8 @@ public final class PyJavParams {
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
                 ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked(),
                 shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition(),
-                autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())]));
+                autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())],
+                add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
