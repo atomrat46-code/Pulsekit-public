@@ -506,6 +506,29 @@ public final class PromptSave {
     return store(dir, pending, result, argv, c);
   }
 
+  /** Avatar_Randomizer's Auto render and its film videos: their prompts' subcategory (stored without asking). */
+  public static final String AUTO_SUB = "Random Avatar";
+
+  /**
+   * A batch's prompt sheet stored without Save prompt's question (Avatar_Randomizer's Auto render, its autosends and film videos):
+   * in Image or Video (as the sheet's category says), subcategory Random Avatar.
+   */
+  public static Saved storeAuto(File dir, Pending pending, JavaRun.Result result, List<String> argv) {
+    String cat = pending.sheet.category == null ? "" : pending.sheet.category.trim().toLowerCase(java.util.Locale.ROOT);
+    Choice c = new Choice();
+    c.main = cat.contains("video") ? "Video" : "Image";
+    try {
+      PromptVault vault = PromptVault.open(dir);
+      for (PromptVault.Category m : vault.mains()) if (m.name != null && m.name.trim().equalsIgnoreCase(c.main)) c.main = m.name.trim();
+    } catch (Exception ignored) {
+      // as named
+    }
+    c.sub = AUTO_SUB;
+    c.name = pending.sheet.name.trim();
+    c.description = pending.sheet.description == null ? "" : pending.sheet.description.trim();
+    return store(dir, pending, result, argv, c);
+  }
+
   /** The file's name: the run's, or the chosen name's when it was renamed. */
   private static String fileName(String given, PromptRun.Sheet sheet, String name) {
     String was = given == null ? "prompt.prompt" : given;

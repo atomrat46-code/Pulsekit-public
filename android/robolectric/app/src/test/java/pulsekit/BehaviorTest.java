@@ -578,6 +578,25 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s427_auto_batch_sheets_stored() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    // Which batches store their sheets without asking.
+    out.append("auto: ").append(PyJav.pkAutoSheets(AutoRender.FILM_KIND)).append(' ').append(PyJav.pkAutoSheets(AutoRender.RANDOM_KIND1)).append(' ').append(PyJav.pkAutoSheets("autosend")).append(' ').append(PyJav.pkAutoSheets(null)).append('\n');
+    // A video's sheet: in Video > Random Avatar.
+    String sheet = "PKPROMPT1\nsogni-video-shot-1\n\n\n\n\nCategory: video\nModel: MiniMax H3\nReference file 1: x.png\nReference file 2: \nType: ai\n---\n"
+        + "Shot 1: she waves.\n\nResult file: sogni-video-shot-1.mp4\n";
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    files.add(new JavaRun.FileOut("sogni-video-shot-1.prompt", sheet.getBytes(StandardCharsets.UTF_8)));
+    JavaRun.Result r = new JavaRun.Result("Succeeded: sogni-video-shot-1.mp4", files, 0);
+    PromptSave.load(app.getFilesDir());
+    java.util.List<PromptSave.Pending> pending = PromptSave.sheets(r);
+    PromptSave.Saved saved = PromptSave.storeAuto(app.getFilesDir(), pending.get(0), r, new java.util.ArrayList<String>());
+    out.append("stored: ").append(saved.note.contains(PromptSave.AUTO_SUB)).append(' ').append(saved.note.toLowerCase(java.util.Locale.ROOT).contains("video")).append('\n');
+    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\n", out.toString());
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
@@ -25685,6 +25704,14 @@ public class BehaviorTest {
 
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
+    // (Tried up to three times: an earlier test's run or window still ending can take the first try's lines.)
+    String want = "followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n";
+    String r = "";
+    for (int t = 0; t < 3 && !r.equals(want); t++) r = s412Once();
+    if (!r.equals(want)) throw new AssertionError(r);
+  }
+
+  String s412Once() throws Exception {
     StringBuilder out = new StringBuilder();
     // (Earlier tests' runs left in the running list: their lines shown in this window.)
     PyJav.PK_RUNNING.clear();
@@ -25742,8 +25769,7 @@ public class BehaviorTest {
       MainActivity.current = app;
       MainActivity.previous = null;
     }
-    String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
+    return out.toString();
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */

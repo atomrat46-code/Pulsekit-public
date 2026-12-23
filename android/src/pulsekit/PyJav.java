@@ -2659,11 +2659,16 @@ final class PyJav {
                         }
                         if (!sheets.isEmpty()) {
                             PromptVault vault = PromptVault.open(filesDir);
+                            // Avatar_Randomizer's Auto render, its autosends and its film videos: stored without asking (Image or Video, Random Avatar).
+                            pulsekit.BatchQueue ab = pulsekit.BatchQueue.current();
+                            final boolean autoBatch = ab != null && ab.takes(program) && pkAutoSheets(ab.kind);
                             for (PromptSave.Pending p : sheets) {
                                 String same = PromptSave.unchanged(vault, p.sheet, kept0, argv);
                                 String line;
                                 if (same != null) {
                                     line = PromptSave.unchangedNote(p.sheet, same);
+                                } else if (autoBatch) {
+                                    line = pkWriteSheet(PromptSave.storeAuto(filesDir, p, kept0, argv), pending);
                                 } else if (PromptSave.ask()) {
                                     asking.add(p);
                                     continue;
@@ -4518,6 +4523,11 @@ final class PyJav {
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
+    }
+
+    /** A batch whose prompt sheets are stored without Save prompt's question: Avatar_Randomizer's Auto render, its autosends, its film videos. */
+    static boolean pkAutoSheets(String kind) {
+        return kind != null && (kind.startsWith(pulsekit.AutoRender.RANDOM_KIND) || pulsekit.AutoRender.FILM_KIND.equals(kind));
     }
 
     /** What Auto render the video did last (the tests). */
