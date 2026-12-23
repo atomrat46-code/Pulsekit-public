@@ -568,8 +568,12 @@ public class BehaviorTest {
       out.append("shown: ").append(LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-video-thumb:Random_Avatar_v_1_img_video.mp4") != null).append('\n');
       // Its video's program written down; its preview has ReRender.
       out.append("by: ").append(Logs.videoProgramOf(Logs.text(e), "Random_Avatar_v_1_img_video.mp4")).append('\n');
+      // A second video: Next ▶ goes to it.
+      Logs.linkVideo(e, "Shot 1: she waves.", "Random_Avatar_v_1_img_video2.mp4", "Movies/y.mp4", "SogniVideo.java");
       LogsScreen.show(app, "Random_Avatar_v_1_img_video.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p'});
       idle();
+      View nextV = VideoOffer.last == null || VideoOffer.last.dialog == null ? null : VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("preview:next");
+      out.append("next: ").append(nextV != null && nextV.isEnabled()).append('\n');
       out.append("rerender: ").append(VideoOffer.last != null && VideoOffer.last.dialog != null && VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("video-offer:rerender") != null).append('\n');
       // In its long press menu too.
       VideoOffer.lastFrameItems = null;
@@ -590,7 +594,7 @@ public class BehaviorTest {
     }
     org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
         + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true\n"
-        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nrerender: true\nmenu: true | found true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
+        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nnext: true\nrerender: true\nmenu: true | found true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
   }
 
   @Test
@@ -25747,6 +25751,8 @@ public class BehaviorTest {
     StringBuilder out = new StringBuilder();
     PyJav.mirrorSaid = null;
     PyJav.mirrorTicks = 0;
+    // (This test's window made while an earlier test's was still there: it followed that one, and the new windows here went on to it.)
+    if (app.pyJav != null) app.pyJav.pkMirrorFrom = null;
     // (Left by earlier tests: a batch, a kept batch or answers to go on with, film videos waiting: each started a run in this window.)
     BatchQueue.stop();
     BatchSave.clear(app.getFilesDir());

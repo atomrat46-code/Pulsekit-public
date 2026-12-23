@@ -2066,6 +2066,11 @@ final class LogsScreen {
             Logs.Entry f0 = openEntry != null && Logs.FILMS.equals(openEntry.type) && Logs.videosOf(Logs.text(openEntry)).contains(name) ? openEntry : Logs.filmOfVideo(name);
             final Logs.Entry film = f0;
             if (film != null) VideoOffer.rerenderNext = () -> filmRerender(app, film, name);
+            // ◀ Prev and Next ▶: the Film scripts log's videos, one after another (its entries newest first).
+            if (film != null) {
+                Runnable[] fn = filmNav(app, film, name);
+                if (fn != null) PictureOffer.navNext = fn;
+            }
             if (!VideoOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
@@ -2526,6 +2531,36 @@ final class LogsScreen {
     }
 
     /** A film script entry's picture thumbnail (null: none kept); a tap: the picture full screen (its thumbnail when the picture is gone). */
+    /** The Film scripts log's videos in order: {entry, video, where}, its entries newest first, each entry's videos as written. */
+    static java.util.List<Object[]> filmVideos() {
+        java.util.List<Object[]> out = new java.util.ArrayList<Object[]>();
+        for (Logs.Entry e : Logs.entries(Logs.FILMS)) {
+            String t = Logs.text(e);
+            java.util.Map<String, String> files = BatchLog.files(t);
+            for (String v : Logs.videosOf(t)) out.add(new Object[] {e, v, files.containsKey(v) ? files.get(v) : v});
+        }
+        return out;
+    }
+
+    /** ◀ Prev and Next ▶ for a film video: the videos before and after it in the Film scripts log; null when it is the only one. */
+    static Runnable[] filmNav(final MainActivity app, Logs.Entry film, String name) {
+        java.util.List<Object[]> all = filmVideos();
+        int at = -1;
+        for (int i = 0; i < all.size(); i++) if (((Logs.Entry) all.get(i)[0]).file.equals(film.file) && name.equals(all.get(i)[1])) at = i;
+        if (at < 0 || all.size() < 2) return null;
+        final Object[] prev = at > 0 ? all.get(at - 1) : null, next = at + 1 < all.size() ? all.get(at + 1) : null;
+        return new Runnable[] {prev == null ? null : () -> filmVideoOpen(app, prev), next == null ? null : () -> filmVideoOpen(app, next), null};
+    }
+
+    /** A film video opened from the arrows: its entry the one open, as a tap on its name there. */
+    static void filmVideoOpen(MainActivity app, Object[] v) {
+        Logs.Entry e = (Logs.Entry) v[0];
+        openEntry = e;
+        entryFiles = BatchLog.files(Logs.text(e));
+        inputs = new java.util.HashSet<String>();
+        preview(app, (String) v[1], (String) v[2]);
+    }
+
     /** What ReRender did last (the tests). */
     static volatile String rerenderSaid;
 
