@@ -2923,7 +2923,7 @@ final class PyJav {
                 final java.util.List<pulsekit.JavaRun.FileOut> filmAnswers = pulsekit.ChatFolder.answers(made.files);
                 final java.util.Map<String, String[]> filmAfters = afters;
                 Thread ft = new Thread(() -> {
-                    int kept = pulsekit.SogniWrites.keepFilmScripts(filmAnswers, filmAfters, "on".equals(pulsekit.ProgramParams.filmParts(pulsekit.ChatFolder.arg(raArgv, "--film_config"))[3]));
+                    int kept = pulsekit.SogniWrites.keepFilmScripts(filmAnswers, filmAfters, pulsekit.ChatFolder.arg(raArgv, "--film_config"));
                     app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.filmSaid(kept)));
                 }, "pulsekit-film-scripts");
                 ft.setDaemon(true);

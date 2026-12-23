@@ -62,6 +62,31 @@ public final class Logs {
     return (end < 0 ? look : look.substring(0, end)).substring("Her appearance:".length()).trim();
   }
 
+  /** Render's and Reference's custom prompt (with her appearance before it): the one used last, kept beside the logs. */
+  public static String filmPrompt() {
+    try {
+      File f = new File(dir(), "film-prompt.txt");
+      return f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : "";
+    } catch (Exception ex) {
+      return "";
+    }
+  }
+
+  public static void keepFilmPrompt(String prompt) {
+    try {
+      dir().mkdirs();
+      Files.write(new File(dir(), "film-prompt.txt").toPath(), (prompt == null ? "" : prompt.trim()).getBytes(StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // asked again empty next time
+    }
+  }
+
+  /** A film entry's text of a version (FILM_VERSIONS: 0 the script, 1 with her appearance, 2 her appearance and `custom`). */
+  public static String filmVersion(String text, int version, String custom) {
+    if (version == 2) return SogniWrites.withAppearance(appearanceOf(text), custom == null ? "" : custom.trim());
+    return version == 1 ? scriptWithLookOf(text) : scriptOf(text);
+  }
+
   /** Copy and Export's choices for an entry (its appearance alone only when it has one). */
   public static String[] filmTakes(String text) {
     return appearanceOf(text).isEmpty() ? java.util.Arrays.copyOf(FILM_TAKE, 3) : FILM_TAKE;

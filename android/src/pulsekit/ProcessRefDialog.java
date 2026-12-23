@@ -37,6 +37,27 @@ final class ProcessRefDialog {
     Runnable back;
     String returnLabel;
     android.app.Dialog player;
+    /** A prompt given (a film script entry's Reference): the program's prompt row set to it, unless a run's prompt is picked instead. */
+    String preset;
+
+    /** As open, with `prompt` as the program's prompt (a film script entry's Reference: its picture and a version of its text). */
+    static void openWithPrompt(MainActivity app, String name, byte[] bytes, String prompt, android.app.Dialog close, Runnable back, String returnLabel) {
+        File f = keep(app, name, bytes);
+        if (f == null) return;
+        ProcessRefDialog d = new ProcessRefDialog(app, f);
+        d.close = close;
+        d.back = back;
+        d.returnLabel = returnLabel;
+        d.preset = prompt;
+        if (d.programs.isEmpty()) {
+            new AlertDialog.Builder(app).setTitle("Process as a reference")
+                .setMessage("No program that takes pictures has been run yet. Run SogniPedit or SogniVideo once (PyJav), and it is listed here.")
+                .setPositiveButton("OK", null).show();
+            return;
+        }
+        last = d;
+        d.show();
+    }
 
     @SuppressWarnings("unchecked")
     private ProcessRefDialog(MainActivity app, File picture) {
@@ -164,6 +185,11 @@ final class ProcessRefDialog {
     }
 
     void showPrompt() {
+        if (this.preset != null) {
+            String p = this.preset.replaceAll("\\s+", " ").trim();
+            this.promptBtn.setText("Given: " + (p.length() > 120 ? p.substring(0, 120) + "\u2026" : p));
+            return;
+        }
         this.promptBtn.setText(this.runs.isEmpty() ? "(no runs)" : ProcessAsRef.promptShort(this.runs.get(this.run), 120));
     }
 
@@ -203,6 +229,7 @@ final class ProcessRefDialog {
         lastPromptText = new AlertDialog.Builder(this.app).setTitle("Prompt " + (w + 1) + " of " + this.runs.size()).setView(scroll)
             .setPositiveButton("Use", (d, x) -> {
                 this.run = w;
+                this.preset = null;
                 this.showPrompt();
             })
             .setNegativeButton("Back", (d, x) -> this.pickPrompt()).show();
@@ -227,6 +254,11 @@ final class ProcessRefDialog {
         // The program's saved Params win over the run's arguments: the picture goes in there too.
         String saved = ProcessAsRef.savedWithPicture(PyJavParams.load(this.app, this.program), token, this.picture.getAbsolutePath());
         if (saved != null) PyJavParams.store(this.app, this.program, saved);
+        // The prompt given: the program's prompt row.
+        if (this.preset != null) {
+            String withPrompt = AutoRender.withValue(ProgramParams.parse(this.source(this.program)), PyJavParams.load(this.app, this.program), "--prompt", ProgramParams.oneLine(this.preset));
+            if (withPrompt != null) PyJavParams.store(this.app, this.program, withPrompt);
+        }
         // The slot's row left out of the run (its Use box unticked): ticked again, so this picture is used there.
         String off = ProcessAsRef.offWithout(PyJavParams.load(this.app, this.program + ProgramParams.OFF_KEY), token);
         if (off != null) PyJavParams.store(this.app, this.program + ProgramParams.OFF_KEY, off);

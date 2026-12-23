@@ -1360,7 +1360,7 @@ final class PyJav {
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
                     // Film script: Sogni's scripts kept in the Film script table (a group by role).
                     if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
-                        "on".equals(ProgramParams.filmParts(ChatFolder.arg(ra, "--film_config"))[3]))));
+                        ChatFolder.arg(ra, "--film_config"))));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();
@@ -6805,9 +6805,21 @@ final class PyJav {
                     pose.addActionListener(x -> poseText.setEnabled(pose.getSelectedIndex() == poses.length - 1));
                     javax.swing.JComboBox<String> light = new javax.swing.JComboBox<String>(ProgramParams.FILM_LIGHTS);
                     light.setName("params-film-light");
+                    javax.swing.JCheckBox sameAction = new javax.swing.JCheckBox(ProgramParams.FILM_SAME_ACTION, "on".equals(c[12]));
+                    sameAction.setName("params-film-same-action");
+                    javax.swing.JComboBox<String> shots = new javax.swing.JComboBox<String>(ProgramParams.FILM_SHOTS);
+                    shots.setName("params-film-shots");
+                    shots.setSelectedIndex(c[13].isEmpty() ? 0 : Integer.parseInt(c[13]) - 1);
+                    javax.swing.JCheckBox addOn = new javax.swing.JCheckBox(ProgramParams.FILM_ADD, "on".equals(c[14]));
+                    addOn.setName("params-film-add-on");
+                    JTextField add = new JTextField(c[15], 30);
+                    add.setName("params-film-add");
+                    TextMenu.attach(add);
+                    add.setEnabled(addOn.isSelected());
+                    addOn.addActionListener(x -> add.setEnabled(addOn.isSelected()));
                     light.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
@@ -6816,7 +6828,8 @@ final class PyJav {
                     field.setText(ProgramParams.filmValue(role.getSelectedIndex(), length.getSelectedIndex(), note.getText(), look.isSelected(), bg.isSelected(),
                         frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected(), nsfw.isSelected(),
                         camDir.getSelectedIndex(), camHeight.getSelectedIndex(),
-                        ProgramParams.filmPostureValue(pose.getSelectedIndex(), poseText.getText()), light.getSelectedIndex()));
+                        ProgramParams.filmPostureValue(pose.getSelectedIndex(), poseText.getText()), light.getSelectedIndex(), sameAction.isSelected(),
+                        shots.getSelectedIndex() + 1, addOn.isSelected(), add.getText()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

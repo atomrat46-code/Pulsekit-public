@@ -369,6 +369,11 @@ public class BehaviorTest {
     out.append("custom shown: ").append(w.findViewWithTag("params-film-posture-custom").getVisibility() == View.VISIBLE).append('\n');
     ((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).setText("Sitting on a swing");
     ((android.widget.Spinner) w.findViewWithTag("params-film-light")).setSelection(3);
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).setChecked(true);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-shots")).setSelection(2);
+    out.append("add off: ").append(w.findViewWithTag("params-film-add").isEnabled()).append('\n');
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-add-on")).setChecked(true);
+    ((android.widget.EditText) w.findViewWithTag("params-film-add")).setText("Slow motion");
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-film-shown:--film_config")).getText()).append('\n');
@@ -386,10 +391,20 @@ public class BehaviorTest {
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-camheight")).getSelectedItem()).append(" / ")
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-posture")).getSelectedItem()).append(' ')
         .append(((android.widget.EditText) w.findViewWithTag("params-film-posture-custom")).getText()).append(" / ")
-        .append(((android.widget.Spinner) w.findViewWithTag("params-film-light")).getSelectedItem()).append('\n');
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-light")).getSelectedItem()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).isChecked()).append(' ')
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-shots")).getSelectedItem()).append(' ')
+        .append(((android.widget.CheckBox) w.findViewWithTag("params-film-add-on")).isChecked()).append(' ')
+        .append(((android.widget.EditText) w.findViewWithTag("params-film-add")).getText()).append('\n');
+    // Same as image: its place in the list, and back.
+    int same = java.util.Arrays.asList(ProgramParams.filmPostures()).indexOf(ProgramParams.FILM_SAME_POSE);
+    out.append("same: ").append(same).append(' ').append(ProgramParams.filmPostureValue(same, "")).append(' ').append(ProgramParams.filmPostureIndex("same"))
+        .append(' ').append(ProgramParams.filmPostureIndex("kneeling") == java.util.Arrays.asList(ProgramParams.filmPostures()).indexOf("Kneeling")).append('\n');
+    out.append("shots: ").append(ProgramParams.filmShots(field.getText().toString())).append(' ').append(ProgramParams.filmAdd(field.getText().toString()))
+        .append(" | ").append(ProgramParams.filmShots("random|10s|")).append(' ').append(ProgramParams.filmAdd("random|10s|")).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour\n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nadd off: false\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour|on|3|on|Slow motion | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour, same action as the image, 3 shots, additional text after it\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour true 3 true Slow motion\nsame: 3 same 3 true\nshots: 3 Slow motion | 1 \n", out.toString());
   }
 
   @Test
@@ -409,7 +424,7 @@ public class BehaviorTest {
       java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
       answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261222_9_1.prompt.txt", chat.getBytes("UTF-8")));
       String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), null).get(0)[0];
-      SogniWrites.keepFilmScripts(answers, null, false);
+      SogniWrites.keepFilmScripts(answers, null, "pov|10s|||||||||||||on|Slow motion");
       Logs.Entry e = Logs.entries(Logs.FILMS).get(0);
       out.append("avatar: ").append(Logs.text(e).contains("Avatar: " + avatar)).append('\n');
       // Its picture rendered (the render's label: the avatar's name): noted and its thumbnail kept.
@@ -429,6 +444,29 @@ public class BehaviorTest {
       }
       out.append("full: ").append(PictureOffer.fullShown != null && PictureOffer.fullShown.isShowing()).append('\n');
       if (PictureOffer.fullShown != null) PictureOffer.fullShown.dismiss();
+      // Reference: the button there; its prompt question (the script only: no version with her appearance).
+      View refB = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-reference");
+      out.append("reference: ").append(refB != null);
+      if (refB != null) {
+        refB.performClick();
+        idle();
+        out.append(' ').append(org.robolectric.Shadows.shadowOf(LogsScreen.filmRefAsk).getItems().length);
+        LogsScreen.filmRefAsk.dismiss();
+      }
+      out.append('\n');
+      // The custom prompt: the one used last offered, the new one kept; her appearance before it.
+      Logs.keepFilmPrompt("She waves.");
+      final String[] got = {null};
+      LogsScreen.askFilmPrompt(app, p -> got[0] = p);
+      idle();
+      android.widget.EditText cp = (android.widget.EditText) LogsScreen.filmPromptAsk.getWindow().getDecorView().findViewWithTag("film-custom-prompt");
+      out.append("prompt: ").append(cp.getText());
+      cp.setText("She turns to the camera.");
+      LogsScreen.filmPromptAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
+      for (int i = 0; i < 50 && !"She turns to the camera.".equals(Logs.filmPrompt()); i++) Thread.sleep(20);
+      out.append(" | ").append(got[0]).append(" | ").append(Logs.filmPrompt()).append(" | ")
+          .append(Logs.filmVersion("Script:\nShot 1.\n\nScript with her appearance:\nHer appearance: Red hair.\n\nShot 1.\n", 2, got[0]).replace("\n", "/")).append('\n');
       LogsScreen.entry.dismiss();
       Logs.delete(java.util.Collections.singletonList(e));
       out.append("deleted: ").append(Logs.thumbOf(e.file).isFile()).append('\n');
@@ -436,7 +474,7 @@ public class BehaviorTest {
       AvatarDb.thumbMaker = was;
     }
     org.junit.Assert.assertEquals("avatar: true\nmade: Film scripts: Random_Avatar_x_1_img.png shown with its script | true | [Random_Avatar_x_1_img.png, " + pic.getPath()
-        + "] | script Shot 1: she waves.\nthumb: true\nfull: true\ndeleted: false\n", out.toString());
+        + "] | script Shot 1: she waves.\n\nSlow motion\nthumb: true\nfull: true\nreference: true 1\nprompt: She waves. | She turns to the camera. | She turns to the camera. | Her appearance: Red hair.//She turns to the camera.\ndeleted: false\n", out.toString());
   }
 
   @Test

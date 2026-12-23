@@ -82,11 +82,22 @@ public final class SogniWrites {
 
   /** As above; `withLook`: a version with her appearance kept too (in "<role> (with appearance)"). */
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, boolean withLook) {
+    return keepFilmScripts(answers, afters, withLook, "");
+  }
+
+  /** The film scripts kept as --film_config says: its version with her appearance, its Custom additional text after the shots. */
+  public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, String filmConfig) {
+    return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
+  }
+
+  /** As above; `add`: a text put after the script's shots (Custom additional text), "" none. */
+  public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, boolean withLook, String add) {
     int n = 0;
     if (answers != null) for (JavaRun.FileOut f : answers) {
       String raw = TextReady.lastReply(TextReady.text(f.bytes));
       String script = filmScript(raw);
       if (script.isEmpty()) continue;
+      if (add != null && !add.trim().isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + add.trim();
       String look = withLook ? appearanceOf(raw) : "";
       String role = "Film scripts";
       java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
