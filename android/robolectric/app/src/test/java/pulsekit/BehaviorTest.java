@@ -435,6 +435,29 @@ public class BehaviorTest {
       }
       out.append("full: ").append(PictureOffer.fullShown != null && PictureOffer.fullShown.isShowing()).append('\n');
       if (PictureOffer.fullShown != null) PictureOffer.fullShown.dismiss();
+      // Reference: the button there; its prompt question (the script only: no version with her appearance).
+      View refB = LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-reference");
+      out.append("reference: ").append(refB != null);
+      if (refB != null) {
+        refB.performClick();
+        idle();
+        out.append(' ').append(org.robolectric.Shadows.shadowOf(LogsScreen.filmRefAsk).getItems().length);
+        LogsScreen.filmRefAsk.dismiss();
+      }
+      out.append('\n');
+      // The custom prompt: the one used last offered, the new one kept; her appearance before it.
+      Logs.keepFilmPrompt("She waves.");
+      final String[] got = {null};
+      LogsScreen.askFilmPrompt(app, p -> got[0] = p);
+      idle();
+      android.widget.EditText cp = (android.widget.EditText) LogsScreen.filmPromptAsk.getWindow().getDecorView().findViewWithTag("film-custom-prompt");
+      out.append("prompt: ").append(cp.getText());
+      cp.setText("She turns to the camera.");
+      LogsScreen.filmPromptAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
+      for (int i = 0; i < 50 && !"She turns to the camera.".equals(Logs.filmPrompt()); i++) Thread.sleep(20);
+      out.append(" | ").append(got[0]).append(" | ").append(Logs.filmPrompt()).append(" | ")
+          .append(Logs.filmVersion("Script:\nShot 1.\n\nScript with her appearance:\nHer appearance: Red hair.\n\nShot 1.\n", 2, got[0]).replace("\n", "/")).append('\n');
       LogsScreen.entry.dismiss();
       Logs.delete(java.util.Collections.singletonList(e));
       out.append("deleted: ").append(Logs.thumbOf(e.file).isFile()).append('\n');
@@ -442,7 +465,7 @@ public class BehaviorTest {
       AvatarDb.thumbMaker = was;
     }
     org.junit.Assert.assertEquals("avatar: true\nmade: Film scripts: Random_Avatar_x_1_img.png shown with its script | true | [Random_Avatar_x_1_img.png, " + pic.getPath()
-        + "] | script Shot 1: she waves.\nthumb: true\nfull: true\ndeleted: false\n", out.toString());
+        + "] | script Shot 1: she waves.\nthumb: true\nfull: true\nreference: true 1\nprompt: She waves. | She turns to the camera. | She turns to the camera. | Her appearance: Red hair.//She turns to the camera.\ndeleted: false\n", out.toString());
   }
 
   @Test

@@ -914,15 +914,95 @@ final class LogsScreen {
         }
         filmAsk = new AlertDialog.Builder(app).setTitle("Render with SogniTextVideo").setView(in)
             .setPositiveButton("Render", (d, w) -> {
-                ReadyBack.afterVideoClose = reopen;
-                if (entry != null) entry.dismiss();
-                if (filmEditor != null) filmEditor.dismiss();
-                final String t = entryText == null ? script : version.getSelectedItemPosition() == 1 ? Logs.scriptWithLookOf(entryText) : Logs.scriptOf(entryText);
-                // The video made: linked to this entry (its name and where it is) and the table's row.
-                ReadyBack.onVideoMade = (name, where) -> new Thread(() -> Logs.linkVideo(e, t, name, where), "pulsekit-film-video").start();
-                if (app.pyJav != null) app.pyJav.pkTestRender(label, t, FILM_RENDERER, "--duration", ProgramParams.FILM_RENDER_SECONDS[Math.max(0, secs.getSelectedItemPosition())]);
+                final String sec = ProgramParams.FILM_RENDER_SECONDS[Math.max(0, secs.getSelectedItemPosition())];
+                final Runnable go = () -> {
+                    ReadyBack.afterVideoClose = reopen;
+                    if (entry != null) entry.dismiss();
+                    if (filmEditor != null) filmEditor.dismiss();
+                };
+                if (entryText != null && version.getSelectedItemPosition() == 2) {
+                    // With her appearance + custom prompt: the prompt asked (the one used last in it).
+                    askFilmPrompt(app, custom -> {
+                        go.run();
+                        renderFilm(app, e, label, Logs.filmVersion(entryText, 2, custom), sec);
+                    });
+                    return;
+                }
+                go.run();
+                renderFilm(app, e, label, entryText == null ? script : Logs.filmVersion(entryText, version.getSelectedItemPosition(), null), sec);
             })
             .setNegativeButton("Cancel", null).show();
+    }
+
+    /** SogniTextVideo on `t`, the video made linked to the entry (its name and where it is) and the table's row. */
+    static void renderFilm(MainActivity app, Logs.Entry e, String label, final String t, String secs) {
+        ReadyBack.onVideoMade = (name, where) -> new Thread(() -> Logs.linkVideo(e, t, name, where), "pulsekit-film-video").start();
+        if (app.pyJav != null) app.pyJav.pkTestRender(label, t, FILM_RENDERER, "--duration", secs);
+    }
+
+    /** The custom prompt's question shown last (the tests). */
+    static AlertDialog filmPromptAsk;
+
+    /** Her appearance + custom prompt: the prompt asked (the one used last in it), kept for next time, then `then`. */
+    static void askFilmPrompt(final MainActivity app, final java.util.function.Consumer<String> then) {
+        final android.widget.EditText area = new android.widget.EditText(app);
+        area.setTag("film-custom-prompt");
+        area.setText(Logs.filmPrompt());
+        area.setHint("The prompt after her appearance, e.g. she turns slowly to the camera and smiles");
+        area.setMinLines(4);
+        area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        area.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        LinearLayout in = app.col();
+        in.setPadding(app.dp(16), app.dp(8), app.dp(16), 0);
+        in.addView(app.text("Her appearance comes first, then this prompt.", 12, false));
+        in.addView(area);
+        filmPromptAsk = new AlertDialog.Builder(app).setTitle("Custom prompt").setView(in)
+            .setPositiveButton("OK", (d, w) -> {
+                String p = area.getText().toString().trim();
+                new Thread(() -> Logs.keepFilmPrompt(p), "pulsekit-film-prompt").start();
+                then.accept(p);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Reference's version question shown last (the tests). */
+    static AlertDialog filmRefAsk;
+
+    /**
+     * Reference: the entry's picture (the avatar rendered from the same answer) and a version of its text (with her appearance +
+     * a custom prompt asked) to a program that takes pictures, as Process as a reference does: its Params open with them in.
+     */
+    static void filmReference(final MainActivity app, final Logs.Entry e, final String text) {
+        final String[] pic = Logs.pictureOf(text);
+        if (pic == null) {
+            app.setNow("Reference: this entry has no picture (its avatar was not rendered with Auto render)");
+            return;
+        }
+        final String[] versions = Logs.bothVersions(text) ? ProgramParams.FILM_VERSIONS : new String[] {ProgramParams.FILM_VERSIONS[0]};
+        filmRefAsk = new AlertDialog.Builder(app).setTitle("Reference: which prompt?").setItems(versions, (d, which) -> {
+            java.util.function.Consumer<String> send = prompt -> {
+                app.setNow("Reading " + pic[0] + "\u2026");
+                new Thread(() -> {
+                    byte[] b = BatchZip.read(app, pic[0], pic[1]);
+                    if (b == null) try {
+                        java.io.InputStream in = open(app, pic[0], pic[1], 7);
+                        if (in != null) b = readAll(in);
+                    } catch (Exception ignored) {
+                        // said below
+                    }
+                    final byte[] got = b;
+                    app.runOnUiThread(() -> {
+                        if (got == null) {
+                            app.setNow("Reference: " + pic[0] + " was not found (tap its name in the entry to look for it)");
+                            return;
+                        }
+                        ProcessRefDialog.openWithPrompt(app, pic[0], got, prompt, entry, () -> open(app, e, openDeleted == null ? () -> {} : openDeleted), "Return to the film script");
+                    });
+                }, "pulsekit-film-reference").start();
+            };
+            if (which == 2) askFilmPrompt(app, custom -> send.accept(Logs.filmVersion(text, 2, custom)));
+            else send.accept(Logs.filmVersion(text, which, null));
+        }).setNegativeButton("Cancel", null).show();
     }
 
     /** The film script editor shown last, and Edit's question (the tests). */
@@ -2607,6 +2687,12 @@ final class LogsScreen {
             TextView edit = app.outline("Edit", false, v -> filmEditAsk(app, e, text));
             edit.setTag("logs-film-edit");
             second.add(edit);
+            // Reference: its picture and a version of its text to a program that takes pictures (tried out there).
+            if (Logs.pictureOf(text) != null) {
+                TextView ref = app.outline("Reference", false, v -> filmReference(app, e, text));
+                ref.setTag("logs-film-reference");
+                second.add(ref);
+            }
         }
         // A SogniChat run's log with answers (a folder run cut short: not saved): its answers made again and saved.
         // (On the second row: the first one is full with Delete, Previous and Next.)

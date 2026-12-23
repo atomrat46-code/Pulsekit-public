@@ -1003,7 +1003,19 @@ final class LogsScreen {
                 ask.add(version);
             }
             if (javax.swing.JOptionPane.showConfirmDialog(dialog, ask, "Render with SogniTextVideo", javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) return;
-            app.pyJav.testRender("Film_script_" + at.file.getName().replaceAll("\\.[^.]*$", ""), !both.isEmpty() && version.getSelectedIndex() == 1 ? both : script,
+            int v = both.isEmpty() ? 0 : version.getSelectedIndex();
+            String custom = null;
+            if (v == 2) {
+                // With her appearance + custom prompt: the prompt asked (the one used last in it), kept for next time.
+                javax.swing.JTextArea area = new javax.swing.JTextArea(Logs.filmPrompt(), 6, 40);
+                area.setLineWrap(true);
+                area.setWrapStyleWord(true);
+                TextMenu.attach(area);
+                if (javax.swing.JOptionPane.showConfirmDialog(dialog, new javax.swing.JScrollPane(area), "Custom prompt (after her appearance)", javax.swing.JOptionPane.OK_CANCEL_OPTION) != javax.swing.JOptionPane.OK_OPTION) return;
+                custom = area.getText().trim();
+                Logs.keepFilmPrompt(custom);
+            }
+            app.pyJav.testRender("Film_script_" + at.file.getName().replaceAll("\\.[^.]*$", ""), Logs.filmVersion(all, v, custom),
                 "SogniTextVideo.java", "--duration", String.valueOf(secs.getSelectedItem()));
         });
         row2.add(filmRender);

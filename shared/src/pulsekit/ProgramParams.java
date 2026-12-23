@@ -218,7 +218,7 @@ public final class ProgramParams {
   public static final String FILM_LOOK = "Also a version with her appearance (her Character description before the script)";
   /** Render's choices: the video's length (SogniTextVideo: 5 to 15 s) and the version. */
   public static final String[] FILM_RENDER_SECONDS = {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"};
-  public static final String[] FILM_VERSIONS = {"The script only", "With her appearance"};
+  public static final String[] FILM_VERSIONS = {"The script only", "With her appearance", "With her appearance + custom prompt"};
 
   /** The line under Config…: "Professional video director, about 30 seconds". */
   public static String filmSummary(String value) {
