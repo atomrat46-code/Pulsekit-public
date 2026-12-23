@@ -35,7 +35,33 @@ final class SavePromptDialog {
         if (!AppSettings.showsFile(media.name)) return;
         int kind = MediaDir.kind(media.name);
         int px = app.dp(120);
-        if (kind == MediaDir.PICTURE || kind == MediaDir.VIDEO) {
+        if (kind == MediaDir.VIDEO) {
+            // A video's frame read off the screen's thread (it held the screen 3 s), put in when it is ready.
+            final android.widget.ImageView image = new android.widget.ImageView(app);
+            image.setAdjustViewBounds(true);
+            image.setMaxHeight(px);
+            image.setTag("save-prompt-thumb");
+            image.setVisibility(android.view.View.GONE);
+            col.addView(image, new LinearLayout.LayoutParams(-2, px));
+            final int size = px * 2;
+            Thread t = new Thread(() -> {
+                android.graphics.Bitmap vb = null;
+                try {
+                    vb = PromptSheet.refThumb(app, media.name, media.bytes, size);
+                } catch (Throwable ignored) {
+                    vb = null;
+                }
+                final android.graphics.Bitmap got = vb;
+                if (got != null) app.runOnUiThread(() -> {
+                    image.setImageBitmap(got);
+                    image.setVisibility(android.view.View.VISIBLE);
+                });
+            }, "pulsekit-save-prompt-thumb");
+            t.setDaemon(true);
+            t.start();
+            return;
+        }
+        if (kind == MediaDir.PICTURE) {
             android.graphics.Bitmap b = null;
             try {
                 b = kind == MediaDir.PICTURE ? PictureOffer.decode(media.bytes, px * 2) : PromptSheet.refThumb(app, media.name, media.bytes, px * 2);

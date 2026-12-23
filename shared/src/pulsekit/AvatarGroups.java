@@ -372,6 +372,8 @@ public final class AvatarGroups {
 
   /** The ready framings not put in yet, put in (each its own group), with one save. */
   public static synchronized void ensureFramings() {
+    // (Mode's list read again after.)
+    framingCache = null;
     try {
       PromptVault v = open();
       java.io.File marker = framingsMarker();
@@ -411,7 +413,65 @@ public final class AvatarGroups {
   }
 
   /** The Framing table's groups (Mode's list), its first framings put in when it has none; Unsorted framings not listed. */
+  /** Mode's list as read last (Params are read on the screen's thread: read again on a thread of its own after the first time). */
+  static volatile List<String> framingCache;
+  static volatile Object framingVault;
+  static final java.util.concurrent.atomic.AtomicBoolean framingReading = new java.util.concurrent.atomic.AtomicBoolean();
+
+  /** Mode's list read on a thread of its own (at start), so the screen's first read is the kept one. */
+  public static void warmFramings() {
+    if (framingCache != null || !framingReading.compareAndSet(false, true)) return;
+    Thread t = new Thread(() -> {
+      try {
+        List<String> now = framingGroupsNow();
+        try {
+          framingVault = open();
+        } catch (Exception ignored) {
+          // none
+        }
+        framingCache = now;
+      } catch (Throwable ignored) {
+        // read on the screen's thread then
+      } finally {
+        framingReading.set(false);
+      }
+    }, "pulsekit-framing-warm");
+    t.setDaemon(true);
+    t.setPriority(Thread.MIN_PRIORITY);
+    t.start();
+  }
+
   public static List<String> framingGroups() {
+    // (Another database than the one read last, or its framings not all put in yet: read now.)
+    Object at = null;
+    try {
+      at = open();
+    } catch (Exception ignored) {
+      // none
+    }
+    List<String> cached = framingCache;
+    if (cached != null && (at != framingVault || !framingsEnsured)) cached = null;
+    framingVault = at;
+    if (cached != null) {
+      if (framingReading.compareAndSet(false, true)) {
+        Thread t = new Thread(() -> {
+          try {
+            framingCache = framingGroupsNow();
+          } finally {
+            framingReading.set(false);
+          }
+        }, "pulsekit-framing-groups");
+        t.setDaemon(true);
+        t.start();
+      }
+      return new ArrayList<String>(cached);
+    }
+    List<String> now = framingGroupsNow();
+    framingCache = now;
+    return new ArrayList<String>(now);
+  }
+
+  static List<String> framingGroupsNow() {
     // Put in on a thread of its own (Params are read on the main thread); listed meanwhile as the ones about to be there.
     java.util.Set<String> pending = new java.util.HashSet<String>();
     if (!framingsEnsured) {

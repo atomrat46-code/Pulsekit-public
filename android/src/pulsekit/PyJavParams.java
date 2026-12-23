@@ -1756,6 +1756,31 @@ public final class PyJavParams {
       camHeight.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
       camHeight.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
       in.addView(camHeight);
+      TextView ml = new TextView(activity);
+      ml.setText("Camera movement");
+      in.addView(ml);
+      final android.widget.Spinner move = new android.widget.Spinner(activity);
+      move.setTag("params-film-move");
+      move.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_MOVES));
+      move.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[16])));
+      in.addView(move);
+      // From halfway: the camera's second direction and movement (the scene's first half with the ones above).
+      TextView d2l = new TextView(activity);
+      d2l.setText("Camera direction 2 (from halfway)");
+      in.addView(d2l);
+      final android.widget.Spinner camDir2 = new android.widget.Spinner(activity);
+      camDir2.setTag("params-film-camdir2");
+      camDir2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_DIRECTIONS));
+      camDir2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_DIRECTION_VALUES).indexOf(c[23])));
+      in.addView(camDir2);
+      TextView m2l = new TextView(activity);
+      m2l.setText("Camera movement 2 (from halfway)");
+      in.addView(m2l);
+      final android.widget.Spinner move2 = new android.widget.Spinner(activity);
+      move2.setTag("params-film-move2");
+      move2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_MOVES));
+      move2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[24])));
+      in.addView(move2);
       // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
       TextView pl = new TextView(activity);
       pl.setText("Posture");
@@ -1809,6 +1834,44 @@ public final class PyJavParams {
       add.setEnabled(addOn.isChecked());
       addOn.setOnCheckedChangeListener((b2, on2) -> add.setEnabled(on2));
       in.addView(add);
+      // Custom additional text 1 and 2: with Custom action text 1 or 2 (the one its avatar was given).
+      final android.widget.CheckBox add1On = new android.widget.CheckBox(activity);
+      add1On.setTag("params-film-add1-on");
+      add1On.setText(ProgramParams.FILM_ADD1);
+      add1On.setChecked("on".equals(c[19]));
+      in.addView(add1On);
+      final EditText add1 = new EditText(activity);
+      add1.setTag("params-film-add1");
+      add1.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      add1.setText(c[20]);
+      add1.setEnabled(add1On.isChecked());
+      add1On.setOnCheckedChangeListener((b4, on4) -> add1.setEnabled(on4));
+      in.addView(add1);
+      final android.widget.CheckBox add2On = new android.widget.CheckBox(activity);
+      add2On.setTag("params-film-add2-on");
+      add2On.setText(ProgramParams.FILM_ADD2);
+      add2On.setChecked("on".equals(c[21]));
+      in.addView(add2On);
+      final EditText add2 = new EditText(activity);
+      add2.setTag("params-film-add2");
+      add2.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      add2.setText(c[22]);
+      add2.setEnabled(add2On.isChecked());
+      add2On.setOnCheckedChangeListener((b5, on5) -> add2.setEnabled(on5));
+      in.addView(add2);
+      // Auto render the video: the picture and the script to a program (once Auto render made the picture).
+      final android.widget.CheckBox autoVideo = new android.widget.CheckBox(activity);
+      autoVideo.setTag("params-film-auto-video");
+      autoVideo.setText(ProgramParams.FILM_AUTO_VIDEO);
+      autoVideo.setChecked("on".equals(c[17]));
+      in.addView(autoVideo);
+      final android.widget.Spinner videoProgram = new android.widget.Spinner(activity);
+      videoProgram.setTag("params-film-video-program");
+      videoProgram.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_VIDEO_PROGRAMS));
+      videoProgram.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_VIDEO_PROGRAMS).indexOf(c[18])));
+      videoProgram.setEnabled(autoVideo.isChecked());
+      autoVideo.setOnCheckedChangeListener((b3, on3) -> videoProgram.setEnabled(on3));
+      in.addView(videoProgram);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
@@ -1817,7 +1880,10 @@ public final class PyJavParams {
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
                 ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked(),
-                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString()));
+                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition(),
+                autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())],
+                add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString(),
+                camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

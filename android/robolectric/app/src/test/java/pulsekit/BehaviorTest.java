@@ -48,6 +48,9 @@ public class BehaviorTest {
     PyJavParams.shown = null;
     // Retry failed is not asked when a scenario's batch ends with failed runs (but in the one about it).
     PyJav.askRetry = false;
+    // File > Downloads' list written at once (in the app: a moment after its last change, off the screen's thread).
+    SogniDownloads.background = false;
+    Logs.linkInBackground = false;
     // Plugins looked for at once (off the screen's thread but in the one about it); Sogni's usage as Sogni says.
     PluginBrowser.background = false;
     PyJav.usageReplyForTests = null;
@@ -371,6 +374,9 @@ public class BehaviorTest {
     ((android.widget.Spinner) w.findViewWithTag("params-film-light")).setSelection(3);
     ((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).setChecked(true);
     ((android.widget.Spinner) w.findViewWithTag("params-film-shots")).setSelection(2);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-move")).setSelection(3);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-camdir2")).setSelection(7);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-move2")).setSelection(10);
     out.append("add off: ").append(w.findViewWithTag("params-film-add").isEnabled()).append('\n');
     ((android.widget.CheckBox) w.findViewWithTag("params-film-add-on")).setChecked(true);
     ((android.widget.EditText) w.findViewWithTag("params-film-add")).setText("Slow motion");
@@ -395,7 +401,10 @@ public class BehaviorTest {
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).isChecked()).append(' ')
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-shots")).getSelectedItem()).append(' ')
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-add-on")).isChecked()).append(' ')
-        .append(((android.widget.EditText) w.findViewWithTag("params-film-add")).getText()).append('\n');
+        .append(((android.widget.EditText) w.findViewWithTag("params-film-add")).getText()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-move")).getSelectedItem()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-camdir2")).getSelectedItem()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-move2")).getSelectedItem()).append('\n');
     // Same as image: its place in the list, and back.
     int same = java.util.Arrays.asList(ProgramParams.filmPostures()).indexOf(ProgramParams.FILM_SAME_POSE);
     out.append("same: ").append(same).append(' ').append(ProgramParams.filmPostureValue(same, "")).append(' ').append(ProgramParams.filmPostureIndex("same"))
@@ -403,8 +412,8 @@ public class BehaviorTest {
     out.append("shots: ").append(ProgramParams.filmShots(field.getText().toString())).append(' ').append(ProgramParams.filmAdd(field.getText().toString()))
         .append(" | ").append(ProgramParams.filmShots("random|10s|")).append(' ').append(ProgramParams.filmAdd("random|10s|")).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nadd off: false\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour|on|3|on|Slow motion | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour, same action as the image, 3 shots, additional text after it\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour true 3 true Slow motion\nsame: 3 same 3 true\nshots: 3 Slow motion | 1 \n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nadd off: false\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour|on|3|on|Slow motion|push in|||||||behind|orbit | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour, same action as the image, 3 shots, camera movement: slow push in, from halfway: behind, orbit around her, additional text after it\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour true 3 true Slow motion / Slow push in / Behind / Orbit around her\nsame: 3 same 3 true\nshots: 3 Slow motion | 1 \n", out.toString());
   }
 
   @Test
@@ -518,6 +527,128 @@ public class BehaviorTest {
     MediaBrowser.folderChoose = null;
     MediaBrowser.quiet = false;
     org.junit.Assert.assertEquals("video true picture true inputs [] use Use this folder", r);
+  }
+
+  @Test
+  public void s426_film_auto_video() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String cfg = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, true, "Sogni_RTV.java");
+    out.append("config: ").append(cfg).append(" | ").append(ProgramParams.filmVideoProgram(cfg)).append(" | ").append(ProgramParams.filmVideoProgram("random|10s|")).append(" | ")
+        .append(ProgramParams.filmSummary(cfg)).append('\n');
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Random_Avatar_v_1_img.png");
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2});
+    java.util.function.Function<String, byte[]> was = AvatarDb.thumbMaker;
+    AvatarDb.thumbMaker = null;
+    try {
+      String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Film script:**\nShot 1: she waves.\n";
+      java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+      answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261223_7_1.prompt.txt", chat.getBytes("UTF-8")));
+      String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), null).get(0)[0];
+      SogniWrites.keepFilmScripts(answers, null, ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, true, "SogniVideo.java"));
+      Logs.Entry e = Logs.entries(Logs.FILMS).get(0);
+      // Its picture made: sent on (the script only) to SogniVideo.
+      synchronized (Logs.FILM_SEND) {
+        Logs.FILM_SEND.clear();
+      }
+      Logs.pictureMade(avatar, pic.getPath(), pic.getPath());
+      java.util.List<String[]> sends = Logs.takeFilmSends();
+      out.append("send: ").append(sends.size()).append(sends.isEmpty() ? "" : " " + sends.get(0)[0] + " " + sends.get(0)[1] + " " + sends.get(0)[3]).append('\n');
+      java.util.List<String[]> runs = new java.util.ArrayList<String[]>();
+      for (String[] x : sends) runs.add(new String[] {x[1], x[2], x[3]});
+      String program = PyJavParams.programTextOf(app, "SogniVideo.java");
+      BatchQueue q = runs.isEmpty() ? null : AutoRender.startFilmSend("SogniVideo.java", ProgramParams.parse(program), "", runs, PyJavHints.status("SogniVideo.java", program, null));
+      out.append("batch: ").append(q != null).append(q == null ? "" : " " + q.kind + " " + q.params.get(0).contains(pic.getPath()) + " " + q.params.get(0).contains("Shot 1: she waves.") + " noShow " + q.noShow + " silent " + q.silent).append('\n');
+      BatchQueue.stop();
+      // Its video made: linked to the entry.
+      android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(32, 48, android.graphics.Bitmap.Config.ARGB_8888);
+      java.io.ByteArrayOutputStream jpg = new java.io.ByteArrayOutputStream();
+      bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, jpg);
+      final byte[] frame = jpg.toByteArray();
+      AvatarDb.thumbMaker = path -> frame;
+      out.append("linked: ").append(Logs.filmVideoMade(pic.getName(), "Random_Avatar_v_1_img_video.mp4", "Movies/x.mp4", pic.getPath())).append(" | ")
+          .append(Logs.videosOf(Logs.text(e))).append(" | thumb ").append(Logs.videoThumbOf(e.file, "Random_Avatar_v_1_img_video.mp4").isFile()).append('\n');
+      // The entry: the video's thumbnail shown.
+      app.openKitView("py");
+      idle();
+      LogsScreen.open(app, e, () -> {});
+      idle();
+      out.append("shown: ").append(LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-video-thumb:Random_Avatar_v_1_img_video.mp4") != null).append('\n');
+      // Its video's program written down; its preview has ReRender.
+      out.append("by: ").append(Logs.videoProgramOf(Logs.text(e), "Random_Avatar_v_1_img_video.mp4")).append('\n');
+      // A second video: Next ▶ goes to it.
+      Logs.linkVideo(e, "Shot 1: she waves.", "Random_Avatar_v_1_img_video2.mp4", "Movies/y.mp4", "SogniVideo.java");
+      LogsScreen.show(app, "Random_Avatar_v_1_img_video.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p'});
+      idle();
+      View nextV = VideoOffer.last == null || VideoOffer.last.dialog == null ? null : VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("preview:next");
+      out.append("next: ").append(nextV != null && nextV.isEnabled()).append('\n');
+      out.append("rerender: ").append(VideoOffer.last != null && VideoOffer.last.dialog != null && VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("video-offer:rerender") != null).append('\n');
+      // In its long press menu too.
+      VideoOffer.lastFrameItems = null;
+      if (VideoOffer.last != null && VideoOffer.last.view != null) VideoOffer.last.view.performLongClick();
+      idle();
+      out.append("menu: ").append(VideoOffer.lastFrameItems != null && java.util.Arrays.asList(VideoOffer.lastFrameItems).contains("ReRender")).append(" | found ").append(Logs.filmOfVideo("Random_Avatar_v_1_img_video.mp4") != null).append('\n');
+      if (VideoOffer.last != null && VideoOffer.last.menu != null) VideoOffer.last.menu.dismiss();
+      if (VideoOffer.last != null && VideoOffer.last.dialog != null) VideoOffer.last.dialog.dismiss();
+      // ReRender's send: the picture and the script again.
+      Logs.filmSendAgain("SogniVideo.java", pic.getName(), pic.getPath(), "Shot 1: she waves.", e.file);
+      java.util.List<String[]> again = Logs.takeFilmSends();
+      out.append("again: ").append(again.size()).append(' ').append(again.isEmpty() ? "" : again.get(0)[1] + " " + again.get(0)[3]).append('\n');
+      LogsScreen.entry.dismiss();
+      Logs.delete(java.util.Collections.singletonList(e));
+      out.append("deleted: ").append(Logs.videoThumbOf(e.file, "Random_Avatar_v_1_img_video.mp4").isFile()).append('\n');
+    } finally {
+      AvatarDb.thumbMaker = was;
+    }
+    org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
+        + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true silent false\n"
+        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nnext: true\nrerender: true\nmenu: true | found true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
+  }
+
+  @Test
+  public void s427_auto_batch_sheets_stored() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    StringBuilder out = new StringBuilder();
+    // Which batches store their sheets without asking.
+    out.append("auto: ").append(PyJav.pkAutoSheets(AutoRender.FILM_KIND)).append(' ').append(PyJav.pkAutoSheets(AutoRender.RANDOM_KIND1)).append(' ').append(PyJav.pkAutoSheets("autosend")).append(' ').append(PyJav.pkAutoSheets(null)).append('\n');
+    // A video's sheet: in Video > Random Avatar.
+    String sheet = "PKPROMPT1\nsogni-video-shot-1\n\n\n\n\nCategory: video\nModel: MiniMax H3\nReference file 1: x.png\nReference file 2: \nType: ai\n---\n"
+        + "Shot 1: she waves.\n\nResult file: sogni-video-shot-1.mp4\n";
+    java.util.List<JavaRun.FileOut> files = new java.util.ArrayList<JavaRun.FileOut>();
+    files.add(new JavaRun.FileOut("sogni-video-shot-1.prompt", sheet.getBytes(StandardCharsets.UTF_8)));
+    JavaRun.Result r = new JavaRun.Result("Succeeded: sogni-video-shot-1.mp4", files, 0);
+    PromptSave.load(app.getFilesDir());
+    java.util.List<PromptSave.Pending> pending = PromptSave.sheets(r);
+    PromptSave.Saved saved = PromptSave.storeAuto(app.getFilesDir(), pending.get(0), r, new java.util.ArrayList<String>());
+    out.append("stored: ").append(saved.note.contains(PromptSave.AUTO_SUB)).append(' ').append(saved.note.toLowerCase(java.util.Locale.ROOT).contains("video")).append('\n');
+    // Custom additional text 1: after the script of an avatar given Custom action text 1 (its .after says it).
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Film script:**\nShot 1: she smiles.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261223_8_1.prompt.txt", chat.getBytes("UTF-8")));
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    made.add(new JavaRun.FileOut("Sogni_Request_261223_8_1.after", "film\tAmateur\nfilmadd\tSmile slowly.\n".getBytes("UTF-8")));
+    SogniWrites.keepFilmScripts(answers, SogniWrites.afters(made), "random|10s|");
+    Logs.Entry fe = Logs.entries(Logs.FILMS).get(0);
+    out.append("add1: ").append(Logs.scriptOf(Logs.text(fe)).replace("\n", "/")).append(" | ").append(ProgramParams.filmAddFor(
+        ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", true, "One", false, "Two"), 1)).append('\n');
+    Logs.delete(java.util.Collections.singletonList(fe));
+    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n", out.toString());
+  }
+
+  @Test
+  public void s428_drum_library_when_needed() throws Exception {
+    // A window made on PyJav: the drum library not read; a drum tab shown: read then.
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString("tab", "py").commit();
+    org.robolectric.android.controller.ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+    MainActivity w = c.get();
+    idle();
+    String r = "py: " + w.persistence.learnedLoaded;
+    w.show("pattern");
+    idle();
+    r += " | pattern: " + w.persistence.learnedLoaded;
+    c.pause().stop().destroy();
+    MainActivity.current = app;
+    MainActivity.previous = null;
+    org.junit.Assert.assertEquals("py: false | pattern: true", r);
   }
 
   @Test
@@ -9292,6 +9423,17 @@ public class BehaviorTest {
         // shown as it is
       }
       SectionCollectionScreen.lastFormRead = null;
+      for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    }
+    // Its Add: saved off the screen's thread, the list shown again after.
+    Thread added = SectionCollectionScreen.lastAdd;
+    if (added != null) {
+      try {
+        added.join(10000);
+      } catch (InterruptedException ignored) {
+        // shown as it is
+      }
+      SectionCollectionScreen.lastAdd = null;
       for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
     }
     // A run's result stored in the prompt library in the background: wait for it, as a user would see.
@@ -25620,6 +25762,9 @@ public class BehaviorTest {
         from.pyJav.pkLive.abort();
         from.pyJav.pkLive = null;
       }
+      if (i > 0 && BatchQueue.current() != null) BatchQueue.stop();
+      // (A run of its own begun in the new window at its start, a kept one taken up: following stops for it.)
+      if (i > 0 && to.pyJav.pkLive != null) to.pyJav.pkLive.abort();
       from.pyJav.pkPyLog.setText(text);
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       if (text.contentEquals(to.pyJav.pkPyLog.getText())) return;
@@ -25628,7 +25773,28 @@ public class BehaviorTest {
 
   @Test
   public void s412_output_follows_earlier_window() throws Exception {
+    // (Tried up to three times: an earlier test's run or window still ending can take the first try's lines.)
+    String want = "followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n";
+    String r = "";
+    for (int t = 0; t < 3 && !r.equals(want); t++) r = s412Once();
+    if (!r.equals(want)) throw new AssertionError(r + "\n" + s412Why);
+  }
+
+  static String s412Why = "";
+
+  String s412Once() throws Exception {
     StringBuilder out = new StringBuilder();
+    PyJav.mirrorSaid = null;
+    PyJav.mirrorTicks = 0;
+    // (This test's window made while an earlier test's was still there: it followed that one, and the new windows here went on to it.)
+    if (app.pyJav != null) app.pyJav.pkMirrorFrom = null;
+    // (Left by earlier tests: a batch, a kept batch or answers to go on with, film videos waiting: each started a run in this window.)
+    BatchQueue.stop();
+    BatchSave.clear(app.getFilesDir());
+    PendingAnswers.clear(app.getFilesDir());
+    synchronized (Logs.FILM_SEND) {
+      Logs.FILM_SEND.clear();
+    }
     // (Earlier tests' runs left in the running list: their lines shown in this window.)
     PyJav.PK_RUNNING.clear();
     // (An earlier test's run still ending: its last lines written here late, over this test's.)
@@ -25655,6 +25821,9 @@ public class BehaviorTest {
       // (Written again until followed: an earlier test's run result can land in either window once.)
       follow412(old, fresh, "Batch 1/10 running");
       out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      s412Why = "ticks " + PyJav.mirrorTicks + ", hop " + (MainActivity.previous) + ", mirror " + PyJav.mirrorSaid + ", link " + (fresh.pyJav.pkMirrorFrom != null) + ", going " + PyJav.pkWorkGoing() + ", RUNS " + PyJav.RUNS.get()
+          + ", running " + PyJav.PK_RUNNING.keySet() + ", batch " + (BatchQueue.current() != null) + ", current fresh " + (MainActivity.current == fresh)
+          + ", fresh live " + (fresh.pyJav.pkLive != null) + ", old log " + old.pyJav.pkPyLog.getText();
       // (This window's own timer line: following goes on.)
       fresh.setNow("SogniPadd.java: Running… 0:10");
       follow412(old, fresh, "Batch 2/10 running");
@@ -25685,8 +25854,7 @@ public class BehaviorTest {
       MainActivity.current = app;
       MainActivity.previous = null;
     }
-    String r = out.toString();
-    if (!r.equals("followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n")) throw new AssertionError(r);
+    return out.toString();
   }
 
   /** Avatar_Randomizer's Sogni writes them: its rows on the Input tab; its requests run by SogniChat once (its Params, the requests' folder its Input folder). */

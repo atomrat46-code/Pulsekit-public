@@ -387,6 +387,8 @@ public final class CrashLog {
 
   /** A hang: when, how long so far, what ran, and the main thread's stack. */
   static void hung(File dir, long ms, StackTraceElement[] stack) {
+    // (The main thread waiting for its next message when looked at: the stall was over, or the phone held Pulsekit back; it says nothing.)
+    if (idleAt(stack)) return;
     String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date());
     String run = "";
     try {
@@ -415,6 +417,11 @@ public final class CrashLog {
     } catch (Throwable ignored) {
       // none
     }
+  }
+
+  /** Whether a main thread's stack is its looper waiting for work (nothing of Pulsekit's going). */
+  static boolean idleAt(StackTraceElement[] stack) {
+    return stack != null && stack.length > 0 && "nativePollOnce".equals(stack[0].getMethodName());
   }
 
   /** The newest hang written (for a not responding's note), or null. */

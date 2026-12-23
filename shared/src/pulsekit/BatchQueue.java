@@ -483,6 +483,14 @@ public final class BatchQueue {
           break;
         }
       }
+      // Auto render the video: the video linked to its film script entry.
+      if (good && label != null && files != null) for (String f : files) {
+        String n = new File(f).getName();
+        if (MediaDir.kind(n) != MediaDir.VIDEO) continue;
+        String said = Logs.filmVideoMade(label, n, named.get(n), f);
+        if (said != null) this.log.addAfter(said);
+        break;
+      }
       // A film script entry of the avatar: its picture shown with the script.
       if (good && label != null && files != null) for (String f : files) {
         String n = new File(f).getName();

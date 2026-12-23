@@ -491,6 +491,8 @@ final class PyJav {
 
     /** What pkMirrorEarlier did last (the tests). */
     static volatile String mirrorSaid;
+    /** How often the following has looked (the tests). */
+    static volatile int mirrorTicks;
 
     /**
      * The window made again while a run, batch or save went on (Pulsekit left): that work goes on in the earlier window, writing to
@@ -516,15 +518,23 @@ final class PyJav {
         app.handler.post(new Runnable() {
             @Override
             public void run() {
+                mirrorTicks++;
                 MainActivity o = oldRef.get();
                 if (o == null || o.pyJav == null || app.isFinishing() || pkPyLog == null) {
                     pkMirrorFrom = null;
                     return;
                 }
-                // (Another window made since: it follows the window the work writes to through this link; kept.)
-                if (MainActivity.current != app) return;
                 PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
+                // (Another window on top now: it follows the window the work writes to through this link; kept, and looked at
+                // again in a second: it ended here for good before, and this window's Output froze when it was back on top.)
+                if (MainActivity.current != app) {
+                    // (This window closed by Android, another made: followed no more, so it is let go. Kept looking, each
+                    // window made again during a long batch stayed in memory, the whole session with it, until it ran out.)
+                    if (going && !app.isFinishing() && !app.isDestroyed()) app.handler.postDelayed(this, 1000);
+                    else pkMirrorFrom = null;
+                    return;
+                }
                 try {
                     // This window shows its own (its own live view of the run, a run or sort of its own): followed no more, its
                     // status lines too (each second the other's put back: the two programs' lines flashed in turn).
@@ -532,8 +542,13 @@ final class PyJav {
                     // program opened last, stopped it before: the run's Output froze).
                     pulsekit.JavaRun.Live own = pkLive;
                     boolean mine = own != null && own != from.pkLive && !own.done && !own.aborted();
-                    // (The link kept: the earlier window is still where the work writes, for a window made later.)
-                    if (mine) return;
+                    // (The link kept: the earlier window is still where the work writes, for a window made later; looked at again
+                    // in a second, and followed once this window's own run is over.)
+                    if (mine) {
+                        if (going) app.handler.postDelayed(this, 1000);
+                        else pkMirrorFrom = null;
+                        return;
+                    }
                     if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
                         if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
@@ -2659,11 +2674,16 @@ final class PyJav {
                         }
                         if (!sheets.isEmpty()) {
                             PromptVault vault = PromptVault.open(filesDir);
+                            // Avatar_Randomizer's Auto render, its autosends and its film videos: stored without asking (Image or Video, Random Avatar).
+                            pulsekit.BatchQueue ab = pulsekit.BatchQueue.current();
+                            final boolean autoBatch = ab != null && ab.takes(program) && pkAutoSheets(ab.kind);
                             for (PromptSave.Pending p : sheets) {
                                 String same = PromptSave.unchanged(vault, p.sheet, kept0, argv);
                                 String line;
                                 if (same != null) {
                                     line = PromptSave.unchangedNote(p.sheet, same);
+                                } else if (autoBatch) {
+                                    line = pkWriteSheet(PromptSave.storeAuto(filesDir, p, kept0, argv), pending);
                                 } else if (PromptSave.ask()) {
                                     asking.add(p);
                                     continue;
@@ -3970,6 +3990,8 @@ final class PyJav {
     int pkNextUsageStop;
 
     void pkAfterChain(pulsekit.BatchQueue q) {
+        // Film scripts' Auto render the video: their pictures and scripts sent on once the batches going are over.
+        if (!pulsekit.Logs.FILM_SEND.isEmpty()) app.handler.postDelayed(this::pkStartFilmVideos, 1500);
         this.pkNextUsageStop = q.usageStop;
         final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
         final pulsekit.BatchLog.Entry log = q.alsoLog != null ? q.alsoLog : q.log;
@@ -4515,6 +4537,56 @@ final class PyJav {
         app.setNow(testRenderSaid);
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** A batch whose prompt sheets are stored without Save prompt's question: Avatar_Randomizer's Auto render, its autosends, its film videos. */
+    static boolean pkAutoSheets(String kind) {
+        return kind != null && (kind.startsWith(pulsekit.AutoRender.RANDOM_KIND) || pulsekit.AutoRender.FILM_KIND.equals(kind));
+    }
+
+    /** What Auto render the video did last (the tests). */
+    static volatile String filmVideoSaid;
+    boolean pkFilmVideoWaiting;
+
+    /** Film scripts' Auto render the video: each picture and its script to the program picked (one batch for each program), off the screen. */
+    void pkStartFilmVideos() {
+        if (pulsekit.Logs.FILM_SEND.isEmpty()) return;
+        // Another batch or run going (the avatars' autosends, a chain): tried again in a while.
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
+            if (!pkFilmVideoWaiting) this.pkAddLogLine("Film scripts: their videos wait for the run going to finish (" + pulsekit.Logs.FILM_SEND.size() + ")");
+            pkFilmVideoWaiting = true;
+            app.handler.postDelayed(this::pkStartFilmVideos, 10000);
+            return;
+        }
+        pkFilmVideoWaiting = false;
+        // (The videos' first frames as their thumbnails in the film entries.)
+        if (pulsekit.AvatarDb.thumbMaker == null) pulsekit.AvatarDb.thumbMaker = path -> Thumbs.thumb(path, 256);
+        java.util.List<String[]> sends = pulsekit.Logs.takeFilmSends();
+        if (sends.isEmpty()) return;
+        String target = sends.get(0)[0];
+        String what = sends.size() + (sends.size() == 1 ? " film script" : " film scripts");
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            String kept = pulsekit.ProcessAsRef.keptSource(target, pulsekit.PyJavRecent.load(app.getFilesDir()));
+            if (kept != null && kept.length() > 0) program = pulsekit.PyJavHints.programText(target, kept, null);
+        }
+        if (program == null || program.isEmpty()) {
+            filmVideoSaid = target + "'s source was not found";
+            this.pkSilentFailed(target, "film video", what, filmVideoSaid);
+            return;
+        }
+        java.util.List<String[]> runs = new java.util.ArrayList<String[]>();
+        for (String[] s : sends) runs.add(new String[] {s[1], s[2], s[3]});
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startFilmSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), runs, pulsekit.PyJavHints.status(target, program, null));
+        if (q == null) {
+            filmVideoSaid = target + " takes no picture";
+            this.pkSilentFailed(target, "film video", what, filmVideoSaid);
+            return;
+        }
+        filmVideoSaid = "Film scripts: " + what + " with their pictures to " + pulsekit.SogniSections.app(target) + " (each video linked to its script)";
+        this.pkAddLogLine(filmVideoSaid);
+        this.pkToast(filmVideoSaid);
         this.pkBatchNext(q);
     }
 

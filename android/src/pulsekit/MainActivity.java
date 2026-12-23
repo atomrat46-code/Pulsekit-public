@@ -344,7 +344,9 @@ public class MainActivity extends UiKit {
         Engine.defaultAccents(this.accents, this.steps, Engine.stepsPerBeat(this.tsDen));
         this.styleLibrary.loadStyle("house", false);
         this.setContentView(this.buildUi());
-        this.persistence.restoreSession();
+        // The kit now; the drum library when a drum tab is first shown (PyJav and Sogni do not use it).
+        this.persistence.restoreKit();
+        this.persistence.ready = true;
         // File > Downloads' list read now, in the background: each run's line is opened with the phone's
         // keystore, which on the screen's thread (at the first Run) kept it busy for seconds.
         final java.io.File downloadsDir = this.getFilesDir();
@@ -909,6 +911,8 @@ public class MainActivity extends UiKit {
     static final String UI_PREFS = "pulsekit-ui";
 
     void show(String string) {
+        // The drum library read the first time a tab other than PyJav is shown.
+        if (!"py".equals(string)) this.persistence.ensureLearned();
         this.gridEditor.hideLenMenu();
         if (DRUM_TRACKS.equals(string)) string = this.lastDrumView;
         this.view = string;
@@ -1324,6 +1328,10 @@ public class MainActivity extends UiKit {
 
     @Override
     protected void onStop() {
+        // File > Downloads' list: a write waiting done now, off the screen's thread (Android may close Pulsekit while it is away).
+        Thread flush = new Thread(pulsekit.SogniDownloads::flush, "pulsekit-downloads-flush");
+        flush.setDaemon(true);
+        flush.start();
         // PyJav's Output and status lines kept: Android may make the window again (or close Pulsekit) while it is away.
         try {
             if (this.pyJav != null) this.pyJav.pkSaveOutput();
@@ -1757,7 +1765,6 @@ public class MainActivity extends UiKit {
         this.drumMidiSettings.wire();
         this.compareHits.wire();
         this.fileSets.wireInfoPane();
-        this.fileSets.loadPersistedFsetInfo();
         return root;
     }
 

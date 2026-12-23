@@ -29,12 +29,13 @@ public final class SogniWrites {
     java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
     if (files != null) for (JavaRun.FileOut f : files) {
       if (f == null || f.name == null || f.bytes == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".after")) continue;
-      String[] ae = {"", "", "", ""};
+      String[] ae = {"", "", "", "", ""};
       for (String line : new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
         if (line.startsWith("action\t")) ae[0] = line.substring(7).trim();
         else if (line.startsWith("extra\t")) ae[1] = line.substring(6).trim();
         else if (line.startsWith("frame\t")) ae[2] = line.substring(6).trim();
         else if (line.startsWith("film\t")) ae[3] = line.substring(5).trim();
+        else if (line.startsWith("filmadd\t")) ae[4] = line.substring(8).trim();
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
@@ -87,8 +88,17 @@ public final class SogniWrites {
 
   /** The film scripts kept as --film_config says: its version with her appearance, its Custom additional text after the shots. */
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, String filmConfig) {
-    return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
+    String video = ProgramParams.filmVideoProgram(filmConfig);
+    filmVideo = video;
+    try {
+      return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
+    } finally {
+      filmVideo = "";
+    }
   }
+
+  /** The program the scripts kept now go to with their pictures (Auto render the video), "" none. */
+  static volatile String filmVideo = "";
 
   /** As above; `add`: a text put after the script's shots (Custom additional text), "" none. */
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, boolean withLook, String add) {
@@ -98,6 +108,10 @@ public final class SogniWrites {
       String script = filmScript(raw);
       if (script.isEmpty()) continue;
       if (add != null && !add.trim().isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + add.trim();
+      // Custom additional text 1 or 2: the one of the Custom action text its avatar was given (Avatar_Randomizer says it in the .after).
+      java.util.regex.Matcher an = REQUEST_NAME.matcher(f.name);
+      String[] ae0 = afters != null && an.find() ? afters.get(an.group()) : null;
+      if (ae0 != null && ae0.length > 4 && !ae0[4].isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[4].trim();
       String look = withLook ? appearanceOf(raw) : "";
       String role = "Film scripts";
       java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
@@ -114,7 +128,7 @@ public final class SogniWrites {
         File entry = Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + (avatar == null ? "" : "\n" + Logs.AVATAR_MARK + " " + avatar)
             + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
         // Its avatar's picture: noted in the entry (and its thumbnail kept) when it is rendered.
-        if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry);
+        if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry, filmVideo, script);
       } catch (Throwable ignored) {
         // the table has it
       }

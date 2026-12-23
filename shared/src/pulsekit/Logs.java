@@ -192,11 +192,17 @@ public final class Logs {
    * is: the name opens it; gone, its folder is asked for, or ignored); its row in the Film script table noted too.
    */
   public static synchronized void linkVideo(Entry e, String script, String name, String where) {
+    linkVideo(e, script, name, where, null);
+  }
+
+  /** As above; `program`: what rendered it (ReRender runs it again), said after the time. */
+  public static synchronized void linkVideo(Entry e, String script, String name, String where, String program) {
     if (e == null || name == null || name.isEmpty()) return;
     try {
       String text = text(e);
       String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new Date());
-      String add = (text.endsWith("\n") ? "" : "\n") + "\n" + VIDEO_MARK + " " + name + " (" + when + ")\n"
+      String by = program == null || program.isEmpty() ? "" : ", " + SogniSections.app(program);
+      String add = (text.endsWith("\n") ? "" : "\n") + "\n" + VIDEO_MARK + " " + name + " (" + when + by + ")\n"
           + BatchLog.FILE_MARK + name + "\t" + (where == null || where.isEmpty() ? name : where) + "\n";
       Files.write(e.file.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
     } catch (Exception ignored) {
@@ -215,7 +221,13 @@ public final class Logs {
   public static final String THUMB = ".thumb.jpg";
 
   public static void pictureWaits(String avatar, File entry) {
+    pictureWaits(avatar, entry, "", "");
+  }
+
+  /** As above; `program` (Auto render the video, "" none): the picture and `script` sent to it once the picture is made. */
+  public static void pictureWaits(String avatar, File entry, String program, String script) {
     String[] early = PICTURE_EARLY.remove(avatar);
+    if (program != null && !program.isEmpty()) VIDEO_TO.put(avatar, new String[] {program, script});
     PICTURE_WAITING.put(avatar, entry);
     if (early != null) pictureMade(avatar, early[0], early[1]);
   }
@@ -246,11 +258,97 @@ public final class Logs {
     } catch (Exception ignored) {
       // the name opens it still
     }
+    // Auto render the video: the picture and the script to its program, once the batches going are over.
+    String[] to = VIDEO_TO.remove(label);
+    if (to != null && FILM_SEND.size() < 200) {
+      synchronized (FILM_SEND) {
+        FILM_SEND.add(new String[] {to[0], name, local, to[1], f.getPath()});
+      }
+    }
     return "Film scripts: " + name + " shown with its script";
+  }
+
+  /** Auto render the video: each avatar's {program, script} by its name, until its picture is made. */
+  static final java.util.Map<String, String[]> VIDEO_TO = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** ReRender: the picture and the script sent to `program` again, its video linked to the entry as the first was. */
+  public static void filmSendAgain(String program, String picture, String local, String script, File entry) {
+    synchronized (FILM_SEND) {
+      FILM_SEND.add(new String[] {program, picture, local, script, entry.getPath()});
+    }
+  }
+
+  /** The pictures waiting to be sent: {program, picture name, its file, the script, the film entry's file}. */
+  public static final List<String[]> FILM_SEND = new ArrayList<String[]>();
+  /** The film entries waiting for their video, by the picture's name (the send's label): {entry file, script}. */
+  public static final java.util.Map<String, String[]> VIDEO_WAITING = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+
+  /** The sends of one program (the first waiting), taken off the list; empty when none wait. */
+  public static List<String[]> takeFilmSends() {
+    List<String[]> out = new ArrayList<String[]>();
+    synchronized (FILM_SEND) {
+      if (FILM_SEND.isEmpty()) return out;
+      String program = FILM_SEND.get(0)[0];
+      for (java.util.Iterator<String[]> it = FILM_SEND.iterator(); it.hasNext();) {
+        String[] s = it.next();
+        if (!s[0].equals(program)) continue;
+        out.add(s);
+        it.remove();
+        VIDEO_WAITING.put(s[1], new String[] {s[4], s[3], s[0]});
+      }
+    }
+    return out;
+  }
+
+  /** A run of the video send made `name` (a video) of picture `label`: linked in its film entry; what to log, or null. */
+  public static String filmVideoMade(String label, String name, String where) {
+    return filmVideoMade(label, name, where, null);
+  }
+
+  /** As above; `local`: the video's file, its first frame kept as its thumbnail in the entry. */
+  /** Videos linked off the caller's thread (off in the tests: linked at once). */
+  public static volatile boolean linkInBackground = true;
+
+  public static String filmVideoMade(String label, String name, String where, String local) {
+    final String[] w = label == null ? null : VIDEO_WAITING.remove(label);
+    if (w == null) return null;
+    // (On the screen's thread the Film script table's note saved the database: 2.5 s each video.)
+    if (linkInBackground) {
+      Thread t = new Thread(() -> linkMade(w, name, where, local), "pulsekit-film-link");
+      t.setDaemon(true);
+      t.start();
+      return "Film scripts: " + name + " linked to its script";
+    }
+    return linkMade(w, name, where, local);
+  }
+
+  static String linkMade(String[] w, String name, String where, String local) {
+    File f = new File(w[0]);
+    Entry e = f.isFile() ? cachedRead(f) : null;
+    if (e == null) return null;
+    linkVideo(e, w[1], name, where, w.length > 2 ? w[2] : null);
+    java.util.function.Function<String, byte[]> maker = AvatarDb.thumbMaker;
+    byte[] jpg = maker == null || local == null ? null : maker.apply(local);
+    if (jpg != null) try {
+      Files.write(videoThumbOf(e.file, name).toPath(), jpg);
+    } catch (Exception ignored) {
+      // its name opens it still
+    }
+    return "Film scripts: " + name + " linked to its script";
   }
 
   public static File thumbOf(File entry) {
     return new File(entry.getPath() + THUMB);
+  }
+
+  /** A video's thumbnail (its first frame) beside its film entry. */
+  public static File videoThumbOf(File entry, String video) {
+    return new File(entry.getPath() + ".v-" + video.replaceAll("[^A-Za-z0-9._-]", "_") + ".jpg");
+  }
+
+  /** The files kept beside an entry (its thumbnails), removed with it. */
+  static void deleteBeside(File entry) {
+    File[] all = entry.getParentFile() == null ? null : entry.getParentFile().listFiles();
+    if (all != null) for (File f : all) if (f.getName().startsWith(entry.getName() + ".") && f.getName().endsWith(".jpg")) f.delete();
   }
 
   /** The picture named in a film script entry ({name, where}), null when none. */
@@ -262,6 +360,24 @@ public final class Logs {
       return new String[] {name, where == null ? name : where};
     }
     return null;
+  }
+
+  /** The film script entry a video is linked in (the newest), null when none: ReRender wherever the video is opened from. */
+  public static Entry filmOfVideo(String video) {
+    if (video == null || video.isEmpty()) return null;
+    for (Entry e : entries(FILMS)) if (videosOf(text(e)).contains(video)) return e;
+    return null;
+  }
+
+  /** The program that rendered a video of the entry ("SogniVideo.java"), from its line; "" when not said. */
+  public static String videoProgramOf(String text, String video) {
+    if (text == null || video == null) return "";
+    for (String line : text.split("\n")) {
+      if (!line.startsWith(VIDEO_MARK + " " + video + " (")) continue;
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile(",\\s*([A-Za-z0-9_]+)\\)\\s*$").matcher(line);
+      return m.find() ? m.group(1) + ".java" : "";
+    }
+    return "";
   }
 
   /** The videos rendered from an entry's script (their names, oldest first). */
@@ -586,6 +702,7 @@ public final class Logs {
     for (Entry e : entries) {
       fullOf(e.file).delete();
       thumbOf(e.file).delete();
+      deleteBeside(e.file);
       if (e.file.delete()) n++;
     }
     return n;
@@ -756,6 +873,7 @@ public final class Logs {
       new File(dir(), names.get(i)).delete();
       new File(dir(), names.get(i) + FULL).delete();
       new File(dir(), names.get(i) + THUMB).delete();
+      deleteBeside(new File(dir(), names.get(i)));
       READ.remove(names.get(i));
     }
   }
@@ -782,6 +900,7 @@ public final class Logs {
         new File(dir(), names.get(i)).delete();
         new File(dir(), names.get(i) + FULL).delete();
         new File(dir(), names.get(i) + THUMB).delete();
+        deleteBeside(new File(dir(), names.get(i)));
         READ.remove(names.get(i));
       }
     }

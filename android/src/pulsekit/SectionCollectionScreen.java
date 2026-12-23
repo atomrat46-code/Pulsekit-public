@@ -388,13 +388,23 @@ final class SectionCollectionScreen {
       this.activity.runOnUiThread(() -> {
         if (this.activity.isFinishing()) return;
         form(this.activity, SectionCollection.ADD_SECTION, init, loras, groups, this.extras, f -> {
-          try {
-            String bad = SectionCollection.add(this.vault(), this.app, f);
-            if (bad != null) this.say(bad);
-          } catch (Exception ex) {
-            this.say("Could not add the section: " + ex.getMessage());
-          }
-          this.refresh();
+          // Saved off the screen's thread (the database written held the screen 2.5 s), the list shown again after.
+          Thread save = new Thread(() -> {
+            String bad;
+            try {
+              bad = SectionCollection.add(this.vault(), this.app, f);
+            } catch (Exception ex) {
+              bad = "Could not add the section: " + ex.getMessage();
+            }
+            final String said = bad;
+            this.activity.runOnUiThread(() -> {
+              if (said != null) this.say(said);
+              if (!this.activity.isFinishing()) this.refresh();
+            });
+          }, "pulsekit-section-add");
+          save.setDaemon(true);
+          save.start();
+          lastAdd = save;
         });
       });
     }, "pulsekit-add-section");
@@ -402,6 +412,9 @@ final class SectionCollectionScreen {
     t.start();
     lastFormRead = t;
   }
+
+  /** The last Add's save (the tests wait for it). */
+  static volatile Thread lastAdd;
 
   /** The last form's lists being read (the tests wait for it). */
   static volatile Thread lastFormRead;

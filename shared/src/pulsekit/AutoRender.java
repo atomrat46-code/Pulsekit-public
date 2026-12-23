@@ -201,6 +201,40 @@ public final class AutoRender {
   }
 
   public static final String AUTOSEND = "Autosend";
+  /** Film scripts' Auto render the video: its batch's kind. */
+  public static final String FILM_KIND = "film video";
+
+  /**
+   * Film scripts' Auto render the video: `program` on each picture with its own script as the prompt ({name, path, script}), one
+   * silent batch; null when the program takes no picture.
+   */
+  public static BatchQueue startFilmSend(String program, List<ProgramParams.Param> ps, String saved, List<String[]> sends, String usage) {
+    List<String> params = new ArrayList<String>(), labels = new ArrayList<String>();
+    List<String> pics = new ArrayList<String>();
+    String path0 = null;
+    for (String[] s : sends) {
+      BatchQueue one = startSend(program, ps, saved, s[1], s[0], s[2], usage);
+      if (one == null || one.params.isEmpty()) return null;
+      params.add(one.params.get(0));
+      labels.add(s[0]);
+      pics.add(s[1]);
+      if (path0 == null && one.inputPath != null) path0 = one.inputPath;
+    }
+    if (params.isEmpty()) return null;
+    BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
+    if (q == null) return null;
+    for (String l : labels) q.outNames.add(l.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_video");
+    // Shown as it goes (the program on the page, its Output and timer kept up): run quietly, the page went back to the program
+    // open before after each video, its finished Output shown while the next one ran, and the running one's froze.
+    q.silent = false;
+    q.kind = FILM_KIND;
+    // (No Video ready for each: the videos are linked in their film entries, with thumbnails, and in the batch log.)
+    q.noShow = true;
+    q.sentPictures.addAll(pics);
+    if (path0 != null) q.inputPath = path0;
+    q.notes.add("Film scripts' Auto render: each picture to " + program + " with its film script as the prompt; each video linked to its script; its Params put back after");
+    return q;
+  }
 
   /** SogniChat's Autosend image (its Batch tab): each picture its auto render makes, sent on to a program afterwards. */
   public static final String AUTOSEND_IMAGE = "--autosend_image";
