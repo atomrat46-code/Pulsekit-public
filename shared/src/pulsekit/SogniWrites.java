@@ -87,8 +87,17 @@ public final class SogniWrites {
 
   /** The film scripts kept as --film_config says: its version with her appearance, its Custom additional text after the shots. */
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, String filmConfig) {
-    return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
+    String video = ProgramParams.filmVideoProgram(filmConfig);
+    filmVideo = video;
+    try {
+      return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
+    } finally {
+      filmVideo = "";
+    }
   }
+
+  /** The program the scripts kept now go to with their pictures (Auto render the video), "" none. */
+  static volatile String filmVideo = "";
 
   /** As above; `add`: a text put after the script's shots (Custom additional text), "" none. */
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, boolean withLook, String add) {
@@ -114,7 +123,7 @@ public final class SogniWrites {
         File entry = Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + (avatar == null ? "" : "\n" + Logs.AVATAR_MARK + " " + avatar)
             + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
         // Its avatar's picture: noted in the entry (and its thumbnail kept) when it is rendered.
-        if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry);
+        if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry, filmVideo, script);
       } catch (Throwable ignored) {
         // the table has it
       }

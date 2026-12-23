@@ -6820,9 +6820,16 @@ final class PyJav {
                     TextMenu.attach(add);
                     add.setEnabled(addOn.isSelected());
                     addOn.addActionListener(x -> add.setEnabled(addOn.isSelected()));
+                    javax.swing.JCheckBox autoVideo = new javax.swing.JCheckBox(ProgramParams.FILM_AUTO_VIDEO, "on".equals(c[17]));
+                    autoVideo.setName("params-film-auto-video");
+                    javax.swing.JComboBox<String> videoProgram = new javax.swing.JComboBox<String>(ProgramParams.FILM_VIDEO_PROGRAMS);
+                    videoProgram.setName("params-film-video-program");
+                    videoProgram.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_VIDEO_PROGRAMS).indexOf(c[18])));
+                    videoProgram.setEnabled(autoVideo.isSelected());
+                    autoVideo.addActionListener(x -> videoProgram.setEnabled(autoVideo.isSelected()));
                     light.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Camera movement"), move, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Camera movement"), move, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, autoVideo, videoProgram}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
@@ -6832,7 +6839,8 @@ final class PyJav {
                         frameOn.isSelected() ? (String) frame.getSelectedItem() : null, noZoom.isSelected(), nsfw.isSelected(),
                         camDir.getSelectedIndex(), camHeight.getSelectedIndex(),
                         ProgramParams.filmPostureValue(pose.getSelectedIndex(), poseText.getText()), light.getSelectedIndex(), sameAction.isSelected(),
-                        shots.getSelectedIndex() + 1, addOn.isSelected(), add.getText(), move.getSelectedIndex()));
+                        shots.getSelectedIndex() + 1, addOn.isSelected(), add.getText(), move.getSelectedIndex(),
+                        autoVideo.isSelected(), (String) videoProgram.getSelectedItem()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

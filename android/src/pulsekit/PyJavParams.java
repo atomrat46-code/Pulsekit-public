@@ -1817,6 +1817,19 @@ public final class PyJavParams {
       add.setEnabled(addOn.isChecked());
       addOn.setOnCheckedChangeListener((b2, on2) -> add.setEnabled(on2));
       in.addView(add);
+      // Auto render the video: the picture and the script to a program (once Auto render made the picture).
+      final android.widget.CheckBox autoVideo = new android.widget.CheckBox(activity);
+      autoVideo.setTag("params-film-auto-video");
+      autoVideo.setText(ProgramParams.FILM_AUTO_VIDEO);
+      autoVideo.setChecked("on".equals(c[17]));
+      in.addView(autoVideo);
+      final android.widget.Spinner videoProgram = new android.widget.Spinner(activity);
+      videoProgram.setTag("params-film-video-program");
+      videoProgram.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_VIDEO_PROGRAMS));
+      videoProgram.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_VIDEO_PROGRAMS).indexOf(c[18])));
+      videoProgram.setEnabled(autoVideo.isChecked());
+      autoVideo.setOnCheckedChangeListener((b3, on3) -> videoProgram.setEnabled(on3));
+      in.addView(videoProgram);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
@@ -1825,7 +1838,8 @@ public final class PyJavParams {
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
                 ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked(),
-                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition()));
+                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition(),
+                autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())]));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

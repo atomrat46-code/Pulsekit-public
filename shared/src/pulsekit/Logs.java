@@ -215,7 +215,13 @@ public final class Logs {
   public static final String THUMB = ".thumb.jpg";
 
   public static void pictureWaits(String avatar, File entry) {
+    pictureWaits(avatar, entry, "", "");
+  }
+
+  /** As above; `program` (Auto render the video, "" none): the picture and `script` sent to it once the picture is made. */
+  public static void pictureWaits(String avatar, File entry, String program, String script) {
     String[] early = PICTURE_EARLY.remove(avatar);
+    if (program != null && !program.isEmpty()) VIDEO_TO.put(avatar, new String[] {program, script});
     PICTURE_WAITING.put(avatar, entry);
     if (early != null) pictureMade(avatar, early[0], early[1]);
   }
@@ -246,7 +252,49 @@ public final class Logs {
     } catch (Exception ignored) {
       // the name opens it still
     }
+    // Auto render the video: the picture and the script to its program, once the batches going are over.
+    String[] to = VIDEO_TO.remove(label);
+    if (to != null && FILM_SEND.size() < 200) {
+      synchronized (FILM_SEND) {
+        FILM_SEND.add(new String[] {to[0], name, local, to[1], f.getPath()});
+      }
+    }
     return "Film scripts: " + name + " shown with its script";
+  }
+
+  /** Auto render the video: each avatar's {program, script} by its name, until its picture is made. */
+  static final java.util.Map<String, String[]> VIDEO_TO = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** The pictures waiting to be sent: {program, picture name, its file, the script, the film entry's file}. */
+  public static final List<String[]> FILM_SEND = new ArrayList<String[]>();
+  /** The film entries waiting for their video, by the picture's name (the send's label): {entry file, script}. */
+  public static final java.util.Map<String, String[]> VIDEO_WAITING = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+
+  /** The sends of one program (the first waiting), taken off the list; empty when none wait. */
+  public static List<String[]> takeFilmSends() {
+    List<String[]> out = new ArrayList<String[]>();
+    synchronized (FILM_SEND) {
+      if (FILM_SEND.isEmpty()) return out;
+      String program = FILM_SEND.get(0)[0];
+      for (java.util.Iterator<String[]> it = FILM_SEND.iterator(); it.hasNext();) {
+        String[] s = it.next();
+        if (!s[0].equals(program)) continue;
+        out.add(s);
+        it.remove();
+        VIDEO_WAITING.put(s[1], new String[] {s[4], s[3]});
+      }
+    }
+    return out;
+  }
+
+  /** A run of the video send made `name` (a video) of picture `label`: linked in its film entry; what to log, or null. */
+  public static String filmVideoMade(String label, String name, String where) {
+    String[] w = label == null ? null : VIDEO_WAITING.remove(label);
+    if (w == null) return null;
+    File f = new File(w[0]);
+    Entry e = f.isFile() ? cachedRead(f) : null;
+    if (e == null) return null;
+    linkVideo(e, w[1], name, where);
+    return "Film scripts: " + name + " linked to its script";
   }
 
   public static File thumbOf(File entry) {

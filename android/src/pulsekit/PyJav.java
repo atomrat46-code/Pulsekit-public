@@ -3970,6 +3970,8 @@ final class PyJav {
     int pkNextUsageStop;
 
     void pkAfterChain(pulsekit.BatchQueue q) {
+        // Film scripts' Auto render the video: their pictures and scripts sent on once the batches going are over.
+        if (!pulsekit.Logs.FILM_SEND.isEmpty()) app.handler.postDelayed(this::pkStartFilmVideos, 1500);
         this.pkNextUsageStop = q.usageStop;
         final java.util.List<String> pics = new java.util.ArrayList<String>(q.pictures);
         final pulsekit.BatchLog.Entry log = q.alsoLog != null ? q.alsoLog : q.log;
@@ -4515,6 +4517,49 @@ final class PyJav {
         app.setNow(testRenderSaid);
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
+        this.pkBatchNext(q);
+    }
+
+    /** What Auto render the video did last (the tests). */
+    static volatile String filmVideoSaid;
+    boolean pkFilmVideoWaiting;
+
+    /** Film scripts' Auto render the video: each picture and its script to the program picked (one batch for each program), off the screen. */
+    void pkStartFilmVideos() {
+        if (pulsekit.Logs.FILM_SEND.isEmpty()) return;
+        // Another batch or run going (the avatars' autosends, a chain): tried again in a while.
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
+            if (!pkFilmVideoWaiting) this.pkAddLogLine("Film scripts: their videos wait for the run going to finish (" + pulsekit.Logs.FILM_SEND.size() + ")");
+            pkFilmVideoWaiting = true;
+            app.handler.postDelayed(this::pkStartFilmVideos, 10000);
+            return;
+        }
+        pkFilmVideoWaiting = false;
+        java.util.List<String[]> sends = pulsekit.Logs.takeFilmSends();
+        if (sends.isEmpty()) return;
+        String target = sends.get(0)[0];
+        String what = sends.size() + (sends.size() == 1 ? " film script" : " film scripts");
+        String program = pulsekit.PyJavParams.programTextOf(app, target);
+        if (program == null) {
+            String kept = pulsekit.ProcessAsRef.keptSource(target, pulsekit.PyJavRecent.load(app.getFilesDir()));
+            if (kept != null && kept.length() > 0) program = pulsekit.PyJavHints.programText(target, kept, null);
+        }
+        if (program == null || program.isEmpty()) {
+            filmVideoSaid = target + "'s source was not found";
+            this.pkSilentFailed(target, "film video", what, filmVideoSaid);
+            return;
+        }
+        java.util.List<String[]> runs = new java.util.ArrayList<String[]>();
+        for (String[] s : sends) runs.add(new String[] {s[1], s[2], s[3]});
+        pulsekit.BatchQueue q = pulsekit.AutoRender.startFilmSend(target, pulsekit.ProgramParams.parse(program), pulsekit.PyJavParams.load(app, target), runs, pulsekit.PyJavHints.status(target, program, null));
+        if (q == null) {
+            filmVideoSaid = target + " takes no picture";
+            this.pkSilentFailed(target, "film video", what, filmVideoSaid);
+            return;
+        }
+        filmVideoSaid = "Film scripts: " + what + " with their pictures to " + pulsekit.SogniSections.app(target) + " (each video linked to its script)";
+        this.pkAddLogLine(filmVideoSaid);
+        this.pkToast(filmVideoSaid);
         this.pkBatchNext(q);
     }
 

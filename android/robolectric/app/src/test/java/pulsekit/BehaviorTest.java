@@ -523,6 +523,48 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s426_film_auto_video() throws Exception {
+    StringBuilder out = new StringBuilder();
+    String cfg = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, true, "Sogni_RTV.java");
+    out.append("config: ").append(cfg).append(" | ").append(ProgramParams.filmVideoProgram(cfg)).append(" | ").append(ProgramParams.filmVideoProgram("random|10s|")).append(" | ")
+        .append(ProgramParams.filmSummary(cfg)).append('\n');
+    java.io.File pic = new java.io.File(app.getFilesDir(), "Random_Avatar_v_1_img.png");
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2});
+    java.util.function.Function<String, byte[]> was = AvatarDb.thumbMaker;
+    AvatarDb.thumbMaker = null;
+    try {
+      String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Film script:**\nShot 1: she waves.\n";
+      java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+      answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261223_7_1.prompt.txt", chat.getBytes("UTF-8")));
+      String avatar = SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), null).get(0)[0];
+      SogniWrites.keepFilmScripts(answers, null, ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, true, "SogniVideo.java"));
+      Logs.Entry e = Logs.entries(Logs.FILMS).get(0);
+      // Its picture made: sent on (the script only) to SogniVideo.
+      synchronized (Logs.FILM_SEND) {
+        Logs.FILM_SEND.clear();
+      }
+      Logs.pictureMade(avatar, pic.getPath(), pic.getPath());
+      java.util.List<String[]> sends = Logs.takeFilmSends();
+      out.append("send: ").append(sends.size()).append(sends.isEmpty() ? "" : " " + sends.get(0)[0] + " " + sends.get(0)[1] + " " + sends.get(0)[3]).append('\n');
+      java.util.List<String[]> runs = new java.util.ArrayList<String[]>();
+      for (String[] x : sends) runs.add(new String[] {x[1], x[2], x[3]});
+      String program = PyJavParams.programTextOf(app, "SogniVideo.java");
+      BatchQueue q = runs.isEmpty() ? null : AutoRender.startFilmSend("SogniVideo.java", ProgramParams.parse(program), "", runs, PyJavHints.status("SogniVideo.java", program, null));
+      out.append("batch: ").append(q != null).append(q == null ? "" : " " + q.kind + " " + q.params.get(0).contains(pic.getPath()) + " " + q.params.get(0).contains("Shot 1: she waves.")).append('\n');
+      BatchQueue.stop();
+      // Its video made: linked to the entry.
+      out.append("linked: ").append(Logs.filmVideoMade(pic.getName(), "Random_Avatar_v_1_img_video.mp4", "Movies/x.mp4")).append(" | ")
+          .append(Logs.videosOf(Logs.text(e))).append('\n');
+      Logs.delete(java.util.Collections.singletonList(e));
+    } finally {
+      AvatarDb.thumbMaker = was;
+    }
+    org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
+        + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true\n"
+        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4]\n", out.toString());
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
