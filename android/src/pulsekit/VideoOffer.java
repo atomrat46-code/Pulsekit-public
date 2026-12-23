@@ -22,6 +22,8 @@ final class VideoOffer {
 
     /** The player's state: the last dialog's, for the tests too. */
     static final class Player {
+        /** ReRender (a film script's video), or null. */
+        Runnable rerender;
         VideoView view;
         MediaPlayer media;
         boolean playing;
@@ -108,13 +110,21 @@ final class VideoOffer {
         void frameMenu(final MainActivity app, final String path, final String clipName) {
             if (playing) playPause();
             final int ms = Math.max(0, view.getCurrentPosition());
-            final String[] frameItems = TagDialogs.withUseLast(app, new String[] {"Extract frame", "Capture frame and process as a reference", PictureOffer.isFavourite(app, clipName, clipSize) ? FileFavourites.REMOVE_SHORT : FileFavourites.ADD_SHORT, FileGroups.ADD,
+            String[] base = TagDialogs.withUseLast(app, new String[] {"Extract frame", "Capture frame and process as a reference", PictureOffer.isFavourite(app, clipName, clipSize) ? FileFavourites.REMOVE_SHORT : FileFavourites.ADD_SHORT, FileGroups.ADD,
                 MediaTags.ADD_TAG, MediaTags.ADD_CATEGORY, Playlist.ADD, FULL_SCREEN, VideoUp.BUTTON, VideoUp.EXTEND}, ReadyRecent.VIDEO);
+            // A film script's video: ReRender, last.
+            if (rerender != null) {
+                base = java.util.Arrays.copyOf(base, base.length + 1);
+                base[base.length - 1] = RERENDER;
+            }
+            final String[] frameItems = base;
+            lastFrameItems = frameItems;
             menu = new AlertDialog.Builder(app)
                 .setTitle("Frame at " + FileSets.mixTime(ms))
                 .setItems(frameItems, (d, w) -> {
                     String it = frameItems[w];
-                    if (it.equals(FULL_SCREEN)) fullScreen(app, path, ms);
+                    if (it.equals(RERENDER) && rerender != null) rerender.run();
+                    else if (it.equals(FULL_SCREEN)) fullScreen(app, path, ms);
                     else if (it.equals(VideoUp.EXTEND)) {
                         // Extend: SogniJoin with the clip (its Params open).
                         try {
@@ -372,6 +382,10 @@ final class VideoOffer {
     }
 
     /** Shows the run's first video; false when it made none. */
+    static final String RERENDER = "ReRender";
+    /** The long press menu's items shown last (the tests). */
+    static String[] lastFrameItems;
+
     /** ReRender for the next offer (a film script's video opened from its entry), taken by it; null: none. */
     static Runnable rerenderNext;
 
@@ -395,6 +409,7 @@ final class VideoOffer {
         String saved = ArtJava.savedAddress(clip.name);
         ReadyBack.videoMade(clip.name, saved == null ? "" : saved);
         final Player p = new Player();
+        p.rerender = rerender;
         p.from = RefImages.take();
         last = p;
         LinearLayout col = app.col();
@@ -488,7 +503,7 @@ final class VideoOffer {
         col.addView(buttons);
         // ReRender (a film script's video): the same picture and script rendered again.
         if (rerender != null) {
-            TextView again = app.pill("ReRender", false, v -> rerender.run());
+            TextView again = app.pill(RERENDER, false, v -> rerender.run());
             again.setTag("video-offer:rerender");
             LinearLayout againRow = app.row();
             againRow.setPadding(0, app.dp(2), 0, app.dp(4));

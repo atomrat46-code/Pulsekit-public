@@ -348,6 +348,13 @@ public final class Logs {
     return null;
   }
 
+  /** The film script entry a video is linked in (the newest), null when none: ReRender wherever the video is opened from. */
+  public static Entry filmOfVideo(String video) {
+    if (video == null || video.isEmpty()) return null;
+    for (Entry e : entries(FILMS)) if (videosOf(text(e)).contains(video)) return e;
+    return null;
+  }
+
   /** The program that rendered a video of the entry ("SogniVideo.java"), from its line; "" when not said. */
   public static String videoProgramOf(String text, String video) {
     if (text == null || video == null) return "";

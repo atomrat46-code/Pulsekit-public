@@ -571,6 +571,12 @@ public class BehaviorTest {
       LogsScreen.show(app, "Random_Avatar_v_1_img_video.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p'});
       idle();
       out.append("rerender: ").append(VideoOffer.last != null && VideoOffer.last.dialog != null && VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("video-offer:rerender") != null).append('\n');
+      // In its long press menu too.
+      VideoOffer.lastFrameItems = null;
+      if (VideoOffer.last != null && VideoOffer.last.view != null) VideoOffer.last.view.performLongClick();
+      idle();
+      out.append("menu: ").append(VideoOffer.lastFrameItems != null && java.util.Arrays.asList(VideoOffer.lastFrameItems).contains("ReRender")).append(" | found ").append(Logs.filmOfVideo("Random_Avatar_v_1_img_video.mp4") != null).append('\n');
+      if (VideoOffer.last != null && VideoOffer.last.menu != null) VideoOffer.last.menu.dismiss();
       if (VideoOffer.last != null && VideoOffer.last.dialog != null) VideoOffer.last.dialog.dismiss();
       // ReRender's send: the picture and the script again.
       Logs.filmSendAgain("SogniVideo.java", pic.getName(), pic.getPath(), "Shot 1: she waves.", e.file);
@@ -584,7 +590,7 @@ public class BehaviorTest {
     }
     org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
         + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true\n"
-        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nrerender: true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
+        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nrerender: true\nmenu: true | found true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
   }
 
   @Test
@@ -25706,6 +25712,9 @@ public class BehaviorTest {
         from.pyJav.pkLive.abort();
         from.pyJav.pkLive = null;
       }
+      if (i > 0 && BatchQueue.current() != null) BatchQueue.stop();
+      // (A run of its own begun in the new window at its start, a kept one taken up: following stops for it.)
+      if (i > 0 && to.pyJav.pkLive != null) to.pyJav.pkLive.abort();
       from.pyJav.pkPyLog.setText(text);
       ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
       if (text.contentEquals(to.pyJav.pkPyLog.getText())) return;
@@ -25723,6 +25732,13 @@ public class BehaviorTest {
 
   String s412Once() throws Exception {
     StringBuilder out = new StringBuilder();
+    // (Left by earlier tests: a batch, a kept batch or answers to go on with, film videos waiting: each started a run in this window.)
+    BatchQueue.stop();
+    BatchSave.clear(app.getFilesDir());
+    PendingAnswers.clear(app.getFilesDir());
+    synchronized (Logs.FILM_SEND) {
+      Logs.FILM_SEND.clear();
+    }
     // (Earlier tests' runs left in the running list: their lines shown in this window.)
     PyJav.PK_RUNNING.clear();
     // (An earlier test's run still ending: its last lines written here late, over this test's.)

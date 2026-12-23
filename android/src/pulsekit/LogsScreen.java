@@ -2062,8 +2062,10 @@ final class LogsScreen {
             PictureOffer.titleNext = "Video preview";
             PictureOffer.navNext = nav(app, name);
             // A film script's video: ReRender (the same picture and script again: a faulty clip is often right the next time).
-            final Logs.Entry film = openEntry;
-            if (film != null && Logs.FILMS.equals(film.type) && Logs.videosOf(Logs.text(film)).contains(name)) VideoOffer.rerenderNext = () -> filmRerender(app, film, name);
+            // (Opened from its film entry, or from a batch log: the film entry it is linked in.)
+            Logs.Entry f0 = openEntry != null && Logs.FILMS.equals(openEntry.type) && Logs.videosOf(Logs.text(openEntry)).contains(name) ? openEntry : Logs.filmOfVideo(name);
+            final Logs.Entry film = f0;
+            if (film != null) VideoOffer.rerenderNext = () -> filmRerender(app, film, name);
             if (!VideoOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
