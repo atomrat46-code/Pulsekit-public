@@ -144,6 +144,9 @@ final class Persistence {
         }
     }
 
+    /** The learned grooves and fills as read last: {the file's path, size and time, grooves, fills} (one copy for every window). */
+    static volatile Object[] LEARNED_KEPT;
+
     void restoreSession() {
         int n;
         FileInputStream fileInputStream;
@@ -157,16 +160,32 @@ final class Persistence {
                 n = fileInputStream.read(byArray);
                 fileInputStream.close();
                 if (n > 0) {
+                    // The file's text made once (it was made again for each list: five copies of a large file at once, and a
+                    // window made again during a long batch ran Pulsekit out of memory there).
+                    final String json = new String(byArray, 0, n, StandardCharsets.UTF_8);
+                    byArray = null;
+                    // The learned grooves and fills read once while the file is the same: a window made again takes them as read.
+                    String key = file.getAbsolutePath() + "|" + file.length() + "|" + file.lastModified();
+                    Object[] kept = LEARNED_KEPT;
+                    @SuppressWarnings("unchecked")
+                    List<Engine.Learned> grooves = kept != null && key.equals(kept[0]) ? (List<Engine.Learned>) kept[1] : null;
+                    @SuppressWarnings("unchecked")
+                    List<Engine.LearnedFill> fills = kept != null && key.equals(kept[0]) ? (List<Engine.LearnedFill>) kept[2] : null;
+                    if (grooves == null || fills == null) {
+                        grooves = Engine.parseLearnedJson(json);
+                        fills = Engine.parseLearnedFillsJson(json);
+                        LEARNED_KEPT = new Object[] {key, grooves, fills};
+                    }
                     // The lists are built once, after all the learned grooves and fills are in (not for each).
                     app.importLibrary.restoring = true;
                     app.learned.clear();
-                    app.learned.addAll(Engine.parseLearnedJson(new String(byArray, 0, n, StandardCharsets.UTF_8)));
+                    app.learned.addAll(grooves);
                     for (Engine.Learned object : app.learned) {
                         app.styles.put(object.id, new Engine.Style(object.id, object.name, object.bpm, Engine.rowsFromCells(object.cells)));
                         app.importLibrary.addLearnedChip(object);
                     }
                     app.learnedFills.clear();
-                    app.learnedFills.addAll(Engine.parseLearnedFillsJson(new String(byArray, 0, n, StandardCharsets.UTF_8)));
+                    app.learnedFills.addAll(fills);
                     for (Engine.LearnedFill learnedFill : app.learnedFills) {
                         app.importLibrary.addLearnedFillChip(learnedFill);
                     }
@@ -174,18 +193,18 @@ final class Persistence {
                     app.importLibrary.rebuildImported();
                     app.importLibrary.rebuildImportedFills();
                     app.variatedFills.clear();
-                    app.variatedFills.addAll(Engine.parseVariatedFillsJson(new String(byArray, 0, n, StandardCharsets.UTF_8)));
+                    app.variatedFills.addAll(Engine.parseVariatedFillsJson(json));
                     for (Engine.LearnedFill learnedFill : app.variatedFills) {
                         app.styleLibrary.addVariatedFillChip(learnedFill);
                     }
                     app.variatedPatterns.clear();
-                    app.variatedPatterns.addAll(Engine.parseVariatedPatternsJson(new String(byArray, 0, n, StandardCharsets.UTF_8)));
+                    app.variatedPatterns.addAll(Engine.parseVariatedPatternsJson(json));
                     for (Engine.Learned learned : app.variatedPatterns) {
                         app.styles.put(learned.id, new Engine.Style(learned.id, learned.name, learned.bpm, Engine.rowsFromCells(learned.cells)));
                         app.styleLibrary.addVariatedPatternChip(learned);
                     }
-                    this.loadFillernPairs(new String(byArray, 0, n, StandardCharsets.UTF_8));
-                    List<Engine.ImportedSong> list = Engine.decodeImportedSongs(new String(byArray, 0, n, StandardCharsets.UTF_8));
+                    this.loadFillernPairs(json);
+                    List<Engine.ImportedSong> list = Engine.decodeImportedSongs(json);
                     if (!list.isEmpty()) {
                         app.importedSongs.clear();
                         app.importedSongs.addAll((Collection<Engine.ImportedSong>)list);

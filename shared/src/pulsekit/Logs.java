@@ -305,9 +305,23 @@ public final class Logs {
   }
 
   /** As above; `local`: the video's file, its first frame kept as its thumbnail in the entry. */
+  /** Videos linked off the caller's thread (off in the tests: linked at once). */
+  public static volatile boolean linkInBackground = true;
+
   public static String filmVideoMade(String label, String name, String where, String local) {
-    String[] w = label == null ? null : VIDEO_WAITING.remove(label);
+    final String[] w = label == null ? null : VIDEO_WAITING.remove(label);
     if (w == null) return null;
+    // (On the screen's thread the Film script table's note saved the database: 2.5 s each video.)
+    if (linkInBackground) {
+      Thread t = new Thread(() -> linkMade(w, name, where, local), "pulsekit-film-link");
+      t.setDaemon(true);
+      t.start();
+      return "Film scripts: " + name + " linked to its script";
+    }
+    return linkMade(w, name, where, local);
+  }
+
+  static String linkMade(String[] w, String name, String where, String local) {
     File f = new File(w[0]);
     Entry e = f.isFile() ? cachedRead(f) : null;
     if (e == null) return null;

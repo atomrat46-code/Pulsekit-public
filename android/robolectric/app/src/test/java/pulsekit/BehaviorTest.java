@@ -50,6 +50,7 @@ public class BehaviorTest {
     PyJav.askRetry = false;
     // File > Downloads' list written at once (in the app: a moment after its last change, off the screen's thread).
     SogniDownloads.background = false;
+    Logs.linkInBackground = false;
     // Plugins looked for at once (off the screen's thread but in the one about it); Sogni's usage as Sogni says.
     PluginBrowser.background = false;
     PyJav.usageReplyForTests = null;
