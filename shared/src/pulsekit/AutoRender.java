@@ -224,7 +224,9 @@ public final class AutoRender {
     BatchQueue q = BatchQueue.files(program, ps, params, labels, labels, null);
     if (q == null) return null;
     for (String l : labels) q.outNames.add(l.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_video");
-    q.silent = true;
+    // Shown as it goes (the program on the page, its Output and timer kept up): run quietly, the page went back to the program
+    // open before after each video, its finished Output shown while the next one ran, and the running one's froze.
+    q.silent = false;
     q.kind = FILM_KIND;
     // (No Video ready for each: the videos are linked in their film entries, with thumbnails, and in the batch log.)
     q.noShow = true;

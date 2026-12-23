@@ -556,7 +556,7 @@ public class BehaviorTest {
       for (String[] x : sends) runs.add(new String[] {x[1], x[2], x[3]});
       String program = PyJavParams.programTextOf(app, "SogniVideo.java");
       BatchQueue q = runs.isEmpty() ? null : AutoRender.startFilmSend("SogniVideo.java", ProgramParams.parse(program), "", runs, PyJavHints.status("SogniVideo.java", program, null));
-      out.append("batch: ").append(q != null).append(q == null ? "" : " " + q.kind + " " + q.params.get(0).contains(pic.getPath()) + " " + q.params.get(0).contains("Shot 1: she waves.") + " noShow " + q.noShow).append('\n');
+      out.append("batch: ").append(q != null).append(q == null ? "" : " " + q.kind + " " + q.params.get(0).contains(pic.getPath()) + " " + q.params.get(0).contains("Shot 1: she waves.") + " noShow " + q.noShow + " silent " + q.silent).append('\n');
       BatchQueue.stop();
       // Its video made: linked to the entry.
       android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(32, 48, android.graphics.Bitmap.Config.ARGB_8888);
@@ -599,7 +599,7 @@ public class BehaviorTest {
       AvatarDb.thumbMaker = was;
     }
     org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
-        + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true\n"
+        + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true silent false\n"
         + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nnext: true\nrerender: true\nmenu: true | found true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
   }
 
