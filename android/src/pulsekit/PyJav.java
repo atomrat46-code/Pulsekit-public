@@ -491,6 +491,8 @@ final class PyJav {
 
     /** What pkMirrorEarlier did last (the tests). */
     static volatile String mirrorSaid;
+    /** How often the following has looked (the tests). */
+    static volatile int mirrorTicks;
 
     /**
      * The window made again while a run, batch or save went on (Pulsekit left): that work goes on in the earlier window, writing to
@@ -516,6 +518,7 @@ final class PyJav {
         app.handler.post(new Runnable() {
             @Override
             public void run() {
+                mirrorTicks++;
                 MainActivity o = oldRef.get();
                 if (o == null || o.pyJav == null || app.isFinishing() || pkPyLog == null) {
                     pkMirrorFrom = null;

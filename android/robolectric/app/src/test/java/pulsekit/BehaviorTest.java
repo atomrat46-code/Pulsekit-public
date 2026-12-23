@@ -9386,6 +9386,17 @@ public class BehaviorTest {
       SectionCollectionScreen.lastFormRead = null;
       for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
     }
+    // Its Add: saved off the screen's thread, the list shown again after.
+    Thread added = SectionCollectionScreen.lastAdd;
+    if (added != null) {
+      try {
+        added.join(10000);
+      } catch (InterruptedException ignored) {
+        // shown as it is
+      }
+      SectionCollectionScreen.lastAdd = null;
+      for (int i = 0; i < 5; i++) ShadowLooper.idleMainLooper();
+    }
     // A run's result stored in the prompt library in the background: wait for it, as a user would see.
     for (int i = 0; i < 500 && (PyJav.KEEPING.get() > 0 || PromptSheet.OPENING.get() > 0); i++) {
       try {
@@ -25727,11 +25738,15 @@ public class BehaviorTest {
     String want = "followed: true Batch 1/10 running\nnext: Batch 2/10 running\nstray: Batch 2b/10 running\nown: my own sort\nthird: Batch 4/10 running\n";
     String r = "";
     for (int t = 0; t < 3 && !r.equals(want); t++) r = s412Once();
-    if (!r.equals(want)) throw new AssertionError(r);
+    if (!r.equals(want)) throw new AssertionError(r + "\n" + s412Why);
   }
+
+  static String s412Why = "";
 
   String s412Once() throws Exception {
     StringBuilder out = new StringBuilder();
+    PyJav.mirrorSaid = null;
+    PyJav.mirrorTicks = 0;
     // (Left by earlier tests: a batch, a kept batch or answers to go on with, film videos waiting: each started a run in this window.)
     BatchQueue.stop();
     BatchSave.clear(app.getFilesDir());
@@ -25765,6 +25780,9 @@ public class BehaviorTest {
       // (Written again until followed: an earlier test's run result can land in either window once.)
       follow412(old, fresh, "Batch 1/10 running");
       out.append("followed: ").append(MainActivity.previous == null).append(' ').append(fresh.pyJav.pkPyLog.getText()).append('\n');
+      s412Why = "ticks " + PyJav.mirrorTicks + ", hop " + (MainActivity.previous) + ", mirror " + PyJav.mirrorSaid + ", link " + (fresh.pyJav.pkMirrorFrom != null) + ", going " + PyJav.pkWorkGoing() + ", RUNS " + PyJav.RUNS.get()
+          + ", running " + PyJav.PK_RUNNING.keySet() + ", batch " + (BatchQueue.current() != null) + ", current fresh " + (MainActivity.current == fresh)
+          + ", fresh live " + (fresh.pyJav.pkLive != null) + ", old log " + old.pyJav.pkPyLog.getText();
       // (This window's own timer line: following goes on.)
       fresh.setNow("SogniPadd.java: Running… 0:10");
       follow412(old, fresh, "Batch 2/10 running");
