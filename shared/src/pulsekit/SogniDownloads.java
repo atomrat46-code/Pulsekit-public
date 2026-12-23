@@ -87,6 +87,8 @@ public final class SogniDownloads {
   public static synchronized void init(File dir) {
     File at = dir == null ? null : new File(dir, "sogni-downloads.txt");
     if (at != null && at.equals(file)) return;
+    // (A write waiting: done into the list it was for, before another is read.)
+    if (pending) writeNow();
     file = at;
     RUNS.clear();
     if (file == null || !file.isFile()) return;
@@ -613,7 +615,42 @@ public final class SogniDownloads {
     return FINISHED;
   }
 
+  /** A write waiting (the list written once, a moment after its last change, off the caller's thread). */
+  private static boolean pending;
+  /** Writes in the background (off in the tests: each change written at once). */
+  public static volatile boolean background = true;
+
   private static void write() {
+    if (file == null) return;
+    // (On the screen's thread each run's start wrote the whole list, every run encoded again: 2.5 to 4.5 s, and memory.)
+    if (!background) {
+      writeNow();
+      return;
+    }
+    if (pending) return;
+    pending = true;
+    Thread t = new Thread(() -> {
+      try {
+        Thread.sleep(1500);
+      } catch (InterruptedException ignored) {
+        // written now
+      }
+      synchronized (SogniDownloads.class) {
+        if (pending) writeNow();
+      }
+    }, "pulsekit-downloads-write");
+    t.setDaemon(true);
+    t.setPriority(Thread.MIN_PRIORITY);
+    t.start();
+  }
+
+  /** The list written now (a write waiting, done). */
+  public static synchronized void flush() {
+    if (pending) writeNow();
+  }
+
+  private static void writeNow() {
+    pending = false;
     if (file == null) return;
     StringBuilder sb = new StringBuilder();
     for (Run r : RUNS) {

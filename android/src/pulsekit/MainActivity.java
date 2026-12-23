@@ -1324,6 +1324,10 @@ public class MainActivity extends UiKit {
 
     @Override
     protected void onStop() {
+        // File > Downloads' list: a write waiting done now, off the screen's thread (Android may close Pulsekit while it is away).
+        Thread flush = new Thread(pulsekit.SogniDownloads::flush, "pulsekit-downloads-flush");
+        flush.setDaemon(true);
+        flush.start();
         // PyJav's Output and status lines kept: Android may make the window again (or close Pulsekit) while it is away.
         try {
             if (this.pyJav != null) this.pyJav.pkSaveOutput();

@@ -48,6 +48,8 @@ public class BehaviorTest {
     PyJavParams.shown = null;
     // Retry failed is not asked when a scenario's batch ends with failed runs (but in the one about it).
     PyJav.askRetry = false;
+    // File > Downloads' list written at once (in the app: a moment after its last change, off the screen's thread).
+    SogniDownloads.background = false;
     // Plugins looked for at once (off the screen's thread but in the one about it); Sogni's usage as Sogni says.
     PluginBrowser.background = false;
     PyJav.usageReplyForTests = null;

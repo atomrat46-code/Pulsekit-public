@@ -529,7 +529,9 @@ final class PyJav {
                 // (Another window on top now: it follows the window the work writes to through this link; kept, and looked at
                 // again in a second: it ended here for good before, and this window's Output froze when it was back on top.)
                 if (MainActivity.current != app) {
-                    if (going) app.handler.postDelayed(this, 1000);
+                    // (This window closed by Android, another made: followed no more, so it is let go. Kept looking, each
+                    // window made again during a long batch stayed in memory, the whole session with it, until it ran out.)
+                    if (going && !app.isFinishing() && !app.isDestroyed()) app.handler.postDelayed(this, 1000);
                     else pkMirrorFrom = null;
                     return;
                 }
