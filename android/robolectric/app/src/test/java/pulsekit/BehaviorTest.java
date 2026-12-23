@@ -566,6 +566,16 @@ public class BehaviorTest {
       LogsScreen.open(app, e, () -> {});
       idle();
       out.append("shown: ").append(LogsScreen.entry.getWindow().getDecorView().findViewWithTag("logs-film-video-thumb:Random_Avatar_v_1_img_video.mp4") != null).append('\n');
+      // Its video's program written down; its preview has ReRender.
+      out.append("by: ").append(Logs.videoProgramOf(Logs.text(e), "Random_Avatar_v_1_img_video.mp4")).append('\n');
+      LogsScreen.show(app, "Random_Avatar_v_1_img_video.mp4", new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p'});
+      idle();
+      out.append("rerender: ").append(VideoOffer.last != null && VideoOffer.last.dialog != null && VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("video-offer:rerender") != null).append('\n');
+      if (VideoOffer.last != null && VideoOffer.last.dialog != null) VideoOffer.last.dialog.dismiss();
+      // ReRender's send: the picture and the script again.
+      Logs.filmSendAgain("SogniVideo.java", pic.getName(), pic.getPath(), "Shot 1: she waves.", e.file);
+      java.util.List<String[]> again = Logs.takeFilmSends();
+      out.append("again: ").append(again.size()).append(' ').append(again.isEmpty() ? "" : again.get(0)[1] + " " + again.get(0)[3]).append('\n');
       LogsScreen.entry.dismiss();
       Logs.delete(java.util.Collections.singletonList(e));
       out.append("deleted: ").append(Logs.videoThumbOf(e.file, "Random_Avatar_v_1_img_video.mp4").isFile()).append('\n');
@@ -574,7 +584,7 @@ public class BehaviorTest {
     }
     org.junit.Assert.assertEquals("config: random|10s||||||||||||||||on|Sogni_RTV.java | Sogni_RTV.java |  | Random, about 10 seconds, auto render with Sogni_RTV\n"
         + "send: 1 SogniVideo.java Random_Avatar_v_1_img.png Shot 1: she waves.\nbatch: true film video true true noShow true\n"
-        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\ndeleted: false\n", out.toString());
+        + "linked: Film scripts: Random_Avatar_v_1_img_video.mp4 linked to its script | [Random_Avatar_v_1_img_video.mp4] | thumb true\nshown: true\nby: SogniVideo.java\nrerender: true\nagain: 1 Random_Avatar_v_1_img.png Shot 1: she waves.\ndeleted: false\n", out.toString());
   }
 
   @Test

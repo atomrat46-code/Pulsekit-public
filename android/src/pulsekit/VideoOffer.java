@@ -372,7 +372,12 @@ final class VideoOffer {
     }
 
     /** Shows the run's first video; false when it made none. */
+    /** ReRender for the next offer (a film script's video opened from its entry), taken by it; null: none. */
+    static Runnable rerenderNext;
+
     static boolean offer(final MainActivity app, final JavaRun.Result result) {
+        final Runnable rerender = rerenderNext;
+        rerenderNext = null;
         if (result == null || result.files == null) return false;
         List<JavaRun.FileOut> videos = new ArrayList<JavaRun.FileOut>();
         for (JavaRun.FileOut f : result.files) if (isVideo(f.name) && f.bytes != null && f.bytes.length > 0) videos.add(f);
@@ -481,6 +486,15 @@ final class VideoOffer {
             buttons.addView(b, lp);
         }
         col.addView(buttons);
+        // ReRender (a film script's video): the same picture and script rendered again.
+        if (rerender != null) {
+            TextView again = app.pill("ReRender", false, v -> rerender.run());
+            again.setTag("video-offer:rerender");
+            LinearLayout againRow = app.row();
+            againRow.setPadding(0, app.dp(2), 0, app.dp(4));
+            againRow.addView(again, new LinearLayout.LayoutParams(-2, -2));
+            col.addView(againRow);
+        }
         // Where the clip is: mm:ss / mm:ss, ticking while it plays.
         p.clock = app.text("00:00 / 00:00", 13, false);
         p.clock.setTag("video-offer:clock");

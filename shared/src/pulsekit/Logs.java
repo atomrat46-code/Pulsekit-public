@@ -192,11 +192,17 @@ public final class Logs {
    * is: the name opens it; gone, its folder is asked for, or ignored); its row in the Film script table noted too.
    */
   public static synchronized void linkVideo(Entry e, String script, String name, String where) {
+    linkVideo(e, script, name, where, null);
+  }
+
+  /** As above; `program`: what rendered it (ReRender runs it again), said after the time. */
+  public static synchronized void linkVideo(Entry e, String script, String name, String where, String program) {
     if (e == null || name == null || name.isEmpty()) return;
     try {
       String text = text(e);
       String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new Date());
-      String add = (text.endsWith("\n") ? "" : "\n") + "\n" + VIDEO_MARK + " " + name + " (" + when + ")\n"
+      String by = program == null || program.isEmpty() ? "" : ", " + SogniSections.app(program);
+      String add = (text.endsWith("\n") ? "" : "\n") + "\n" + VIDEO_MARK + " " + name + " (" + when + by + ")\n"
           + BatchLog.FILE_MARK + name + "\t" + (where == null || where.isEmpty() ? name : where) + "\n";
       Files.write(e.file.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
     } catch (Exception ignored) {
@@ -264,6 +270,13 @@ public final class Logs {
 
   /** Auto render the video: each avatar's {program, script} by its name, until its picture is made. */
   static final java.util.Map<String, String[]> VIDEO_TO = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+  /** ReRender: the picture and the script sent to `program` again, its video linked to the entry as the first was. */
+  public static void filmSendAgain(String program, String picture, String local, String script, File entry) {
+    synchronized (FILM_SEND) {
+      FILM_SEND.add(new String[] {program, picture, local, script, entry.getPath()});
+    }
+  }
+
   /** The pictures waiting to be sent: {program, picture name, its file, the script, the film entry's file}. */
   public static final List<String[]> FILM_SEND = new ArrayList<String[]>();
   /** The film entries waiting for their video, by the picture's name (the send's label): {entry file, script}. */
@@ -280,7 +293,7 @@ public final class Logs {
         if (!s[0].equals(program)) continue;
         out.add(s);
         it.remove();
-        VIDEO_WAITING.put(s[1], new String[] {s[4], s[3]});
+        VIDEO_WAITING.put(s[1], new String[] {s[4], s[3], s[0]});
       }
     }
     return out;
@@ -298,7 +311,7 @@ public final class Logs {
     File f = new File(w[0]);
     Entry e = f.isFile() ? cachedRead(f) : null;
     if (e == null) return null;
-    linkVideo(e, w[1], name, where);
+    linkVideo(e, w[1], name, where, w.length > 2 ? w[2] : null);
     java.util.function.Function<String, byte[]> maker = AvatarDb.thumbMaker;
     byte[] jpg = maker == null || local == null ? null : maker.apply(local);
     if (jpg != null) try {
@@ -333,6 +346,17 @@ public final class Logs {
       return new String[] {name, where == null ? name : where};
     }
     return null;
+  }
+
+  /** The program that rendered a video of the entry ("SogniVideo.java"), from its line; "" when not said. */
+  public static String videoProgramOf(String text, String video) {
+    if (text == null || video == null) return "";
+    for (String line : text.split("\n")) {
+      if (!line.startsWith(VIDEO_MARK + " " + video + " (")) continue;
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile(",\\s*([A-Za-z0-9_]+)\\)\\s*$").matcher(line);
+      return m.find() ? m.group(1) + ".java" : "";
+    }
+    return "";
   }
 
   /** The videos rendered from an entry's script (their names, oldest first). */

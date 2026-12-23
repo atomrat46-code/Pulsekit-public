@@ -936,7 +936,7 @@ final class LogsScreen {
 
     /** SogniTextVideo on `t`, the video made linked to the entry (its name and where it is) and the table's row. */
     static void renderFilm(MainActivity app, Logs.Entry e, String label, final String t, String secs) {
-        ReadyBack.onVideoMade = (name, where) -> new Thread(() -> Logs.linkVideo(e, t, name, where), "pulsekit-film-video").start();
+        ReadyBack.onVideoMade = (name, where) -> new Thread(() -> Logs.linkVideo(e, t, name, where, FILM_RENDERER), "pulsekit-film-video").start();
         if (app.pyJav != null) app.pyJav.pkTestRender(label, t, FILM_RENDERER, "--duration", secs);
     }
 
@@ -2061,6 +2061,9 @@ final class LogsScreen {
         } else if (kind == MediaDir.VIDEO) {
             PictureOffer.titleNext = "Video preview";
             PictureOffer.navNext = nav(app, name);
+            // A film script's video: ReRender (the same picture and script again: a faulty clip is often right the next time).
+            final Logs.Entry film = openEntry;
+            if (film != null && Logs.FILMS.equals(film.type) && Logs.videosOf(Logs.text(film)).contains(name)) VideoOffer.rerenderNext = () -> filmRerender(app, film, name);
             if (!VideoOffer.offer(app, r)) app.setNow("No preview for " + name);
             PictureOffer.titleNext = null;
             PictureOffer.navNext = null;
@@ -2521,6 +2524,64 @@ final class LogsScreen {
     }
 
     /** A film script entry's picture thumbnail (null: none kept); a tap: the picture full screen (its thumbnail when the picture is gone). */
+    /** What ReRender did last (the tests). */
+    static volatile String rerenderSaid;
+
+    /**
+     * ReRender a film video: made by SogniVideo or Sogni_RTV (Auto render the video), its picture and the script sent there again;
+     * else (Render: SogniTextVideo) Render's question again. The new video is linked to the entry too.
+     */
+    static void filmRerender(final MainActivity app, final Logs.Entry e, String video) {
+        final String text = Logs.text(e);
+        String by = Logs.videoProgramOf(text, video);
+        // (A video Auto render the video made before its program was written down: "<picture>_video", SogniVideo's.)
+        if (by.isEmpty() && video.replaceAll("\\.[A-Za-z0-9]{1,5}$", "").matches(".*_video(\\s*\\(\\d+\\))?")) by = ProgramParams.FILM_VIDEO_PROGRAMS[0];
+        final String program = by;
+        final String script = Logs.scriptOf(text);
+        if (!java.util.Arrays.asList(ProgramParams.FILM_VIDEO_PROGRAMS).contains(program)) {
+            askRender(app, e, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", ""), script, text, () -> open(app, e, openDeleted == null ? () -> {} : openDeleted));
+            return;
+        }
+        final String[] pic = Logs.pictureOf(text);
+        if (pic == null) {
+            rerenderSaid = "ReRender: this entry has no picture to send";
+            app.setNow(rerenderSaid);
+            return;
+        }
+        app.setNow("ReRender: reading " + pic[0] + "\u2026");
+        new Thread(() -> {
+            byte[] b = BatchZip.read(app, pic[0], pic[1]);
+            if (b == null) try {
+                java.io.InputStream in = open(app, pic[0], pic[1], 7);
+                if (in != null) b = readAll(in);
+            } catch (Exception ignored) {
+                // said below
+            }
+            java.io.File kept = null;
+            if (b != null) try {
+                java.io.File dir = new java.io.File(app.getCacheDir(), "film-rerender");
+                dir.mkdirs();
+                kept = new java.io.File(dir, pic[0]);
+                java.nio.file.Files.write(kept.toPath(), b);
+            } catch (Exception ex) {
+                kept = null;
+            }
+            final java.io.File local = kept;
+            app.runOnUiThread(() -> {
+                if (local == null) {
+                    rerenderSaid = "ReRender: " + pic[0] + " was not found (tap its name in the entry to look for it)";
+                    app.setNow(rerenderSaid);
+                    return;
+                }
+                if (VideoOffer.last != null && VideoOffer.last.dialog != null && VideoOffer.last.dialog.isShowing()) VideoOffer.last.dialog.dismiss();
+                Logs.filmSendAgain(program, pic[0], local.getPath(), script, e.file);
+                rerenderSaid = "ReRender: " + pic[0] + " and its script to " + SogniSections.app(program) + " again (the new video linked to the script)";
+                app.setNow(rerenderSaid);
+                if (app.pyJav != null) app.pyJav.pkStartFilmVideos();
+            });
+        }, "pulsekit-film-rerender").start();
+    }
+
     /** A film entry's videos' thumbnails in a row (null: none kept); a tap opens the video as its name in the entry does. */
     static android.view.View filmVideoThumbs(final MainActivity app, final Logs.Entry e, String text) {
         final java.util.Map<String, String> files = BatchLog.files(text);
