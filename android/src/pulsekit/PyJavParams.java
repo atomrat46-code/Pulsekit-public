@@ -1687,6 +1687,14 @@ public final class PyJavParams {
       length.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_LENGTHS));
       length.setSelection(java.util.Arrays.asList(ProgramParams.FILM_LENGTH_VALUES).indexOf(c[1]));
       in.addView(length);
+      TextView sl = new TextView(activity);
+      sl.setText("Shots");
+      in.addView(sl);
+      final android.widget.Spinner shots = new android.widget.Spinner(activity);
+      shots.setTag("params-film-shots");
+      shots.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_SHOTS));
+      shots.setSelection(c[13].isEmpty() ? 0 : Integer.parseInt(c[13]) - 1);
+      in.addView(shots);
       final EditText note = new EditText(activity);
       note.setTag("params-film-note");
       note.setHint("(optional) a note for the script, e.g. a night scene, no dialogue");
@@ -1787,6 +1795,20 @@ public final class PyJavParams {
       sameAction.setText(ProgramParams.FILM_SAME_ACTION);
       sameAction.setChecked("on".equals(c[12]));
       in.addView(sameAction);
+      // Custom additional text: after the script's shots (in the script kept and rendered).
+      final android.widget.CheckBox addOn = new android.widget.CheckBox(activity);
+      addOn.setTag("params-film-add-on");
+      addOn.setText(ProgramParams.FILM_ADD);
+      addOn.setChecked("on".equals(c[14]));
+      in.addView(addOn);
+      final EditText add = new EditText(activity);
+      add.setTag("params-film-add");
+      add.setHint("e.g. Slow motion, cinematic, shallow depth of field");
+      add.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      add.setText(c[15]);
+      add.setEnabled(addOn.isChecked());
+      addOn.setOnCheckedChangeListener((b2, on2) -> add.setEnabled(on2));
+      in.addView(add);
       ScrollView sv = new ScrollView(activity);
       sv.addView(in);
       lastFilm = new AlertDialog.Builder(activity).setTitle(ProgramParams.FILM_TITLE).setView(sv)
@@ -1794,7 +1816,8 @@ public final class PyJavParams {
             field.setText(ProgramParams.filmValue(role.getSelectedItemPosition(), length.getSelectedItemPosition(), note.getText().toString(), look.isChecked(), bg.isChecked(),
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
-                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked()));
+                ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked(),
+                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

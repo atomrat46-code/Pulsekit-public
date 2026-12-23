@@ -98,14 +98,32 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 13);
+    String[] p = (value == null ? "" : value).split("\\|", 16);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
         p.length > 5 && filmFramings().contains(p[5].trim()) ? p[5].trim() : "", p.length > 6 && p[6].trim().equals("on") ? "on" : "",
         p.length > 7 && p[7].trim().equals("on") ? "on" : "", filmChoice(CAMERA_DIRECTION_VALUES, p, 8), filmChoice(CAMERA_HEIGHT_VALUES, p, 9),
         p.length > 10 ? p[10].trim() : "", filmChoice(FILM_LIGHT_VALUES, p, 11),
-        p.length > 12 && p[12].trim().equals("on") ? "on" : ""};
+        p.length > 12 && p[12].trim().equals("on") ? "on" : "", p.length > 13 && p[13].trim().matches("[2-6]") ? p[13].trim() : "",
+        p.length > 14 && p[14].trim().equals("on") ? "on" : "", p.length > 15 ? p[15].trim() : ""};
+  }
+
+  /** Film script's shot count (1 the default). */
+  public static final String[] FILM_SHOTS = {"1", "2", "3", "4", "5", "6"};
+  /** Film script's Custom additional text: put after the script's shots by Pulsekit (the one kept and rendered). */
+  public static final String FILM_ADD = "Custom additional text: added after the shot description";
+
+  /** The shot count of a --film_config value. */
+  public static int filmShots(String value) {
+    String s = filmParts(value)[13];
+    return s.isEmpty() ? 1 : Integer.parseInt(s);
+  }
+
+  /** The Custom additional text to put after the script ("" when off). */
+  public static String filmAdd(String value) {
+    String[] p = filmParts(value);
+    return "on".equals(p[14]) ? p[15] : "";
   }
 
   /** Film script's Lighting choices (Avatar_Randomizer says each in the request). */
@@ -166,6 +184,10 @@ public final class ProgramParams {
     return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, false);
   }
 
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, 1, false, "");
+  }
+
   /** Film script's Posture list: Posture's, with Random custom after Random. */
   public static String[] filmPostures() {
     String[] c = postureChoices();
@@ -198,12 +220,13 @@ public final class ProgramParams {
   }
 
   /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
-  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction) {
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
         CAMERA_DIRECTION_VALUES[Math.max(0, camDir)], CAMERA_HEIGHT_VALUES[Math.max(0, camHeight)],
-        posture == null ? "" : posture.replace("|", "/").replace("\n", " ").trim(), FILM_LIGHT_VALUES[Math.max(0, Math.min(light, FILM_LIGHT_VALUES.length - 1))], sameAction ? "on" : ""};
+        posture == null ? "" : posture.replace("|", "/").replace("\n", " ").trim(), FILM_LIGHT_VALUES[Math.max(0, Math.min(light, FILM_LIGHT_VALUES.length - 1))], sameAction ? "on" : "",
+        shots > 1 && shots <= 6 ? String.valueOf(shots) : "", addOn ? "on" : "", add == null ? "" : add.replace("|", "/").replace("\n", " ").trim()};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -233,6 +256,8 @@ public final class ProgramParams {
     if (!p[10].isEmpty()) s += ", posture: " + (p[10].equalsIgnoreCase(FILM_SAME_VALUE) ? FILM_SAME_POSE : postureSummary(p[10])).toLowerCase(java.util.Locale.ROOT);
     if (!p[11].isEmpty()) s += ", lighting: " + FILM_LIGHTS[java.util.Arrays.asList(FILM_LIGHT_VALUES).indexOf(p[11])].toLowerCase(java.util.Locale.ROOT);
     if (!p[12].isEmpty()) s += ", same action as the image";
+    if (!p[13].isEmpty()) s += ", " + p[13] + " shots";
+    if (!p[14].isEmpty() && !p[15].isEmpty()) s += ", additional text after it";
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
 
