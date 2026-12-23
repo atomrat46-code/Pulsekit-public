@@ -418,6 +418,29 @@ public final class AvatarGroups {
   static volatile Object framingVault;
   static final java.util.concurrent.atomic.AtomicBoolean framingReading = new java.util.concurrent.atomic.AtomicBoolean();
 
+  /** Mode's list read on a thread of its own (at start), so the screen's first read is the kept one. */
+  public static void warmFramings() {
+    if (framingCache != null || !framingReading.compareAndSet(false, true)) return;
+    Thread t = new Thread(() -> {
+      try {
+        List<String> now = framingGroupsNow();
+        try {
+          framingVault = open();
+        } catch (Exception ignored) {
+          // none
+        }
+        framingCache = now;
+      } catch (Throwable ignored) {
+        // read on the screen's thread then
+      } finally {
+        framingReading.set(false);
+      }
+    }, "pulsekit-framing-warm");
+    t.setDaemon(true);
+    t.setPriority(Thread.MIN_PRIORITY);
+    t.start();
+  }
+
   public static List<String> framingGroups() {
     // (Another database than the one read last, or its framings not all put in yet: read now.)
     Object at = null;

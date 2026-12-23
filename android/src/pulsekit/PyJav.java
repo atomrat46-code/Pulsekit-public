@@ -524,10 +524,15 @@ final class PyJav {
                     pkMirrorFrom = null;
                     return;
                 }
-                // (Another window made since: it follows the window the work writes to through this link; kept.)
-                if (MainActivity.current != app) return;
                 PyJav from = o.pyJav;
                 boolean going = pkWorkGoing();
+                // (Another window on top now: it follows the window the work writes to through this link; kept, and looked at
+                // again in a second: it ended here for good before, and this window's Output froze when it was back on top.)
+                if (MainActivity.current != app) {
+                    if (going) app.handler.postDelayed(this, 1000);
+                    else pkMirrorFrom = null;
+                    return;
+                }
                 try {
                     // This window shows its own (its own live view of the run, a run or sort of its own): followed no more, its
                     // status lines too (each second the other's put back: the two programs' lines flashed in turn).
@@ -535,8 +540,13 @@ final class PyJav {
                     // program opened last, stopped it before: the run's Output froze).
                     pulsekit.JavaRun.Live own = pkLive;
                     boolean mine = own != null && own != from.pkLive && !own.done && !own.aborted();
-                    // (The link kept: the earlier window is still where the work writes, for a window made later.)
-                    if (mine) return;
+                    // (The link kept: the earlier window is still where the work writes, for a window made later; looked at again
+                    // in a second, and followed once this window's own run is over.)
+                    if (mine) {
+                        if (going) app.handler.postDelayed(this, 1000);
+                        else pkMirrorFrom = null;
+                        return;
+                    }
                     if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
                         if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
