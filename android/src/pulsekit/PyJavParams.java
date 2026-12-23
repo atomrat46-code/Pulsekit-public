@@ -1756,6 +1756,14 @@ public final class PyJavParams {
       camHeight.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
       camHeight.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
       in.addView(camHeight);
+      TextView ml = new TextView(activity);
+      ml.setText("Camera movement");
+      in.addView(ml);
+      final android.widget.Spinner move = new android.widget.Spinner(activity);
+      move.setTag("params-film-move");
+      move.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_MOVES));
+      move.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[16])));
+      in.addView(move);
       // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
       TextView pl = new TextView(activity);
       pl.setText("Posture");
@@ -1817,7 +1825,7 @@ public final class PyJavParams {
                 frameOn.isChecked() ? frames.get(frame.getSelectedItemPosition()) : null, noZoom.isChecked(), nsfw.isChecked(),
                 camDir.getSelectedItemPosition(), camHeight.getSelectedItemPosition(),
                 ProgramParams.filmPostureValue(pose.getSelectedItemPosition(), poseText.getText().toString()), light.getSelectedItemPosition(), sameAction.isChecked(),
-                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString()));
+                shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

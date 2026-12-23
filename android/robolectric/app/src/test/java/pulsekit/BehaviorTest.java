@@ -371,6 +371,7 @@ public class BehaviorTest {
     ((android.widget.Spinner) w.findViewWithTag("params-film-light")).setSelection(3);
     ((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).setChecked(true);
     ((android.widget.Spinner) w.findViewWithTag("params-film-shots")).setSelection(2);
+    ((android.widget.Spinner) w.findViewWithTag("params-film-move")).setSelection(3);
     out.append("add off: ").append(w.findViewWithTag("params-film-add").isEnabled()).append('\n');
     ((android.widget.CheckBox) w.findViewWithTag("params-film-add-on")).setChecked(true);
     ((android.widget.EditText) w.findViewWithTag("params-film-add")).setText("Slow motion");
@@ -395,7 +396,8 @@ public class BehaviorTest {
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-same-action")).isChecked()).append(' ')
         .append(((android.widget.Spinner) w.findViewWithTag("params-film-shots")).getSelectedItem()).append(' ')
         .append(((android.widget.CheckBox) w.findViewWithTag("params-film-add-on")).isChecked()).append(' ')
-        .append(((android.widget.EditText) w.findViewWithTag("params-film-add")).getText()).append('\n');
+        .append(((android.widget.EditText) w.findViewWithTag("params-film-add")).getText()).append(" / ")
+        .append(((android.widget.Spinner) w.findViewWithTag("params-film-move")).getSelectedItem()).append('\n');
     // Same as image: its place in the list, and back.
     int same = java.util.Arrays.asList(ProgramParams.filmPostures()).indexOf(ProgramParams.FILM_SAME_POSE);
     out.append("same: ").append(same).append(' ').append(ProgramParams.filmPostureValue(same, "")).append(' ').append(ProgramParams.filmPostureIndex("same"))
@@ -403,8 +405,8 @@ public class BehaviorTest {
     out.append("shots: ").append(ProgramParams.filmShots(field.getText().toString())).append(' ').append(ProgramParams.filmAdd(field.getText().toString()))
         .append(" | ").append(ProgramParams.filmShots("random|10s|")).append(' ').append(ProgramParams.filmAdd("random|10s|")).append('\n');
     PyJavParams.lastFilm.dismiss();
-    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nadd off: false\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour|on|3|on|Slow motion | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour, same action as the image, 3 shots, additional text after it\n"
-        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour true 3 true Slow motion\nsame: 3 same 3 true\nshots: 3 Slow motion | 1 \n", out.toString());
+    org.junit.Assert.assertEquals("off: false false\ncustom shown: true\nadd off: false\nset: random|10s||||Full body|on|on|left side|below|custom:Sitting on a swing|golden hour|on|3|on|Slow motion|push in | Random, about 10 seconds, default framing Full body (no zooming outside it), NSFW project, camera left side, from below (low angle), posture: custom: sitting on a swing, lighting: golden hour, same action as the image, 3 shots, camera movement: slow push in, additional text after it\n"
+        + "parts: Full body on | plain: random|10s|\nagain: true Full body true true Left side / From below (low angle) / Custom Sitting on a swing / Golden hour true 3 true Slow motion / Slow push in\nsame: 3 same 3 true\nshots: 3 Slow motion | 1 \n", out.toString());
   }
 
   @Test
