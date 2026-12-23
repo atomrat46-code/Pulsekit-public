@@ -32,6 +32,8 @@ final class Persistence {
     void persistLearned() {
         // (A window gone: its library let go on closing, nothing of it written over the one the window made again keeps.)
         if (app.isDestroyed()) return;
+        // (Not read yet: read first, so what is written has all of it.)
+        this.ensureLearned();
         try {
             String string = "{\"learned\":" + Engine.learnedJson(app.learned) + ",\"learnedFills\":" + Engine.learnedFillsJson(app.learnedFills) + ",\"variatedFills\":" + Engine.learnedFillsJson(app.variatedFills) + ",\"variatedPatterns\":" + Engine.learnedJson(app.variatedPatterns) + ",\"fillernPairs\":" + this.fillernPairJson() + ",\"fillernPicked\":" + this.fillernPickedJson() + ",\"fillernModes\":" + this.fillernModesJson() + ",\"importedSongs\":" + Engine.importedSongsJson(app.importedSongs) + "}";
             FileOutputStream fileOutputStream = new FileOutputStream(this.learnedFile());
@@ -147,6 +149,32 @@ final class Persistence {
     /** The learned grooves and fills as read last: {the file's path, size and time, grooves, fills} (one copy for every window). */
     static volatile Object[] LEARNED_KEPT;
 
+    /** Whether the drum library (learned grooves, fills, file sets) is read in this window. */
+    boolean learnedLoaded;
+
+    /**
+     * The drum library read the first time it is needed (a drum tab shown, something of it saved), not when the window is made:
+     * Sogni's programs never use it, and a window made again during a long batch read it all, the screen busy for seconds and
+     * Pulsekit out of memory. Anything put in the lists before it was read is kept.
+     */
+    /** The window built (its file set pane wired): the library can be read from now on. */
+    boolean ready;
+
+    void ensureLearned() {
+        if (this.learnedLoaded || !this.ready) return;
+        this.learnedLoaded = true;
+        java.util.List<Engine.Learned> pre = new java.util.ArrayList<Engine.Learned>(app.learned);
+        java.util.List<Engine.LearnedFill> preFills = new java.util.ArrayList<Engine.LearnedFill>(app.learnedFills);
+        app.fileSets.loadPersistedFsetInfo();
+        this.restoreSession();
+        for (Engine.Learned l : pre) {
+            boolean there = false;
+            for (Engine.Learned x : app.learned) there |= x.id != null && x.id.equals(l.id);
+            if (!there) app.learned.add(l);
+        }
+        for (Engine.LearnedFill l : preFills) if (!app.learnedFills.contains(l)) app.learnedFills.add(l);
+    }
+
     void restoreSession() {
         int n;
         FileInputStream fileInputStream;
@@ -221,6 +249,14 @@ final class Persistence {
                 app.importLibrary.rebuildImportedFills();
             }
         }
+    }
+
+    /** The kit's sounds (PyJav's MIDI ready plays with them too): read when the window is made. */
+    void restoreKit() {
+        int n;
+        FileInputStream fileInputStream;
+        byte[] byArray;
+        File file;
         try {
             file = this.kitFile();
             if (file.isFile() && file.length() > 64L) {

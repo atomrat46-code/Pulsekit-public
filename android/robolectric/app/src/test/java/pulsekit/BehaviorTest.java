@@ -635,6 +635,23 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s428_drum_library_when_needed() throws Exception {
+    // A window made on PyJav: the drum library not read; a drum tab shown: read then.
+    app.getSharedPreferences(MainActivity.UI_PREFS, 0).edit().putString("tab", "py").commit();
+    org.robolectric.android.controller.ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+    MainActivity w = c.get();
+    idle();
+    String r = "py: " + w.persistence.learnedLoaded;
+    w.show("pattern");
+    idle();
+    r += " | pattern: " + w.persistence.learnedLoaded;
+    c.pause().stop().destroy();
+    MainActivity.current = app;
+    MainActivity.previous = null;
+    org.junit.Assert.assertEquals("py: false | pattern: true", r);
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
