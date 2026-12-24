@@ -26096,6 +26096,12 @@ public class BehaviorTest {
     java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
     afters.put("Sogni_Request_261225_1_1", new String[] {"", "", "", "", "", "", ""});
     org.junit.Assert.assertEquals(1, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters).size());
+    // The run's requests with nothing to add after (no .after file) are its own too: all of them avatars.
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    made.add(new JavaRun.FileOut("Sogni_Request_261225_1_1.prompt", "x".getBytes("UTF-8")));
+    made.add(new JavaRun.FileOut("Sogni_Request_261225_1_1.after", "frame\tA portrait.\n".getBytes("UTF-8")));
+    made.add(new JavaRun.FileOut("Sogni_Request_261201_9_4.prompt", "x".getBytes("UTF-8")));
+    org.junit.Assert.assertEquals(2, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(made)).size());
   }
 
   static String s412Why = "";

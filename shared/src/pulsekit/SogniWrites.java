@@ -41,6 +41,13 @@ public final class SogniWrites {
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
+    // Each request the run wrote, with nothing to add after (no .after file): its own too, empty (only the run's own answers
+    // become avatars: with .after files alone, the answers of the requests without one were left out, 4 avatars of 10).
+    if (files != null) for (JavaRun.FileOut f : files) {
+      if (f == null || f.name == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".prompt")) continue;
+      String k = f.name.substring(0, f.name.length() - ".prompt".length());
+      if (!out.containsKey(k)) out.put(k, new String[] {"", "", "", "", "", "", ""});
+    }
     return out;
   }
 
