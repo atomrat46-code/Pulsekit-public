@@ -177,16 +177,23 @@ public final class SogniWrites {
     return "Film scripts: " + n + " kept in the Film script table (Utils > Film Script Collections)";
   }
 
+  /** A text for "is it in there": lower case, its spaces one, no * and quotes, no full stop at the end. */
+  static String loose(String s) {
+    return s == null ? "" : s.replaceAll("[*\"\u201c\u201d]", "").replaceAll("\\s+", " ").trim().replaceAll("[.!\\s]+$", "").toLowerCase(java.util.Locale.ROOT);
+  }
+
   /** An answer with its request's Custom action (at the end of its Action section, else after it) and Additional text (last). */
   public static String withAfter(String text, String[] ae) {
     if (ae == null) return text;
     String t = text.replaceAll("\\s+$", "");
-    if (!ae[0].isEmpty()) {
+    // (Sogni asked to write them too: not added again when its answer has them word for word.)
+    String has = loose(t);
+    if (!ae[0].isEmpty() && !has.contains(loose(ae[0]))) {
       java.util.regex.Matcher m = ACTION_SECTION.matcher(t);
       if (m.find()) t = t.substring(0, m.end(1)).replaceAll("\\s+$", "") + " " + ae[0] + t.substring(m.end(1));
       else t = t + "\n\n" + ae[0];
     }
-    if (!ae[1].isEmpty()) t = t + "\n\n" + ae[1];
+    if (!ae[1].isEmpty() && !has.contains(loose(ae[1]))) t = t + "\n\n" + ae[1];
     // Portrait: its Framing section first (the render follows a prompt's start most).
     if (ae.length > 2 && !ae[2].isEmpty()) t = "**Framing:** " + ae[2] + "\n\n" + t;
     // Art style (cartoon, anime...): first of all.

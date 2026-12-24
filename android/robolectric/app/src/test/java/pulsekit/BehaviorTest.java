@@ -804,6 +804,19 @@ public class BehaviorTest {
     org.junit.Assert.assertNull(v.addPart(PromptVault.ACTION_PART, "d", "She runs."));
     org.junit.Assert.assertNotNull(v.addPart(PromptVault.BACKGROUND_PART, "e", "She runs."));
   }
+  @Test
+  public void s435_custom_action_always() throws Exception {
+    String[] ae = {"She waves at the viewer.", "Soft light.", "", "", "", "", ""};
+    // Sogni left it out: added to the Action section (and the additional text last).
+    String a = SogniWrites.withAfter("**Character:** A woman.\n\n**Action:** She stands by a window.\n\n**Background:** A room.", ae);
+    org.junit.Assert.assertTrue(a, a.contains("She stands by a window. She waves at the viewer."));
+    org.junit.Assert.assertTrue(a, a.trim().endsWith("Soft light."));
+    // Sogni wrote it: not twice.
+    String b = SogniWrites.withAfter("**Action:** She stands by a window. **She waves at the viewer**\n\nSoft light", ae);
+    org.junit.Assert.assertEquals(b, 1, b.split("waves at the viewer", -1).length - 1);
+    org.junit.Assert.assertEquals(b, 1, b.split("Soft light", -1).length - 1);
+  }
+
 
 
 

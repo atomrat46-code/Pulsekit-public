@@ -1423,12 +1423,13 @@ public final class Avatar_Randomizer {
     customUsed = 0;
     String own = custom == null ? "" : withCustom("", custom, random).trim();
     String extra = additional(a, random);
-    // Add after: Custom action and Additional text not asked of Sogni, added to its answer once it is back (Pulsekit, .after).
+    // Custom action and Additional text: in the avatar's text whatever Sogni writes (Pulsekit adds them to its answer once it is
+    // back, from the .after, unless the answer has them already). Add after: not asked of Sogni at all.
+    lastAfter = (own.isEmpty() ? "" : "action\t" + own.replace("\n", " ") + "\n") + (extra.isEmpty() ? "" : "extra\t" + extra.replace("\n", " ") + "\n");
     if (has(a, "--sogni_add_after")) {
-      lastAfter = (own.isEmpty() ? "" : "action\t" + own.replace("\n", " ") + "\n") + (extra.isEmpty() ? "" : "extra\t" + extra.replace("\n", " ") + "\n");
       own = "";
       extra = "";
-    } else lastAfter = "";
+    }
     // Portrait: its Framing section put first in the avatar once Sogni's answer is back (the answer has none: the render was not told).
     String pose = posture(a, sogniPk, random);
     String cam = camera(a, random);
