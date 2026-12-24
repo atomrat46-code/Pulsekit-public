@@ -310,7 +310,7 @@ public final class SogniWrites {
         if (gs == null) continue;
         for (String g : gs.split(";")) {
           if (g.trim().isEmpty()) continue;
-          if (String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), g.trim(), r[0], r[1])).startsWith("Sent")) n++;
+          if (String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), g.trim(), r[0], r[1], false)).startsWith("Sent")) n++;
         }
       }
     } catch (Exception ignored) {

@@ -26121,6 +26121,20 @@ public class BehaviorTest {
     }
   }
 
+  /** Into groups by trait puts an avatar into many groups but counts it as made by no run (no pile of one avatar to render). */
+  @Test
+  public void s442_trait_groups_not_made() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    AvatarGroups.start();
+    for (String g : new String[] {"Nordic", "Red hair", "Glasses"}) AvatarGroups.add("Avatar_Randomizer", g, "Random_Avatar_s442_1.txt", "A woman, s442.", false);
+    AvatarGroups.add("Avatar_Randomizer", "Random", "Random_Avatar_s442_2.txt", "Another woman, s442.");
+    AvatarGroups.add("Avatar_Randomizer", "Random b", "Random_Avatar_s442_2.txt", "Another woman, s442.");
+    AvatarGroups.finish();
+    java.util.List<String[]> made = AvatarGroups.takeMade();
+    org.junit.Assert.assertEquals(1, made.size());
+    org.junit.Assert.assertEquals("Random_Avatar_s442_2.txt", made.get(0)[0]);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
