@@ -2263,6 +2263,15 @@ public final class ProgramParams {
       p.choices = new String[] {"Random (Ethnicity mix)", "Sogni chooses", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "Mixed-race"};
       p.choiceValues = new String[] {"", "sogni", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "mixed-race"};
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--pk_chooses")) {
+      p.tab = INPUT;
+      p.label = "Pulsekit chooses ethnicity and hair colour: both picked here for each character (the ethnicity as above, from Ethnicity mix when it says Sogni chooses; the hair colour from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic) and told to Sogni";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--hair_mix")) {
+      p.tab = INPUT;
+      p.label = "Hair colour mix: how likely each one is, a colour and a weight (empty: black, dark brown, chestnut brown, light brown, auburn, red, copper, strawberry blonde, honey blonde, golden blonde, ash blonde and platinum blonde, each as likely)";
+      p.hint = "red 3; auburn 2; blonde 2; black 1 (0 leaves one out; any colour as written)";
+      p.showWhen = "--pk_chooses";
     } else if (t.equals("--sogni_action")) {
       p.tab = INPUT;
       p.label = "Action type: what each character does set here (the choices below), Sogni describing it its own way; unticked: Sogni picks";
@@ -3070,7 +3079,7 @@ public final class ProgramParams {
     // A LoRA list (SogniVideo, SogniPedit, SogniPadd) too: wrapped so the whole list shows.
     return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT)
         // (Avatar_Randomizer's lists: the whole mix seen and edited without sliding along one line.)
-        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid") || t.equals("--sogni_prompt");
+        || t.equals("--ethnicity_mix") || t.equals("--hair_mix") || t.equals("--want") || t.equals("--avoid") || t.equals("--sogni_prompt");
   }
 
   /** Whether the field is a program's prompt (--prompt): Params offers Select file and Browse DB for a text file to fill it. */

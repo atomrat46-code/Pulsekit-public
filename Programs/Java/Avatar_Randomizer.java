@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -57,6 +57,11 @@ import java.util.regex.Pattern;
  *   --sogni_age A-B       each character's age, picked evenly between A and B (default 19-50; 18 at the least).
  *   --sogni_ethnicity E   her ethnicity: empty, at random from Ethnicity mix (Random ethnicity's weights, else each of the
  *                         list as likely); "sogni": Sogni's own choice (nine in ten were Asian); else the one named.
+ *   --pk_chooses          Pulsekit chooses ethnicity and hair colour: both picked here for each character (the ethnicity as
+ *                         --sogni_ethnicity says, or from Ethnicity mix when it says Sogni chooses; the hair colour from
+ *                         --hair_mix, with Fit ethnicity only dark colours for an ethnicity other than White European or
+ *                         Nordic) and given to Sogni in the request.
+ *   --hair_mix W          the hair colours' weights, "red 3; blonde 2; black" (empty: each of HAIR_COLOURS as likely).
  *   --sogni_action        Action type: what she does picked here: --sogni_activity (eating, drinking coffee, reading a book,
  *                         singing, playing cards, playing chess, a ball game, enjoying the sun, watching TV...; empty: at
  *                         random) and --sogni_company (alone, with someone; empty: either at random).
@@ -603,6 +608,34 @@ public final class Avatar_Randomizer {
     return out;
   }
 
+  /** Hair colours Pulsekit chooses from (Pulsekit chooses ethnicity and hair colour), the dark ones first. */
+  static final String[] HAIR_COLOURS = {"black", "dark brown", "chestnut brown", "light brown", "auburn", "red", "copper", "strawberry blonde",
+      "honey blonde", "golden blonde", "ash blonde", "platinum blonde"};
+  static final String[] DARK_HAIR = {"black", "dark brown", "chestnut brown"};
+
+  /**
+   * A hair colour: from Hair colour mix ("red 3; blonde 2; black"; empty: each of HAIR_COLOURS as likely); with Fit ethnicity and an
+   * ethnicity other than White European or Nordic, a dark one only (light ones there made dark anyway).
+   */
+  static String pickHair(String spec, String ethnicity, boolean fit, Random random) {
+    Map<String, Integer> mix = new LinkedHashMap<String, Integer>();
+    for (String part : (spec == null ? "" : spec).split("[;,\n]")) {
+      String t = part.trim();
+      if (t.isEmpty()) continue;
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.*?)[\\s:=]*(\\d+)$").matcher(t);
+      String name = m.matches() ? m.group(1).trim() : t;
+      if (!name.isEmpty()) mix.put(name.toLowerCase(Locale.ROOT), Integer.valueOf(m.matches() ? Integer.parseInt(m.group(2)) : 1));
+    }
+    if (mix.isEmpty()) for (String h : HAIR_COLOURS) mix.put(h, Integer.valueOf(1));
+    if (fit && ethnicity != null && !LIGHT_NAMES.matcher(ethnicity).find()) {
+      Map<String, Integer> dark = new LinkedHashMap<String, Integer>();
+      for (Map.Entry<String, Integer> e : mix.entrySet()) if (!LIGHT_HAIR.matcher(e.getKey()).find()) dark.put(e.getKey(), e.getValue());
+      if (dark.isEmpty()) for (String h : DARK_HAIR) dark.put(h, Integer.valueOf(1));
+      mix = dark;
+    }
+    return pickEthnicity(mix, random);
+  }
+
   /** One of the mix, as likely as its weight says (all 0: none). */
   static String pickEthnicity(Map<String, Integer> mix, Random random) {
     int total = 0;
@@ -1079,9 +1112,16 @@ public final class Avatar_Randomizer {
     // Ethnicity: picked here too (left to Sogni, nine in ten were Asian): from Ethnicity mix (Random ethnicity's weights, else each
     // as likely), one named, or Sogni's own choice. (Seeds: in its own lines below.)
     String eth = arg(a, "--sogni_ethnicity", "").trim();
-    if (!has(a, "--sogni_seeds") && !eth.equalsIgnoreCase("sogni")) {
-      String pick = eth.isEmpty() ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
-      sb.append("\nHer ethnicity: ").append(pick).append(".");
+    // Pulsekit chooses ethnicity and hair colour: both picked here, Sogni told them (Sogni chooses no more).
+    boolean pkChooses = has(a, "--pk_chooses");
+    String herEthnicity = null;
+    if (!has(a, "--sogni_seeds") && (!eth.equalsIgnoreCase("sogni") || pkChooses)) {
+      herEthnicity = eth.isEmpty() || eth.equalsIgnoreCase("sogni") ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
+      sb.append("\nHer ethnicity: ").append(herEthnicity).append(".");
+    }
+    if (pkChooses && !has(a, "--sogni_seeds")) {
+      String hair = pickHair(arg(a, "--hair_mix", ""), herEthnicity, has(a, "--fit_ethnicity"), random);
+      if (hair != null) sb.append("\nHer hair colour: ").append(hair).append(".");
     }
     String[] custom = has(a, "--custom_action") ? customActions(arg(a, "--custom_actions", "")) : null;
     customUsed = 0;
@@ -1205,6 +1245,10 @@ public final class Avatar_Randomizer {
     sb.append("\n\nFor this woman:");
     String ethnicity = pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random);
     sb.append("\n- Ethnicity: ").append(ethnicity);
+    if (pkChooses) {
+      String hair = pickHair(arg(a, "--hair_mix", ""), ethnicity, has(a, "--fit_ethnicity"), random);
+      if (hair != null) sb.append("\n- Hair colour: ").append(hair);
+    }
     if (has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(randomFace(random, ethnicity).replaceAll("^\\*+\\s*", "").replace("**", ""));
     sb.append("\n- Place: ").append(SOGNI_PLACES[random.nextInt(SOGNI_PLACES.length)]);
     if (!own.isEmpty()) sb.append("\n- What she does: ").append(own);
