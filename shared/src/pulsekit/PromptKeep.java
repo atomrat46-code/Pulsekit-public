@@ -113,7 +113,9 @@ final class PromptKeep {
         if ("JoinVideo.java".equals(program) && argv != null && argv.contains("--addtodb")) return true;
         if ("ImageUpscaler.java".equals(program) && argv != null && argv.contains("--addtodb")) return true;
         if ("Midi2Wav.java".equals(program) && argv != null && argv.contains("--addtodb")) return true;
-        return "SogniVideo.java".equals(program);
+        // SogniVideo: only its joined video (Join with this video) is kept; a clip alone has nothing to store.
+        if ("SogniVideo.java".equals(program)) for (JavaRun.FileOut f : result.files) if (f.name != null && f.name.toLowerCase().matches(".+-merged(\\(\\d+\\))?\\.mp4")) return true;
+        return false;
     }
 
     /** Stores each sheet the run saved; returns a line for the log, or "" when it saved none. */

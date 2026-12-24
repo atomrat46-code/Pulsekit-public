@@ -1740,6 +1740,46 @@ public final class PyJavParams {
       nsfw.setText(ProgramParams.FILM_NSFW);
       nsfw.setChecked("on".equals(c[7]));
       in.addView(nsfw);
+      final android.widget.CheckBox noSpeech = new android.widget.CheckBox(activity);
+      noSpeech.setTag("params-film-nospeech");
+      noSpeech.setText(ProgramParams.FILM_NO_SPEECH);
+      noSpeech.setChecked("on".equals(c[25]));
+      in.addView(noSpeech);
+      // Scene mood and Scene intensity: a list each (Custom: its own text below it).
+      final android.widget.Spinner[] moodLists = new android.widget.Spinner[2];
+      final EditText[] moodTexts = new EditText[2];
+      final String[][] moodNames = {ProgramParams.FILM_MOODS, ProgramParams.FILM_INTENSITIES}, moodValues = {ProgramParams.FILM_MOOD_VALUES, ProgramParams.FILM_INTENSITY_VALUES};
+      final String[] moodLabels = {"Scene mood", "Scene intensity"}, moodTags = {"mood", "intensity"};
+      for (int k = 0; k < 2; k++) {
+        TextView ml0 = new TextView(activity);
+        ml0.setText(moodLabels[k]);
+        in.addView(ml0);
+        final android.widget.Spinner sp = new android.widget.Spinner(activity);
+        sp.setTag("params-film-" + moodTags[k]);
+        sp.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, moodNames[k]));
+        String now = c[26 + k];
+        sp.setSelection(ProgramParams.filmMoodIndex(moodValues[k], now));
+        in.addView(sp);
+        final EditText own = new EditText(activity);
+        own.setTag("params-film-" + moodTags[k] + "-custom");
+        own.setHint(k == 0 ? "Your own mood, e.g. bittersweet and nostalgic" : "Your own intensity, e.g. slow build-up to a wild finish");
+        own.setText(now.startsWith("custom:") ? now.substring(7) : "");
+        in.addView(own);
+        final int last = moodNames[k].length - 1;
+        final Runnable shownOwn = () -> own.setVisibility(sp.getSelectedItemPosition() == last ? View.VISIBLE : View.GONE);
+        shownOwn.run();
+        sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(android.widget.AdapterView<?> a, View v3, int i, long id) {
+            shownOwn.run();
+          }
+
+          @Override
+          public void onNothingSelected(android.widget.AdapterView<?> a) {}
+        });
+        moodLists[k] = sp;
+        moodTexts[k] = own;
+      }
       TextView dl = new TextView(activity);
       dl.setText("Camera direction");
       in.addView(dl);
@@ -1883,7 +1923,9 @@ public final class PyJavParams {
                 shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition(),
                 autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())],
                 add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString(),
-                camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition()));
+                camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition(), noSpeech.isChecked(),
+                ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, moodLists[0].getSelectedItemPosition(), moodTexts[0].getText().toString()),
+                ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, moodLists[1].getSelectedItemPosition(), moodTexts[1].getText().toString())));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

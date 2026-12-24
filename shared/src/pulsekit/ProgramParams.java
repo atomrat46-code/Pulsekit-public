@@ -98,7 +98,7 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 25);
+    String[] p = (value == null ? "" : value).split("\\|", 28);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
@@ -109,7 +109,50 @@ public final class ProgramParams {
         p.length > 14 && p[14].trim().equals("on") ? "on" : "", p.length > 15 ? p[15].trim() : "", filmChoice(FILM_MOVES_VALUES, p, 16),
         p.length > 17 && p[17].trim().equals("on") ? "on" : "", p.length > 18 && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(p[18].trim()) ? p[18].trim() : "",
         p.length > 19 && p[19].trim().equals("on") ? "on" : "", p.length > 20 ? p[20].trim() : "", p.length > 21 && p[21].trim().equals("on") ? "on" : "", p.length > 22 ? p[22].trim() : "",
-        filmChoice(CAMERA_DIRECTION_VALUES, p, 23), filmChoice(FILM_MOVES_VALUES, p, 24)};
+        filmChoice(CAMERA_DIRECTION_VALUES, p, 23), filmChoice(FILM_MOVES_VALUES, p, 24), p.length > 25 && p[25].trim().equals("on") ? "on" : "",
+        filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27)};
+  }
+
+  /** Film script's Scene mood and Scene intensity: Not said, Random, the list, Custom (its own text: "custom:..."). */
+  public static final String[] FILM_MOODS = {"Not said", "Random", "Romantic", "Tender", "Playful", "Passionate", "Sensual", "Seductive", "Mysterious", "Dreamy",
+      "Melancholic", "Joyful", "Tense", "Dark", "Dramatic", "Custom"};
+  public static final String[] FILM_MOOD_VALUES = {"", "random", "romantic", "tender", "playful", "passionate", "sensual", "seductive", "mysterious", "dreamy",
+      "melancholic", "joyful", "tense", "dark", "dramatic", "custom"};
+  public static final String[] FILM_INTENSITIES = {"Not said", "Random", "Romantic (gentle)", "Sensual", "Steamy", "Explicit", "Intense", "Very intense hardcore", "Custom"};
+  public static final String[] FILM_INTENSITY_VALUES = {"", "random", "romantic", "sensual", "steamy", "explicit", "intense", "hardcore", "custom"};
+
+  static String filmMoodValue(String[] values, String[] p, int i) {
+    String v = p.length > i ? p[i].trim() : "";
+    if (v.toLowerCase(java.util.Locale.ROOT).startsWith("custom:")) return v.substring(7).trim().isEmpty() ? "" : "custom:" + v.substring(7).trim();
+    return java.util.Arrays.asList(values).contains(v) && !v.equals("custom") ? v : "";
+  }
+
+  /** The list's place of a mood or intensity value (Custom: the last), and the value of a place (Custom: "custom:" and its text). */
+  public static int filmMoodIndex(String[] values, String value) {
+    if (value == null || value.isEmpty()) return 0;
+    if (value.startsWith("custom:")) return values.length - 1;
+    return Math.max(0, java.util.Arrays.asList(values).indexOf(value));
+  }
+
+  public static String filmMoodPick(String[] values, int index, String custom) {
+    if (index <= 0 || index >= values.length) return "";
+    if (index == values.length - 1) {
+      String c = custom == null ? "" : custom.replace("|", "/").replace("\n", " ").trim();
+      return c.isEmpty() ? "" : "custom:" + c;
+    }
+    return values[index];
+  }
+
+  static String filmMoodSaid(String[] names, String[] values, String v) {
+    if (v.startsWith("custom:")) return v.substring(7);
+    return names[Math.max(0, java.util.Arrays.asList(values).indexOf(v))].toLowerCase(java.util.Locale.ROOT);
+  }
+
+  /** Film script's No speech: nobody speaks, only other sounds; unticked, the lines said are kept in the Action table's Dialog group. */
+  public static final String FILM_NO_SPEECH = "No speech: only other sounds, nothing said aloud (unticked: the lines said in the scripts are kept in the Action table's Dialog group)";
+
+  public static boolean filmNoSpeech(String value) {
+    return "on".equals(filmParts(value)[25]);
   }
 
   /** Film script's Custom additional text 1 and 2: added after the script when Custom action text 1 (or 2) was used in its avatar. */
@@ -233,6 +276,14 @@ public final class ProgramParams {
     return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, 0, 0);
   }
 
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, camDir2, move2, false);
+  }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, camDir2, move2, noSpeech, "", "");
+  }
+
   /** Film script's Posture list: Posture's, with Random custom after Random. */
   public static String[] filmPostures() {
     String[] c = postureChoices();
@@ -265,7 +316,7 @@ public final class ProgramParams {
   }
 
   /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
-  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2) {
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
@@ -275,7 +326,8 @@ public final class ProgramParams {
         FILM_MOVES_VALUES[Math.max(0, Math.min(move, FILM_MOVES_VALUES.length - 1))], autoVideo ? "on" : "",
         autoVideo && videoProgram != null && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(videoProgram) ? videoProgram : "",
         add1On ? "on" : "", add1 == null ? "" : add1.replace("|", "/").replace("\n", " ").trim(), add2On ? "on" : "", add2 == null ? "" : add2.replace("|", "/").replace("\n", " ").trim(),
-        CAMERA_DIRECTION_VALUES[Math.max(0, Math.min(camDir2, CAMERA_DIRECTION_VALUES.length - 1))], FILM_MOVES_VALUES[Math.max(0, Math.min(move2, FILM_MOVES_VALUES.length - 1))]};
+        CAMERA_DIRECTION_VALUES[Math.max(0, Math.min(camDir2, CAMERA_DIRECTION_VALUES.length - 1))], FILM_MOVES_VALUES[Math.max(0, Math.min(move2, FILM_MOVES_VALUES.length - 1))], noSpeech ? "on" : "",
+        mood == null ? "" : mood.replace("|", "/").replace("\n", " ").trim(), intensity == null ? "" : intensity.replace("|", "/").replace("\n", " ").trim()};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -300,6 +352,9 @@ public final class ProgramParams {
     if (!p[4].isEmpty()) s += ", its background noted";
     if (!p[5].isEmpty()) s += ", default framing " + p[5] + (p[6].isEmpty() ? "" : " (no zooming outside it)");
     if (!p[7].isEmpty()) s += ", NSFW project";
+    if (!p[25].isEmpty()) s += ", no speech";
+    if (!p[26].isEmpty()) s += ", mood: " + filmMoodSaid(FILM_MOODS, FILM_MOOD_VALUES, p[26]);
+    if (!p[27].isEmpty()) s += ", intensity: " + filmMoodSaid(FILM_INTENSITIES, FILM_INTENSITY_VALUES, p[27]);
     if (!p[8].isEmpty() || !p[9].isEmpty()) s += ", camera " + (p[8].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[8])].toLowerCase(java.util.Locale.ROOT))
         + (p[8].isEmpty() || p[9].isEmpty() ? "" : ", ") + (p[9].isEmpty() ? "" : CAMERA_HEIGHTS[java.util.Arrays.asList(CAMERA_HEIGHT_VALUES).indexOf(p[9])].toLowerCase(java.util.Locale.ROOT));
     if (!p[10].isEmpty()) s += ", posture: " + (p[10].equalsIgnoreCase(FILM_SAME_VALUE) ? FILM_SAME_POSE : postureSummary(p[10])).toLowerCase(java.util.Locale.ROOT);
@@ -2208,6 +2263,15 @@ public final class ProgramParams {
       p.choices = new String[] {"Random (Ethnicity mix)", "Sogni chooses", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "Mixed-race"};
       p.choiceValues = new String[] {"", "sogni", "East Asian", "Southeast Asian", "South Asian", "Middle Eastern", "Black", "Latina", "White European", "Nordic", "Indigenous", "Pacific Islander", "mixed-race"};
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--pk_chooses")) {
+      p.tab = INPUT;
+      p.label = "Pulsekit chooses ethnicity and hair colour: both picked here for each character (the ethnicity as above, from Ethnicity mix when it says Sogni chooses; the hair colour from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic) and told to Sogni";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--hair_mix")) {
+      p.tab = INPUT;
+      p.label = "Hair colour mix: how likely each one is, a colour and a weight (empty: black, dark brown, chestnut brown, light brown, auburn, red, copper, strawberry blonde, honey blonde, golden blonde, ash blonde and platinum blonde, each as likely)";
+      p.hint = "red 3; auburn 2; blonde 2; black 1 (0 leaves one out; any colour as written)";
+      p.showWhen = "--pk_chooses";
     } else if (t.equals("--sogni_action")) {
       p.tab = INPUT;
       p.label = "Action type: what each character does set here (the choices below), Sogni describing it its own way; unticked: Sogni picks";
@@ -3015,7 +3079,7 @@ public final class ProgramParams {
     // A LoRA list (SogniVideo, SogniPedit, SogniPadd) too: wrapped so the whole list shows.
     return t.equals("--prompt") || t.equals("--system") || t.equals("--lyrics") || t.equals("--instruments") || t.equals("--loras") || t.equals(Chain.BATCH_TEXT)
         // (Avatar_Randomizer's lists: the whole mix seen and edited without sliding along one line.)
-        || t.equals("--ethnicity_mix") || t.equals("--want") || t.equals("--avoid") || t.equals("--sogni_prompt");
+        || t.equals("--ethnicity_mix") || t.equals("--hair_mix") || t.equals("--want") || t.equals("--avoid") || t.equals("--sogni_prompt");
   }
 
   /** Whether the field is a program's prompt (--prompt): Params offers Select file and Browse DB for a text file to fill it. */

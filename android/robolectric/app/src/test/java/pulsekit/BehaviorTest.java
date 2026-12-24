@@ -631,7 +631,22 @@ public class BehaviorTest {
     out.append("add1: ").append(Logs.scriptOf(Logs.text(fe)).replace("\n", "/")).append(" | ").append(ProgramParams.filmAddFor(
         ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", true, "One", false, "Two"), 1)).append('\n');
     Logs.delete(java.util.Collections.singletonList(fe));
-    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n", out.toString());
+    // No speech unticked: the lines said into the Action table's Dialog group.
+    out.append("lines: ").append(SogniWrites.dialogLines("Shot 1: she turns. She whispers, \"Come here.\" Sound: rain.\nDialogue: \u201cNot yet.\u201d")).append('\n');
+    String said = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Film script:**\nShot 1: She laughs, \"Over here!\"\n";
+    java.util.List<JavaRun.FileOut> sa = new java.util.ArrayList<JavaRun.FileOut>();
+    sa.add(new JavaRun.FileOut("answer_x-Sogni_Request_261224_9_1.prompt.txt", said.getBytes("UTF-8")));
+    SogniWrites.keepFilmScripts(sa, null, "random|10s|");
+    out.append("dialog: ").append(AvatarGroups.tableTexts(PromptVault.ACTION_APP, AvatarGroups.ACTION_DIALOG)).append(" | quiet ")
+        .append(ProgramParams.filmNoSpeech(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true)))
+        .append(' ').append(ProgramParams.filmSummary(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true))).append('\n');
+    Logs.delete(java.util.Collections.singletonList(Logs.entries(Logs.FILMS).get(0)));
+    // Scene mood and intensity: a word of the list, or one's own.
+    String mv = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false,
+        ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, 5, ""), ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, ProgramParams.FILM_INTENSITY_VALUES.length - 1, "Slow build-up"));
+    out.append("mood: ").append(ProgramParams.filmSummary(mv)).append(" | ").append(ProgramParams.filmMoodIndex(ProgramParams.FILM_INTENSITY_VALUES, ProgramParams.filmParts(mv)[27])).append('\n');
+    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n"
+        + "lines: [She whispers, \"Come here.\", \u201cNot yet.\u201d]\ndialog: [She laughs, \"Over here!\"] | quiet true Random, about 10 seconds, no speech\nmood: Random, about 10 seconds, mood: passionate, intensity: Slow build-up | 8\n", out.toString());
   }
 
   @Test
@@ -649,6 +664,21 @@ public class BehaviorTest {
     MainActivity.current = app;
     MainActivity.previous = null;
     org.junit.Assert.assertEquals("py: false | pattern: true", r);
+  }
+
+  @Test
+  public void s429_background_things_by_her() throws Exception {
+    // Background lines that name her place: the thing kept, where she is cut; the camera's move and "no other objects" left out.
+    String[] in = {"A low wooden coffee table with a glass surface to her side.", "A grey rug under the bodies.",
+        "A slow orbit around her from her left at a three-quarter angle, worm's-eye view.", "No other objects in the immediate floor area where she is positioned.",
+        "Behind her, a brown leather sofa faces a flat-screen television on a dark wood stand."};
+    StringBuilder out = new StringBuilder();
+    for (String b : in) {
+      String x = "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:**\n" + b + "\n";
+      out.append(AnswerParts.part(x, false).replace("**Background:**", "").trim().replace("\n", " / ")).append(" | ").append(AnswerParts.unsorted(x).size()).append('\n');
+    }
+    org.junit.Assert.assertEquals("A low wooden coffee table with a glass surface. | 0\nA grey rug. | 0\n | 0\n | 0\n"
+        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\n", out.toString());
   }
 
   @Test
