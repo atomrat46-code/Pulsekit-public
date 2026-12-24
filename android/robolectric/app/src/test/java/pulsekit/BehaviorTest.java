@@ -756,6 +756,14 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals("row: true --woman_role\nbefore: 29 roles, 29 ticked: \nlist: 29 Superhero (fantasy role)\n"
         + "shown: 29 roles, 3 ticked: Nurse, Pirate captain, Flight attendant\nvalue: false true true true\nback: true\n", out.toString());
   }
+  @Test
+  public void s432_makeup() throws Exception {
+    ProgramParams.Param m = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--makeup")) m = q;
+    org.junit.Assert.assertEquals("true --sogni_writes 19 Sogni chooses No makeup Full strong glam fullglam",
+        m.dropdown + " " + m.showWhen + " " + m.choices.length + " " + m.choices[0] + " " + m.choices[2] + " " + m.choices[18] + " " + m.choiceValues[18]);
+  }
+
 
 
   @Test

@@ -2397,6 +2397,13 @@ public final class ProgramParams {
       p.choiceValues = new String[] {"", "sogni", "straight and loose", "wavy", "curly", "in loose beach waves", "in a high ponytail", "in a low ponytail", "in a messy bun",
           "in a sleek high bun", "in a single braid", "in two braids", "in a pixie cut", "in a bob", "layered", "side-swept", "in an elegant updo", "half up, half down"};
       p.showWhen = "--pk_chooses";
+    } else if (t.equals("--makeup")) {
+      p.tab = INPUT;
+      p.label = "Makeup: Sogni chooses (not said), Random, or one, from no makeup to strong full glam (in between: natural, light, soft glam...; styles: smoky eye, red lip, winged liner, pin-up, K-beauty, gothic, festival...)";
+      p.dropdown = true;
+      p.choices = new String[] {"Sogni chooses", "Random", "No makeup", "Natural, barely there", "Light everyday", "Dewy glow", "Matte", "Sun-kissed bronze", "Soft glam", "Classic red lip", "Winged eyeliner", "Smoky eye", "Retro pin-up", "K-beauty", "Gothic dark", "Colourful festival", "Editorial art", "Bold glam", "Full strong glam"};
+      p.choiceValues = new String[] {"", "random", "none", "natural", "light", "dewy", "matte", "bronzed", "softglam", "redlip", "winged", "smoky", "pinup", "kbeauty", "goth", "festival", "editorial", "bold", "fullglam"};
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--art_style")) {
       p.tab = INPUT;
       p.label = "Art style: the character as a cartoon, comic, anime... (Realistic: not said). Sogni writes her for it, and the avatar's text starts with a Style section";
