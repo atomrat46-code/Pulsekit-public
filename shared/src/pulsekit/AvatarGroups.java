@@ -710,15 +710,25 @@ public final class AvatarGroups {
 
   /** The avatar as a section of `program`'s group (made when missing); what was done. */
   public static synchronized String add(String program, String group, String name, String text) throws Exception {
+    return add(program, group, name, text, true);
+  }
+
+  /**
+   * As above; `made`: the avatar counted as one this run made (for its Auto render). Into groups by trait puts one avatar into
+   * many groups and counts none (each put it on the list again: one avatar rendered dozens of times, the list growing run after run).
+   */
+  public static synchronized String add(String program, String group, String name, String text, boolean made) throws Exception {
     if (writing == null) {
       writing = open();
       writing.holdSaves();
-      index = new TextReady.GroupIndex(writing, SogniSections.app(program));
+      index = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), writing, SogniSections.app(program));
     } else if (!index.app.equals(SogniSections.app(program))) {
-      index = new TextReady.GroupIndex(writing, SogniSections.app(program));
+      index = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), writing, SogniSections.app(program));
     }
     String said = index.send(writing, name, text, group);
-    MADE.add(new String[] {name, text});
+    boolean there = false;
+    for (String[] m : MADE) if (m[0].equals(name)) there = true;
+    if (made && !there) MADE.add(new String[] {name, text});
     if (++unsaved >= FLUSH) {
       unsaved = 0;
       writing.releaseSaves();

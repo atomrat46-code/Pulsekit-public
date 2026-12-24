@@ -26085,6 +26085,56 @@ public class BehaviorTest {
     }
   }
 
+  /** Only the answers to the run's own requests become avatars (an earlier run's answers in the folder do not). */
+  @Test
+  public void s440_only_own_answers() throws Exception {
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261225_1_1.prompt.txt", chat.getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261201_9_4.prompt.txt", chat.getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("old-answer.txt", chat.getBytes("UTF-8")));
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    afters.put("Sogni_Request_261225_1_1", new String[] {"", "", "", "", "", "", ""});
+    org.junit.Assert.assertEquals(1, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters).size());
+    // The run's requests with nothing to add after (no .after file) are its own too: all of them avatars.
+    java.util.List<JavaRun.FileOut> made = new java.util.ArrayList<JavaRun.FileOut>();
+    made.add(new JavaRun.FileOut("Sogni_Request_261225_1_1.prompt", "x".getBytes("UTF-8")));
+    made.add(new JavaRun.FileOut("Sogni_Request_261225_1_1.after", "frame\tA portrait.\n".getBytes("UTF-8")));
+    made.add(new JavaRun.FileOut("Sogni_Request_261201_9_4.prompt", "x".getBytes("UTF-8")));
+    org.junit.Assert.assertEquals(2, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(made)).size());
+  }
+
+  /** The fingerprint made without copies of the text: the same as fingerprint(plain(text)) for every kind of text. */
+  @Test
+  public void s441_plain_fingerprint_same() throws Exception {
+    String[] texts = {"", "  ", "Hello", "  \"Hello  World\"  ", "\u201cA woman\u201d in a RED coat.\n\nShe\twaves.", "' quoted '", "\"\"\"",
+        "Ünïcödé ÄÖÅ letters", "İstanbul", "ΣΟΦΙΑ", "emoji \ud83d\ude00 face", "\u0001ctrl\u0002", " \u00a0nbsp\u00a0 ", "Deseret \ud801\udc00 letter",
+        "MiXeD CaSe\r\nlines", "\u2018single\u2019"};
+    for (String t : texts) org.junit.Assert.assertEquals(t, TextReady.fingerprint(TextReady.plain(t)), TextReady.plainFingerprint(t));
+    java.util.Random r = new java.util.Random(7);
+    String pool = "aZ \t\n\"'\u201c\u201d.,;:-xYq\u00e9\u00c9\u0001";
+    for (int k = 0; k < 2000; k++) {
+      StringBuilder sb = new StringBuilder();
+      for (int j = r.nextInt(60); j > 0; j--) sb.append(pool.charAt(r.nextInt(pool.length())));
+      String t = sb.toString();
+      org.junit.Assert.assertEquals(t, TextReady.fingerprint(TextReady.plain(t)), TextReady.plainFingerprint(t));
+    }
+  }
+
+  /** Into groups by trait puts an avatar into many groups but counts it as made by no run (no pile of one avatar to render). */
+  @Test
+  public void s442_trait_groups_not_made() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    AvatarGroups.start();
+    for (String g : new String[] {"Nordic", "Red hair", "Glasses"}) AvatarGroups.add("Avatar_Randomizer", g, "Random_Avatar_s442_1.txt", "A woman, s442.", false);
+    AvatarGroups.add("Avatar_Randomizer", "Random", "Random_Avatar_s442_2.txt", "Another woman, s442.");
+    AvatarGroups.add("Avatar_Randomizer", "Random b", "Random_Avatar_s442_2.txt", "Another woman, s442.");
+    AvatarGroups.finish();
+    java.util.List<String[]> made = AvatarGroups.takeMade();
+    org.junit.Assert.assertEquals(1, made.size());
+    org.junit.Assert.assertEquals("Random_Avatar_s442_2.txt", made.get(0)[0]);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

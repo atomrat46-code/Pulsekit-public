@@ -41,6 +41,13 @@ public final class SogniWrites {
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
+    // Each request the run wrote, with nothing to add after (no .after file): its own too, empty (only the run's own answers
+    // become avatars: with .after files alone, the answers of the requests without one were left out, 4 avatars of 10).
+    if (files != null) for (JavaRun.FileOut f : files) {
+      if (f == null || f.name == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".prompt")) continue;
+      String k = f.name.substring(0, f.name.length() - ".prompt".length());
+      if (!out.containsKey(k)) out.put(k, new String[] {"", "", "", "", "", "", ""});
+    }
     return out;
   }
 
@@ -303,7 +310,7 @@ public final class SogniWrites {
         if (gs == null) continue;
         for (String g : gs.split(";")) {
           if (g.trim().isEmpty()) continue;
-          if (String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), g.trim(), r[0], r[1])).startsWith("Sent")) n++;
+          if (String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), g.trim(), r[0], r[1], false)).startsWith("Sent")) n++;
         }
       }
     } catch (Exception ignored) {
@@ -334,6 +341,12 @@ public final class SogniWrites {
     List<String[]> out = new ArrayList<String[]>();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
+      // Only the answers to this run's own requests (their .after files): any other text the run's folder had (an earlier
+      // run's answers) was an avatar too, and Auto render rendered 118 of them.
+      if (afters != null && !afters.isEmpty()) {
+        java.util.regex.Matcher own = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+        if (!own.find() || !afters.containsKey(own.group())) continue;
+      }
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
       String t = TextReady.result(withoutFilmScript(TextReady.lastReply(TextReady.text(f.bytes))), set).trim();
       if (t.isEmpty()) continue;

@@ -3030,6 +3030,8 @@ final class PyJav {
         // Avatar_Randomizer: the avatars it made (its files, else those it put in a group); --auto_render renders them.
         if ("Avatar_Randomizer.java".equals(program)) {
             java.util.List<String[]> randoms = pulsekit.AvatarGroups.takeMade();
+            // Sogni writes them: its avatars come from SogniChat's answers (rendered then), none made by this run itself.
+            if (argv != null && argv.contains(pulsekit.SogniWrites.TOKEN)) randoms = new java.util.ArrayList<String[]>();
             if (made != null && made.files != null) {
                 java.util.List<String[]> files = new java.util.ArrayList<String[]>();
                 for (pulsekit.JavaRun.FileOut f : made.files) if (f != null && f.name != null && f.name.startsWith("Random_Avatar") && f.name.endsWith(".txt")) files.add(new String[] {f.name, new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8)});
@@ -5232,6 +5234,9 @@ final class PyJav {
 
 
     /** After Avatar_Randomizer (or Sogni writes them): its avatars into the Avatar db and rendered (Auto render), as its Params say. */
+    /** Auto render's question when there are more avatars than Count (the tests). */
+    static android.app.AlertDialog pkTooManyAsk;
+
     void pkAfterRandomizer(final java.util.List<String[]> randoms, final java.util.List<String> argv, boolean ok, String status, pulsekit.BatchQueue batch) {
             // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
             if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
@@ -5262,8 +5267,34 @@ final class PyJav {
                 final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
                 // Stop at usage: carried on to the render, its autosends and its chain.
                 final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
+                // More avatars than Count asked for (and not Until stop): asked first, not rendered unasked.
+                int want = 10;
+                try {
+                    String c = pulsekit.ChatFolder.arg(argv, "--count");
+                    if (c != null && !c.trim().isEmpty()) want = Integer.parseInt(c.trim());
+                } catch (Exception ignored) {
+                    // 10
+                }
+                final int count = want;
                 app.handler.post(() -> {
                     this.pkNextUsageStop = stopAt;
+                    // (Each avatar once.)
+                    java.util.Set<String> names = new java.util.HashSet<String>();
+                    for (java.util.Iterator<String[]> it = toRender.iterator(); it.hasNext();) if (!names.add(it.next()[0])) it.remove();
+                    if (!argv.contains("--until_stop") && toRender.size() > count) {
+                        this.pkAddLogLine("Avatar_Randomizer: " + toRender.size() + " avatars to render, Count is " + count + ": asked first");
+                        pkTooManyAsk = new android.app.AlertDialog.Builder(app).setTitle("Auto render")
+                            .setMessage(toRender.size() + " avatars are ready to render, but Count is " + count + ". Render them all, only the first " + count + ", or none?")
+                            .setPositiveButton("First " + count, (d, w) -> this.pkRenderRandoms(new java.util.ArrayList<String[]>(toRender.subList(0, count)), renderer, imageDir, where, send, send2))
+                            .setNeutralButton("All " + toRender.size(), (d, w) -> this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2))
+                            .setNegativeButton("Reject all", (d, w) -> {
+                                // Rejected: not rendered, and nothing of them kept to be asked about again.
+                                pulsekit.AvatarGroups.takeMade();
+                                this.pkAddLogLine("Avatar_Randomizer: Auto render of " + toRender.size() + " avatars rejected");
+                            })
+                            .setCancelable(false).show();
+                        return;
+                    }
                     this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
                 });
             }
