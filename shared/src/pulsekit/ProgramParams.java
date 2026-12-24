@@ -2265,7 +2265,7 @@ public final class ProgramParams {
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_chooses")) {
       p.tab = INPUT;
-      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), and the hair's length and style (long and wavy, chin-length in a bob...)";
+      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), the hair's length and style (long and wavy, chin-length in a bob...), and her body type (slim, athletic, curvy, petite...)";
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_face")) {
       p.tab = INPUT;

@@ -62,7 +62,8 @@ import java.util.regex.Pattern;
  *                         --hair_mix, with Fit ethnicity only dark colours for an ethnicity other than White European or
  *                         Nordic) and given to Sogni in the request.
  *   --hair_mix W          the hair colours' weights, "red 3; blonde 2; black" (empty: each of HAIR_COLOURS as likely).
- *                         With --pk_chooses her hair's length and style are picked too (HAIR_LENGTHS, HAIR_STYLES).
+ *                         With --pk_chooses her hair's length and style are picked too (HAIR_LENGTHS, HAIR_STYLES), and
+ *                         her body type (BODY_TYPES).
  *   --pk_face             Pulsekit chooses her face: a random face (its shape, eyes, nose, lips, brows, cheekbones, jaw and
  *                         one more feature) given to Sogni, which writes her body, clothing and the rest itself.
  *   --sogni_action        Action type: what she does picked here: --sogni_activity (eating, drinking coffee, reading a book,
@@ -611,6 +612,10 @@ public final class Avatar_Randomizer {
     return out;
   }
 
+  /** Her body type (Pulsekit chooses). */
+  static final String[] BODY_TYPES = {"slim", "petite", "slender and tall", "athletic", "toned and fit", "average build", "curvy", "hourglass figure",
+      "voluptuous", "pear-shaped", "full-figured", "muscular"};
+
   /** Her hair's length and style (Pulsekit chooses): {style, the length it goes with, "" any}. */
   static final String[] HAIR_LENGTHS = {"very short", "short", "chin-length", "shoulder-length", "mid-back length", "long", "very long"};
   static final String[][] HAIR_STYLES = {{"straight and loose", ""}, {"wavy", ""}, {"curly", ""}, {"in loose beach waves", ""}, {"in a high ponytail", "long"},
@@ -1150,6 +1155,7 @@ public final class Avatar_Randomizer {
       String hair = pickHair(arg(a, "--hair_mix", ""), herEthnicity, has(a, "--fit_ethnicity"), random);
       if (hair != null) sb.append("\nHer hair colour: ").append(hair).append(".");
       sb.append("\nHer hair: ").append(hairCut(random)).append(".");
+      sb.append("\nHer body type: ").append(BODY_TYPES[random.nextInt(BODY_TYPES.length)]).append(".");
     }
     // Pulsekit chooses her face: a random face of her own, Sogni writes the rest of her.
     if (has(a, "--pk_face") && !has(a, "--sogni_seeds"))
@@ -1280,6 +1286,7 @@ public final class Avatar_Randomizer {
       String hair = pickHair(arg(a, "--hair_mix", ""), ethnicity, has(a, "--fit_ethnicity"), random);
       if (hair != null) sb.append("\n- Hair colour: ").append(hair);
       sb.append("\n- Hair: ").append(hairCut(random));
+      sb.append("\n- Body type: ").append(BODY_TYPES[random.nextInt(BODY_TYPES.length)]);
     }
     if (has(a, "--pk_face") && !has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(faceOnly(random));
     if (has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(randomFace(random, ethnicity).replaceAll("^\\*+\\s*", "").replace("**", ""));
