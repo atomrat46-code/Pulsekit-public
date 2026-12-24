@@ -828,6 +828,45 @@ public final class Avatar_Randomizer {
     return EYESHADOWS[random.nextInt(EYESHADOWS.length)];
   }
 
+  /** Her nails (Pulsekit chooses): length, shape and manicure, polish colour (none with Makeup No makeup or Natural, now and then). */
+  static final String[] NAIL_LENGTHS = {"short", "short", "medium-length", "medium-length", "long", "very long"};
+  static final String[] NAIL_SHAPES = {"rounded", "square", "oval", "almond-shaped", "coffin-shaped", "stiletto"};
+  static final String[] NAIL_STYLES = {"a plain manicure", "a French manicure", "a glossy gel manicure", "a matte manicure", "an ombre manicure",
+      "chrome nails", "glitter nails", "nail art with small designs"};
+  static final String[] NAIL_COLOURS = {"red", "deep burgundy", "soft pink", "nude beige", "milky white", "black", "navy blue", "emerald green",
+      "lilac", "coral", "gold", "silver", "cherry red", "pastel blue", "mauve", "hot pink"};
+  /** Rings and bracelets (Pulsekit chooses): null, none. */
+  static final String[] RINGS = {"a thin gold ring", "a silver band ring", "stacked gold rings", "a statement cocktail ring", "a diamond solitaire ring",
+      "a few silver rings", "a signet ring", "a turquoise stone ring", "minimalist stacking rings", "a pearl ring"};
+  static final String[] BRACELETS = {"a delicate gold chain bracelet", "a silver cuff bracelet", "stacked bangles", "a tennis bracelet", "a beaded bracelet",
+      "a leather wrap bracelet", "a charm bracelet", "a thin silver chain bracelet", "a wooden bead bracelet", "a gold bangle"};
+
+  static String pickNails(String[] a, Random random) {
+    String len = NAIL_LENGTHS[random.nextInt(NAIL_LENGTHS.length)];
+    String shape = len.equals("short") ? (random.nextBoolean() ? "rounded" : "square") : NAIL_SHAPES[random.nextInt(NAIL_SHAPES.length)];
+    if (bareFace(a) || random.nextInt(100) < 15) return len + " " + shape + " natural nails, unpolished";
+    String style = NAIL_STYLES[random.nextInt(NAIL_STYLES.length)];
+    if (style.equals("a French manicure")) return len + " " + shape + " nails with a French manicure";
+    String colour = NAIL_COLOURS[random.nextInt(NAIL_COLOURS.length)];
+    return len + " " + shape + " nails, " + style + " in " + colour;
+  }
+
+  /** "the colour" of nails (for her group), or "natural". */
+  static String nailTag(String nails) {
+    if (nails.contains("unpolished")) return "Natural nails";
+    if (nails.contains("French manicure")) return "French manicure";
+    int at = nails.lastIndexOf(" in ");
+    return at < 0 ? "Manicured nails" : capital(nails.substring(at + 4)) + " nails";
+  }
+
+  static String pickRings(Random random) {
+    return random.nextInt(100) < 35 ? null : RINGS[random.nextInt(RINGS.length)];
+  }
+
+  static String pickBracelet(Random random) {
+    return random.nextInt(100) < 45 ? null : BRACELETS[random.nextInt(BRACELETS.length)];
+  }
+
   /** Her body type (Pulsekit chooses). */
   static final String[] BODY_TYPES = {"slim", "petite", "slender and tall", "athletic", "toned and fit", "average build", "curvy", "hourglass figure",
       "voluptuous", "pear-shaped", "full-figured", "muscular"};
@@ -1433,6 +1472,12 @@ public final class Avatar_Randomizer {
       tags.add(capital(lips));
       sb.append("\nHer eyelids: ").append(shadow == null ? "no eyeshadow" : shadow).append(".");
       if (shadow != null) tags.add(capital(shadow));
+      String nails = pickNails(a, random), rings = pickRings(random), bracelet = pickBracelet(random);
+      sb.append("\nHer nails: ").append(nails).append(".");
+      tags.add(nailTag(nails));
+      sb.append("\nOn her fingers: ").append(rings == null ? "no rings" : rings).append(". On her wrist: ").append(bracelet == null ? "no bracelet" : bracelet).append(".");
+      if (rings != null) tags.add("Rings");
+      if (bracelet != null) tags.add("Bracelet");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut != null) tags.add(styleTag(cut));
       tags.add(capital(body));
@@ -1609,6 +1654,12 @@ public final class Avatar_Randomizer {
       tags.add(capital(lips2));
       sb.append("\n- Eyelids: ").append(shadow2 == null ? "no eyeshadow" : shadow2);
       if (shadow2 != null) tags.add(capital(shadow2));
+      String nails2 = pickNails(a, random), rings2 = pickRings(random), bracelet2 = pickBracelet(random);
+      sb.append("\n- Nails: ").append(nails2);
+      tags.add(nailTag(nails2));
+      sb.append("\n- Rings: ").append(rings2 == null ? "none" : rings2).append("; bracelet: ").append(bracelet2 == null ? "none" : bracelet2);
+      if (rings2 != null) tags.add("Rings");
+      if (bracelet2 != null) tags.add("Bracelet");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut2 != null) tags.add(styleTag(cut2));
       tags.add(capital(body2));
