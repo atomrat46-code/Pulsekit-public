@@ -859,6 +859,22 @@ public final class Avatar_Randomizer {
     return at < 0 ? "Manicured nails" : capital(nails.substring(at + 4)) + " nails";
   }
 
+  /** Earrings and a necklace (Pulsekit chooses): null, none. */
+  static final String[] EARRINGS = {"small gold studs", "silver hoop earrings", "large gold hoops", "pearl stud earrings", "diamond studs",
+      "long dangling earrings", "drop earrings with a gemstone", "tiny silver huggies", "tassel earrings", "chandelier earrings", "ear cuffs",
+      "geometric statement earrings"};
+  static final String[] NECKLACES = {"a delicate gold chain", "a thin silver chain with a small pendant", "a pearl necklace", "a choker",
+      "a layered gold necklace", "a locket on a fine chain", "a gemstone pendant", "a beaded necklace", "a statement collar necklace",
+      "a cross pendant", "a coin pendant necklace", "a velvet ribbon choker"};
+
+  static String pickEarrings(Random random) {
+    return random.nextInt(100) < 25 ? null : EARRINGS[random.nextInt(EARRINGS.length)];
+  }
+
+  static String pickNecklace(Random random) {
+    return random.nextInt(100) < 40 ? null : NECKLACES[random.nextInt(NECKLACES.length)];
+  }
+
   static String pickRings(Random random) {
     return random.nextInt(100) < 35 ? null : RINGS[random.nextInt(RINGS.length)];
   }
@@ -1478,6 +1494,10 @@ public final class Avatar_Randomizer {
       sb.append("\nOn her fingers: ").append(rings == null ? "no rings" : rings).append(". On her wrist: ").append(bracelet == null ? "no bracelet" : bracelet).append(".");
       if (rings != null) tags.add("Rings");
       if (bracelet != null) tags.add("Bracelet");
+      String earrings = pickEarrings(random), necklace = pickNecklace(random);
+      sb.append("\nIn her ears: ").append(earrings == null ? "no earrings" : earrings).append(". Around her neck: ").append(necklace == null ? "no necklace" : necklace).append(".");
+      if (earrings != null) tags.add("Earrings");
+      if (necklace != null) tags.add("Necklace");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut != null) tags.add(styleTag(cut));
       tags.add(capital(body));
@@ -1660,6 +1680,10 @@ public final class Avatar_Randomizer {
       sb.append("\n- Rings: ").append(rings2 == null ? "none" : rings2).append("; bracelet: ").append(bracelet2 == null ? "none" : bracelet2);
       if (rings2 != null) tags.add("Rings");
       if (bracelet2 != null) tags.add("Bracelet");
+      String earrings2 = pickEarrings(random), necklace2 = pickNecklace(random);
+      sb.append("\n- Earrings: ").append(earrings2 == null ? "none" : earrings2).append("; necklace: ").append(necklace2 == null ? "none" : necklace2);
+      if (earrings2 != null) tags.add("Earrings");
+      if (necklace2 != null) tags.add("Necklace");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut2 != null) tags.add(styleTag(cut2));
       tags.add(capital(body2));
