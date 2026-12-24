@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--art_style <realistic|random|style>] [--trait_groups] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--art_style <realistic|random|style>] [--trait_groups] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -73,6 +73,8 @@ import java.util.regex.Pattern;
  *   --trait_groups        each avatar Sogni writes also into a group of each trait picked here (its art style, ethnicity,
  *                         hair colour, hairstyle, body type, glasses): "Anime", "Nordic", "Red hair", "Messy bun", "Curvy",
  *                         "Glasses" in --to_program's groups (Pulsekit puts them there, from the .after).
+ *   --avoid_list          Sogni told to avoid what --avoid_items lists (";" between them; empty: AVOID_READY), and to make
+ *                         people with natural postures, anatomy and genitalia (the film script's request too).
  *   --random_glasses      some characters wear glasses (--glasses_chance in a hundred, 25 when not said): a pair picked from
  *                         GLASSES (and SUNGLASSES too with --sunglasses), told to Sogni.
  *   --pk_face             Pulsekit chooses her face: a random face (its shape, eyes, nose, lips, brows, cheekbones, jaw and
@@ -676,6 +678,23 @@ public final class Avatar_Randomizer {
     if (cut.contains(", in two")) st = "Two " + st;
     String t = capital(st);
     return t.matches("(?i).*\\b(?:bun|ponytail|braids?|bob|cut|updo|waves|down)$") ? t : t + " hair";
+  }
+
+  /** Avoid list's ready definitions (as Pulsekit's Avoid list window has them). */
+  static final String[] AVOID_READY = {"Missing limbs", "Extra limbs", "Body parts without a body", "Unnatural and impossible postures",
+      "Lower and upper body pointing in opposite directions", "Unnatural and impossible body angles", "Unnatural and impossible neck and head angles",
+      "Deformation", "Objects in a male mouth", "Opposite sex genitalia"};
+
+  /** The request's Avoid line (null when the Avoid list is off). */
+  static String avoidList(String[] a) {
+    if (!has(a, "--avoid_list")) return null;
+    List<String> rows = new ArrayList<String>();
+    for (String r : arg(a, "--avoid_items", "").split(";")) if (!r.trim().isEmpty()) rows.add(r.trim().replaceAll("[.\\s]+$", ""));
+    if (rows.isEmpty()) rows.addAll(java.util.Arrays.asList(AVOID_READY));
+    StringBuilder sb = new StringBuilder("Avoid: ");
+    for (int i = 0; i < rows.size(); i++) sb.append(i == 0 ? "" : "; ").append(rows.get(i).toLowerCase(Locale.ROOT));
+    return sb.append(". Every person has natural anatomy: two arms, two legs, a natural posture and angles a body can make, ")
+        .append("the head and neck turned naturally, the genitals that belong to their sex.").toString();
   }
 
   /** Random glasses: the pairs picked from, glasses and (with --sunglasses) sunglasses. */
@@ -1340,6 +1359,9 @@ public final class Avatar_Randomizer {
       sb.append(".");
       own = "";
     }
+    // Avoid list: what to avoid, and natural people asked for.
+    String avoidLine = avoidList(a);
+    if (avoidLine != null) sb.append("\n").append(avoidLine);
     // Mode: the framing picked (a Framing group's), in the request and as the avatar's first section once the answer is back.
     sb.append("\n").append(framingRequest(frame));
     // Camera: where it is around her and how high, the Character, Action and Background seen from there.
@@ -1417,6 +1439,9 @@ public final class Avatar_Randomizer {
       if (fint != null) sb.append(" The scene's intensity: ").append(fint).append(".");
       // No speech: nothing said aloud, only the other sounds.
       if (fc[25].trim().equals("on")) sb.append(" No speech: nobody says anything aloud (no dialogue, no voice-over); only the other sounds: breathing, the place, movement, music.");
+      // Avoid list: in the video's script too.
+      String avoidFilm = avoidList(a);
+      if (avoidFilm != null) sb.append(" In the script too: ").append(avoidFilm);
       // NSFW project: the script written for an adult video.
       if (fc[7].trim().equals("on")) sb.append(" This is an NSFW project: the script is for an adult video, and it may be sensual and explicit.");
       lastAfter += "film\t" + FILM_ROLE_NAMES.get(role) + "\n";

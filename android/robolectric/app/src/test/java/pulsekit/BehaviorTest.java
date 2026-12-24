@@ -691,6 +691,26 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s430_avoid_list() throws Exception {
+    StringBuilder out = new StringBuilder();
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--avoid_items")) cfg = q;
+    out.append("row: ").append(cfg != null && cfg.avoidWindow).append(' ').append(cfg == null ? "" : cfg.showWhen).append('\n');
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.avoidRow(app, cfg, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-avoid-shown:--avoid_items")).getText().toString().substring(0, 14)).append('\n');
+    row.findViewWithTag("params-avoid-config:--avoid_items").performClick();
+    idle();
+    android.widget.EditText area = (android.widget.EditText) PyJavParams.lastAvoid.getWindow().getDecorView().findViewWithTag("params-avoid-text");
+    out.append("rows: ").append(area.getText().toString().split("\n").length).append('\n');
+    area.setText("Extra limbs\n\nTwisted torso; odd\n");
+    PyJavParams.lastAvoid.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-avoid-shown:--avoid_items")).getText()).append('\n');
+    org.junit.Assert.assertEquals("row: true --avoid_list\nbefore: 10 definitions\nrows: 10\nset: Extra limbs; Twisted torso, odd | 2 definitions: Extra limbs, Twisted torso, odd\n", out.toString());
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();

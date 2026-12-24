@@ -89,6 +89,40 @@ public final class ProgramParams {
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
 
+  /** Avoid list's ready definitions (a definition on each row; stored as one value, ";" between them). */
+  public static final String[] AVOID_PREMADE = {"Missing limbs", "Extra limbs", "Body parts without a body", "Unnatural and impossible postures",
+      "Lower and upper body pointing in opposite directions", "Unnatural and impossible body angles", "Unnatural and impossible neck and head angles",
+      "Deformation", "Objects in a male mouth", "Opposite sex genitalia"};
+  public static final String AVOID_TITLE = "Avoid list", AVOID_RESET = "Ready list";
+
+  /** The Avoid list's rows of a value (empty: the ready ones). */
+  public static java.util.List<String> avoidRows(String value) {
+    java.util.List<String> out = new java.util.ArrayList<String>();
+    if (value == null || value.trim().isEmpty()) {
+      out.addAll(java.util.Arrays.asList(AVOID_PREMADE));
+      return out;
+    }
+    for (String r : value.split(";")) if (!r.trim().isEmpty()) out.add(r.trim());
+    return out;
+  }
+
+  /** The value of the rows of the window's text (a definition on each row). */
+  public static String avoidValue(String text) {
+    StringBuilder sb = new StringBuilder();
+    for (String r : (text == null ? "" : text).split("\n")) {
+      String t = r.replace(";", ",").trim();
+      if (!t.isEmpty()) sb.append(sb.length() == 0 ? "" : "; ").append(t);
+    }
+    return sb.toString();
+  }
+
+  /** Under Config: "10 definitions: Missing limbs, Extra limbs, ...". */
+  public static String avoidSummary(String value) {
+    java.util.List<String> r = avoidRows(value);
+    String s = String.join(", ", r);
+    return r.size() + (r.size() == 1 ? " definition: " : " definitions: ") + (s.length() > 120 ? s.substring(0, 120) + "\u2026" : s);
+  }
+
   /** Film script's Config: its roles (who writes the script) and lengths; the value "role|length|extra". */
   public static final String[] FILM_ROLES = {"Random", "Professional video director", "Semi-professional", "Amateur", "POV home video"};
   public static final String[] FILM_ROLE_VALUES = {"random", "professional", "semiprofessional", "amateur", "pov"};
@@ -475,6 +509,8 @@ public final class ProgramParams {
     public boolean postureWindow;
     /** Film script's Config (Avatar_Randomizer): its window, the role, the length and a note of one's own. */
     public boolean filmWindow;
+    /** Avoid list (Avatar_Randomizer): its Config window, an editable list, a definition on each row. */
+    public boolean avoidWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -2302,6 +2338,15 @@ public final class ProgramParams {
       p.dropdown = true;
       p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
       p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
+    } else if (t.equals("--avoid_list")) {
+      p.tab = INPUT;
+      p.label = "Avoid list: what Sogni is told to avoid (missing or extra limbs, impossible postures and angles, deformation...), with natural postures, anatomy and genitalia asked for; its Config below";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--avoid_items")) {
+      p.tab = INPUT;
+      p.label = "Avoid list's definitions (Config: a definition on each row)";
+      p.avoidWindow = true;
+      p.showWhen = "--avoid_list";
     } else if (t.equals("--trait_groups")) {
       p.tab = INPUT;
       p.label = "Into groups by trait: each avatar Sogni writes also into a group of each trait picked for it (its art style, ethnicity, hair colour, hairstyle, body type, glasses): Anime, Nordic, Red hair, Messy bun, Curvy, Glasses... in Avatar_Randomizer's groups";
