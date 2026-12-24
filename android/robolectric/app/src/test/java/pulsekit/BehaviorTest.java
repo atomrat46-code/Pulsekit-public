@@ -663,6 +663,21 @@ public class BehaviorTest {
   }
 
   @Test
+  public void s429_background_things_by_her() throws Exception {
+    // Background lines that name her place: the thing kept, where she is cut; the camera's move and "no other objects" left out.
+    String[] in = {"A low wooden coffee table with a glass surface to her side.", "A grey rug under the bodies.",
+        "A slow orbit around her from her left at a three-quarter angle, worm's-eye view.", "No other objects in the immediate floor area where she is positioned.",
+        "Behind her, a brown leather sofa faces a flat-screen television on a dark wood stand."};
+    StringBuilder out = new StringBuilder();
+    for (String b : in) {
+      String x = "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:**\n" + b + "\n";
+      out.append(AnswerParts.part(x, false).replace("**Background:**", "").trim().replace("\n", " / ")).append(" | ").append(AnswerParts.unsorted(x).size()).append('\n');
+    }
+    org.junit.Assert.assertEquals("A low wooden coffee table with a glass surface. | 0\nA grey rug. | 0\n | 0\n | 0\n"
+        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\n", out.toString());
+  }
+
+  @Test
   public void s422_picture_full_screen() throws Exception {
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(64, 96, android.graphics.Bitmap.Config.ARGB_8888);
     java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();

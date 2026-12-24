@@ -912,6 +912,10 @@ public final class AnswerParts {
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?(?:image|picture|photo|shot)\\s+is\\s+an?\\s+(?:[\\w-]+\\s+){0,2}?(?:headshot|close-?up|portrait|selfie|bust(?:-up)?\\s+shot|full-body\\s+shot|medium\\s+shot|wide\\s+shot)\\s*[.!]?$").matcher(t).find()) return true;
     if (!strong && RX.p("(?i)\\b(?:stippl\\w*|cross-?hatch\\w*|hatch(?:ed|ing)\\s+lines|cel-shad\\w*|line\\s*work|line\\s+art|(?:black|bold|thick)\\s+outlines|brush\\s*strokes|smooth\\s+gradients)\\b").matcher(t).find()) return true;
     if (OP_PICTURE.matcher(t).find() && !strong) return true;
+    // ("A slow orbit around her from her left, worm's-eye view": the camera's move, no place.)
+    if (RX.p("(?i)\\b(?:orbit(?:s|ing)?\\s+around|worm['\u2019]s[- ]eye|bird['\u2019]s[- ]eye|three-quarter\\s+angle|dolly|pans?\\s+(?:left|right|across)|tilts?\\s+(?:up|down)|push(?:es)?\\s+in|pulls?\\s+out|tracking\\s+shot|crane\\s+shot|handheld)\\b").matcher(t).find() && !strong) return true;
+    // ("No other objects in the floor area": nothing there to render.)
+    if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:there\\s+(?:is|are)\\s+)?(?:no\\s+other|nothing\\s+else|no\\s+(?:objects|items|furniture|props))\\b").matcher(t).find()) return true;
     if (OP_PICTURE2.matcher(t).find() && (!strong || OP_ON_HER.matcher(t).find())) return true;
     // ("The perspective is at eye level, looking down the path, creating a vanishing point": the camera's, whatever it looks at.)
     if (RX.p("(?i)^(?:[A-Z][A-Za-z /&()-]{0,40}:\\s+)*\\W*(?:the\\s+)?(?:perspective|viewpoint|vantage\\s+point|camera\\s+angle|angle|composition|framing|shot)\\s+(?:is|was)\\b").matcher(t).find()
@@ -1547,6 +1551,17 @@ public final class AnswerParts {
     if (!avatar) {
       // (Through the background's own cuts, its blur words, its people: as its own sentences are; and its own checks after.)
       String a2 = backgroundOnly(add.toString()).trim();
+      // (What its cuts left is the background's own already, "A grey rug under the bodies" -> "A grey rug.": not twice.)
+      String had = plainWords(base);
+      StringBuilder fresh = new StringBuilder();
+      boolean anyNew = false;
+      for (String l : a2.split("\n")) {
+        boolean head = HEADING.matcher(l).matches() || l.trim().isEmpty();
+        if (!head && plainWords(l).trim().length() > 3 && had.contains(plainWords(l).trim())) continue;
+        if (!head) anyNew = true;
+        fresh.append(l).append('\n');
+      }
+      a2 = anyNew ? fresh.toString().trim() : "";
       if (a2.isEmpty()) return base;
       add.setLength(0);
       add.append('\n').append(a2).append('\n');
@@ -1942,6 +1957,8 @@ public final class AnswerParts {
     // (A temple is a building unless it is hers.)
     // (A clock's or a cliff's face is no one's: "It has a white face with black Roman numerals".)
     String t0 = RX.p("(?i)\\b(?:clock|dial|numerals|watch|cliff|rock|mountain)\\b").matcher(sentence).find() ? RX.all(sentence, "(?i)\\bfaces?\\b", "") : sentence;
+    // (A sofa that faces a television: the verb, no one's face.)
+    t0 = RX.all(t0, "(?i)\\bfaces\\s+(?=(?:a|an|the|toward|towards|onto|out)\\b)", "");
     // (A car's, a plane's or a phone's model is no one's: "a classic 1960s model, likely a Ford Mustang".)
     if (RX.p("(?i)\\b(?:car|cars|vehicle|truck|motorcycle|bike|plane|aircraft|boat|phone|camera|cam|mustang|ford|porsche|ferrari|camaro|chevrolet|cockpit|jet|roof|hood|fuselage)\\b").matcher(t0).find())
       t0 = RX.all(t0, "(?i)\\b(?:models?|bod(?:y|ies)|muscle|nose)\\b", "");
@@ -2111,7 +2128,10 @@ public final class AnswerParts {
 
   /** Where things are from her ("behind her", "Directly above and slightly behind her"): the place kept, her left out. */
   static final Pattern FROM_HER = RX.p("(?i)\\b(above|behind|beside|below|beneath|around|near|over|under)(\\s+and\\s+(?:slightly\\s+)?(?:above|behind|beside|below))?\\s+(?:her\\s+(?:left\\s+|right\\s+)?(?:arms?|hands?|elbows?|legs?|hips?|knees?|feet|foot|shoulders?)|her(?:\\s+(?:head|shoulders?|back|body|neck|hair))?|the\\s+(?:woman|subject|model)(?:['\u2019]s\\s+(?:head|shoulders?|back|body|neck|hair|face|feet|legs?))?)\\b");
-  static final Pattern NEXT_TO_HER = RX.p("(?i),?\\s*\\b(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))\\b");
+  static final Pattern NEXT_TO_HER = RX.p("(?i),?\\s*\\b(?:(?:next\\s+to|in\\s+front\\s+of|to\\s+the\\s+(?:left|right)\\s+of|close\\s+to|around)\\s+(?:her|the\\s+(?:woman|subject|model))"
+      // ("A coffee table to her side", "a grey rug under the bodies", "the floor area where she is positioned": the thing, not where she is.)
+      + "|(?:to|at|by)\\s+her\\s+(?:left\\s+|right\\s+)?side|(?:under|beneath|below|around|beside)\\s+(?:the\\s+bodies|their\\s+bodies|them)"
+      + "|where\\s+(?:she|they)\\s+(?:is|are)\\s+(?:positioned|placed|lying|sitting|kneeling|standing))\\b");
   /** A clause about her in a sentence of the place (", which draws the viewer's eye to the woman in the foreground"). */
   static final Pattern HER_CLAUSE = RX.p("(?i)(?:,\\s*|\\s+(?=(?:that|which)\\s))(?:which|that|with|drawing|framing|highlighting|creating|making|emphasizing|focusing|casting|giving|accentuating|illuminating|lighting|falling|softening)\\b[^.;!?]*?\\b(?:her|she|woman|subject|model|viewer's\\s+eye)\\b[^.;!?]*");
 
@@ -2157,6 +2177,8 @@ public final class AnswerParts {
 , "\\b(?:is|are)\\s*,\\s*", ""), "\\b(?:is|are)\\s+and\\s+", ""), "\\s*\\(\\s*\\)", ""), "\\s+,", ","), " {2,}", " ").trim();
         // (Nothing left of it but "The background is.": out.)
         if (RX.matches(sentence, "(?i)^\\W*(?:the\\s+|its\\s+)?[\\w-]+(?:\\s+[\\w-]+)?\\s+(?:is|are|appears|seems)\\s*[.!?]?$")) continue;
+        // ("No other objects in the immediate floor area": nothing there to render.)
+        if (RX.p("(?i)^\\W*(?:there\\s+(?:is|are)\\s+)?(?:no\\s+other|nothing\\s+else|no\\s+(?:objects|items|furniture|props))\\b").matcher(sentence).find()) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && !lm.matches()) continue;
         if (PHOTO_ONLY.matcher(sentence).find() && lm.matches() && !wasFirst) continue;
         if (aboutPerson(sentence) || PHOTO_ONLY.matcher(sentence).find()) {
