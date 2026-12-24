@@ -641,8 +641,12 @@ public class BehaviorTest {
         .append(ProgramParams.filmNoSpeech(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true)))
         .append(' ').append(ProgramParams.filmSummary(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true))).append('\n');
     Logs.delete(java.util.Collections.singletonList(Logs.entries(Logs.FILMS).get(0)));
+    // Scene mood and intensity: a word of the list, or one's own.
+    String mv = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false,
+        ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, 5, ""), ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, ProgramParams.FILM_INTENSITY_VALUES.length - 1, "Slow build-up"));
+    out.append("mood: ").append(ProgramParams.filmSummary(mv)).append(" | ").append(ProgramParams.filmMoodIndex(ProgramParams.FILM_INTENSITY_VALUES, ProgramParams.filmParts(mv)[27])).append('\n');
     org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n"
-        + "lines: [She whispers, \"Come here.\", \u201cNot yet.\u201d]\ndialog: [She laughs, \"Over here!\"] | quiet true Random, about 10 seconds, no speech\n", out.toString());
+        + "lines: [She whispers, \"Come here.\", \u201cNot yet.\u201d]\ndialog: [She laughs, \"Over here!\"] | quiet true Random, about 10 seconds, no speech\nmood: Random, about 10 seconds, mood: passionate, intensity: Slow build-up | 8\n", out.toString());
   }
 
   @Test

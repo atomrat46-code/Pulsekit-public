@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -47,7 +47,8 @@ import java.util.regex.Pattern;
  *                         Auto render makes and its script to it: SogniVideo.java, Sogni_RTV.java), then Custom
  *                         additional text 1 and 2 (on, the text each: put after the script by Pulsekit when Custom action
  *                         text 1 or 2 was used in its avatar), then the camera's direction and movement from halfway
- *                         through (as camera direction and movement; empty: not said), and "on": no speech (only other sounds).
+ *                         through (as camera direction and movement; empty: not said), "on": no speech (only other sounds), and the scene's mood and intensity
+ *                         (a word of their lists, random, or "custom:" and a text of one's own).
  *   --sogni_writes        Sogni writes each character instead: a request for each (the prompt below, a random number of its
  *                         own, Custom action and the additional text; with --sogni_seeds her seeds too); in Pulsekit SogniChat then asks Sogni each in one run and its answers are sorted as
  *                         SogniChat's are (its Params: model, word lists, groups, Avatars tab). No groups are read.
@@ -873,6 +874,27 @@ public final class Avatar_Randomizer {
     return v;
   }
 
+  /** Film script's Scene mood and intensity: {value, what the request says}. */
+  static final String[][] FILM_MOODS = {{"romantic", "romantic"}, {"tender", "tender and loving"}, {"playful", "playful and teasing"},
+      {"passionate", "passionate"}, {"sensual", "sensual and slow"}, {"seductive", "seductive"}, {"mysterious", "mysterious"}, {"dreamy", "dreamy"},
+      {"melancholic", "melancholic"}, {"joyful", "joyful"}, {"tense", "tense"}, {"dark", "dark and brooding"}, {"dramatic", "dramatic"}};
+  static final String[][] FILM_INTENSITIES = {{"romantic", "romantic and gentle"}, {"sensual", "sensual, slow and intimate"},
+      {"steamy", "steamy and heated"}, {"explicit", "sexually explicit"}, {"intense", "intense and explicit, fast and physical"},
+      {"hardcore", "very intense, hardcore and fully explicit"}};
+
+  /** A mood or intensity value: its words, one at random ("random"), or one's own ("custom:..."); null when not said. */
+  static String filmPick(String[][] list, String v, Random random) {
+    v = v == null ? "" : v.trim();
+    if (v.isEmpty()) return null;
+    if (v.toLowerCase(Locale.ROOT).startsWith("custom:")) {
+      String own = v.substring(7).trim().replaceAll("[.\\s]+$", "");
+      return own.isEmpty() ? null : own;
+    }
+    if (v.equalsIgnoreCase("random")) return list[random.nextInt(list.length)][1];
+    for (String[] m : list) if (m[0].equalsIgnoreCase(v)) return m[1];
+    return v;
+  }
+
   static String filmLight(String v, Random random) {
     v = v == null ? "" : v.trim().toLowerCase(Locale.ROOT);
     if (v.isEmpty()) return null;
@@ -1109,7 +1131,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 26), fc = new String[26];
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 28), fc = new String[28];
       java.util.Arrays.fill(fc, "");
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
@@ -1159,6 +1181,10 @@ public final class Avatar_Randomizer {
       // Lighting: the video's light.
       String fl = filmLight(fc[11], random);
       if (fl != null) sb.append(" The video's lighting: ").append(fl).append(".");
+      // Scene mood and intensity: how it feels and how far it goes.
+      String fmood = filmPick(FILM_MOODS, fc[26], random), fint = filmPick(FILM_INTENSITIES, fc[27], random);
+      if (fmood != null) sb.append(" The scene's mood: ").append(fmood).append(".");
+      if (fint != null) sb.append(" The scene's intensity: ").append(fint).append(".");
       // No speech: nothing said aloud, only the other sounds.
       if (fc[25].trim().equals("on")) sb.append(" No speech: nobody says anything aloud (no dialogue, no voice-over); only the other sounds: breathing, the place, movement, music.");
       // NSFW project: the script written for an adult video.
