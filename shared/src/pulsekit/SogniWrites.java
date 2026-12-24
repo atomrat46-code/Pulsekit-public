@@ -29,7 +29,7 @@ public final class SogniWrites {
     java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
     if (files != null) for (JavaRun.FileOut f : files) {
       if (f == null || f.name == null || f.bytes == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".after")) continue;
-      String[] ae = {"", "", "", "", "", ""};
+      String[] ae = {"", "", "", "", "", "", ""};
       for (String line : new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
         if (line.startsWith("action\t")) ae[0] = line.substring(7).trim();
         else if (line.startsWith("extra\t")) ae[1] = line.substring(6).trim();
@@ -37,6 +37,7 @@ public final class SogniWrites {
         else if (line.startsWith("film\t")) ae[3] = line.substring(5).trim();
         else if (line.startsWith("filmadd\t")) ae[4] = line.substring(8).trim();
         else if (line.startsWith("style\t")) ae[5] = line.substring(6).trim();
+        else if (line.startsWith("groups\t")) ae[6] = (ae[6].isEmpty() ? "" : ae[6] + "; ") + line.substring(7).trim();
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
@@ -257,6 +258,38 @@ public final class SogniWrites {
   }
 
   /** SogniChat's answers as Avatar_Randomizer's avatars: {Random_Avatar_<date>_<n>.txt, the answer processed as SogniChat's are}. */
+  /** Into groups by trait: an avatar's groups ("Anime; Nordic; Red hair"), by its name; taken by traitGroups. */
+  public static final java.util.Map<String, String> TRAIT_GROUPS = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** The avatars ({name, text}) into the groups of their traits, in `program`'s groups; how many went in. */
+  public static int traitGroups(List<String[]> avatars, String program) {
+    int n = 0;
+    if (avatars == null) return 0;
+    try {
+      for (String[] r : avatars) {
+        String gs = TRAIT_GROUPS.remove(r[0]);
+        if (gs == null) continue;
+        for (String g : gs.split(";")) {
+          if (g.trim().isEmpty()) continue;
+          if (String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), g.trim(), r[0], r[1])).startsWith("Sent")) n++;
+        }
+      }
+    } catch (Exception ignored) {
+      // the avatars are written still
+    } finally {
+      try {
+        AvatarGroups.finish();
+      } catch (Exception ignored) {
+        // saved with the next write
+      }
+    }
+    return n;
+  }
+
+  public static String traitGroupsSaid(int n) {
+    return "Into groups by trait: " + n + " avatar group entr" + (n == 1 ? "y" : "ies") + " (Anime, Red hair, Glasses... in Avatar_Randomizer's groups)";
+  }
+
   /** An answer's avatar (its Random_Avatar file name), by the answer's name. */
   public static final java.util.Map<String, String> AVATAR_OF = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
@@ -277,6 +310,12 @@ public final class SogniWrites {
         if (rn.find()) t = withAfter(t, afters.get(rn.group())).trim();
       }
       String name = "Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt";
+      // Into groups by trait: the groups its request named.
+      if (afters != null) {
+        java.util.regex.Matcher gn = REQUEST_NAME.matcher(f.name);
+        String[] ga = gn.find() ? afters.get(gn.group()) : null;
+        if (ga != null && ga.length > 6 && !ga[6].isEmpty()) TRAIT_GROUPS.put(name, ga[6]);
+      }
       // (Its film script's log entry: the avatar's picture shown with it once rendered.)
       if (f.name != null) AVATAR_OF.put(f.name, name);
       out.add(new String[] {name, t + "\n"});

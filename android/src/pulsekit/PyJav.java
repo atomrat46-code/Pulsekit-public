@@ -2950,6 +2950,17 @@ final class PyJav {
                 ft.start();
                 pkFilmThread = ft;
             }
+            // Into groups by trait: each avatar into a group of each trait picked for it (off the screen's thread).
+            if (raArgv.contains("--trait_groups")) {
+                final java.util.List<String[]> grouped = new java.util.ArrayList<String[]>(randoms);
+                final String toProg = pulsekit.ChatFolder.arg(raArgv, "--to_program");
+                Thread tg = new Thread(() -> {
+                    int n = pulsekit.SogniWrites.traitGroups(grouped, toProg);
+                    app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.traitGroupsSaid(n)));
+                }, "pulsekit-trait-groups");
+                tg.setDaemon(true);
+                tg.start();
+            }
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));

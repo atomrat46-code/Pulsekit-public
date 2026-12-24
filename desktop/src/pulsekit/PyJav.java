@@ -1361,6 +1361,8 @@ final class PyJav {
                     // Film script: Sogni's scripts kept in the Film script table (a group by role).
                     if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
                         ChatFolder.arg(ra, "--film_config"))));
+                    // Into groups by trait: each avatar into a group of each trait picked for it.
+                    if (ra.contains("--trait_groups")) this.testNote(SogniWrites.traitGroupsSaid(SogniWrites.traitGroups(wrote, ChatFolder.arg(ra, "--to_program"))));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();

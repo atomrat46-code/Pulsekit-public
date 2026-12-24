@@ -2302,6 +2302,10 @@ public final class ProgramParams {
       p.dropdown = true;
       p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
       p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
+    } else if (t.equals("--trait_groups")) {
+      p.tab = INPUT;
+      p.label = "Into groups by trait: each avatar Sogni writes also into a group of each trait picked for it (its art style, ethnicity, hair colour, hairstyle, body type, glasses): Anime, Nordic, Red hair, Messy bun, Curvy, Glasses... in Avatar_Randomizer's groups";
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_face")) {
       p.tab = INPUT;
       p.label = "Pulsekit chooses her face: a random face for each character (its shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature) given to Sogni; Sogni writes her body, clothing and the rest";
