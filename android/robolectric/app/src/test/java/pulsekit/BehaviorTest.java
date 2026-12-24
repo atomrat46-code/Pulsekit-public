@@ -25994,12 +25994,60 @@ public class BehaviorTest {
     if (!r.equals(want)) throw new AssertionError(r + "\n" + s412Why);
   }
 
+  /** A window made again follows the window the batch's runs went on in, not the earlier one they left at batch 2. */
+  @Test
+  public void s438_follows_where_runs_go_on() throws Exception {
+    BatchQueue.stop();
+    PyJav.PK_RUNNING.clear();
+    PyJav.pkRunner = null;
+    app.openKitView("py");
+    idle();
+    if (app.pyJav.pkLive != null) app.pyJav.pkLive.abort();
+    app.pyJav.pkLive = null;
+    app.pyName = "s438-none";
+    MainActivity old = app;
+    old.pyJav.pkPyLog.setText("Batch 2/10 running");
+    PyJav.RUNS.incrementAndGet();
+    try {
+      org.robolectric.android.controller.ActivityController<MainActivity> runs = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity where = runs.get();
+      where.openKitView("py");
+      idle();
+      // The later runs going on in that window.
+      where.pyJav.pkMirrorFrom = null;
+      where.pyJav.pkLive = new JavaRun.Live();
+      PyJav.pkRunner = new java.lang.ref.WeakReference<PyJav>(where.pyJav);
+      where.pyJav.pkPyLog.setText("Batch 5/10 running");
+      MainActivity.previous = old;
+      org.robolectric.android.controller.ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity fresh = again.get();
+      fresh.openKitView("py");
+      idle();
+      String seen = "";
+      for (int k = 0; k < 5 && !seen.equals("Batch 5/10 running"); k++) {
+        where.pyJav.pkPyLog.setText("Batch 5/10 running");
+        ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        seen = fresh.pyJav.pkPyLog.getText().toString();
+      }
+      org.junit.Assert.assertEquals("Batch 5/10 running", seen);
+      where.pyJav.pkLive.abort();
+      again.pause().stop().destroy();
+      runs.pause().stop().destroy();
+    } finally {
+      if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
+      PyJav.pkRunner = null;
+      MainActivity.current = app;
+      MainActivity.previous = null;
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
     StringBuilder out = new StringBuilder();
     PyJav.mirrorSaid = null;
     PyJav.mirrorTicks = 0;
+    PyJav.pkRunner = null;
     // (This test's window made while an earlier test's was still there: it followed that one, and the new windows here went on to it.)
     if (app.pyJav != null) app.pyJav.pkMirrorFrom = null;
     // (Left by earlier tests: a batch, a kept batch or answers to go on with, film videos waiting: each started a run in this window.)

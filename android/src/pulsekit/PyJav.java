@@ -516,6 +516,7 @@ final class PyJav {
         mirrorSaid = "Output followed from the earlier window";
         final CharSequence[] put = {null};
         final long[] lastGoing = {System.currentTimeMillis()};
+        final PyJav[] stick = {null};
         app.handler.post(new Runnable() {
             @Override
             public void run() {
@@ -526,6 +527,21 @@ final class PyJav {
                     return;
                 }
                 PyJav from = o.pyJav;
+                // The window the latest run started in: followed (a batch's later runs went on in another window than
+                // the one followed, and this Output went back to the run that one had stopped at). This window itself: its
+                // own Output, nothing put over it.
+                // (Taken once a run is seen going there, and kept between its runs; a run of long ago was no lead.)
+                PyJav runner = pkRunner == null ? null : pkRunner.get();
+                if (runner != null && runner.pkLive != null && !runner.pkLive.done && !runner.pkLive.aborted()) stick[0] = runner;
+                if (stick[0] == PyJav.this) {
+                    if (pkWorkGoing() || mirrorWaiting()) app.handler.postDelayed(this, 1000);
+                    else pkMirrorFrom = null;
+                    return;
+                }
+                if (stick[0] != null && stick[0].app != null && stick[0].app != app) {
+                    from = stick[0];
+                    o = stick[0].app;
+                }
                 // (Between one batch and what comes after it (a film video batch, an autosend, a chain's step) nothing runs for a
                 // few seconds: followed on through that, not let go there. It was: the Output stayed on the batch before.)
                 boolean now = pkWorkGoing() || mirrorWaiting();
@@ -577,6 +593,8 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The window the latest run started in (where its Output is written). */
+    static volatile java.lang.ref.WeakReference<PyJav> pkRunner;
     /** How long the Output is followed on with no work going (the gap before what comes after a batch). */
     static long MIRROR_GRACE_MS = 90000;
 
@@ -2260,6 +2278,8 @@ final class PyJav {
             live.download(downloadRun.longValue());
         }
         if (note != null) live.add(note + "\n");
+        // Where the work writes now (a window made again follows this one, not one the runs left behind).
+        pkRunner = new java.lang.ref.WeakReference<PyJav>(this);
         String head = note == null ? (this.pkPromptReport != null && this.pkPromptReport.length() > 0 ? this.pkPromptReport + "\n" : "") : note + "\n";
         this.pkLive = live;
         // The code is not needed while it runs: the page is the run's (shown again when the run is over).
