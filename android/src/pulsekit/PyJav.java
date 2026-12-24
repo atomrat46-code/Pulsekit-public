@@ -3523,14 +3523,15 @@ final class PyJav {
     }
 
     void pkBatchOver(pulsekit.BatchQueue q) {
-        pulsekit.BatchQueue.stop();
+        pulsekit.BatchQueue.stop(q);
         // Runs failed (a lost connection, "Unexpected end of stream"): asked once whether to retry them before what comes after.
         if (this.pkAskRetry(q)) return;
         // Its batch log: finished or stopped (paused said so already).
         if (!q.kept) q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
-        if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
-        if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);
+        if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir(), q);
+        // (Another batch going now, started after this one: its Stop batch stays.)
+        if (this.pkBatchStopBtn != null && pulsekit.BatchQueue.current() == null) this.pkBatchStopBtn.setVisibility(8);
         app.handler.post(this::pkPaintShowRun);
         // Nothing left to stop: an open Picture ready's Stop run goes (unless the avatar round or a chain starts after this).
         app.handler.postDelayed(() -> PictureOffer.runOver(app), 1500);
@@ -4940,12 +4941,18 @@ final class PyJav {
 
     /** A kept batch offered once a start; the tests: the question shown last. */
     static boolean pkResumeOffered;
+    int pkResumeTries;
     static android.app.AlertDialog pkResumeAsk;
 
     /** A kept batch (BatchSave): Go on (from the run that did not finish), Later (asked next start), or Discard. */
     void pkOfferResume() {
         final pulsekit.BatchSave.Kept k = pulsekit.BatchSave.load(app.getFilesDir());
-        if (k == null || pulsekit.BatchQueue.current() != null || this.pkRunGoing()) return;
+        if (k == null) return;
+        // (Something going now, or another question open: asked a little later, not left out.)
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing() || app.lastStop != null && app.lastStop.isShowing()) {
+            if (pkResumeTries++ < 60) app.handler.postDelayed(this::pkOfferResume, 5000);
+            return;
+        }
         String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(k.saved));
         pkResumeAsk = new android.app.AlertDialog.Builder(app).setTitle("Unfinished batch")
             .setMessage(k.said() + "\nKept " + when + ". Go on with it now?")

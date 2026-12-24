@@ -3534,7 +3534,7 @@ final class PyJav {
         // Its batch log: finished or stopped.
         if (!q.kept) q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         // Over (done or stopped): nothing to go on with, unless it was kept (paused).
-        if (!q.kept) BatchSave.clear(PromptDb.dir());
+        if (!q.kept) BatchSave.clear(PromptDb.dir(), q);
         // Stop batch: what was left kept as a cancelled job (Batch files' Resume, Params' Resume).
         if (q.stopping && !q.kept && !q.discard && !q.silent && !q.joining && !q.retrying) {
             File job = BatchSave.stash(PromptDb.dir(), q, q.next, BatchSave.CANCELLED, AutoRender.takeWaiting());

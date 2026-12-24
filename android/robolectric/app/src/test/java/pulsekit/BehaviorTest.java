@@ -828,6 +828,36 @@ public class BehaviorTest {
     String kept = String.valueOf(AvatarGroups.tableTexts(PromptVault.FILM_APP, "Custom test role"));
     org.junit.Assert.assertTrue(kept, kept.contains("Shot 1: she sits by the sea.") && kept.contains("She blows a kiss to the camera.") && kept.contains("Golden hour light."));
   }
+  @Test
+  public void s437_kept_batch_not_lost() throws Exception {
+    java.io.File dir = java.nio.file.Files.createTempDirectory("keep").toFile();
+    java.util.List<String> one = java.util.Arrays.asList("--prompt x");
+    BatchQueue a = BatchQueue.files("SogniPadd.java", null, one, one, one, null);
+    BatchQueue b = BatchQueue.files("SogniVideo.java", null, one, one, one, null);
+    // The film batch kept; the batch before it over later (after Retry failed?): the film batch's kept file stays.
+    BatchSave.save(dir, b, 0);
+    BatchSave.clear(dir, a);
+    org.junit.Assert.assertNotNull(BatchSave.load(dir));
+    org.junit.Assert.assertEquals("SogniVideo.java", BatchSave.load(dir).program);
+    BatchSave.clear(dir, b);
+    org.junit.Assert.assertNull(BatchSave.load(dir));
+    // The batch before over: the one going now stays current.
+    BatchQueue.stop(a);
+    org.junit.Assert.assertSame(b, BatchQueue.current());
+    BatchQueue.stop(b);
+    org.junit.Assert.assertNull(BatchQueue.current());
+    // The videos' links to their scripts kept on disk.
+    Logs.VIDEO_WAITING.clear();
+    Logs.VIDEO_WAITING.put("Random_Avatar_9_img.png", new String[] {"/x/entry.txt", "Shot 1:\tshe smiles.\nShot 2.", "SogniVideo.java"});
+    Logs.saveVideoWaiting();
+    Logs.VIDEO_WAITING.clear();
+    Logs.videoWaitingLoaded = false;
+    Logs.loadVideoWaiting();
+    org.junit.Assert.assertArrayEquals(new String[] {"/x/entry.txt", "Shot 1:\tshe smiles.\nShot 2.", "SogniVideo.java"}, Logs.VIDEO_WAITING.get("Random_Avatar_9_img.png"));
+    Logs.VIDEO_WAITING.clear();
+    Logs.saveVideoWaiting();
+  }
+
 
 
 
