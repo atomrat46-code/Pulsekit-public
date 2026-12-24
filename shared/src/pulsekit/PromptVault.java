@@ -2121,6 +2121,55 @@ public final class PromptVault {
     return n;
   }
 
+  /**
+   * A program's sections as they are now, in one number: which sections (the objects: a reload makes new ones), their texts and
+   * groups (a change makes a new string). Equal: nothing of them changed (an index made of them still holds).
+   */
+  public synchronized long sectionsSig(String app) {
+    ensureSections();
+    long sig = 0;
+    int n = 0;
+    for (SogniSection x : sogniSections) {
+      if (!x.app.equalsIgnoreCase(app)) continue;
+      n++;
+      sig = sig * 1000003L + System.identityHashCode(x) * 31L + System.identityHashCode(x.text) * 17L + System.identityHashCode(x.group);
+    }
+    return sig * 31 + n;
+  }
+
+  /** addPart's look-up: a part table's sections by their text's fingerprint, by app (each add went through all the sections). */
+  private final java.util.Map<String, java.util.Map<String, List<SogniSection>>> partIdx = new java.util.HashMap<String, java.util.Map<String, List<SogniSection>>>();
+  private int partIdxEdits = -1, partIdxSize = -1;
+  private List<SogniSection> partIdxOf;
+
+  private boolean partIdxHolds() {
+    return partIdxEdits == edits && partIdxSize == sogniSections.size() && partIdxOf == sogniSections;
+  }
+
+  private java.util.Map<String, List<SogniSection>> partIndex(String app) {
+    if (!partIdxHolds()) {
+      partIdx.clear();
+      partIdxEdits = edits;
+      partIdxSize = sogniSections.size();
+      partIdxOf = sogniSections;
+    }
+    String a = app.toLowerCase(java.util.Locale.ROOT);
+    java.util.Map<String, List<SogniSection>> m = partIdx.get(a);
+    if (m == null) {
+      m = new java.util.HashMap<String, List<SogniSection>>();
+      for (SogniSection x : sogniSections) if (x.app.equalsIgnoreCase(app)) partInto(m, x);
+      partIdx.put(a, m);
+    }
+    return m;
+  }
+
+  private static void partInto(java.util.Map<String, List<SogniSection>> m, SogniSection x) {
+    String k = sectionPartFp(x);
+    List<SogniSection> l = m.get(k);
+    if (l == null) m.put(k, l = new ArrayList<SogniSection>(1));
+    l.add(x);
+  }
+
   /** The text into the table, from the answer `source`; null when empty or the table has the same text already. */
   public synchronized PartRow addPart(int kind, String source, String text) throws Exception {
     return addPart(kind, source, text, null);
@@ -2133,7 +2182,9 @@ public final class PromptVault {
     if (t.isEmpty()) return null;
     String fp = TextReady.fingerprint(t.replaceAll("\\s+", " "));
     String app = partApp(kind);
-    for (SogniSection x : sogniSections) if (x.app.equalsIgnoreCase(app) && fp.equals(sectionPartFp(x))
+    java.util.Map<String, List<SogniSection>> pm = partIndex(app);
+    List<SogniSection> same = pm.get(fp);
+    if (same != null) for (SogniSection x : same) if (x.app.equalsIgnoreCase(app) && fp.equals(sectionPartFp(x))
         && (inGroup == null || (x.group == null ? "" : x.group.trim()).equalsIgnoreCase(inGroup.trim()))) return null;
     SogniSection sec = new SogniSection();
     sec.id = nextId++;
@@ -2143,6 +2194,12 @@ public final class PromptVault {
     sec.created = System.currentTimeMillis();
     sogniSections.add(sec);
     save();
+    // (The look-up kept: this add put into it, not made again.)
+    if (partIdxEdits == edits - 1 && partIdxSize == sogniSections.size() - 1 && partIdxOf == sogniSections) {
+      partInto(pm, sec);
+      partIdxEdits = edits;
+      partIdxSize = sogniSections.size();
+    }
     return rowOf(sec, kind);
   }
 

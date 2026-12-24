@@ -778,6 +778,33 @@ public class BehaviorTest {
     for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--pk_chooses")) pk = q;
     org.junit.Assert.assertTrue(pk.label, pk.label.endsWith("and her eye colour"));
   }
+  @Test
+  public void s434_save_indexes_kept() throws Exception {
+    java.io.File home = java.nio.file.Files.createTempDirectory("vault").toFile();
+    PromptVault v = PromptVault.openAt(home);
+    TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat.", "Coats");
+    int b = TextReady.GroupIndex.built, r = TextReady.GroupIndex.reused;
+    TextReady.GroupIndex g = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertTrue(g.send(v, "two.txt", "A woman in a blue hat.", "Unsorted").startsWith("Sent"));
+    // The next save: the same index, nothing else changed.
+    TextReady.GroupIndex g2 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertSame(g, g2);
+    org.junit.Assert.assertTrue(g2.inAnyGroup("A woman in a blue hat."));
+    // Changed by another way: made again, with it.
+    TextReady.toGroup(v, "SogniPadd", "three", "A woman with a green scarf.", "Scarves");
+    TextReady.GroupIndex g3 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertNotSame(g, g3);
+    org.junit.Assert.assertTrue(g3.inAnyGroup("A woman with a green scarf."));
+    org.junit.Assert.assertEquals(2, TextReady.GroupIndex.built - b);
+    org.junit.Assert.assertEquals(1, TextReady.GroupIndex.reused - r);
+    // addPart: the same text not added twice, others added (its look-up kept up).
+    org.junit.Assert.assertNotNull(v.addPart(PromptVault.ACTION_PART, "a", "She waves."));
+    org.junit.Assert.assertNull(v.addPart(PromptVault.ACTION_PART, "b", "She  waves."));
+    org.junit.Assert.assertNotNull(v.addPart(PromptVault.ACTION_PART, "c", "She runs."));
+    org.junit.Assert.assertNull(v.addPart(PromptVault.ACTION_PART, "d", "She runs."));
+    org.junit.Assert.assertNotNull(v.addPart(PromptVault.BACKGROUND_PART, "e", "She runs."));
+  }
+
 
 
 
