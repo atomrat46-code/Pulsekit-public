@@ -89,6 +89,69 @@ public final class ProgramParams {
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
 
+  /** Woman role's ready roles: {kind, name}; the kinds Profession and Fantasy role. */
+  public static final String ROLE_PROFESSION = "Profession", ROLE_FANTASY = "Fantasy role";
+  public static final String[] ROLE_PROFESSIONS = {"Photo model", "Actress", "Doctor", "Nurse", "Singer", "Musician", "Dancer", "Athlete", "Rock band member",
+      "Businesswoman", "Receptionist", "Lawyer", "Store seller", "Scientist", "University teacher", "Anthropologist", "Gym instructor"};
+  public static final String[] ROLE_FANTASIES = {"Cowgirl", "Maid", "Princess", "Elf", "Fairy", "Warrior", "Knight", "Sorceress", "Adventurer",
+      "Private detective", "Agent", "Superhero"};
+  public static final String ROLES_TITLE = "Woman role";
+
+  /** A role of the list: its kind, name and whether it is ticked. */
+  public static final class Role {
+    public String kind, name;
+    public boolean on;
+
+    public Role(String kind, String name, boolean on) {
+      this.kind = kind;
+      this.name = name;
+      this.on = on;
+    }
+
+    public String label() {
+      return this.name + " (" + this.kind.toLowerCase(java.util.Locale.ROOT) + ")";
+    }
+  }
+
+  /** The roles of a value ("Profession=Nurse; !Fantasy role=Elf": "!" unticked; empty: the ready ones, all ticked). */
+  public static java.util.List<Role> roles(String value) {
+    java.util.List<Role> out = new java.util.ArrayList<Role>();
+    if (value == null || value.trim().isEmpty()) {
+      for (String n : ROLE_PROFESSIONS) out.add(new Role(ROLE_PROFESSION, n, true));
+      for (String n : ROLE_FANTASIES) out.add(new Role(ROLE_FANTASY, n, true));
+      return out;
+    }
+    for (String r : value.split(";")) {
+      String t = r.trim();
+      if (t.isEmpty()) continue;
+      boolean on = !t.startsWith("!");
+      if (!on) t = t.substring(1).trim();
+      int eq = t.indexOf('=');
+      String kind = eq > 0 ? t.substring(0, eq).trim() : ROLE_PROFESSION, name = eq > 0 ? t.substring(eq + 1).trim() : t;
+      if (!name.isEmpty()) out.add(new Role(kind.equalsIgnoreCase(ROLE_FANTASY) ? ROLE_FANTASY : ROLE_PROFESSION, name, on));
+    }
+    return out;
+  }
+
+  public static String rolesValue(java.util.List<Role> roles) {
+    StringBuilder sb = new StringBuilder();
+    for (Role r : roles) {
+      String n = r.name == null ? "" : r.name.replace(";", ",").replace("=", "-").trim();
+      if (n.isEmpty()) continue;
+      sb.append(sb.length() == 0 ? "" : "; ").append(r.on ? "" : "!").append(r.kind).append('=').append(n);
+    }
+    return sb.toString();
+  }
+
+  /** Under Config: "29 roles, 29 ticked: Photo model, Actress, ...". */
+  public static String rolesSummary(String value) {
+    java.util.List<Role> rs = roles(value);
+    java.util.List<String> on = new java.util.ArrayList<String>();
+    for (Role r : rs) if (r.on) on.add(r.name);
+    String s = String.join(", ", on);
+    return rs.size() + " roles, " + on.size() + " ticked" + (on.isEmpty() ? "" : ": " + (s.length() > 110 ? s.substring(0, 110) + "\u2026" : s));
+  }
+
   /** Avoid list's ready definitions (a definition on each row; stored as one value, ";" between them). */
   public static final String[] AVOID_PREMADE = {"Missing limbs", "Extra limbs", "Body parts without a body", "Unnatural and impossible postures",
       "Lower and upper body pointing in opposite directions", "Unnatural and impossible body angles", "Unnatural and impossible neck and head angles",
@@ -511,6 +574,8 @@ public final class ProgramParams {
     public boolean filmWindow;
     /** Avoid list (Avatar_Randomizer): its Config window, an editable list, a definition on each row. */
     public boolean avoidWindow;
+    /** Woman role (Avatar_Randomizer): its Config window, a list of roles (on or off) with Add, Edit and Delete. */
+    public boolean rolesWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -2301,7 +2366,7 @@ public final class ProgramParams {
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_chooses")) {
       p.tab = INPUT;
-      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), the hair's length and style (long and wavy, chin-length in a bob...), and her body type (slim, athletic, curvy, petite...)";
+      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), the hair's length and style (long and wavy, chin-length in a bob...), her body type (slim, athletic, curvy, petite...), and her skin tone (for White European and Nordic how tanned she is, for the others their own tones)";
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--random_glasses")) {
       p.tab = INPUT;
@@ -2347,6 +2412,15 @@ public final class ProgramParams {
       p.label = "Avoid list's definitions (Config: a definition on each row)";
       p.avoidWindow = true;
       p.showWhen = "--avoid_list";
+    } else if (t.equals("--woman_role")) {
+      p.tab = INPUT;
+      p.label = "Woman role: each character one of the roles ticked in Config (a profession or a fantasy role), and it shapes her appearance, clothing, what she holds, the scene's things and the place";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--roles")) {
+      p.tab = INPUT;
+      p.label = "Woman role's roles (Config: tick, Add, Edit, Delete)";
+      p.rolesWindow = true;
+      p.showWhen = "--woman_role";
     } else if (t.equals("--trait_groups")) {
       p.tab = INPUT;
       p.label = "Into groups by trait: each avatar Sogni writes also into a group of each trait picked for it (its art style, ethnicity, hair colour, hairstyle, body type, glasses): Anime, Nordic, Red hair, Messy bun, Curvy, Glasses... in Avatar_Randomizer's groups";

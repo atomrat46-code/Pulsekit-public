@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--art_style <realistic|random|style>] [--trait_groups] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--art_style <realistic|random|style>] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -73,6 +73,8 @@ import java.util.regex.Pattern;
  *   --trait_groups        each avatar Sogni writes also into a group of each trait picked here (its art style, ethnicity,
  *                         hair colour, hairstyle, body type, glasses): "Anime", "Nordic", "Red hair", "Messy bun", "Curvy",
  *                         "Glasses" in --to_program's groups (Pulsekit puts them there, from the .after).
+ *   --woman_role          each character one of --roles' ticked roles ("Profession=Nurse; !Fantasy role=Elf": "!" left out;
+ *                         empty: ROLE_READY), which shapes her appearance, clothing, what she holds, the scene and the place.
  *   --avoid_list          Sogni told to avoid what --avoid_items lists (";" between them; empty: AVOID_READY), and to make
  *                         people with natural postures, anatomy and genitalia (the film script's request too).
  *   --random_glasses      some characters wear glasses (--glasses_chance in a hundred, 25 when not said): a pair picked from
@@ -680,6 +682,29 @@ public final class Avatar_Randomizer {
     return t.matches("(?i).*\\b(?:bun|ponytail|braids?|bob|cut|updo|waves|down)$") ? t : t + " hair";
   }
 
+  /** Woman role's ready roles (as Pulsekit's window has them), all ticked. */
+  static final String[] ROLE_READY = {"photo model", "actress", "doctor", "nurse", "singer", "musician", "dancer", "athlete", "rock band member",
+      "businesswoman", "receptionist", "lawyer", "store seller", "scientist", "university teacher", "anthropologist", "gym instructor", "cowgirl", "maid",
+      "princess", "elf", "fairy", "warrior", "knight", "sorceress", "adventurer", "private detective", "agent", "superhero"};
+
+  /** One of the ticked roles ("a nurse", "an elf"), null when Woman role is off or none is ticked. */
+  static String womanRole(String[] a, Random random) {
+    if (!has(a, "--woman_role")) return null;
+    List<String> on = new ArrayList<String>();
+    String v = arg(a, "--roles", "").trim();
+    if (v.isEmpty()) on.addAll(java.util.Arrays.asList(ROLE_READY));
+    else for (String r : v.split(";")) {
+      String t = r.trim();
+      if (t.isEmpty() || t.startsWith("!")) continue;
+      int eq = t.indexOf('=');
+      String n = (eq > 0 ? t.substring(eq + 1) : t).trim();
+      if (!n.isEmpty()) on.add(n.toLowerCase(Locale.ROOT));
+    }
+    if (on.isEmpty()) return null;
+    String r = on.get(random.nextInt(on.size()));
+    return an(r);
+  }
+
   /** Avoid list's ready definitions (as Pulsekit's Avoid list window has them). */
   static final String[] AVOID_READY = {"Missing limbs", "Extra limbs", "Body parts without a body", "Unnatural and impossible postures",
       "Lower and upper body pointing in opposite directions", "Unnatural and impossible body angles", "Unnatural and impossible neck and head angles",
@@ -716,6 +741,33 @@ public final class Avatar_Randomizer {
     boolean sun = has(a, "--sunglasses") && random.nextInt(GLASSES.length + SUNGLASSES.length) >= GLASSES.length;
     String[] from = sun ? SUNGLASSES : GLASSES;
     return from[random.nextInt(from.length)];
+  }
+
+  /** Her skin tone (Pulsekit chooses): for White European and Nordic how tanned she is; for the others their own tones. */
+  static final String[] SKIN_LIGHT = {"pale porcelain skin", "fair skin", "fair skin with a light tan", "lightly tanned skin", "sun-kissed golden tan skin",
+      "deeply tanned skin"};
+  static final String[] SKIN_OTHER = {"light skin", "light olive skin", "olive skin", "warm golden-brown skin", "medium brown skin", "rich brown skin",
+      "deep brown skin", "dark ebony skin"};
+  /** Each ethnicity's own tones (indexes into SKIN_OTHER, from..to). */
+  static final Map<String, int[]> SKIN_RANGE = new HashMap<String, int[]>();
+  static {
+    SKIN_RANGE.put("east asian", new int[] {0, 3});
+    SKIN_RANGE.put("southeast asian", new int[] {1, 4});
+    SKIN_RANGE.put("south asian", new int[] {2, 6});
+    SKIN_RANGE.put("middle eastern", new int[] {1, 4});
+    SKIN_RANGE.put("black", new int[] {4, 7});
+    SKIN_RANGE.put("latina", new int[] {1, 5});
+    SKIN_RANGE.put("indigenous", new int[] {2, 5});
+    SKIN_RANGE.put("pacific islander", new int[] {3, 6});
+    SKIN_RANGE.put("mixed-race", new int[] {1, 6});
+  }
+
+  static String pickSkin(String ethnicity, Random random) {
+    String e = ethnicity == null ? "" : ethnicity.toLowerCase(Locale.ROOT).trim();
+    if (e.isEmpty() || LIGHT_NAMES.matcher(e).find()) return SKIN_LIGHT[random.nextInt(SKIN_LIGHT.length)];
+    int[] r = SKIN_RANGE.get(e);
+    if (r == null) r = new int[] {0, SKIN_OTHER.length - 1};
+    return SKIN_OTHER[r[0] + random.nextInt(r[1] - r[0] + 1)];
   }
 
   /** Her body type (Pulsekit chooses). */
@@ -1312,6 +1364,9 @@ public final class Avatar_Randomizer {
       if (cut != null) sb.append("\nHer hair: ").append(cut).append(".");
       String body = BODY_TYPES[random.nextInt(BODY_TYPES.length)];
       sb.append("\nHer body type: ").append(body).append(".");
+      String skin = pickSkin(herEthnicity, random);
+      sb.append("\nHer skin: ").append(skin).append(".");
+      tags.add(capital(skin));
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut != null) tags.add(styleTag(cut));
       tags.add(capital(body));
@@ -1345,6 +1400,9 @@ public final class Avatar_Randomizer {
       lastAfter += "style\t" + art + "\n";
       tags.add(0, lastArtName);
     }
+    // Woman role: her profession or fantasy role (a group of its own too).
+    String herRole = womanRole(a, random);
+    if (herRole != null) tags.add(capital(herRole.replaceFirst("^(?:an?|the)\\s+", "")));
     // Into groups by trait: Pulsekit puts the avatar into a group of each (from the .after).
     if (has(a, "--trait_groups") && !tags.isEmpty() && !has(a, "--sogni_seeds")) lastAfter += "groups\t" + String.join("; ", tags) + "\n";
     // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
@@ -1359,6 +1417,8 @@ public final class Avatar_Randomizer {
       sb.append(".");
       own = "";
     }
+    // Woman role: what it brings with it.
+    if (herRole != null) sb.append("\nHer role: ").append(herRole).append(". Let her role shape her appearance, her clothing, what she holds, the things in the scene and the place.");
     // Avoid list: what to avoid, and natural people asked for.
     String avoidLine = avoidList(a);
     if (avoidLine != null) sb.append("\n").append(avoidLine);
@@ -1467,11 +1527,19 @@ public final class Avatar_Randomizer {
       if (cut2 != null) sb.append("\n- Hair: ").append(cut2);
       String body2 = BODY_TYPES[random.nextInt(BODY_TYPES.length)];
       sb.append("\n- Body type: ").append(body2);
+      String skin2 = pickSkin(ethnicity, random);
+      sb.append("\n- Skin: ").append(skin2);
+      tags.add(capital(skin2));
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut2 != null) tags.add(styleTag(cut2));
       tags.add(capital(body2));
     }
     if (ethnicity != null) tags.add(capital(ethnicity));
+    String role2 = womanRole(a, random);
+    if (role2 != null) {
+      sb.append("\n- Her role: ").append(role2).append(" (it shapes her appearance, clothing, what she holds, the scene and the place)");
+      tags.add(capital(role2.replaceFirst("^(?:an?|the)\\s+", "")));
+    }
     if (has(a, "--trait_groups") && !tags.isEmpty()) lastAfter += "groups\t" + String.join("; ", tags) + "\n";
     if (has(a, "--pk_face") && !has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(faceOnly(random));
     if (specs != null) sb.append("\n- She wears: ").append(specs);

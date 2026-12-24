@@ -651,6 +651,11 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.rolesWindow) {
+        // Woman role's Config: its list (tick, Add, Edit, Delete); what is set shown under it.
+        box.addView(rolesRow(activity, p, field));
+        continue;
+      }
       if (p.avoidWindow) {
         // Avoid list's Config: its window, a definition on each row; what is set shown under it.
         box.addView(avoidRow(activity, p, field));
@@ -1653,6 +1658,108 @@ public final class PyJavParams {
 
   /** Custom actions' window shown last (the tests). */
   static AlertDialog lastCustomAction;
+  /** The Woman role window and its Edit / Delete question shown last (the tests). */
+  static AlertDialog lastRoles, lastRoleAsk;
+
+  static View rolesRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-roles-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.rolesSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-roles-config:" + p.token);
+    open.setOnClickListener(v -> {
+      final java.util.List<ProgramParams.Role> roles = ProgramParams.roles(field.getText().toString());
+      final android.widget.ListView list = new android.widget.ListView(activity);
+      list.setTag("params-roles-list");
+      list.setChoiceMode(android.widget.ListView.CHOICE_MODE_MULTIPLE);
+      final java.util.List<String> labels = new java.util.ArrayList<String>();
+      final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_list_item_multiple_choice, labels);
+      list.setAdapter(adapter);
+      final Runnable fill = () -> {
+        labels.clear();
+        for (ProgramParams.Role r : roles) labels.add(r.label());
+        adapter.notifyDataSetChanged();
+        for (int i = 0; i < roles.size(); i++) list.setItemChecked(i, roles.get(i).on);
+      };
+      fill.run();
+      list.setOnItemClickListener((a0, v0, pos, id) -> roles.get(pos).on = list.isItemChecked(pos));
+      // Long press: Edit or Delete the role.
+      list.setOnItemLongClickListener((a0, v0, pos, id) -> {
+        lastRoleAsk = new AlertDialog.Builder(activity).setTitle(roles.get(pos).name).setItems(new String[] {"Edit", "Delete"}, (d, w) -> {
+          if (w == 1) {
+            roles.remove(pos);
+            fill.run();
+          } else editRole(activity, roles.get(pos), () -> fill.run());
+        }).setNegativeButton("Cancel", null).show();
+        return true;
+      });
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      TextView note = new TextView(activity);
+      note.setText("Each character gets one of the ticked roles. Long press a role to edit or delete it.");
+      in.addView(note);
+      in.addView(list, new LinearLayout.LayoutParams(-1, Math.round(380 * activity.getResources().getDisplayMetrics().density)));
+      lastRoles = new AlertDialog.Builder(activity).setTitle(ProgramParams.ROLES_TITLE).setView(in)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.rolesValue(roles));
+            show.run();
+          })
+          .setNeutralButton("Add", null)
+          .setNegativeButton("Cancel", null).show();
+      lastRoles.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x -> {
+        ProgramParams.Role r = new ProgramParams.Role(ProgramParams.ROLE_PROFESSION, "", true);
+        editRole(activity, r, () -> {
+          if (r.name != null && !r.name.trim().isEmpty()) {
+            roles.add(r);
+            fill.run();
+          }
+        });
+      });
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
+  /** The role's window shown last (the tests). */
+  static AlertDialog lastRoleEdit;
+
+  /** Add or Edit: the role's name and kind (Profession or Fantasy role), then `then`. */
+  static void editRole(final android.content.Context activity, final ProgramParams.Role r, final Runnable then) {
+    LinearLayout in = new LinearLayout(activity);
+    in.setOrientation(LinearLayout.VERTICAL);
+    int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+    in.setPadding(pad, pad / 2, pad, 0);
+    final EditText name = new EditText(activity);
+    name.setTag("params-role-name");
+    name.setHint("e.g. Flight attendant, Pirate captain");
+    name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+    name.setText(r.name);
+    in.addView(name);
+    final android.widget.Spinner kind = new android.widget.Spinner(activity);
+    kind.setTag("params-role-kind");
+    kind.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, new String[] {ProgramParams.ROLE_PROFESSION, ProgramParams.ROLE_FANTASY}));
+    kind.setSelection(ProgramParams.ROLE_FANTASY.equals(r.kind) ? 1 : 0);
+    in.addView(kind);
+    lastRoleEdit = new AlertDialog.Builder(activity).setTitle(r.name == null || r.name.isEmpty() ? "Add a role" : "Edit the role").setView(in)
+        .setPositiveButton("OK", (d, w) -> {
+          r.name = name.getText().toString().trim();
+          r.kind = kind.getSelectedItemPosition() == 1 ? ProgramParams.ROLE_FANTASY : ProgramParams.ROLE_PROFESSION;
+          then.run();
+        })
+        .setNegativeButton("Cancel", null).show();
+  }
+
   /** The Avoid list's window shown last (the tests). */
   static AlertDialog lastAvoid;
 
