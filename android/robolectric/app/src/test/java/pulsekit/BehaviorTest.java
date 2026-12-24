@@ -645,8 +645,15 @@ public class BehaviorTest {
     String mv = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false,
         ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, 5, ""), ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, ProgramParams.FILM_INTENSITY_VALUES.length - 1, "Slow build-up"));
     out.append("mood: ").append(ProgramParams.filmSummary(mv)).append(" | ").append(ProgramParams.filmMoodIndex(ProgramParams.FILM_INTENSITY_VALUES, ProgramParams.filmParts(mv)[27])).append('\n');
+    // Into groups by trait: the avatar into a group of each trait its request named.
+    java.util.List<JavaRun.FileOut> ta = new java.util.ArrayList<JavaRun.FileOut>();
+    ta.add(new JavaRun.FileOut("answer_x-Sogni_Request_261224_11_1.prompt.txt", "SogniChat conversation\n\n=== Sogni ===\n**Character:** Red hair, freckled cheeks.\n\n**Action:** She waves.\n".getBytes("UTF-8")));
+    java.util.List<JavaRun.FileOut> tm = new java.util.ArrayList<JavaRun.FileOut>();
+    tm.add(new JavaRun.FileOut("Sogni_Request_261224_11_1.after", "groups\tAnime; Red hair; Glasses\n".getBytes("UTF-8")));
+    java.util.List<String[]> tav = SogniWrites.avatars(ta, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(tm));
+    out.append("traits: ").append(SogniWrites.TRAIT_GROUPS.get(tav.get(0)[0])).append(" | ").append(SogniWrites.traitGroups(tav, "Avatar_Randomizer")).append('\n');
     org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n"
-        + "lines: [She whispers, \"Come here.\", \u201cNot yet.\u201d]\ndialog: [She laughs, \"Over here!\"] | quiet true Random, about 10 seconds, no speech\nmood: Random, about 10 seconds, mood: passionate, intensity: Slow build-up | 8\n", out.toString());
+        + "lines: [She whispers, \"Come here.\", \u201cNot yet.\u201d]\ndialog: [She laughs, \"Over here!\"] | quiet true Random, about 10 seconds, no speech\nmood: Random, about 10 seconds, mood: passionate, intensity: Slow build-up | 8\ntraits: Anime; Red hair; Glasses | 3\n", out.toString());
   }
 
   @Test
@@ -677,8 +684,30 @@ public class BehaviorTest {
       String x = "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:**\n" + b + "\n";
       out.append(AnswerParts.part(x, false).replace("**Background:**", "").trim().replace("\n", " / ")).append(" | ").append(AnswerParts.unsorted(x).size()).append('\n');
     }
+    // Art style: the avatar's text starts with its Style section (from the request's .after).
+    out.append("style: ").append(SogniWrites.withAfter("**Character:** Red hair.", new String[] {"", "", "", "", "", "anime: clean line art"}).replace("\n", "/")).append('\n');
     org.junit.Assert.assertEquals("A low wooden coffee table with a glass surface. | 0\nA grey rug. | 0\n | 0\n | 0\n"
-        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\n", out.toString());
+        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\nstyle: **Style:** Anime: clean line art.//**Character:** Red hair./\n", out.toString());
+  }
+
+  @Test
+  public void s430_avoid_list() throws Exception {
+    StringBuilder out = new StringBuilder();
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--avoid_items")) cfg = q;
+    out.append("row: ").append(cfg != null && cfg.avoidWindow).append(' ').append(cfg == null ? "" : cfg.showWhen).append('\n');
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.avoidRow(app, cfg, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-avoid-shown:--avoid_items")).getText().toString().substring(0, 14)).append('\n');
+    row.findViewWithTag("params-avoid-config:--avoid_items").performClick();
+    idle();
+    android.widget.EditText area = (android.widget.EditText) PyJavParams.lastAvoid.getWindow().getDecorView().findViewWithTag("params-avoid-text");
+    out.append("rows: ").append(area.getText().toString().split("\n").length).append('\n');
+    area.setText("Extra limbs\n\nTwisted torso; odd\n");
+    PyJavParams.lastAvoid.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-avoid-shown:--avoid_items")).getText()).append('\n');
+    org.junit.Assert.assertEquals("row: true --avoid_list\nbefore: 10 definitions\nrows: 10\nset: Extra limbs; Twisted torso, odd | 2 definitions: Extra limbs, Twisted torso, odd\n", out.toString());
   }
 
   @Test

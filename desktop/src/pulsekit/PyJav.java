@@ -1361,6 +1361,8 @@ final class PyJav {
                     // Film script: Sogni's scripts kept in the Film script table (a group by role).
                     if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
                         ChatFolder.arg(ra, "--film_config"))));
+                    // Into groups by trait: each avatar into a group of each trait picked for it.
+                    if (ra.contains("--trait_groups")) this.testNote(SogniWrites.traitGroupsSaid(SogniWrites.traitGroups(wrote, ChatFolder.arg(ra, "--to_program"))));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();
@@ -6750,6 +6752,32 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.avoidWindow) {
+                // Avoid list's Config: an editable list, a definition on each row.
+                final JLabel shownA = new JLabel(ProgramParams.avoidSummary(field.getText()));
+                shownA.setName("params-avoid-shown:" + p.token);
+                JButton cfgA = new JButton("Config\u2026");
+                cfgA.setName("params-avoid-config:" + p.token);
+                cfgA.addActionListener(e -> {
+                    javax.swing.JTextArea area = new javax.swing.JTextArea(String.join("\n", ProgramParams.avoidRows(field.getText())), 12, 40);
+                    area.setName("params-avoid-text");
+                    TextMenu.attach(area);
+                    JPanel pane = new JPanel(new BorderLayout(4, 4));
+                    pane.add(new JLabel("A definition on each row: Sogni is told to avoid each, and to make people with natural postures, anatomy and genitalia."), BorderLayout.NORTH);
+                    pane.add(new javax.swing.JScrollPane(area), BorderLayout.CENTER);
+                    JButton ready = new JButton(ProgramParams.AVOID_RESET);
+                    ready.addActionListener(x -> area.setText(String.join("\n", ProgramParams.AVOID_PREMADE)));
+                    pane.add(ready, BorderLayout.SOUTH);
+                    if (JOptionPane.showConfirmDialog(cfgA, pane, ProgramParams.AVOID_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+                    field.setText(ProgramParams.avoidValue(area.getText()));
+                    shownA.setText(ProgramParams.avoidSummary(field.getText()));
+                });
+                JPanel rowA = new JPanel(new BorderLayout(6, 2));
+                rowA.add(cfgA, BorderLayout.WEST);
+                rowA.add(shownA, BorderLayout.CENTER);
+                form.add(this.withUse(p, i, rowA, field, uses, off));
+                continue;
+            }
             if (p.filmWindow) {
                 // Film script's Config…: Role, Length and a note; what is set shown beside it.
                 final JLabel shown = new JLabel(ProgramParams.filmSummary(field.getText()));

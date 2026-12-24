@@ -89,6 +89,40 @@ public final class ProgramParams {
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
 
+  /** Avoid list's ready definitions (a definition on each row; stored as one value, ";" between them). */
+  public static final String[] AVOID_PREMADE = {"Missing limbs", "Extra limbs", "Body parts without a body", "Unnatural and impossible postures",
+      "Lower and upper body pointing in opposite directions", "Unnatural and impossible body angles", "Unnatural and impossible neck and head angles",
+      "Deformation", "Objects in a male mouth", "Opposite sex genitalia"};
+  public static final String AVOID_TITLE = "Avoid list", AVOID_RESET = "Ready list";
+
+  /** The Avoid list's rows of a value (empty: the ready ones). */
+  public static java.util.List<String> avoidRows(String value) {
+    java.util.List<String> out = new java.util.ArrayList<String>();
+    if (value == null || value.trim().isEmpty()) {
+      out.addAll(java.util.Arrays.asList(AVOID_PREMADE));
+      return out;
+    }
+    for (String r : value.split(";")) if (!r.trim().isEmpty()) out.add(r.trim());
+    return out;
+  }
+
+  /** The value of the rows of the window's text (a definition on each row). */
+  public static String avoidValue(String text) {
+    StringBuilder sb = new StringBuilder();
+    for (String r : (text == null ? "" : text).split("\n")) {
+      String t = r.replace(";", ",").trim();
+      if (!t.isEmpty()) sb.append(sb.length() == 0 ? "" : "; ").append(t);
+    }
+    return sb.toString();
+  }
+
+  /** Under Config: "10 definitions: Missing limbs, Extra limbs, ...". */
+  public static String avoidSummary(String value) {
+    java.util.List<String> r = avoidRows(value);
+    String s = String.join(", ", r);
+    return r.size() + (r.size() == 1 ? " definition: " : " definitions: ") + (s.length() > 120 ? s.substring(0, 120) + "\u2026" : s);
+  }
+
   /** Film script's Config: its roles (who writes the script) and lengths; the value "role|length|extra". */
   public static final String[] FILM_ROLES = {"Random", "Professional video director", "Semi-professional", "Amateur", "POV home video"};
   public static final String[] FILM_ROLE_VALUES = {"random", "professional", "semiprofessional", "amateur", "pov"};
@@ -475,6 +509,8 @@ public final class ProgramParams {
     public boolean postureWindow;
     /** Film script's Config (Avatar_Randomizer): its window, the role, the length and a note of one's own. */
     public boolean filmWindow;
+    /** Avoid list (Avatar_Randomizer): its Config window, an editable list, a definition on each row. */
+    public boolean avoidWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -1086,9 +1122,9 @@ public final class ProgramParams {
     return out;
   }
 
-  /** The usage text after "Usage:" (up to 2000 characters: vst_render's is long), with Java "..." + "..." joins removed, up to the end of the string or line. */
+  /** The usage text after "Usage:" (up to 6000 characters: vst_render's and Avatar_Randomizer's are long), with Java "..." + "..." joins removed, up to the end of the string or line. */
   static String usageLine(String text, int from) {
-    String tail = text.substring(from, Math.min(text.length(), from + 2000));
+    String tail = text.substring(from, Math.min(text.length(), from + 6000));
     tail = tail.replaceAll("\"\\s*\\+\\s*\"", "");
     int end = tail.length();
     int q = tail.indexOf('"');
@@ -2280,6 +2316,41 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Sunglasses too: some of the pairs sunglasses (aviators, oversized, cat-eye, pushed up on her head...)";
       p.showWhen = "--random_glasses";
+    } else if (t.equals("--hair_length")) {
+      p.tab = INPUT;
+      p.label = "Hair length (Pulsekit chooses): Random (one that goes with the hairstyle), Sogni chooses, or one";
+      p.dropdown = true;
+      p.choices = new String[] {"Random", "Sogni chooses", "Very short", "Short", "Chin-length", "Shoulder-length", "Mid-back length", "Long", "Very long"};
+      p.choiceValues = new String[] {"", "sogni", "very short", "short", "chin-length", "shoulder-length", "mid-back length", "long", "very long"};
+      p.showWhen = "--pk_chooses";
+    } else if (t.equals("--hair_style")) {
+      p.tab = INPUT;
+      p.label = "Hairstyle (Pulsekit chooses): Random (one that goes with the length), Sogni chooses, or one";
+      p.dropdown = true;
+      p.choices = new String[] {"Random", "Sogni chooses", "Straight and loose", "Wavy", "Curly", "Loose beach waves", "High ponytail", "Low ponytail", "Messy bun", "Sleek high bun",
+          "Single braid", "Two braids", "Pixie cut", "Bob", "Layered", "Side-swept", "Elegant updo", "Half up, half down"};
+      p.choiceValues = new String[] {"", "sogni", "straight and loose", "wavy", "curly", "in loose beach waves", "in a high ponytail", "in a low ponytail", "in a messy bun",
+          "in a sleek high bun", "in a single braid", "in two braids", "in a pixie cut", "in a bob", "layered", "side-swept", "in an elegant updo", "half up, half down"};
+      p.showWhen = "--pk_chooses";
+    } else if (t.equals("--art_style")) {
+      p.tab = INPUT;
+      p.label = "Art style: the character as a cartoon, comic, anime... (Realistic: not said). Sogni writes her for it, and the avatar's text starts with a Style section";
+      p.dropdown = true;
+      p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
+      p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
+    } else if (t.equals("--avoid_list")) {
+      p.tab = INPUT;
+      p.label = "Avoid list: what Sogni is told to avoid (missing or extra limbs, impossible postures and angles, deformation...), with natural postures, anatomy and genitalia asked for; its Config below";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--avoid_items")) {
+      p.tab = INPUT;
+      p.label = "Avoid list's definitions (Config: a definition on each row)";
+      p.avoidWindow = true;
+      p.showWhen = "--avoid_list";
+    } else if (t.equals("--trait_groups")) {
+      p.tab = INPUT;
+      p.label = "Into groups by trait: each avatar Sogni writes also into a group of each trait picked for it (its art style, ethnicity, hair colour, hairstyle, body type, glasses): Anime, Nordic, Red hair, Messy bun, Curvy, Glasses... in Avatar_Randomizer's groups";
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_face")) {
       p.tab = INPUT;
       p.label = "Pulsekit chooses her face: a random face for each character (its shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature) given to Sogni; Sogni writes her body, clothing and the rest";

@@ -651,6 +651,11 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.avoidWindow) {
+        // Avoid list's Config: its window, a definition on each row; what is set shown under it.
+        box.addView(avoidRow(activity, p, field));
+        continue;
+      }
       if (p.filmWindow) {
         // Film script's Config…: its window (Role, Length, a note); what is set shown under it.
         box.addView(filmRow(activity, p, field));
@@ -1648,6 +1653,55 @@ public final class PyJavParams {
 
   /** Custom actions' window shown last (the tests). */
   static AlertDialog lastCustomAction;
+  /** The Avoid list's window shown last (the tests). */
+  static AlertDialog lastAvoid;
+
+  static View avoidRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-avoid-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.avoidSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-avoid-config:" + p.token);
+    open.setOnClickListener(v -> {
+      final EditText area = new EditText(activity);
+      area.setTag("params-avoid-text");
+      area.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      area.setMinLines(10);
+      area.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+      area.setText(String.join("\n", ProgramParams.avoidRows(field.getText().toString())));
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      TextView note = new TextView(activity);
+      note.setText("A definition on each row: Sogni is told to avoid each, and to make people with natural postures, anatomy and genitalia.");
+      in.addView(note);
+      in.addView(area);
+      ScrollView sv = new ScrollView(activity);
+      sv.addView(in);
+      lastAvoid = new AlertDialog.Builder(activity).setTitle(ProgramParams.AVOID_TITLE).setView(sv)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.avoidValue(area.getText().toString()));
+            show.run();
+          })
+          .setNeutralButton(ProgramParams.AVOID_RESET, null)
+          .setNegativeButton("Cancel", null).show();
+      // Ready list: the ready definitions back in the window (OK keeps them).
+      lastAvoid.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x -> area.setText(String.join("\n", ProgramParams.AVOID_PREMADE)));
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
   /** The Film script window shown last (the tests). */
   static AlertDialog lastFilm;
 
