@@ -515,6 +515,8 @@ final class PyJav {
         pkMirrorFrom = oldRef;
         mirrorSaid = "Output followed from the earlier window";
         final CharSequence[] put = {null};
+        final long[] lastGoing = {System.currentTimeMillis()};
+        final PyJav[] stick = {null};
         app.handler.post(new Runnable() {
             @Override
             public void run() {
@@ -525,7 +527,26 @@ final class PyJav {
                     return;
                 }
                 PyJav from = o.pyJav;
-                boolean going = pkWorkGoing();
+                // The window the latest run started in: followed (a batch's later runs went on in another window than
+                // the one followed, and this Output went back to the run that one had stopped at). This window itself: its
+                // own Output, nothing put over it.
+                // (Taken once a run is seen going there, and kept between its runs; a run of long ago was no lead.)
+                PyJav runner = pkRunner == null ? null : pkRunner.get();
+                if (runner != null && runner.pkLive != null && !runner.pkLive.done && !runner.pkLive.aborted()) stick[0] = runner;
+                if (stick[0] == PyJav.this) {
+                    if (pkWorkGoing() || mirrorWaiting()) app.handler.postDelayed(this, 1000);
+                    else pkMirrorFrom = null;
+                    return;
+                }
+                if (stick[0] != null && stick[0].app != null && stick[0].app != app) {
+                    from = stick[0];
+                    o = stick[0].app;
+                }
+                // (Between one batch and what comes after it (a film video batch, an autosend, a chain's step) nothing runs for a
+                // few seconds: followed on through that, not let go there. It was: the Output stayed on the batch before.)
+                boolean now = pkWorkGoing() || mirrorWaiting();
+                if (now) lastGoing[0] = System.currentTimeMillis();
+                boolean going = now || System.currentTimeMillis() - lastGoing[0] < MIRROR_GRACE_MS;
                 // (Another window on top now: it follows the window the work writes to through this link; kept, and looked at
                 // again in a second: it ended here for good before, and this window's Output froze when it was back on top.)
                 if (MainActivity.current != app) {
@@ -572,6 +593,15 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The window the latest run started in (where its Output is written). */
+    static volatile java.lang.ref.WeakReference<PyJav> pkRunner;
+    /** How long the Output is followed on with no work going (the gap before what comes after a batch). */
+    static long MIRROR_GRACE_MS = 90000;
+
+    /** Work about to start: film videos, pictures to send on, an avatar round waiting. */
+    static boolean mirrorWaiting() {
+        return !pulsekit.Logs.FILM_SEND.isEmpty() || !pulsekit.AutoRender.SEND_WAITING.isEmpty() || pulsekit.AnswerParts.roundWaiting();
+    }
     /** The last film scripts' keeping (the tests). */
     static volatile Thread pkFilmThread;
     /** The window this one's Output follows (pkMirrorEarlier), for a window made after this one. */
@@ -2248,6 +2278,8 @@ final class PyJav {
             live.download(downloadRun.longValue());
         }
         if (note != null) live.add(note + "\n");
+        // Where the work writes now (a window made again follows this one, not one the runs left behind).
+        pkRunner = new java.lang.ref.WeakReference<PyJav>(this);
         String head = note == null ? (this.pkPromptReport != null && this.pkPromptReport.length() > 0 ? this.pkPromptReport + "\n" : "") : note + "\n";
         this.pkLive = live;
         // The code is not needed while it runs: the page is the run's (shown again when the run is over).
@@ -3511,14 +3543,15 @@ final class PyJav {
     }
 
     void pkBatchOver(pulsekit.BatchQueue q) {
-        pulsekit.BatchQueue.stop();
+        pulsekit.BatchQueue.stop(q);
         // Runs failed (a lost connection, "Unexpected end of stream"): asked once whether to retry them before what comes after.
         if (this.pkAskRetry(q)) return;
         // Its batch log: finished or stopped (paused said so already).
         if (!q.kept) q.ended(q.stopping ? (q.stopWhy != null ? "stopped: " + q.stopWhy : "stopped (Stop batch)") : "finished: " + q.ok + " of " + q.runs.size() + " succeeded" + (q.failed > 0 ? ", " + q.failed + " failed" : ""));
         // Over (done or stopped): nothing to go on with, unless it was kept (paused, left behind).
-        if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir());
-        if (this.pkBatchStopBtn != null) this.pkBatchStopBtn.setVisibility(8);
+        if (!q.kept) pulsekit.BatchSave.clear(app.getFilesDir(), q);
+        // (Another batch going now, started after this one: its Stop batch stays.)
+        if (this.pkBatchStopBtn != null && pulsekit.BatchQueue.current() == null) this.pkBatchStopBtn.setVisibility(8);
         app.handler.post(this::pkPaintShowRun);
         // Nothing left to stop: an open Picture ready's Stop run goes (unless the avatar round or a chain starts after this).
         app.handler.postDelayed(() -> PictureOffer.runOver(app), 1500);
@@ -4596,6 +4629,15 @@ final class PyJav {
             return;
         }
         filmVideoSaid = "Film scripts: " + what + " with their pictures to " + pulsekit.SogniSections.app(target) + " (each video linked to its script)";
+        // The pictures that got no video, and why: at the top of the batch log (its run count is the videos made).
+        java.util.List<String> missed = pulsekit.Logs.takeFilmMisses();
+        if (!missed.isEmpty()) {
+            String head = "Film scripts: " + sends.size() + (sends.size() == 1 ? " video" : " videos") + " for " + (sends.size() + missed.size()) + " pictures; "
+                + missed.size() + " got no video:";
+            q.notes.add(0, head + "\n  " + String.join("\n  ", missed));
+            this.pkAddLogLine(head + " " + String.join("; ", missed));
+            filmVideoSaid += "; " + missed.size() + " without a video";
+        }
         this.pkAddLogLine(filmVideoSaid);
         this.pkToast(filmVideoSaid);
         this.pkBatchNext(q);
@@ -4919,12 +4961,18 @@ final class PyJav {
 
     /** A kept batch offered once a start; the tests: the question shown last. */
     static boolean pkResumeOffered;
+    int pkResumeTries;
     static android.app.AlertDialog pkResumeAsk;
 
     /** A kept batch (BatchSave): Go on (from the run that did not finish), Later (asked next start), or Discard. */
     void pkOfferResume() {
         final pulsekit.BatchSave.Kept k = pulsekit.BatchSave.load(app.getFilesDir());
-        if (k == null || pulsekit.BatchQueue.current() != null || this.pkRunGoing()) return;
+        if (k == null) return;
+        // (Something going now, or another question open: asked a little later, not left out.)
+        if (pulsekit.BatchQueue.current() != null || this.pkRunGoing() || app.lastStop != null && app.lastStop.isShowing()) {
+            if (pkResumeTries++ < 60) app.handler.postDelayed(this::pkOfferResume, 5000);
+            return;
+        }
         String when = new java.text.SimpleDateFormat("d.M. HH:mm", java.util.Locale.ROOT).format(new java.util.Date(k.saved));
         pkResumeAsk = new android.app.AlertDialog.Builder(app).setTitle("Unfinished batch")
             .setMessage(k.said() + "\nKept " + when + ". Go on with it now?")

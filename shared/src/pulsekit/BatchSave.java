@@ -69,6 +69,7 @@ public final class BatchSave {
     Kept k = new Kept();
     k.state = state;
     k.program = q.program;
+    k.uid = q.uid;
     k.join = q.join;
     k.chained = q.chained;
     k.chatAuto = q.chatAuto;
@@ -200,11 +201,25 @@ public final class BatchSave {
     if (dir != null) new File(dir, FILE).delete();
   }
 
+  /**
+   * Batch `q` over: its kept file deleted, but not another batch's (one started after it, such as the film videos started
+   * while it asked Retry failed?: that one was lost when Android closed Pulsekit).
+   */
+  public static void clear(File dir, BatchQueue q) {
+    if (dir == null) return;
+    File f = new File(dir, FILE);
+    if (q != null && f.isFile()) {
+      Kept k = read(f);
+      if (k != null && k.uid != 0 && k.uid != q.uid) return;
+    }
+    f.delete();
+  }
+
   /** A kept batch: its program, how many runs are left of how many, and when it was kept. */
   public static final class Kept {
     public String program = "", state = UNFINISHED;
     public int total, from;
-    public long saved;
+    public long saved, uid;
     public boolean join, chained, chatAuto, avatarRound, noShow;
     public String doneKey, outFolder, group, folder, kind;
     /** Where it is kept (FILE: the batch going on or left behind; a job file: a stopped one). */
@@ -242,6 +257,7 @@ public final class BatchSave {
     void write(File f) throws java.io.IOException {
       StringBuilder sb = new StringBuilder();
       line(sb, "program", this.program);
+      if (this.uid != 0) line(sb, "uid", String.valueOf(this.uid));
       line(sb, "state", this.state);
       line(sb, "join", this.join ? "1" : "");
       line(sb, "chained", this.chained ? "1" : "");
@@ -310,6 +326,7 @@ public final class BatchSave {
         else if (key.equals("total")) k.total = Integer.parseInt(v.trim());
         else if (key.equals("from")) k.from = Integer.parseInt(v.trim());
         else if (key.equals("saved")) k.saved = Long.parseLong(v.trim());
+        else if (key.equals("uid")) k.uid = Long.parseLong(v.trim());
         else if (key.equals("run")) {
           List<String> args = new ArrayList<String>();
           if (!v.isEmpty()) for (String a : v.split("\u001f", -1)) args.add(a);

@@ -268,6 +268,28 @@ public final class Logs {
     return "Film scripts: " + name + " shown with its script";
   }
 
+  /** Auto render the video: the avatars that will get no video, and why (said in the video batch's log). */
+  static final java.util.Map<String, String> FILM_MISSED = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  public static void filmMissed(String avatar, String cause) {
+    if (avatar != null && !avatar.isEmpty() && FILM_MISSED.size() < 200) FILM_MISSED.put(avatar, cause);
+  }
+
+  /** The avatars of Auto render the video that got no video, each with its likely cause, taken (sorted). */
+  public static List<String> takeFilmMisses() {
+    java.util.TreeMap<String, String> all = new java.util.TreeMap<String, String>(FILM_MISSED);
+    FILM_MISSED.clear();
+    // Scripts still waiting for their picture once the renders are over: the picture was never made.
+    for (String avatar : new ArrayList<String>(VIDEO_TO.keySet())) {
+      VIDEO_TO.remove(avatar);
+      PICTURE_WAITING.remove(avatar);
+      all.put(avatar, "its picture was not made (the render failed, was stopped or gave no picture), so it had nothing to send");
+    }
+    List<String> out = new ArrayList<String>();
+    for (java.util.Map.Entry<String, String> e : all.entrySet()) out.add(e.getKey() + ": " + e.getValue());
+    return out;
+  }
+
   /** Auto render the video: each avatar's {program, script} by its name, until its picture is made. */
   static final java.util.Map<String, String[]> VIDEO_TO = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
   /** ReRender: the picture and the script sent to `program` again, its video linked to the entry as the first was. */
@@ -281,6 +303,63 @@ public final class Logs {
   public static final List<String[]> FILM_SEND = new ArrayList<String[]>();
   /** The film entries waiting for their video, by the picture's name (the send's label): {entry file, script}. */
   public static final java.util.Map<String, String[]> VIDEO_WAITING = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
+
+  /**
+   * VIDEO_WAITING kept on disk: a film video batch gone on with after Android closed Pulsekit (its kept batch) still links each
+   * video to its script's entry.
+   */
+  static final String VIDEO_WAITING_FILE = "film-videos-waiting.txt";
+  static boolean videoWaitingLoaded;
+
+  static synchronized void saveVideoWaiting() {
+    StringBuilder sb = new StringBuilder();
+    for (java.util.Map.Entry<String, String[]> e : VIDEO_WAITING.entrySet()) {
+      sb.append(esc(e.getKey()));
+      for (String v : e.getValue()) sb.append('\t').append(esc(v));
+      sb.append('\n');
+    }
+    try {
+      File d = dir();
+      d.mkdirs();
+      Files.write(new File(d, VIDEO_WAITING_FILE).toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+    } catch (Exception ignored) {
+      // linked only while Pulsekit runs
+    }
+  }
+
+  static synchronized void loadVideoWaiting() {
+    if (videoWaitingLoaded) return;
+    videoWaitingLoaded = true;
+    File f = new File(dir(), VIDEO_WAITING_FILE);
+    if (!f.isFile()) return;
+    try {
+      for (String line : new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n")) {
+        String[] p = line.split("\t", -1);
+        if (p.length < 3) continue;
+        String[] v = new String[p.length - 1];
+        for (int i = 1; i < p.length; i++) v[i - 1] = unesc(p[i]);
+        VIDEO_WAITING.putIfAbsent(unesc(p[0]), v);
+      }
+    } catch (Exception ignored) {
+      // none
+    }
+  }
+
+  static String esc(String s) {
+    return s == null ? "" : s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "");
+  }
+
+  static String unesc(String s) {
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c == '\\' && i + 1 < s.length()) {
+        char n = s.charAt(++i);
+        b.append(n == 'n' ? '\n' : n == 't' ? '\t' : n);
+      } else b.append(c);
+    }
+    return b.toString();
+  }
 
   /** The sends of one program (the first waiting), taken off the list; empty when none wait. */
   public static List<String[]> takeFilmSends() {
@@ -296,6 +375,7 @@ public final class Logs {
         VIDEO_WAITING.put(s[1], new String[] {s[4], s[3], s[0]});
       }
     }
+    if (!out.isEmpty()) saveVideoWaiting();
     return out;
   }
 
@@ -309,8 +389,10 @@ public final class Logs {
   public static volatile boolean linkInBackground = true;
 
   public static String filmVideoMade(String label, String name, String where, String local) {
+    if (label != null && !VIDEO_WAITING.containsKey(label)) loadVideoWaiting();
     final String[] w = label == null ? null : VIDEO_WAITING.remove(label);
     if (w == null) return null;
+    saveVideoWaiting();
     // (On the screen's thread the Film script table's note saved the database: 2.5 s each video.)
     if (linkInBackground) {
       Thread t = new Thread(() -> linkMade(w, name, where, local), "pulsekit-film-link");

@@ -70,6 +70,8 @@ public final class BatchQueue {
 
   /** When the batch was made (Batch files). */
   public final long started = System.currentTimeMillis();
+  /** Which batch this is (BatchSave: a batch over deletes only its own kept file, not the one of a batch started after it). */
+  public final long uid = System.nanoTime() ^ (long) (Math.random() * Long.MAX_VALUE);
 
   /** Runs cancelled before they started (Batch files): passed over, with the steps after them. */
   public final java.util.Set<Integer> skipped = new java.util.HashSet<Integer>();
@@ -241,6 +243,11 @@ public final class BatchQueue {
 
   public static synchronized void stop() {
     now = null;
+  }
+
+  /** Batch `q` over: no batch current any more, unless another one started after it is (left going). */
+  public static synchronized void stop(BatchQueue q) {
+    if (q == null || now == q) now = null;
   }
 
   /**

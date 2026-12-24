@@ -136,11 +136,20 @@ public final class CrashLog {
     if (!run.isEmpty() || why != null) {
       final String text = (run.isEmpty() ? "Android closed Pulsekit." : "Android closed Pulsekit while " + run + " ran (no crash was written).")
           + (why != null ? "\n\n" + why : "") + (run.isEmpty() ? "" : "\n\nA Sogni run goes on on Sogni: File > Downloads has it, and Create again or the run's reconnect gets its result.");
-      return new AlertDialog.Builder(app).setTitle("Pulsekit was closed")
-          .setMessage(text)
-          .setPositiveButton("OK", null)
-          .setNeutralButton("Save crash log", (d, w) -> SaveText.save(app, saveName(), text(app.getFilesDir())))
-          .show();
+      // The batch it was in kept (each run keeps its place): offered to go on with here.
+      final BatchSave.Kept kept = BatchSave.load(dir);
+      AlertDialog.Builder b = new AlertDialog.Builder(app).setTitle("Pulsekit was closed")
+          .setMessage(text + (kept == null ? "" : "\n\nThe batch is kept: " + kept.said() + ". Go on with it now?"))
+          .setNeutralButton("Save crash log", (d, w) -> SaveText.save(app, saveName(), text(app.getFilesDir())));
+      if (kept == null) b.setPositiveButton("OK", null);
+      else {
+        b.setPositiveButton("Go on", (d, w) -> {
+          if (app.pyJav != null) app.pyJav.pkResume(kept);
+        }).setNegativeButton("Later", null);
+        // (Asked here: not asked again on the PyJav page.)
+        PyJav.pkResumeOffered = true;
+      }
+      return b.show();
     }
     return null;
   }

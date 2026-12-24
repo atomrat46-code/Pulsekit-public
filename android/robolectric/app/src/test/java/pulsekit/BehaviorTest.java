@@ -763,6 +763,105 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals("true --sogni_writes 19 Sogni chooses No makeup Full strong glam fullglam",
         m.dropdown + " " + m.showWhen + " " + m.choices.length + " " + m.choices[0] + " " + m.choices[2] + " " + m.choices[18] + " " + m.choiceValues[18]);
   }
+  @Test
+  public void s433_film_misses() throws Exception {
+    java.io.File entry = java.io.File.createTempFile("film", ".txt");
+    pulsekit.Logs.takeFilmMisses();
+    pulsekit.Logs.pictureWaits("Random_Avatar_1_2", entry, "SogniVideo.java", "Shot 1.");
+    pulsekit.Logs.filmMissed("Random_Avatar_1_3", "Sogni's answer had no film script");
+    java.util.List<String> m = pulsekit.Logs.takeFilmMisses();
+    org.junit.Assert.assertEquals(2, m.size());
+    org.junit.Assert.assertTrue(m.get(0), m.get(0).startsWith("Random_Avatar_1_2: its picture was not made"));
+    org.junit.Assert.assertEquals("Random_Avatar_1_3: Sogni's answer had no film script", m.get(1));
+    org.junit.Assert.assertTrue(pulsekit.Logs.takeFilmMisses().isEmpty());
+    ProgramParams.Param pk = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--pk_chooses")) pk = q;
+    org.junit.Assert.assertTrue(pk.label, pk.label.endsWith("and her eye colour"));
+  }
+  @Test
+  public void s434_save_indexes_kept() throws Exception {
+    java.io.File home = java.nio.file.Files.createTempDirectory("vault").toFile();
+    PromptVault v = PromptVault.openAt(home);
+    TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat.", "Coats");
+    int b = TextReady.GroupIndex.built, r = TextReady.GroupIndex.reused;
+    TextReady.GroupIndex g = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertTrue(g.send(v, "two.txt", "A woman in a blue hat.", "Unsorted").startsWith("Sent"));
+    // The next save: the same index, nothing else changed.
+    TextReady.GroupIndex g2 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertSame(g, g2);
+    org.junit.Assert.assertTrue(g2.inAnyGroup("A woman in a blue hat."));
+    // Changed by another way: made again, with it.
+    TextReady.toGroup(v, "SogniPadd", "three", "A woman with a green scarf.", "Scarves");
+    TextReady.GroupIndex g3 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertNotSame(g, g3);
+    org.junit.Assert.assertTrue(g3.inAnyGroup("A woman with a green scarf."));
+    org.junit.Assert.assertEquals(2, TextReady.GroupIndex.built - b);
+    org.junit.Assert.assertEquals(1, TextReady.GroupIndex.reused - r);
+    // addPart: the same text not added twice, others added (its look-up kept up).
+    org.junit.Assert.assertNotNull(v.addPart(PromptVault.ACTION_PART, "a", "She waves."));
+    org.junit.Assert.assertNull(v.addPart(PromptVault.ACTION_PART, "b", "She  waves."));
+    org.junit.Assert.assertNotNull(v.addPart(PromptVault.ACTION_PART, "c", "She runs."));
+    org.junit.Assert.assertNull(v.addPart(PromptVault.ACTION_PART, "d", "She runs."));
+    org.junit.Assert.assertNotNull(v.addPart(PromptVault.BACKGROUND_PART, "e", "She runs."));
+  }
+  @Test
+  public void s435_custom_action_always() throws Exception {
+    String[] ae = {"She waves at the viewer.", "Soft light.", "Her whole body.", "", "", "", ""};
+    // Near the start (after Framing), where the render follows the prompt most.
+    String a = SogniWrites.withAfter("**Character:** A woman.\n\n**Action:** She stands by a window.\n\n**Background:** A room.", ae);
+    org.junit.Assert.assertTrue(a, a.startsWith("**Framing:** Her whole body.\n\n**What she does:** She waves at the viewer.\n\nSoft light.\n\n**Character:** A woman."));
+    // Sogni wrote them too: taken out there, not twice.
+    String b = SogniWrites.withAfter("**Action:** She stands by a window. she waves at the viewer\n\nSoft light.", ae);
+    org.junit.Assert.assertEquals(b, 1, b.toLowerCase().split("waves at the viewer", -1).length - 1);
+    org.junit.Assert.assertEquals(b, 1, b.split("Soft light", -1).length - 1);
+    org.junit.Assert.assertTrue(b, b.contains("**Action:** She stands by a window."));
+  }
+
+  @Test
+  public void s436_custom_action_in_script() throws Exception {
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Action:** She sits.\n\n**Film script:**\nShot 1: she sits by the sea.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261224_7_3.prompt.txt", chat.getBytes("UTF-8")));
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    afters.put("Sogni_Request_261224_7_3", new String[] {"She blows a kiss to the camera.", "Golden hour light.", "", "Custom test role", "", "", ""});
+    SogniWrites.keepFilmScripts(answers, afters, false);
+    String kept = String.valueOf(AvatarGroups.tableTexts(PromptVault.FILM_APP, "Custom test role"));
+    org.junit.Assert.assertTrue(kept, kept.contains("Shot 1: she sits by the sea.") && kept.contains("She blows a kiss to the camera.") && kept.contains("Golden hour light."));
+  }
+  @Test
+  public void s437_kept_batch_not_lost() throws Exception {
+    java.io.File dir = java.nio.file.Files.createTempDirectory("keep").toFile();
+    java.util.List<String> one = java.util.Arrays.asList("--prompt x");
+    BatchQueue a = BatchQueue.files("SogniPadd.java", null, one, one, one, null);
+    BatchQueue b = BatchQueue.files("SogniVideo.java", null, one, one, one, null);
+    // The film batch kept; the batch before it over later (after Retry failed?): the film batch's kept file stays.
+    BatchSave.save(dir, b, 0);
+    BatchSave.clear(dir, a);
+    org.junit.Assert.assertNotNull(BatchSave.load(dir));
+    org.junit.Assert.assertEquals("SogniVideo.java", BatchSave.load(dir).program);
+    BatchSave.clear(dir, b);
+    org.junit.Assert.assertNull(BatchSave.load(dir));
+    // The batch before over: the one going now stays current.
+    BatchQueue.stop(a);
+    org.junit.Assert.assertSame(b, BatchQueue.current());
+    BatchQueue.stop(b);
+    org.junit.Assert.assertNull(BatchQueue.current());
+    // The videos' links to their scripts kept on disk.
+    Logs.VIDEO_WAITING.clear();
+    Logs.VIDEO_WAITING.put("Random_Avatar_9_img.png", new String[] {"/x/entry.txt", "Shot 1:\tshe smiles.\nShot 2.", "SogniVideo.java"});
+    Logs.saveVideoWaiting();
+    Logs.VIDEO_WAITING.clear();
+    Logs.videoWaitingLoaded = false;
+    Logs.loadVideoWaiting();
+    org.junit.Assert.assertArrayEquals(new String[] {"/x/entry.txt", "Shot 1:\tshe smiles.\nShot 2.", "SogniVideo.java"}, Logs.VIDEO_WAITING.get("Random_Avatar_9_img.png"));
+    Logs.VIDEO_WAITING.clear();
+    Logs.saveVideoWaiting();
+  }
+
+
+
+
+
 
 
 
@@ -25895,12 +25994,60 @@ public class BehaviorTest {
     if (!r.equals(want)) throw new AssertionError(r + "\n" + s412Why);
   }
 
+  /** A window made again follows the window the batch's runs went on in, not the earlier one they left at batch 2. */
+  @Test
+  public void s438_follows_where_runs_go_on() throws Exception {
+    BatchQueue.stop();
+    PyJav.PK_RUNNING.clear();
+    PyJav.pkRunner = null;
+    app.openKitView("py");
+    idle();
+    if (app.pyJav.pkLive != null) app.pyJav.pkLive.abort();
+    app.pyJav.pkLive = null;
+    app.pyName = "s438-none";
+    MainActivity old = app;
+    old.pyJav.pkPyLog.setText("Batch 2/10 running");
+    PyJav.RUNS.incrementAndGet();
+    try {
+      org.robolectric.android.controller.ActivityController<MainActivity> runs = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity where = runs.get();
+      where.openKitView("py");
+      idle();
+      // The later runs going on in that window.
+      where.pyJav.pkMirrorFrom = null;
+      where.pyJav.pkLive = new JavaRun.Live();
+      PyJav.pkRunner = new java.lang.ref.WeakReference<PyJav>(where.pyJav);
+      where.pyJav.pkPyLog.setText("Batch 5/10 running");
+      MainActivity.previous = old;
+      org.robolectric.android.controller.ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity fresh = again.get();
+      fresh.openKitView("py");
+      idle();
+      String seen = "";
+      for (int k = 0; k < 5 && !seen.equals("Batch 5/10 running"); k++) {
+        where.pyJav.pkPyLog.setText("Batch 5/10 running");
+        ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        seen = fresh.pyJav.pkPyLog.getText().toString();
+      }
+      org.junit.Assert.assertEquals("Batch 5/10 running", seen);
+      where.pyJav.pkLive.abort();
+      again.pause().stop().destroy();
+      runs.pause().stop().destroy();
+    } finally {
+      if (PyJav.RUNS.get() > 0) PyJav.RUNS.decrementAndGet();
+      PyJav.pkRunner = null;
+      MainActivity.current = app;
+      MainActivity.previous = null;
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
     StringBuilder out = new StringBuilder();
     PyJav.mirrorSaid = null;
     PyJav.mirrorTicks = 0;
+    PyJav.pkRunner = null;
     // (This test's window made while an earlier test's was still there: it followed that one, and the new windows here went on to it.)
     if (app.pyJav != null) app.pyJav.pkMirrorFrom = null;
     // (Left by earlier tests: a batch, a kept batch or answers to go on with, film videos waiting: each started a run in this window.)
@@ -26067,7 +26214,7 @@ public class BehaviorTest {
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
-        + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
+        + "after: **Framing:** A portrait.//**What she does:** She waves.//Photo, 85mm.//**Character:** Red hair.//**Action:** She sits.//**Background:** A beach./\n"
         + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body, Torso close-up] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
         + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
         + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body / Torso close-up\n"

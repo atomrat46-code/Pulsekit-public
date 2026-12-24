@@ -115,9 +115,13 @@ public final class TextReady {
     /** Each group's name as the program has it (lower case to it): a list's "Brown hair" goes into a "brown hair" there. */
     final java.util.Map<String, String> spelled = new java.util.HashMap<String, String>();
     final String app;
+    /** Kept for the next save (see of): its database, and its sections' sig when this index last matched them (0: not kept). */
+    PromptVault vault;
+    long sig;
 
     public GroupIndex(PromptVault vault, String app) {
       this.app = app;
+      this.vault = vault;
       if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) {
         String p = plainOf(s);
         String k = key(s.group, p);
@@ -129,13 +133,33 @@ public final class TextReady {
         if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
       }
       savePlains();
+      if (vault != null) this.sig = vault.sectionsSig(app);
     }
+
+    /** The last indexes made, by program and database: the next save's when its sections have not changed since (a soft hold). */
+    static final java.util.Map<String, java.lang.ref.SoftReference<GroupIndex>> KEPT = new java.util.HashMap<String, java.lang.ref.SoftReference<GroupIndex>>();
+    /** The tests: indexes made and reused. */
+    static int built, reused;
 
     /** The program's index from `made` (one a program and database), made when it is not there yet. */
     public static GroupIndex of(java.util.Map<String, GroupIndex> made, PromptVault vault, String app) {
       String k = app + "\u0000" + System.identityHashCode(vault);
       GroupIndex g = made.get(k);
-      if (g == null) made.put(k, g = new GroupIndex(vault, app));
+      if (g != null) return g;
+      // (Each save of a batch's answers made it again from every section: tens of seconds of the CPU with a big program.)
+      synchronized (KEPT) {
+        java.lang.ref.SoftReference<GroupIndex> r = KEPT.get(k);
+        g = r == null ? null : r.get();
+      }
+      if (g != null && (g.vault != vault || g.sig == 0 || vault == null || g.sig != vault.sectionsSig(app))) g = null;
+      if (g == null) {
+        g = new GroupIndex(vault, app);
+        built++;
+      } else reused++;
+      made.put(k, g);
+      synchronized (KEPT) {
+        KEPT.put(k, new java.lang.ref.SoftReference<GroupIndex>(g));
+      }
       return g;
     }
 
@@ -175,6 +199,8 @@ public final class TextReady {
         this.lastFp = fp;
       }
       String k = key(group, fp);
+      // Changed by something else since it was made or last sent to: not kept for the next save (it may miss those).
+      if (this.sig != 0 && (vault != this.vault || vault.sectionsSig(this.app) != this.sig)) this.sig = 0;
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();
       String name = DownloadMove.nameFor(fileName, choices(null)).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
@@ -188,10 +214,12 @@ public final class TextReady {
         this.keys.add(k);
         this.texts.add(fp);
         older[1] = k;
+        if (this.sig != 0) this.sig = vault.sectionsSig(this.app);
         return REPLACED + "in " + this.app + "'s group " + group + ": the answer's older version";
       }
       String bad = SectionCollection.addInGroup(vault, this.app, f);
       if (bad != null) return bad;
+      if (this.sig != 0) this.sig = vault.sectionsSig(this.app);
       this.keys.add(k);
       this.texts.add(fp);
       if (SectionCollection.lastAdded != null && !name.trim().isEmpty()) this.byName.put(nk, new Object[] {Long.valueOf(SectionCollection.lastAdded.id), k});

@@ -133,11 +133,21 @@ public final class SogniWrites {
     if (answers != null) for (JavaRun.FileOut f : answers) {
       String raw = TextReady.lastReply(TextReady.text(f.bytes));
       String script = filmScript(raw);
-      if (script.isEmpty()) continue;
+      if (script.isEmpty()) {
+        // Auto render the video: this avatar gets no video; said in the video batch's log.
+        if (!filmVideo.isEmpty()) Logs.filmMissed(AVATAR_OF.remove(f.name), "Sogni's answer had no film script (it may have refused or cut it short), so no video");
+        continue;
+      }
       if (add != null && !add.trim().isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + add.trim();
       // Custom additional text 1 or 2: the one of the Custom action text its avatar was given (Avatar_Randomizer says it in the .after).
       java.util.regex.Matcher an = REQUEST_NAME.matcher(f.name);
       String[] ae0 = afters != null && an.find() ? afters.get(an.group()) : null;
+      // Custom action and Additional text: in the script too (the video's prompt), when Sogni's script left them out.
+      if (ae0 != null) {
+        String lo = loose(script);
+        if (!ae0[0].isEmpty() && !lo.contains(loose(ae0[0]))) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[0].trim();
+        if (ae0.length > 1 && !ae0[1].isEmpty() && !lo.contains(loose(ae0[1]))) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[1].trim();
+      }
       if (ae0 != null && ae0.length > 4 && !ae0[4].isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[4].trim();
       String look = withLook ? appearanceOf(raw) : "";
       String role = "Film scripts";
@@ -158,6 +168,7 @@ public final class SogniWrites {
             + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
         // Its avatar's picture: noted in the entry (and its thumbnail kept) when it is rendered.
         if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry, filmVideo, script);
+        else if (entry == null && !filmVideo.isEmpty()) Logs.filmMissed(avatar, "its film script's log entry could not be written, so no video");
       } catch (Throwable ignored) {
         // the table has it
       }
@@ -172,21 +183,42 @@ public final class SogniWrites {
     return "Film scripts: " + n + " kept in the Film script table (Utils > Film Script Collections)";
   }
 
-  /** An answer with its request's Custom action (at the end of its Action section, else after it) and Additional text (last). */
+  /** A text for "is it in there": lower case, its spaces one, no * and quotes, no full stop at the end. */
+  static String loose(String s) {
+    return s == null ? "" : s.replaceAll("[*\"\u201c\u201d]", "").replaceAll("\\s+", " ").trim().replaceAll("[.!\\s]+$", "").toLowerCase(java.util.Locale.ROOT);
+  }
+
+  /**
+   * An answer with its request's Custom action and Additional text, near its start (after Style and Framing): the render follows a
+   * prompt's start most, and Sogni's answers are long (at their end they were left out of the pictures). Sogni wrote them in its
+   * answer too: taken out there, not said twice.
+   */
   public static String withAfter(String text, String[] ae) {
     if (ae == null) return text;
     String t = text.replaceAll("\\s+$", "");
-    if (!ae[0].isEmpty()) {
-      java.util.regex.Matcher m = ACTION_SECTION.matcher(t);
-      if (m.find()) t = t.substring(0, m.end(1)).replaceAll("\\s+$", "") + " " + ae[0] + t.substring(m.end(1));
-      else t = t + "\n\n" + ae[0];
+    StringBuilder head = new StringBuilder();
+    for (int k = 0; k < 2 && k < ae.length; k++) {
+      String w = ae[k] == null ? "" : ae[k].trim();
+      if (w.isEmpty()) continue;
+      t = without(t, w);
+      head.append(k == 0 ? "**What she does:** " : "").append(w).append("\n\n");
     }
-    if (!ae[1].isEmpty()) t = t + "\n\n" + ae[1];
+    t = head + t;
     // Portrait: its Framing section first (the render follows a prompt's start most).
     if (ae.length > 2 && !ae[2].isEmpty()) t = "**Framing:** " + ae[2] + "\n\n" + t;
     // Art style (cartoon, anime...): first of all.
     if (ae.length > 5 && !ae[5].isEmpty()) t = "**Style:** " + Character.toUpperCase(ae[5].charAt(0)) + ae[5].substring(1) + ".\n\n" + t;
     return t + "\n";
+  }
+
+  /** The text without `w` where it is in it (case and full stop aside); as it is when it is not. */
+  static String without(String t, String w) {
+    String core = w.replaceAll("[.!\\s]+$", "");
+    if (core.isEmpty()) return t;
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)" + java.util.regex.Pattern.quote(core) + "[.!]?").matcher(t);
+    if (!m.find()) return t;
+    String out = t.substring(0, m.start()) + t.substring(m.end());
+    return out.replaceAll("[ \\t]{2,}", " ").replaceAll("(?m)^[ \\t]+$", "").replaceAll("\\n{3,}", "\n\n").trim();
   }
 
   /** A run's own folder for its requests (under the app's sogni folder). */

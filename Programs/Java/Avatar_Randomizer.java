@@ -791,6 +791,19 @@ public final class Avatar_Randomizer {
     return SKIN_OTHER[r[0] + random.nextInt(r[1] - r[0] + 1)];
   }
 
+  /** Her eye colour (Pulsekit chooses): light ethnicities any, the others mostly dark (now and then hazel, amber or green). */
+  static final String[] EYES_LIGHT = {"bright blue", "pale blue", "grey-blue", "grey", "green", "blue-green", "hazel", "amber", "light brown", "brown"};
+  static final String[] EYES_DARK = {"dark brown", "dark brown", "brown", "brown", "deep black-brown", "warm chestnut brown"};
+  static final String[] EYES_RARE = {"hazel", "amber", "green", "light brown"};
+
+  static String pickEyes(String ethnicity, Random random) {
+    String e = ethnicity == null ? "" : ethnicity.toLowerCase(Locale.ROOT).trim();
+    if (e.isEmpty() || LIGHT_NAMES.matcher(e).find()) return EYES_LIGHT[random.nextInt(EYES_LIGHT.length)];
+    int rare = e.equals("mixed-race") || e.equals("latina") || e.equals("middle eastern") ? 30 : 10;
+    if (random.nextInt(100) < rare) return EYES_RARE[random.nextInt(EYES_RARE.length)];
+    return EYES_DARK[random.nextInt(EYES_DARK.length)];
+  }
+
   /** Her body type (Pulsekit chooses). */
   static final String[] BODY_TYPES = {"slim", "petite", "slender and tall", "athletic", "toned and fit", "average build", "curvy", "hourglass figure",
       "voluptuous", "pear-shaped", "full-figured", "muscular"};
@@ -1388,6 +1401,9 @@ public final class Avatar_Randomizer {
       String skin = pickSkin(herEthnicity, random);
       sb.append("\nHer skin: ").append(skin).append(".");
       tags.add(capital(skin));
+      String eyes = pickEyes(herEthnicity, random);
+      sb.append("\nHer eyes: ").append(eyes).append(".");
+      tags.add(capital(eyes) + " eyes");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut != null) tags.add(styleTag(cut));
       tags.add(capital(body));
@@ -1407,12 +1423,13 @@ public final class Avatar_Randomizer {
     customUsed = 0;
     String own = custom == null ? "" : withCustom("", custom, random).trim();
     String extra = additional(a, random);
-    // Add after: Custom action and Additional text not asked of Sogni, added to its answer once it is back (Pulsekit, .after).
+    // Custom action and Additional text: in the avatar's text whatever Sogni writes (Pulsekit adds them to its answer once it is
+    // back, from the .after, unless the answer has them already). Add after: not asked of Sogni at all.
+    lastAfter = (own.isEmpty() ? "" : "action\t" + own.replace("\n", " ") + "\n") + (extra.isEmpty() ? "" : "extra\t" + extra.replace("\n", " ") + "\n");
     if (has(a, "--sogni_add_after")) {
-      lastAfter = (own.isEmpty() ? "" : "action\t" + own.replace("\n", " ") + "\n") + (extra.isEmpty() ? "" : "extra\t" + extra.replace("\n", " ") + "\n");
       own = "";
       extra = "";
-    } else lastAfter = "";
+    }
     // Portrait: its Framing section put first in the avatar once Sogni's answer is back (the answer has none: the render was not told).
     String pose = posture(a, sogniPk, random);
     String cam = camera(a, random);
@@ -1555,6 +1572,9 @@ public final class Avatar_Randomizer {
       String skin2 = pickSkin(ethnicity, random);
       sb.append("\n- Skin: ").append(skin2);
       tags.add(capital(skin2));
+      String eyes2 = pickEyes(ethnicity, random);
+      sb.append("\n- Eyes: ").append(eyes2);
+      tags.add(capital(eyes2) + " eyes");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut2 != null) tags.add(styleTag(cut2));
       tags.add(capital(body2));
