@@ -179,7 +179,7 @@ public final class TextReady {
     /** The text in one of the program's groups already, whichever. */
     public boolean inAnyGroup(String text) {
       if (text != null && text == this.lastText) return this.texts.contains(this.lastFp);
-      return this.texts.contains(fingerprint(plain(text)));
+      return this.texts.contains(plainFingerprint(text));
     }
 
     private String lastText, lastFp;
@@ -194,7 +194,7 @@ public final class TextReady {
       String fp;
       if (text != null && text == this.lastText) fp = this.lastFp;
       else {
-        fp = fingerprint(plain(text));
+        fp = plainFingerprint(text);
         this.lastText = text;
         this.lastFp = fp;
       }
@@ -858,7 +858,7 @@ public final class TextReady {
     protected boolean removeEldestEntry(java.util.Map.Entry<Long, String[]> eldest) {
       // (More than a big program has: past the limit, going over all the sections in order put each out before it was asked
       // again, so every save worked all 85000 of SogniPadd's out again, half a minute of the CPU.)
-      return size() > 400000;
+      return size() > 250000;
     }
   };
 
@@ -925,12 +925,73 @@ public final class TextReady {
       String[] p = PLAINS.get(id);
       if (p != null && p[0].equals(k)) return p[1];
     }
-    String p = fingerprint(plain(SogniSections.promptOf(t)));
+    String p = plainFingerprint(SogniSections.promptOf(t));
+    boolean keep;
     synchronized (PLAINS) {
       PLAINS.put(id, new String[] {k, p});
-      plainsNew++;
+      keep = ++plainsNew >= 20000;
     }
+    // (Kept on disk as they are made: Pulsekit closed by Android in the middle of a big program's first save made them all
+    // again at the next start, and again, the save each time taking the memory.)
+    if (keep) savePlains();
     return p;
+  }
+
+  /** A text's buffer for plainFingerprint, one a thread (no copies of each section's text made: the memory went to them). */
+  private static final ThreadLocal<char[][]> PLAIN_BUF = new ThreadLocal<char[][]>() {
+    @Override
+    protected char[][] initialValue() {
+      return new char[][] {new char[4096]};
+    }
+  };
+
+  /** fingerprint(plain(t)) without making plain(t): the same result, the text's copies not made. */
+  public static String plainFingerprint(String t) {
+    if (t == null) t = "";
+    int len = t.length();
+    // (Letters whose lower case is not one letter, or depends on the letters around: as plain() makes them.)
+    for (int i = 0; i < len; i++) {
+      char c = t.charAt(i);
+      if (c == '\u0130' || c == '\u03a3' || Character.isSurrogate(c)) {
+        if (c != '\u0130' && c != '\u03a3') {
+          int cp = t.codePointAt(i);
+          if (Character.toLowerCase(cp) == cp) continue;
+        }
+        return fingerprint(plain(t));
+      }
+    }
+    char[][] holder = PLAIN_BUF.get();
+    char[] buf = holder[0];
+    if (buf.length < len) {
+      buf = new char[Math.max(len, buf.length * 2)];
+      // (A very long one not kept for the thread.)
+      if (buf.length <= 1 << 20) holder[0] = buf;
+    }
+    int n = 0;
+    boolean space = false;
+    for (int i = 0; i < len; i++) {
+      char c = t.charAt(i);
+      if (Character.isWhitespace(c)) space = n > 0;
+      else {
+        if (space) buf[n++] = ' ';
+        space = false;
+        buf[n++] = c;
+      }
+    }
+    int a = 0, b = n;
+    while (a < b && isQuote(buf[a])) a++;
+    while (b > a && isQuote(buf[b - 1])) b--;
+    while (a < b && buf[a] <= ' ') a++;
+    while (b > a && buf[b - 1] <= ' ') b--;
+    int h = 0;
+    long f = 0xcbf29ce484222325L;
+    for (int i = a; i < b; i++) {
+      char c = Character.toLowerCase(buf[i]);
+      h = 31 * h + c;
+      f ^= c;
+      f *= 0x100000001b3L;
+    }
+    return (b - a) + ":" + Integer.toHexString(h) + ":" + Long.toHexString(f);
   }
 
   /** A text's fingerprint: its length and two hashes (equal texts, equal fingerprints; different ones practically never equal). */

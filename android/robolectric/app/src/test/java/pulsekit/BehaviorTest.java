@@ -26104,6 +26104,23 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(2, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(made)).size());
   }
 
+  /** The fingerprint made without copies of the text: the same as fingerprint(plain(text)) for every kind of text. */
+  @Test
+  public void s441_plain_fingerprint_same() throws Exception {
+    String[] texts = {"", "  ", "Hello", "  \"Hello  World\"  ", "\u201cA woman\u201d in a RED coat.\n\nShe\twaves.", "' quoted '", "\"\"\"",
+        "Ünïcödé ÄÖÅ letters", "İstanbul", "ΣΟΦΙΑ", "emoji \ud83d\ude00 face", "\u0001ctrl\u0002", " \u00a0nbsp\u00a0 ", "Deseret \ud801\udc00 letter",
+        "MiXeD CaSe\r\nlines", "\u2018single\u2019"};
+    for (String t : texts) org.junit.Assert.assertEquals(t, TextReady.fingerprint(TextReady.plain(t)), TextReady.plainFingerprint(t));
+    java.util.Random r = new java.util.Random(7);
+    String pool = "aZ \t\n\"'\u201c\u201d.,;:-xYq\u00e9\u00c9\u0001";
+    for (int k = 0; k < 2000; k++) {
+      StringBuilder sb = new StringBuilder();
+      for (int j = r.nextInt(60); j > 0; j--) sb.append(pool.charAt(r.nextInt(pool.length())));
+      String t = sb.toString();
+      org.junit.Assert.assertEquals(t, TextReady.fingerprint(TextReady.plain(t)), TextReady.plainFingerprint(t));
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

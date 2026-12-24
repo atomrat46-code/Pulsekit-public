@@ -234,7 +234,8 @@ public final class SogniSections {
       int end = text.indexOf('\n', from);
       if (end < 0) end = n;
       int c = text.indexOf(':', from);
-      if (c > from && c < end && text.substring(from, c).trim().equalsIgnoreCase("prompt")) found = text.substring(c + 1, end).trim();
+      // (Only a short name looked at: each section of a big program read this way, its lines not copied.)
+      if (c > from && c < end && c - from <= 16 && text.substring(from, c).trim().equalsIgnoreCase("prompt")) found = text.substring(c + 1, end).trim();
       from = end + 1;
     }
     return found;
