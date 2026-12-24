@@ -1086,9 +1086,9 @@ public final class ProgramParams {
     return out;
   }
 
-  /** The usage text after "Usage:" (up to 2000 characters: vst_render's is long), with Java "..." + "..." joins removed, up to the end of the string or line. */
+  /** The usage text after "Usage:" (up to 6000 characters: vst_render's and Avatar_Randomizer's are long), with Java "..." + "..." joins removed, up to the end of the string or line. */
   static String usageLine(String text, int from) {
-    String tail = text.substring(from, Math.min(text.length(), from + 2000));
+    String tail = text.substring(from, Math.min(text.length(), from + 6000));
     tail = tail.replaceAll("\"\\s*\\+\\s*\"", "");
     int end = tail.length();
     int q = tail.indexOf('"');
@@ -2280,6 +2280,22 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Sunglasses too: some of the pairs sunglasses (aviators, oversized, cat-eye, pushed up on her head...)";
       p.showWhen = "--random_glasses";
+    } else if (t.equals("--hair_length")) {
+      p.tab = INPUT;
+      p.label = "Hair length (Pulsekit chooses): Random (one that goes with the hairstyle), Sogni chooses, or one";
+      p.dropdown = true;
+      p.choices = new String[] {"Random", "Sogni chooses", "Very short", "Short", "Chin-length", "Shoulder-length", "Mid-back length", "Long", "Very long"};
+      p.choiceValues = new String[] {"", "sogni", "very short", "short", "chin-length", "shoulder-length", "mid-back length", "long", "very long"};
+      p.showWhen = "--pk_chooses";
+    } else if (t.equals("--hair_style")) {
+      p.tab = INPUT;
+      p.label = "Hairstyle (Pulsekit chooses): Random (one that goes with the length), Sogni chooses, or one";
+      p.dropdown = true;
+      p.choices = new String[] {"Random", "Sogni chooses", "Straight and loose", "Wavy", "Curly", "Loose beach waves", "High ponytail", "Low ponytail", "Messy bun", "Sleek high bun",
+          "Single braid", "Two braids", "Pixie cut", "Bob", "Layered", "Side-swept", "Elegant updo", "Half up, half down"};
+      p.choiceValues = new String[] {"", "sogni", "straight and loose", "wavy", "curly", "in loose beach waves", "in a high ponytail", "in a low ponytail", "in a messy bun",
+          "in a sleek high bun", "in a single braid", "in two braids", "in a pixie cut", "in a bob", "layered", "side-swept", "in an elegant updo", "half up, half down"};
+      p.showWhen = "--pk_chooses";
     } else if (t.equals("--pk_face")) {
       p.tab = INPUT;
       p.label = "Pulsekit chooses her face: a random face for each character (its shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature) given to Sogni; Sogni writes her body, clothing and the rest";

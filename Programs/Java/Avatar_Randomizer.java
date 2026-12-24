@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--pk_face] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -64,6 +64,9 @@ import java.util.regex.Pattern;
  *   --hair_mix W          the hair colours' weights, "red 3; blonde 2; black" (empty: each of HAIR_COLOURS as likely).
  *                         With --pk_chooses her hair's length and style are picked too (HAIR_LENGTHS, HAIR_STYLES), and
  *                         her body type (BODY_TYPES).
+ *   --hair_length L       her hair's length with --pk_chooses: empty or "random" (one that goes with the style), "sogni"
+ *                         (not said), or one of HAIR_LENGTHS.
+ *   --hair_style S        her hairstyle likewise: empty or "random", "sogni", or one of HAIR_STYLES ("wavy", "in a bob").
  *   --random_glasses      some characters wear glasses (--glasses_chance in a hundred, 25 when not said): a pair picked from
  *                         GLASSES (and SUNGLASSES too with --sunglasses), told to Sogni.
  *   --pk_face             Pulsekit chooses her face: a random face (its shape, eyes, nose, lips, brows, cheekbones, jaw and
@@ -645,6 +648,52 @@ public final class Avatar_Randomizer {
       {"in a low ponytail", "long"}, {"in a messy bun", "long"}, {"in a sleek high bun", "long"}, {"in a single braid", "long"}, {"in two braids", "long"},
       {"in a pixie cut", "short"}, {"in a bob", "chin-length"}, {"layered", ""}, {"side-swept", ""}, {"in an elegant updo", "long"}, {"half up, half down", "long"}};
 
+  /**
+   * Her hair as Hair length and Hairstyle say: each random (one that goes with the other), "sogni" (left out), or the one named;
+   * null when both are left to Sogni.
+   */
+  static String hairCut(String length, String style, Random random) {
+    String l = length == null ? "" : length.trim(), s = style == null ? "" : style.trim();
+    boolean lr = l.isEmpty() || l.equalsIgnoreCase("random"), sr = s.isEmpty() || s.equalsIgnoreCase("random");
+    boolean ls = l.equalsIgnoreCase("sogni"), ss = s.equalsIgnoreCase("sogni");
+    if (lr && sr) return hairCut(random);
+    if (ls && ss) return null;
+    // The style named (or random among those that go with the length named).
+    String[] st = null;
+    if (!sr && !ss) {
+      for (String[] h : HAIR_STYLES) if (h[0].equalsIgnoreCase(s) || h[0].replaceFirst("^in an? ", "").equalsIgnoreCase(s)) st = h;
+      if (st == null) st = new String[] {s, ""};
+    } else if (sr) {
+      java.util.List<String[]> fit = new java.util.ArrayList<String[]>();
+      for (String[] h : HAIR_STYLES) if (ls || lr || goesWith(h[1], l)) fit.add(h);
+      if (fit.isEmpty()) fit.add(HAIR_STYLES[0]);
+      st = fit.get(random.nextInt(fit.size()));
+    }
+    String len = null;
+    if (!lr && !ls) len = l;
+    else if (lr) len = lengthFor(st == null ? "" : st[1], random);
+    if (st == null) return len;
+    return len == null ? st[0] : len + ", " + st[0];
+  }
+
+  /** Whether a style's length ("long", "short", "chin-length", "" any) goes with the length named. */
+  static boolean goesWith(String need, String length) {
+    if (need.isEmpty()) return true;
+    int at = java.util.Arrays.asList(HAIR_LENGTHS).indexOf(length.toLowerCase(Locale.ROOT));
+    if (need.equals("short")) return at >= 0 && at <= 1;
+    if (need.equals("chin-length")) return at == 2;
+    if (need.equals("long")) return at >= 3;
+    return true;
+  }
+
+  /** A length that goes with a style's ("" any). */
+  static String lengthFor(String need, Random random) {
+    if (need.equals("short")) return random.nextBoolean() ? "very short" : "short";
+    if (need.equals("chin-length")) return "chin-length";
+    if (need.equals("long")) return HAIR_LENGTHS[3 + random.nextInt(HAIR_LENGTHS.length - 3)];
+    return HAIR_LENGTHS[random.nextInt(HAIR_LENGTHS.length)];
+  }
+
   /** "long, wavy" / "chin-length, in a bob": a length and a style that go together. */
   static String hairCut(Random random) {
     String[] st = HAIR_STYLES[random.nextInt(HAIR_STYLES.length)];
@@ -1177,7 +1226,8 @@ public final class Avatar_Randomizer {
     if (pkChooses && !has(a, "--sogni_seeds")) {
       String hair = pickHair(arg(a, "--hair_mix", ""), herEthnicity, has(a, "--fit_ethnicity"), random);
       if (hair != null) sb.append("\nHer hair colour: ").append(hair).append(".");
-      sb.append("\nHer hair: ").append(hairCut(random)).append(".");
+      String cut = hairCut(arg(a, "--hair_length", ""), arg(a, "--hair_style", ""), random);
+      if (cut != null) sb.append("\nHer hair: ").append(cut).append(".");
       sb.append("\nHer body type: ").append(BODY_TYPES[random.nextInt(BODY_TYPES.length)]).append(".");
     }
     // Random glasses: some of them wear glasses (or sunglasses).
@@ -1311,7 +1361,8 @@ public final class Avatar_Randomizer {
     if (pkChooses) {
       String hair = pickHair(arg(a, "--hair_mix", ""), ethnicity, has(a, "--fit_ethnicity"), random);
       if (hair != null) sb.append("\n- Hair colour: ").append(hair);
-      sb.append("\n- Hair: ").append(hairCut(random));
+      String cut2 = hairCut(arg(a, "--hair_length", ""), arg(a, "--hair_style", ""), random);
+      if (cut2 != null) sb.append("\n- Hair: ").append(cut2);
       sb.append("\n- Body type: ").append(BODY_TYPES[random.nextInt(BODY_TYPES.length)]);
     }
     if (has(a, "--pk_face") && !has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(faceOnly(random));
