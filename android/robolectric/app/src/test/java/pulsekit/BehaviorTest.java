@@ -26085,6 +26085,19 @@ public class BehaviorTest {
     }
   }
 
+  /** Only the answers to the run's own requests become avatars (an earlier run's answers in the folder do not). */
+  @Test
+  public void s440_only_own_answers() throws Exception {
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261225_1_1.prompt.txt", chat.getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261201_9_4.prompt.txt", chat.getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("old-answer.txt", chat.getBytes("UTF-8")));
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    afters.put("Sogni_Request_261225_1_1", new String[] {"", "", "", "", "", "", ""});
+    org.junit.Assert.assertEquals(1, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters).size());
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

@@ -334,6 +334,12 @@ public final class SogniWrites {
     List<String[]> out = new ArrayList<String[]>();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
+      // Only the answers to this run's own requests (their .after files): any other text the run's folder had (an earlier
+      // run's answers) was an avatar too, and Auto render rendered 118 of them.
+      if (afters != null && !afters.isEmpty()) {
+        java.util.regex.Matcher own = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+        if (!own.find() || !afters.containsKey(own.group())) continue;
+      }
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
       String t = TextReady.result(withoutFilmScript(TextReady.lastReply(TextReady.text(f.bytes))), set).trim();
       if (t.isEmpty()) continue;

@@ -5232,6 +5232,9 @@ final class PyJav {
 
 
     /** After Avatar_Randomizer (or Sogni writes them): its avatars into the Avatar db and rendered (Auto render), as its Params say. */
+    /** Auto render's question when there are more avatars than Count (the tests). */
+    static android.app.AlertDialog pkTooManyAsk;
+
     void pkAfterRandomizer(final java.util.List<String[]> randoms, final java.util.List<String> argv, boolean ok, String status, pulsekit.BatchQueue batch) {
             // Avatar db: each avatar into the Avatar editor's database (with Auto render, its picture's thumbnail once rendered).
             if ((ok || status.startsWith("Stopped")) && argv != null && argv.contains(pulsekit.AvatarDb.TO_DB) && !randoms.isEmpty()) {
@@ -5262,8 +5265,27 @@ final class PyJav {
                 final boolean send = argv.contains(pulsekit.AutoRender.AUTOSEND_IMAGE), send2 = send && argv.contains(pulsekit.AutoRender.AUTOSEND2);
                 // Stop at usage: carried on to the render, its autosends and its chain.
                 final int stopAt = pulsekit.SogniUsage.stopLimit(" " + String.join(" ", argv));
+                // More avatars than Count asked for (and not Until stop): asked first, not rendered unasked.
+                int want = 10;
+                try {
+                    String c = pulsekit.ChatFolder.arg(argv, "--count");
+                    if (c != null && !c.trim().isEmpty()) want = Integer.parseInt(c.trim());
+                } catch (Exception ignored) {
+                    // 10
+                }
+                final int count = want;
                 app.handler.post(() -> {
                     this.pkNextUsageStop = stopAt;
+                    if (!argv.contains("--until_stop") && toRender.size() > count) {
+                        this.pkAddLogLine("Avatar_Randomizer: " + toRender.size() + " avatars to render, Count is " + count + ": asked first");
+                        pkTooManyAsk = new android.app.AlertDialog.Builder(app).setTitle("Auto render")
+                            .setMessage(toRender.size() + " avatars are ready to render, but Count is " + count + ". Render them all, only the first " + count + ", or none?")
+                            .setPositiveButton("First " + count, (d, w) -> this.pkRenderRandoms(new java.util.ArrayList<String[]>(toRender.subList(0, count)), renderer, imageDir, where, send, send2))
+                            .setNeutralButton("All " + toRender.size(), (d, w) -> this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2))
+                            .setNegativeButton("None", (d, w) -> this.pkAddLogLine("Avatar_Randomizer: Auto render left out"))
+                            .setCancelable(false).show();
+                        return;
+                    }
                     this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2);
                 });
             }
