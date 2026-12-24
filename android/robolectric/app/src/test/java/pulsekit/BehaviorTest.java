@@ -709,6 +709,54 @@ public class BehaviorTest {
     out.append("set: ").append(field.getText()).append(" | ").append(((TextView) row.findViewWithTag("params-avoid-shown:--avoid_items")).getText()).append('\n');
     org.junit.Assert.assertEquals("row: true --avoid_list\nbefore: 10 definitions\nrows: 10\nset: Extra limbs; Twisted torso, odd | 2 definitions: Extra limbs, Twisted torso, odd\n", out.toString());
   }
+  @Test
+  public void s431_woman_roles() throws Exception {
+    StringBuilder out = new StringBuilder();
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--roles")) cfg = q;
+    out.append("row: ").append(cfg != null && cfg.rolesWindow).append(' ').append(cfg == null ? "" : cfg.showWhen).append('\n');
+    android.widget.EditText field = new android.widget.EditText(app);
+    View row = PyJavParams.rolesRow(app, cfg, field);
+    out.append("before: ").append(((TextView) row.findViewWithTag("params-roles-shown:--roles")).getText().toString().substring(0, 21)).append('\n');
+    row.findViewWithTag("params-roles-config:--roles").performClick();
+    idle();
+    android.widget.ListView list = (android.widget.ListView) PyJavParams.lastRoles.getWindow().getDecorView().findViewWithTag("params-roles-list");
+    out.append("list: ").append(list.getCount()).append(' ').append(list.getAdapter().getItem(28)).append('\n');
+    // Untick all but Nurse and Elf, delete Doctor, edit Elf to a Pirate captain, add a Flight attendant.
+    for (int i = 0; i < list.getCount(); i++) {
+      String l = list.getAdapter().getItem(i).toString();
+      boolean on = l.startsWith("Nurse") || l.startsWith("Elf");
+      list.setItemChecked(i, on);
+      list.getOnItemClickListener().onItemClick(list, null, i, i);
+    }
+    list.getOnItemLongClickListener().onItemLongClick(list, null, 2, 2);
+    idle();
+    PyJavParams.lastRoleAsk.getListView().performItemClick(null, 1, 1);
+    idle();
+    int elf = -1;
+    for (int i = 0; i < list.getCount(); i++) if (list.getAdapter().getItem(i).toString().startsWith("Elf")) elf = i;
+    list.getOnItemLongClickListener().onItemLongClick(list, null, elf, elf);
+    idle();
+    PyJavParams.lastRoleAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    ((android.widget.EditText) PyJavParams.lastRoleEdit.getWindow().getDecorView().findViewWithTag("params-role-name")).setText("Pirate captain");
+    PyJavParams.lastRoleEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PyJavParams.lastRoles.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    ((android.widget.EditText) PyJavParams.lastRoleEdit.getWindow().getDecorView().findViewWithTag("params-role-name")).setText("Flight attendant");
+    PyJavParams.lastRoleEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PyJavParams.lastRoles.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    out.append("shown: ").append(((TextView) row.findViewWithTag("params-roles-shown:--roles")).getText()).append('\n');
+    String v = field.getText().toString();
+    out.append("value: ").append(v.contains("!Profession=Doctor")).append(' ').append(v.contains("Profession=Nurse")).append(' ').append(v.contains("Fantasy role=Pirate captain")).append(' ').append(v.endsWith("Profession=Flight attendant")).append('\n');
+    out.append("back: ").append(ProgramParams.rolesValue(ProgramParams.roles(v)).equals(v)).append('\n');
+    org.junit.Assert.assertEquals("row: true --woman_role\nbefore: 29 roles, 29 ticked: \nlist: 29 Superhero (fantasy role)\n"
+        + "shown: 29 roles, 3 ticked: Nurse, Pirate captain, Flight attendant\nvalue: false true true true\nback: true\n", out.toString());
+  }
+
 
   @Test
   public void s422_picture_full_screen() throws Exception {
