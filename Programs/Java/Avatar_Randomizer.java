@@ -804,6 +804,30 @@ public final class Avatar_Randomizer {
     return EYES_DARK[random.nextInt(EYES_DARK.length)];
   }
 
+  /** Her lip colour and eyeshadow (Pulsekit chooses); with Makeup none or natural only natural lips and no eyeshadow. */
+  static final String[] LIPS_NATURAL = {"natural pink lips", "soft rosy lips", "natural nude lips", "peachy lips", "berry-tinted natural lips"};
+  static final String[] LIPS_COLOUR = {"classic red lipstick", "deep wine lipstick", "bright coral lipstick", "soft pink lipstick", "nude beige lipstick",
+      "mauve lipstick", "plum lipstick", "glossy cherry lips", "matte brick-red lipstick", "hot pink lipstick", "caramel brown lipstick", "dark berry lipstick"};
+  static final String[] EYESHADOWS = {"smoky grey eyeshadow", "warm bronze eyeshadow", "soft champagne eyeshadow", "golden shimmer eyeshadow",
+      "dusty rose eyeshadow", "deep plum eyeshadow", "emerald green eyeshadow", "navy blue eyeshadow", "copper eyeshadow", "taupe brown eyeshadow",
+      "silver shimmer eyeshadow", "lilac eyeshadow"};
+
+  static boolean bareFace(String[] a) {
+    String m = arg(a, "--makeup", "").trim().toLowerCase(Locale.ROOT);
+    return m.equals("none") || m.equals("natural");
+  }
+
+  static String pickLips(String[] a, Random random) {
+    if (bareFace(a) || random.nextInt(100) < 25) return LIPS_NATURAL[random.nextInt(LIPS_NATURAL.length)];
+    return LIPS_COLOUR[random.nextInt(LIPS_COLOUR.length)];
+  }
+
+  /** Null: no eyeshadow (bare face, or now and then none). */
+  static String pickEyeshadow(String[] a, Random random) {
+    if (bareFace(a) || random.nextInt(100) < 25) return null;
+    return EYESHADOWS[random.nextInt(EYESHADOWS.length)];
+  }
+
   /** Her body type (Pulsekit chooses). */
   static final String[] BODY_TYPES = {"slim", "petite", "slender and tall", "athletic", "toned and fit", "average build", "curvy", "hourglass figure",
       "voluptuous", "pear-shaped", "full-figured", "muscular"};
@@ -1404,6 +1428,11 @@ public final class Avatar_Randomizer {
       String eyes = pickEyes(herEthnicity, random);
       sb.append("\nHer eyes: ").append(eyes).append(".");
       tags.add(capital(eyes) + " eyes");
+      String lips = pickLips(a, random), shadow = pickEyeshadow(a, random);
+      sb.append("\nHer lips: ").append(lips).append(".");
+      tags.add(capital(lips));
+      sb.append("\nHer eyelids: ").append(shadow == null ? "no eyeshadow" : shadow).append(".");
+      if (shadow != null) tags.add(capital(shadow));
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut != null) tags.add(styleTag(cut));
       tags.add(capital(body));
@@ -1575,6 +1604,11 @@ public final class Avatar_Randomizer {
       String eyes2 = pickEyes(ethnicity, random);
       sb.append("\n- Eyes: ").append(eyes2);
       tags.add(capital(eyes2) + " eyes");
+      String lips2 = pickLips(a, random), shadow2 = pickEyeshadow(a, random);
+      sb.append("\n- Lips: ").append(lips2);
+      tags.add(capital(lips2));
+      sb.append("\n- Eyelids: ").append(shadow2 == null ? "no eyeshadow" : shadow2);
+      if (shadow2 != null) tags.add(capital(shadow2));
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut2 != null) tags.add(styleTag(cut2));
       tags.add(capital(body2));

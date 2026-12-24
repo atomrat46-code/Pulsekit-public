@@ -283,7 +283,22 @@ public final class AutoRender {
         to = f;
       }
     }
+    // (The same picture once: a pile of 72 sends of one picture went to SogniPadd.)
+    for (Object[] w : SEND_WAITING) if (f.getName().equals(w[0]) || to.getAbsolutePath().equals(w[1])) return;
     SEND_WAITING.add(new Object[] {f.getName(), to.getAbsolutePath(), entry});
+  }
+
+  /** The pictures without repeats (the same file, or the same name, once), in order. */
+  public static List<Object[]> once(List<Object[]> pictures) {
+    List<Object[]> out = new ArrayList<Object[]>();
+    java.util.Set<String> seen = new java.util.HashSet<String>();
+    if (pictures != null) for (Object[] p : pictures) {
+      if (p == null) continue;
+      String path = p.length > 1 && p[1] != null ? String.valueOf(p[1]) : "", name = p.length > 0 && p[0] != null ? String.valueOf(p[0]) : "";
+      String key = path.isEmpty() ? "n:" + name : "p:" + new File(path).getAbsolutePath();
+      if (seen.add(key)) out.add(p);
+    }
+    return out;
   }
 
   /** The pictures waiting taken (cleared). */
@@ -378,7 +393,8 @@ public final class AutoRender {
       java.util.function.Supplier<String> refEach, String altPrompt, java.util.Random random, boolean multiple, java.util.function.Predicate<String> altOf) {
     boolean pairs = altOf != null;
     ALT_RUNS.clear();
-    if (pictures == null || pictures.isEmpty()) return null;
+    pictures = once(pictures);
+    if (pictures.isEmpty()) return null;
     java.util.Random pick = random != null ? random : new java.util.Random();
     boolean variate = altPrompt != null && altPrompt.trim().length() > 0;
     List<String> slots = clips ? new ArrayList<String>() : pictureSlots(ps);

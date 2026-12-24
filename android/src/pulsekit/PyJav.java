@@ -4026,6 +4026,8 @@ final class PyJav {
 
     /** SogniChat's pictures waiting for its chain (Auto render without Autosend image: until its avatar round is over too). */
     static final java.util.List<String> CHAT_CHAIN_WAITING = new java.util.ArrayList<String>();
+    /** How many pictures each batch put into CHAT_CHAIN_WAITING. */
+    static final java.util.List<Integer> CHAT_CHAIN_BATCHES = new java.util.ArrayList<Integer>();
     /** What Chaining did last (the tests). */
     static volatile String chainingSaid = "";
 
@@ -4132,12 +4134,34 @@ final class PyJav {
         if (q.chatAuto || q.avatarRound) {
             final pulsekit.Chains.Chain chat = this.pkChatChain();
             if (chat == null || pulsekit.AutoRender.autosendImage) return;
-            CHAT_CHAIN_WAITING.addAll(pics);
+            int added = 0;
+            for (String p : pics) if (!CHAT_CHAIN_WAITING.contains(p)) {
+                CHAT_CHAIN_WAITING.add(p);
+                added++;
+            }
+            if (added > 0) CHAT_CHAIN_BATCHES.add(Integer.valueOf(added));
             // The avatar round comes after this one: the chain waits for its pictures too.
             if (q.chatAuto && !q.avatarRound && pulsekit.AnswerParts.roundWaiting()) return;
             final java.util.List<String> all = new java.util.ArrayList<String>(CHAT_CHAIN_WAITING);
+            final java.util.List<Integer> sizes = new java.util.ArrayList<Integer>(CHAT_CHAIN_BATCHES);
             CHAT_CHAIN_WAITING.clear();
-            if (!all.isEmpty()) app.handler.post(() -> this.pkStartChainStep(chat, 0, all, log));
+            CHAT_CHAIN_BATCHES.clear();
+            if (all.isEmpty()) return;
+            // Pictures of many batches piled up: asked, not sent through the chain all at once.
+            if (sizes.size() > PILE_BATCHES) {
+                int n = 0;
+                for (int k = sizes.size() - PILE_BATCHES; k < sizes.size(); k++) n += sizes.get(k).intValue();
+                final java.util.List<String> recent = new java.util.ArrayList<String>(all.subList(Math.max(0, all.size() - n), all.size()));
+                this.pkAddLogLine(pulsekit.Chains.TITLE + " \"" + chat.name + "\": " + all.size() + " pictures of " + sizes.size() + " batches waiting: asked before starting");
+                pkPileAsk = new android.app.AlertDialog.Builder(app).setTitle(pulsekit.Chains.TITLE + " \"" + chat.name + "\"")
+                    .setMessage(all.size() + " pictures of " + sizes.size() + " batches are waiting for the chain. Start it with them all, only the newest " + recent.size() + ", or none?")
+                    .setPositiveButton("Newest " + recent.size(), (d, w) -> this.pkStartChainStep(chat, 0, recent, log))
+                    .setNeutralButton("All " + all.size(), (d, w) -> this.pkStartChainStep(chat, 0, all, log))
+                    .setNegativeButton("None", (d, w) -> this.pkAddLogLine(pulsekit.Chains.TITLE + ": " + all.size() + " waiting pictures not sent"))
+                    .setCancelable(false).show();
+                return;
+            }
+            app.handler.post(() -> this.pkStartChainStep(chat, 0, all, log));
             return;
         }
         if (q.silent || q.chained || pics.isEmpty()) return;
@@ -4173,7 +4197,9 @@ final class PyJav {
     }
 
     /** As above, with the Stop at usage of the flow it is part of (0: none). */
-    void pkStartChainStep(pulsekit.Chains.Chain c, int step, java.util.List<String> pics, pulsekit.BatchLog.Entry log, int stopAt) {
+    void pkStartChainStep(pulsekit.Chains.Chain c, int step, java.util.List<String> given, pulsekit.BatchLog.Entry log, int stopAt) {
+        // (Each picture once: the same one many times was a pile of identical runs.)
+        final java.util.List<String> pics = new java.util.ArrayList<String>(new java.util.LinkedHashSet<String>(given));
         if (step >= c.steps.size() || pics.isEmpty()) return;
         if (pulsekit.BatchQueue.current() != null || this.pkRunGoing()) {
             app.handler.postDelayed(() -> this.pkStartChainStep(c, step, pics, log, stopAt), 10000);
@@ -4663,6 +4689,35 @@ final class PyJav {
             return;
         }
         java.util.List<Object[]> pics = pulsekit.AutoRender.takeWaiting();
+        // Pictures of many batches piled up (the send waited while batch after batch ran): asked, not sent all at once.
+        java.util.LinkedHashSet<Object> from = new java.util.LinkedHashSet<Object>();
+        for (Object[] p : pics) from.add(p.length > 2 && p[2] != null ? p[2] : "");
+        if (from.size() > PILE_BATCHES) {
+            java.util.List<Object> order = new java.util.ArrayList<Object>(from);
+            final java.util.Set<Object> newest = new java.util.HashSet<Object>(order.subList(order.size() - PILE_BATCHES, order.size()));
+            final java.util.List<Object[]> recent = new java.util.ArrayList<Object[]>();
+            for (Object[] p : pics) if (newest.contains(p.length > 2 && p[2] != null ? p[2] : "")) recent.add(p);
+            final java.util.List<Object[]> all = pics;
+            String to = app.getSharedPreferences(MainActivity.UI_PREFS, 0).getString(PictureOffer.CHAT_SEND_KEY, "");
+            this.pkAddLogLine("Autosend image: " + all.size() + " pictures of " + from.size() + " batches waiting: asked before sending");
+            pkPileAsk = new android.app.AlertDialog.Builder(app).setTitle("Autosend image")
+                .setMessage(all.size() + " pictures of " + from.size() + " batches are waiting to be sent to " + pulsekit.SogniSections.app(to)
+                    + " (each send waited while another batch ran). Send them all, only the newest " + recent.size() + ", or none?")
+                .setPositiveButton("Newest " + recent.size(), (d, w) -> this.pkSendChatPics(recent))
+                .setNeutralButton("All " + all.size(), (d, w) -> this.pkSendChatPics(all))
+                .setNegativeButton("None", (d, w) -> this.pkAddLogLine("Autosend image: " + all.size() + " waiting pictures not sent"))
+                .setCancelable(false).show();
+            return;
+        }
+        this.pkSendChatPics(pics);
+    }
+
+    /** More batches than this (a SogniChat batch and its avatar round) piled up for one send or chain: asked first. */
+    static final int PILE_BATCHES = 2;
+    /** The question shown last (the tests). */
+    static android.app.AlertDialog pkPileAsk;
+
+    void pkSendChatPics(java.util.List<Object[]> pics) {
         android.content.SharedPreferences prefs = app.getSharedPreferences(MainActivity.UI_PREFS, 0);
         String target = prefs.getString(PictureOffer.CHAT_SEND_KEY, "");
         String prompt = prefs.getString(PictureOffer.CHAT_SEND_PROMPT_KEY, "");
