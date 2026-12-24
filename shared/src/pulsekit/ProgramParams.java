@@ -2265,8 +2265,21 @@ public final class ProgramParams {
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_chooses")) {
       p.tab = INPUT;
-      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), and the hair's length and style (long and wavy, chin-length in a bob...)";
+      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), the hair's length and style (long and wavy, chin-length in a bob...), and her body type (slim, athletic, curvy, petite...)";
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--random_glasses")) {
+      p.tab = INPUT;
+      p.label = "Random glasses: some characters wear glasses (Glasses chance below; wire-framed, cat-eye, tortoiseshell, rimless...), told to Sogni";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--glasses_chance")) {
+      p.tab = INPUT;
+      p.label = "Glasses chance: how many in a hundred wear them";
+      p.hint = "25";
+      p.showWhen = "--random_glasses";
+    } else if (t.equals("--sunglasses")) {
+      p.tab = INPUT;
+      p.label = "Sunglasses too: some of the pairs sunglasses (aviators, oversized, cat-eye, pushed up on her head...)";
+      p.showWhen = "--random_glasses";
     } else if (t.equals("--pk_face")) {
       p.tab = INPUT;
       p.label = "Pulsekit chooses her face: a random face for each character (its shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature) given to Sogni; Sogni writes her body, clothing and the rest";
