@@ -763,6 +763,22 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals("true --sogni_writes 19 Sogni chooses No makeup Full strong glam fullglam",
         m.dropdown + " " + m.showWhen + " " + m.choices.length + " " + m.choices[0] + " " + m.choices[2] + " " + m.choices[18] + " " + m.choiceValues[18]);
   }
+  @Test
+  public void s433_film_misses() throws Exception {
+    java.io.File entry = java.io.File.createTempFile("film", ".txt");
+    pulsekit.Logs.takeFilmMisses();
+    pulsekit.Logs.pictureWaits("Random_Avatar_1_2", entry, "SogniVideo.java", "Shot 1.");
+    pulsekit.Logs.filmMissed("Random_Avatar_1_3", "Sogni's answer had no film script");
+    java.util.List<String> m = pulsekit.Logs.takeFilmMisses();
+    org.junit.Assert.assertEquals(2, m.size());
+    org.junit.Assert.assertTrue(m.get(0), m.get(0).startsWith("Random_Avatar_1_2: its picture was not made"));
+    org.junit.Assert.assertEquals("Random_Avatar_1_3: Sogni's answer had no film script", m.get(1));
+    org.junit.Assert.assertTrue(pulsekit.Logs.takeFilmMisses().isEmpty());
+    ProgramParams.Param pk = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--pk_chooses")) pk = q;
+    org.junit.Assert.assertTrue(pk.label, pk.label.endsWith("and her eye colour"));
+  }
+
 
 
 

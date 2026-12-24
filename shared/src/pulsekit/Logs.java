@@ -268,6 +268,28 @@ public final class Logs {
     return "Film scripts: " + name + " shown with its script";
   }
 
+  /** Auto render the video: the avatars that will get no video, and why (said in the video batch's log). */
+  static final java.util.Map<String, String> FILM_MISSED = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  public static void filmMissed(String avatar, String cause) {
+    if (avatar != null && !avatar.isEmpty() && FILM_MISSED.size() < 200) FILM_MISSED.put(avatar, cause);
+  }
+
+  /** The avatars of Auto render the video that got no video, each with its likely cause, taken (sorted). */
+  public static List<String> takeFilmMisses() {
+    java.util.TreeMap<String, String> all = new java.util.TreeMap<String, String>(FILM_MISSED);
+    FILM_MISSED.clear();
+    // Scripts still waiting for their picture once the renders are over: the picture was never made.
+    for (String avatar : new ArrayList<String>(VIDEO_TO.keySet())) {
+      VIDEO_TO.remove(avatar);
+      PICTURE_WAITING.remove(avatar);
+      all.put(avatar, "its picture was not made (the render failed, was stopped or gave no picture), so it had nothing to send");
+    }
+    List<String> out = new ArrayList<String>();
+    for (java.util.Map.Entry<String, String> e : all.entrySet()) out.add(e.getKey() + ": " + e.getValue());
+    return out;
+  }
+
   /** Auto render the video: each avatar's {program, script} by its name, until its picture is made. */
   static final java.util.Map<String, String[]> VIDEO_TO = new java.util.concurrent.ConcurrentHashMap<String, String[]>();
   /** ReRender: the picture and the script sent to `program` again, its video linked to the entry as the first was. */

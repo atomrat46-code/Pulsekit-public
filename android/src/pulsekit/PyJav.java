@@ -4596,6 +4596,15 @@ final class PyJav {
             return;
         }
         filmVideoSaid = "Film scripts: " + what + " with their pictures to " + pulsekit.SogniSections.app(target) + " (each video linked to its script)";
+        // The pictures that got no video, and why: at the top of the batch log (its run count is the videos made).
+        java.util.List<String> missed = pulsekit.Logs.takeFilmMisses();
+        if (!missed.isEmpty()) {
+            String head = "Film scripts: " + sends.size() + (sends.size() == 1 ? " video" : " videos") + " for " + (sends.size() + missed.size()) + " pictures; "
+                + missed.size() + " got no video:";
+            q.notes.add(0, head + "\n  " + String.join("\n  ", missed));
+            this.pkAddLogLine(head + " " + String.join("; ", missed));
+            filmVideoSaid += "; " + missed.size() + " without a video";
+        }
         this.pkAddLogLine(filmVideoSaid);
         this.pkToast(filmVideoSaid);
         this.pkBatchNext(q);

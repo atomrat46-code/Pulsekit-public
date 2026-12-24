@@ -133,7 +133,11 @@ public final class SogniWrites {
     if (answers != null) for (JavaRun.FileOut f : answers) {
       String raw = TextReady.lastReply(TextReady.text(f.bytes));
       String script = filmScript(raw);
-      if (script.isEmpty()) continue;
+      if (script.isEmpty()) {
+        // Auto render the video: this avatar gets no video; said in the video batch's log.
+        if (!filmVideo.isEmpty()) Logs.filmMissed(AVATAR_OF.remove(f.name), "Sogni's answer had no film script (it may have refused or cut it short), so no video");
+        continue;
+      }
       if (add != null && !add.trim().isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + add.trim();
       // Custom additional text 1 or 2: the one of the Custom action text its avatar was given (Avatar_Randomizer says it in the .after).
       java.util.regex.Matcher an = REQUEST_NAME.matcher(f.name);
@@ -158,6 +162,7 @@ public final class SogniWrites {
             + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
         // Its avatar's picture: noted in the entry (and its thumbnail kept) when it is rendered.
         if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry, filmVideo, script);
+        else if (entry == null && !filmVideo.isEmpty()) Logs.filmMissed(avatar, "its film script's log entry could not be written, so no video");
       } catch (Throwable ignored) {
         // the table has it
       }
