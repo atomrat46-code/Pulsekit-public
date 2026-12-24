@@ -188,23 +188,37 @@ public final class SogniWrites {
     return s == null ? "" : s.replaceAll("[*\"\u201c\u201d]", "").replaceAll("\\s+", " ").trim().replaceAll("[.!\\s]+$", "").toLowerCase(java.util.Locale.ROOT);
   }
 
-  /** An answer with its request's Custom action (at the end of its Action section, else after it) and Additional text (last). */
+  /**
+   * An answer with its request's Custom action and Additional text, near its start (after Style and Framing): the render follows a
+   * prompt's start most, and Sogni's answers are long (at their end they were left out of the pictures). Sogni wrote them in its
+   * answer too: taken out there, not said twice.
+   */
   public static String withAfter(String text, String[] ae) {
     if (ae == null) return text;
     String t = text.replaceAll("\\s+$", "");
-    // (Sogni asked to write them too: not added again when its answer has them word for word.)
-    String has = loose(t);
-    if (!ae[0].isEmpty() && !has.contains(loose(ae[0]))) {
-      java.util.regex.Matcher m = ACTION_SECTION.matcher(t);
-      if (m.find()) t = t.substring(0, m.end(1)).replaceAll("\\s+$", "") + " " + ae[0] + t.substring(m.end(1));
-      else t = t + "\n\n" + ae[0];
+    StringBuilder head = new StringBuilder();
+    for (int k = 0; k < 2 && k < ae.length; k++) {
+      String w = ae[k] == null ? "" : ae[k].trim();
+      if (w.isEmpty()) continue;
+      t = without(t, w);
+      head.append(k == 0 ? "**What she does:** " : "").append(w).append("\n\n");
     }
-    if (!ae[1].isEmpty() && !has.contains(loose(ae[1]))) t = t + "\n\n" + ae[1];
+    t = head + t;
     // Portrait: its Framing section first (the render follows a prompt's start most).
     if (ae.length > 2 && !ae[2].isEmpty()) t = "**Framing:** " + ae[2] + "\n\n" + t;
     // Art style (cartoon, anime...): first of all.
     if (ae.length > 5 && !ae[5].isEmpty()) t = "**Style:** " + Character.toUpperCase(ae[5].charAt(0)) + ae[5].substring(1) + ".\n\n" + t;
     return t + "\n";
+  }
+
+  /** The text without `w` where it is in it (case and full stop aside); as it is when it is not. */
+  static String without(String t, String w) {
+    String core = w.replaceAll("[.!\\s]+$", "");
+    if (core.isEmpty()) return t;
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)" + java.util.regex.Pattern.quote(core) + "[.!]?").matcher(t);
+    if (!m.find()) return t;
+    String out = t.substring(0, m.start()) + t.substring(m.end());
+    return out.replaceAll("[ \\t]{2,}", " ").replaceAll("(?m)^[ \\t]+$", "").replaceAll("\\n{3,}", "\n\n").trim();
   }
 
   /** A run's own folder for its requests (under the app's sogni folder). */

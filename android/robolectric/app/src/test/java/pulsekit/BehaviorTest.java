@@ -806,16 +806,17 @@ public class BehaviorTest {
   }
   @Test
   public void s435_custom_action_always() throws Exception {
-    String[] ae = {"She waves at the viewer.", "Soft light.", "", "", "", "", ""};
-    // Sogni left it out: added to the Action section (and the additional text last).
+    String[] ae = {"She waves at the viewer.", "Soft light.", "Her whole body.", "", "", "", ""};
+    // Near the start (after Framing), where the render follows the prompt most.
     String a = SogniWrites.withAfter("**Character:** A woman.\n\n**Action:** She stands by a window.\n\n**Background:** A room.", ae);
-    org.junit.Assert.assertTrue(a, a.contains("She stands by a window. She waves at the viewer."));
-    org.junit.Assert.assertTrue(a, a.trim().endsWith("Soft light."));
-    // Sogni wrote it: not twice.
-    String b = SogniWrites.withAfter("**Action:** She stands by a window. **She waves at the viewer**\n\nSoft light", ae);
-    org.junit.Assert.assertEquals(b, 1, b.split("waves at the viewer", -1).length - 1);
+    org.junit.Assert.assertTrue(a, a.startsWith("**Framing:** Her whole body.\n\n**What she does:** She waves at the viewer.\n\nSoft light.\n\n**Character:** A woman."));
+    // Sogni wrote them too: taken out there, not twice.
+    String b = SogniWrites.withAfter("**Action:** She stands by a window. she waves at the viewer\n\nSoft light.", ae);
+    org.junit.Assert.assertEquals(b, 1, b.toLowerCase().split("waves at the viewer", -1).length - 1);
     org.junit.Assert.assertEquals(b, 1, b.split("Soft light", -1).length - 1);
+    org.junit.Assert.assertTrue(b, b.contains("**Action:** She stands by a window."));
   }
+
   @Test
   public void s436_custom_action_in_script() throws Exception {
     String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Action:** She sits.\n\n**Film script:**\nShot 1: she sits by the sea.\n";
@@ -26135,7 +26136,7 @@ public class BehaviorTest {
         + "avatars: 1 Random_Avatar_ true\n"
         + "avoid: Do not mention any of these, not even to say she has none: freckle, moles. | off: ''\n"
         + "request: Invent one woman./Do not mention any of these, not even to say she has none: freckle, moles./\n"
-        + "after: **Framing:** A portrait.//**Character:** Red hair.//**Action:** She sits. She waves.//**Background:** A beach.//Photo, 85mm./\n"
+        + "after: **Framing:** A portrait.//**What she does:** She waves.//Photo, 85mm.//**Character:** Red hair.//**Action:** She sits.//**Background:** A beach./\n"
         + "framings: [Close-up face portrait, Full body, Head and shoulders, Portrait, Seated half body, Side profile, Three-quarter, Tight full body, Torso close-up] | portrait: true\nframing part: The image is a medium close-up from the chest up.\n"
         + "camera part: A beach, shot from a low angle. The camera is positioned behind her, at eye level. | Behind, Low angle\n"
         + "camera groups: Side / Overhead / Front, Low angle / Over the shoulder / Unsorted cameras / POV, Waist level / Tight full body / Torso close-up\n"
