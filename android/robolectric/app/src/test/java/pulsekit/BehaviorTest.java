@@ -677,8 +677,10 @@ public class BehaviorTest {
       String x = "**Character:** Red hair.\n\n**Action:** She sits.\n\n**Background:**\n" + b + "\n";
       out.append(AnswerParts.part(x, false).replace("**Background:**", "").trim().replace("\n", " / ")).append(" | ").append(AnswerParts.unsorted(x).size()).append('\n');
     }
+    // Art style: the avatar's text starts with its Style section (from the request's .after).
+    out.append("style: ").append(SogniWrites.withAfter("**Character:** Red hair.", new String[] {"", "", "", "", "", "anime: clean line art"}).replace("\n", "/")).append('\n');
     org.junit.Assert.assertEquals("A low wooden coffee table with a glass surface. | 0\nA grey rug. | 0\n | 0\n | 0\n"
-        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\n", out.toString());
+        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\nstyle: **Style:** Anime: clean line art.//**Character:** Red hair./\n", out.toString());
   }
 
   @Test

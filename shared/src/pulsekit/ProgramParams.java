@@ -2296,6 +2296,12 @@ public final class ProgramParams {
       p.choiceValues = new String[] {"", "sogni", "straight and loose", "wavy", "curly", "in loose beach waves", "in a high ponytail", "in a low ponytail", "in a messy bun",
           "in a sleek high bun", "in a single braid", "in two braids", "in a pixie cut", "in a bob", "layered", "side-swept", "in an elegant updo", "half up, half down"};
       p.showWhen = "--pk_chooses";
+    } else if (t.equals("--art_style")) {
+      p.tab = INPUT;
+      p.label = "Art style: the character as a cartoon, comic, anime... (Realistic: not said). Sogni writes her for it, and the avatar's text starts with a Style section";
+      p.dropdown = true;
+      p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
+      p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
     } else if (t.equals("--pk_face")) {
       p.tab = INPUT;
       p.label = "Pulsekit chooses her face: a random face for each character (its shape, eyes, nose, lips, brows, cheekbones, jaw and one more feature) given to Sogni; Sogni writes her body, clothing and the rest";

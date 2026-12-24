@@ -29,13 +29,14 @@ public final class SogniWrites {
     java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
     if (files != null) for (JavaRun.FileOut f : files) {
       if (f == null || f.name == null || f.bytes == null || !f.name.startsWith(PREFIX) || !f.name.endsWith(".after")) continue;
-      String[] ae = {"", "", "", "", ""};
+      String[] ae = {"", "", "", "", "", ""};
       for (String line : new String(f.bytes, java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
         if (line.startsWith("action\t")) ae[0] = line.substring(7).trim();
         else if (line.startsWith("extra\t")) ae[1] = line.substring(6).trim();
         else if (line.startsWith("frame\t")) ae[2] = line.substring(6).trim();
         else if (line.startsWith("film\t")) ae[3] = line.substring(5).trim();
         else if (line.startsWith("filmadd\t")) ae[4] = line.substring(8).trim();
+        else if (line.startsWith("style\t")) ae[5] = line.substring(6).trim();
       }
       out.put(f.name.substring(0, f.name.length() - ".after".length()), ae);
     }
@@ -182,6 +183,8 @@ public final class SogniWrites {
     if (!ae[1].isEmpty()) t = t + "\n\n" + ae[1];
     // Portrait: its Framing section first (the render follows a prompt's start most).
     if (ae.length > 2 && !ae[2].isEmpty()) t = "**Framing:** " + ae[2] + "\n\n" + t;
+    // Art style (cartoon, anime...): first of all.
+    if (ae.length > 5 && !ae[5].isEmpty()) t = "**Style:** " + Character.toUpperCase(ae[5].charAt(0)) + ae[5].substring(1) + ".\n\n" + t;
     return t + "\n";
   }
 
