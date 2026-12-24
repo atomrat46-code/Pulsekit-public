@@ -142,6 +142,12 @@ public final class SogniWrites {
       // Custom additional text 1 or 2: the one of the Custom action text its avatar was given (Avatar_Randomizer says it in the .after).
       java.util.regex.Matcher an = REQUEST_NAME.matcher(f.name);
       String[] ae0 = afters != null && an.find() ? afters.get(an.group()) : null;
+      // Custom action and Additional text: in the script too (the video's prompt), when Sogni's script left them out.
+      if (ae0 != null) {
+        String lo = loose(script);
+        if (!ae0[0].isEmpty() && !lo.contains(loose(ae0[0]))) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[0].trim();
+        if (ae0.length > 1 && !ae0[1].isEmpty() && !lo.contains(loose(ae0[1]))) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[1].trim();
+      }
       if (ae0 != null && ae0.length > 4 && !ae0[4].isEmpty()) script = script.replaceAll("\\s+$", "") + "\n\n" + ae0[4].trim();
       String look = withLook ? appearanceOf(raw) : "";
       String role = "Film scripts";

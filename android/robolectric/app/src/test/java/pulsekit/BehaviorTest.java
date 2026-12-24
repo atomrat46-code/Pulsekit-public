@@ -816,6 +816,18 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(b, 1, b.split("waves at the viewer", -1).length - 1);
     org.junit.Assert.assertEquals(b, 1, b.split("Soft light", -1).length - 1);
   }
+  @Test
+  public void s436_custom_action_in_script() throws Exception {
+    String chat = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Action:** She sits.\n\n**Film script:**\nShot 1: she sits by the sea.\n";
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_x-Sogni_Request_261224_7_3.prompt.txt", chat.getBytes("UTF-8")));
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    afters.put("Sogni_Request_261224_7_3", new String[] {"She blows a kiss to the camera.", "Golden hour light.", "", "Custom test role", "", "", ""});
+    SogniWrites.keepFilmScripts(answers, afters, false);
+    String kept = String.valueOf(AvatarGroups.tableTexts(PromptVault.FILM_APP, "Custom test role"));
+    org.junit.Assert.assertTrue(kept, kept.contains("Shot 1: she sits by the sea.") && kept.contains("She blows a kiss to the camera.") && kept.contains("Golden hour light."));
+  }
+
 
 
 

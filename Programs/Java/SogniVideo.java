@@ -346,11 +346,40 @@ public final class SogniVideo {
         id = api.start(input, confirm || unlimited, unlimited ? 0 : maxCost, media, unlimited ? "subscription" : null);
       }
       say("Workflow: " + id);
-      Map<String, Object> wf = api.waitFor(id, 55 * 60 * 1000L, new SogniApi.Log() {
-        public void line(String s) {
-          say(s);
+      // While Sogni renders (minutes with no news): a line every 30 s, so the Output shows it is still going.
+      final long started = System.currentTimeMillis();
+      final long[] lastSaid = {started};
+      final String[] lastStatus = {"queued"};
+      Thread beat = new Thread(new Runnable() {
+        public void run() {
+          try {
+            while (true) {
+              Thread.sleep(5000L);
+              long now = System.currentTimeMillis();
+              if (now - lastSaid[0] < 30000L) continue;
+              long sec = (now - started) / 1000;
+              say(String.format(java.util.Locale.ROOT, "Still rendering on Sogni: %d:%02d so far (status: %s)", sec / 60, sec % 60, lastStatus[0]));
+              lastSaid[0] = now;
+            }
+          } catch (InterruptedException ex) {
+            // the wait is over
+          }
         }
-      });
+      }, "still-rendering");
+      beat.setDaemon(true);
+      beat.start();
+      Map<String, Object> wf;
+      try {
+        wf = api.waitFor(id, 55 * 60 * 1000L, new SogniApi.Log() {
+          public void line(String s) {
+            if (s != null && s.startsWith("Status: ")) lastStatus[0] = s.substring(8).trim();
+            lastSaid[0] = System.currentTimeMillis();
+            say(s);
+          }
+        });
+      } finally {
+        beat.interrupt();
+      }
       String status = SogniApi.str(wf.get("status"));
       List<Map<String, Object>> clips = SogniApi.videoArtifacts(wf);
       if (clips.isEmpty()) {
