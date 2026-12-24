@@ -411,6 +411,9 @@ public final class BatchSave {
     int n = 0;
     for (String[] w : k.send) if (new File(w[1]).isFile()) {
       synchronized (AutoRender.class) {
+        boolean there = false;
+        for (Object[] x : AutoRender.SEND_WAITING) if (w[1].equals(x[1]) || w[0].equals(x[0])) there = true;
+        if (there) continue;
         AutoRender.SEND_WAITING.add(new Object[] {w[0], w[1], null});
       }
       n++;

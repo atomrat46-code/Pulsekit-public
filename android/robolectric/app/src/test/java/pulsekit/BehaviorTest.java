@@ -26041,6 +26041,50 @@ public class BehaviorTest {
     }
   }
 
+  /** Autosend image's pictures of many batches piled up: asked (newest, all or none), not sent all at once. */
+  @Test
+  public void s439_piled_pictures_asked() throws Exception {
+    BatchQueue.stop();
+    app.openKitView("py");
+    idle();
+    if (app.pyJav.pkLive != null) app.pyJav.pkLive.abort();
+    app.pyJav.pkLive = null;
+    String was = PyJavParams.load(app, "SogniChat.java");
+    PyJavParams.store(app, "SogniChat.java", AutoRender.AUTOSEND_IMAGE);
+    PyJav.pkPileAsk = null;
+    try {
+      AutoRender.takeWaiting();
+      for (int b = 0; b < 4; b++) {
+        BatchLog.Entry e = new BatchLog.Entry();
+        for (int k = 0; k < 3; k++) AutoRender.SEND_WAITING.add(new Object[] {"p" + b + k + ".png", "/x/p" + b + k + ".png", e});
+      }
+      app.pyJav.pkStartChatSend();
+      idle();
+      org.junit.Assert.assertNotNull(PyJav.pkPileAsk);
+      org.junit.Assert.assertTrue(PyJav.pkPileAsk.isShowing());
+      org.junit.Assert.assertEquals("Newest 6", PyJav.pkPileAsk.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+      org.junit.Assert.assertEquals("All 12", PyJav.pkPileAsk.getButton(AlertDialog.BUTTON_NEUTRAL).getText().toString());
+      PyJav.pkPileAsk.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+      idle();
+      org.junit.Assert.assertTrue(AutoRender.SEND_WAITING.isEmpty());
+      org.junit.Assert.assertNull(BatchQueue.current());
+      // One picture kept twice (or sent in a list twice): once.
+      java.io.File pic = java.io.File.createTempFile("same", ".png");
+      java.io.File keepDir = AutoRender.sendDir;
+      AutoRender.sendDir = null;
+      AutoRender.keepForSend(pic.getPath(), null);
+      AutoRender.keepForSend(pic.getPath(), null);
+      AutoRender.sendDir = keepDir;
+      org.junit.Assert.assertEquals(1, AutoRender.takeWaiting().size());
+      java.util.List<Object[]> twice = new java.util.ArrayList<Object[]>();
+      for (int k = 0; k < 72; k++) twice.add(new Object[] {pic.getName(), pic.getPath(), null});
+      twice.add(new Object[] {"other.png", "/x/other.png", null});
+      org.junit.Assert.assertEquals(2, AutoRender.once(twice).size());
+    } finally {
+      PyJavParams.store(app, "SogniChat.java", was == null ? "" : was);
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

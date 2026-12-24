@@ -262,7 +262,9 @@ public final class Logs {
     String[] to = VIDEO_TO.remove(label);
     if (to != null && FILM_SEND.size() < 200) {
       synchronized (FILM_SEND) {
-        FILM_SEND.add(new String[] {to[0], name, local, to[1], f.getPath()});
+        boolean there = false;
+        for (String[] s : FILM_SEND) if (s[1].equals(name)) there = true;
+        if (!there) FILM_SEND.add(new String[] {to[0], name, local, to[1], f.getPath()});
       }
     }
     return "Film scripts: " + name + " shown with its script";
