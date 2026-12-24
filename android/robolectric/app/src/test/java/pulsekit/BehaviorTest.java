@@ -776,7 +776,7 @@ public class BehaviorTest {
     org.junit.Assert.assertTrue(pulsekit.Logs.takeFilmMisses().isEmpty());
     ProgramParams.Param pk = null;
     for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--pk_chooses")) pk = q;
-    org.junit.Assert.assertTrue(pk.label, pk.label.endsWith("and her eye colour"));
+    org.junit.Assert.assertTrue(pk.label, pk.label.contains("her eye colour, and her lip colour and eyeshadow"));
   }
   @Test
   public void s434_save_indexes_kept() throws Exception {
