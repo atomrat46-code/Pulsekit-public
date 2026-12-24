@@ -90,11 +90,36 @@ public final class SogniWrites {
   public static int keepFilmScripts(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters, String filmConfig) {
     String video = ProgramParams.filmVideoProgram(filmConfig);
     filmVideo = video;
+    filmDialog = !ProgramParams.filmNoSpeech(filmConfig);
     try {
       return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
     } finally {
       filmVideo = "";
+      filmDialog = false;
     }
+  }
+
+  /** The lines said kept in the Action table's Dialog group (No speech unticked). */
+  static volatile boolean filmDialog;
+
+  /** A quoted line ("Yes."), with what it is said with: the sentence it is in ("She moans, \"Yes.\""), each once. */
+  static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("[\"\u201c]([^\"\u201c\u201d\n]{2,300})[\"\u201d]");
+
+  public static List<String> dialogLines(String script) {
+    List<String> out = new ArrayList<String>();
+    if (script == null) return out;
+    for (String line : script.split("\n")) {
+      java.util.regex.Matcher m = QUOTED.matcher(line);
+      while (m.find()) {
+        // The sentence the quote is in: from the sentence's start before it to the quote's end (its "She says," with it).
+        int from = m.start();
+        while (from > 0 && ".!?:".indexOf(line.charAt(from - 1)) < 0) from--;
+        String s = line.substring(from, m.end()).replaceAll("^[\\s*\\-]+", "").replaceAll("^(?i)(?:dialogue|dialog|sound|audio|voice(?:-over)?|vo)\\s*:\\s*", "").trim();
+        if (s.length() > 400) s = line.substring(m.start(), m.end()).trim();
+        if (!s.isEmpty() && !out.contains(s)) out.add(s);
+      }
+    }
+    return out;
   }
 
   /** The program the scripts kept now go to with their pictures (Auto render the video), "" none. */
@@ -120,6 +145,8 @@ public final class SogniWrites {
         if (ae != null && ae.length > 3 && !ae[3].isEmpty()) role = ae[3];
       }
       if (AvatarGroups.addFilmScript(role, script, f.name)) n++;
+      // No speech unticked: its lines said into the Action table's Dialog group.
+      if (filmDialog) AvatarGroups.addDialogLines(dialogLines(script));
       String both = look.isEmpty() ? "" : withAppearance(look, script);
       if (!both.isEmpty()) AvatarGroups.addFilmScript(role + LOOK_GROUP, both, f.name);
       // Its own log entry too (File > Logs > Film scripts, written whatever Logging on says: data gathered), Render there.

@@ -300,6 +300,29 @@ public final class AvatarGroups {
   }
 
   /** A Custom action text kept in the Action table's Custom actions (one already there: kept once); false when not added. */
+  /** The Action table's group of the lines said in the film scripts (No speech unticked). */
+  public static final String ACTION_DIALOG = "Dialog";
+
+  /** The lines said in a film script into the Action table's Dialog group (each once); how many were new. */
+  public static int addDialogLines(List<String> lines) {
+    int n = 0;
+    if (lines == null || lines.isEmpty()) return 0;
+    try {
+      PromptVault v = open();
+      for (String l : lines) {
+        String t = l == null ? "" : l.replace("\n", " ").trim();
+        if (t.isEmpty()) continue;
+        PromptVault.PartRow r = v.addPart(PromptVault.ACTION_PART, "Film script", t);
+        if (r == null) continue;
+        v.groupSogniSection(r.id, ACTION_DIALOG);
+        n++;
+      }
+    } catch (Exception ignored) {
+      // the script is kept still
+    }
+    return n;
+  }
+
   public static boolean addCustomAction(String action) {
     String t = action == null ? "" : action.replace("\n", " ").trim();
     if (t.isEmpty()) return false;

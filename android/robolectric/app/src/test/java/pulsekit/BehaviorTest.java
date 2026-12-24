@@ -631,7 +631,18 @@ public class BehaviorTest {
     out.append("add1: ").append(Logs.scriptOf(Logs.text(fe)).replace("\n", "/")).append(" | ").append(ProgramParams.filmAddFor(
         ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", true, "One", false, "Two"), 1)).append('\n');
     Logs.delete(java.util.Collections.singletonList(fe));
-    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n", out.toString());
+    // No speech unticked: the lines said into the Action table's Dialog group.
+    out.append("lines: ").append(SogniWrites.dialogLines("Shot 1: she turns. She whispers, \"Come here.\" Sound: rain.\nDialogue: \u201cNot yet.\u201d")).append('\n');
+    String said = "SogniChat conversation\n\n=== You ===\nInvent one woman.\n\n=== Sogni ===\n**Character:** Red hair.\n\n**Film script:**\nShot 1: She laughs, \"Over here!\"\n";
+    java.util.List<JavaRun.FileOut> sa = new java.util.ArrayList<JavaRun.FileOut>();
+    sa.add(new JavaRun.FileOut("answer_x-Sogni_Request_261224_9_1.prompt.txt", said.getBytes("UTF-8")));
+    SogniWrites.keepFilmScripts(sa, null, "random|10s|");
+    out.append("dialog: ").append(AvatarGroups.tableTexts(PromptVault.ACTION_APP, AvatarGroups.ACTION_DIALOG)).append(" | quiet ")
+        .append(ProgramParams.filmNoSpeech(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true)))
+        .append(' ').append(ProgramParams.filmSummary(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true))).append('\n');
+    Logs.delete(java.util.Collections.singletonList(Logs.entries(Logs.FILMS).get(0)));
+    org.junit.Assert.assertEquals("auto: true true false false\nstored: true true\nadd1: Shot 1: she smiles.//Smile slowly. | One\n"
+        + "lines: [She whispers, \"Come here.\", \u201cNot yet.\u201d]\ndialog: [She laughs, \"Over here!\"] | quiet true Random, about 10 seconds, no speech\n", out.toString());
   }
 
   @Test

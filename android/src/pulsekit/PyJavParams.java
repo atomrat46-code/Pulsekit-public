@@ -1740,6 +1740,11 @@ public final class PyJavParams {
       nsfw.setText(ProgramParams.FILM_NSFW);
       nsfw.setChecked("on".equals(c[7]));
       in.addView(nsfw);
+      final android.widget.CheckBox noSpeech = new android.widget.CheckBox(activity);
+      noSpeech.setTag("params-film-nospeech");
+      noSpeech.setText(ProgramParams.FILM_NO_SPEECH);
+      noSpeech.setChecked("on".equals(c[25]));
+      in.addView(noSpeech);
       TextView dl = new TextView(activity);
       dl.setText("Camera direction");
       in.addView(dl);
@@ -1883,7 +1888,7 @@ public final class PyJavParams {
                 shots.getSelectedItemPosition() + 1, addOn.isChecked(), add.getText().toString(), move.getSelectedItemPosition(),
                 autoVideo.isChecked(), ProgramParams.FILM_VIDEO_PROGRAMS[Math.max(0, videoProgram.getSelectedItemPosition())],
                 add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString(),
-                camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition()));
+                camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition(), noSpeech.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
