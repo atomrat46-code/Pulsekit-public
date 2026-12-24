@@ -515,6 +515,7 @@ final class PyJav {
         pkMirrorFrom = oldRef;
         mirrorSaid = "Output followed from the earlier window";
         final CharSequence[] put = {null};
+        final long[] lastGoing = {System.currentTimeMillis()};
         app.handler.post(new Runnable() {
             @Override
             public void run() {
@@ -525,7 +526,11 @@ final class PyJav {
                     return;
                 }
                 PyJav from = o.pyJav;
-                boolean going = pkWorkGoing();
+                // (Between one batch and what comes after it (a film video batch, an autosend, a chain's step) nothing runs for a
+                // few seconds: followed on through that, not let go there. It was: the Output stayed on the batch before.)
+                boolean now = pkWorkGoing() || mirrorWaiting();
+                if (now) lastGoing[0] = System.currentTimeMillis();
+                boolean going = now || System.currentTimeMillis() - lastGoing[0] < MIRROR_GRACE_MS;
                 // (Another window on top now: it follows the window the work writes to through this link; kept, and looked at
                 // again in a second: it ended here for good before, and this window's Output froze when it was back on top.)
                 if (MainActivity.current != app) {
@@ -572,6 +577,13 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** How long the Output is followed on with no work going (the gap before what comes after a batch). */
+    static long MIRROR_GRACE_MS = 90000;
+
+    /** Work about to start: film videos, pictures to send on, an avatar round waiting. */
+    static boolean mirrorWaiting() {
+        return !pulsekit.Logs.FILM_SEND.isEmpty() || !pulsekit.AutoRender.SEND_WAITING.isEmpty() || pulsekit.AnswerParts.roundWaiting();
+    }
     /** The last film scripts' keeping (the tests). */
     static volatile Thread pkFilmThread;
     /** The window this one's Output follows (pkMirrorEarlier), for a window made after this one. */
