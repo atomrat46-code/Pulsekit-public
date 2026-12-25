@@ -77,10 +77,15 @@ public final class AutoRender {
     return ProgramParams.build(ps, values);
   }
 
-  /** Avatar_Randomizer's Render model for art styles ("": Krea 2 Turbo; "same": not changed; null: not Avatar_Randomizer's render). */
+  /** Avatar_Randomizer's Render model for art styles ("": by its NSFW box; "same": not changed; null: not Avatar_Randomizer's render). */
   public static volatile String styleModel;
-  /** (A Krea 2 model: the LoRAs work only with those.) */
-  public static final String STYLE_MODEL_DEFAULT = "krea-2-turbo";
+  /** By NSFW: Avatar_Randomizer's NSFW box (--style_nsfw) ticked, this; unticked, STYLE_MODEL_SFW. */
+  public static final String STYLE_MODEL_DEFAULT = "dark-beast-krea2", STYLE_MODEL_SFW = "qwen-2512";
+
+  /** The model "By NSFW" picks. */
+  public static String styleModelByNsfw(boolean nsfw) {
+    return nsfw ? STYLE_MODEL_DEFAULT : STYLE_MODEL_SFW;
+  }
 
   /** What an avatar render's prompt ends with: Clean dry skin's words (when ticked), then the Avatar render background. */
   public static String avatarEnd() {

@@ -2410,12 +2410,16 @@ public final class ProgramParams {
       p.dropdown = true;
       p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
       p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
+    } else if (t.equals("--style_nsfw")) {
+      p.tab = INPUT;
+      p.label = "NSFW: the avatars with an art style rendered with Dark Beast Krea 2; unticked, with Qwen Image (Render model for art styles below can pick another)";
+      p.showWhen = "--art_style";
     } else if (t.equals("--style_model")) {
       p.tab = INPUT;
-      p.label = "Render model for art styles: an avatar with an art style (cartoon, anime...) rendered with this model, its LoRAs kept (a photo model drew most of them as photos; the LoRAs work only with the Krea 2 models)";
+      p.label = "Render model for art styles: an avatar with an art style (cartoon, anime...) rendered with this model, its LoRAs kept (they work only with the Krea 2 models). By NSFW: ticked, Dark Beast Krea 2; unticked, Qwen Image";
       p.dropdown = true;
-      p.choices = new String[] {"Krea 2 Turbo", "Same as the other avatars", "Dark Beast Krea 2", "Qwen Image (no LoRAs)", "MOSS-Image (no LoRAs)"};
-      p.choiceValues = new String[] {"", "same", "dark-beast-krea2", "qwen-2512", "moss-image"};
+      p.choices = new String[] {"By NSFW (ticked: Dark Beast Krea 2, unticked: Qwen Image)", "Same as the other avatars", "Dark Beast Krea 2", "Krea 2 Turbo", "Qwen Image (no LoRAs)", "MOSS-Image (no LoRAs)"};
+      p.choiceValues = new String[] {"", "same", "dark-beast-krea2", "krea-2-turbo", "qwen-2512", "moss-image"};
       p.showWhen = "--art_style";
     } else if (t.equals("--avoid_list")) {
       p.tab = INPUT;

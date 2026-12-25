@@ -5260,7 +5260,8 @@ final class PyJav {
                 final String renderer = pulsekit.ChatFolder.arg(argv, "--render_program");
                 // Render model for art styles: for this render's avatars with a style.
                 String sm = pulsekit.ChatFolder.arg(argv, "--style_model");
-                pulsekit.AutoRender.styleModel = argv.contains("--art_style") ? (sm == null ? "" : sm.trim()) : null;
+                if (sm == null || sm.trim().isEmpty()) sm = pulsekit.AutoRender.styleModelByNsfw(argv.contains("--style_nsfw"));
+                pulsekit.AutoRender.styleModel = argv.contains("--art_style") ? sm.trim() : null;
                 final String imageDir = pulsekit.ChatFolder.arg(argv, "--image_outdir");
                 // Where each avatar's text file was saved (its name in the batch log opens it).
                 final java.util.Map<String, String> where = new java.util.HashMap<String, String>();
