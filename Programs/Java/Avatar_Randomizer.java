@@ -1274,6 +1274,28 @@ public final class Avatar_Randomizer {
   static final String[][] CAMERA_HEIGHTS = {{"eye level", "at her eye level"}, {"above", "from slightly above, looking down at her (high angle)"},
       {"waist level", "at her waist level"}, {"below", "from below, looking up at her (low angle)"}, {"overhead", "from directly above (bird's-eye view)"}, {"ground level", "from ground level, looking up (worm's-eye view)"}};
 
+  /** The close zooms' framings: said instead of the Framing (Full body's head to feet won over a close zoom). */
+  static final Map<String, String> ZOOM_FRAMES = new HashMap<String, String>();
+  static {
+    ZOOM_FRAMES.put("close", "A close-up: her head and shoulders fill the frame, the camera zoomed in close on her; nothing below her chest is in the picture");
+    ZOOM_FRAMES.put("very close", "An extreme close-up: only her face fills the whole frame, cropped at the forehead and the chin, the camera zoomed in very close");
+    ZOOM_FRAMES.put("tight", "A tight close-up: her face and shoulders fill the frame, nothing below her collarbones in the picture");
+  }
+
+  /** The arguments with Camera zoom's Random picked (one zoom for the framing and the camera line alike). */
+  static String[] zoomPicked(String[] a, Random random) {
+    String z = arg(a, "--camera_zoom", "").trim().toLowerCase(Locale.ROOT);
+    if (!z.equals("random")) return a;
+    String[] out = a.clone();
+    for (int i = 0; i + 1 < out.length; i++) if (out[i].equals("--camera_zoom")) out[i + 1] = CAMERA_ZOOMS[random.nextInt(CAMERA_ZOOMS.length)][0];
+    return out;
+  }
+
+  /** The close zoom's framing, null for the others. */
+  static String zoomFraming(String[] a) {
+    return ZOOM_FRAMES.get(arg(a, "--camera_zoom", "").trim().toLowerCase(Locale.ROOT));
+  }
+
   /** Camera zoom's choices. */
   static final String[][] CAMERA_ZOOMS = {{"wide", "zoomed out wide, a wide-angle view with much of the place around her"}, {"normal", "a natural, normal zoom"},
       {"close", "zoomed in close on her"}, {"very close", "zoomed in very close, an extreme close-up"}, {"tight", "zoomed in tight, her face and shoulders filling the frame"},
@@ -1527,6 +1549,10 @@ public final class Avatar_Randomizer {
     // Her age picked here, evenly in Sogni's age range (left to Sogni, "unlike a typical answer" made nearly all of them 57 or 58).
     // (The framing picked first: its line in the request below, and in the avatar once the answer is back.)
     String frame = framing(a, sogniPk, random);
+    // A close zoom: its own close-up as the framing (a Full body framing said first won over it).
+    a = zoomPicked(a, random);
+    String zf = zoomFraming(a);
+    if (zf != null) frame = zf;
     int[] ages = sogniAges(arg(a, SOGNI_AGE, ""));
     sb.append("\nHer age: ").append(ages[0] + random.nextInt(ages[1] - ages[0] + 1)).append(" years.");
     // Ethnicity: picked here too (left to Sogni, nine in ten were Asian): from Ethnicity mix (Random ethnicity's weights, else each
@@ -2222,7 +2248,9 @@ public final class Avatar_Randomizer {
         if (!action.isEmpty() && actionFirst) avatar = faceThenAction(avatar, action);
         else if (!action.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + action + "\n";
         if (!background.isEmpty()) avatar = avatar + (avatar.endsWith("\n") ? "" : "\n") + "\n" + background + "\n";
-        avatar = withFraming(avatar, withCamera(withCamera(framing(a, pk, random), posture(a, pk, random)), camera(a, random)));
+        String[] az = zoomPicked(a, random);
+        String zoomFrame = zoomFraming(az);
+        avatar = withFraming(avatar, withCamera(withCamera(zoomFrame != null ? zoomFrame : framing(az, pk, random), posture(az, pk, random)), camera(az, random)));
         // Art style: first in the avatar's text.
         String artNow = artStyle(arg(a, "--art_style", ""), random);
         if (artNow != null) avatar = "**Style:** " + Character.toUpperCase(artNow.charAt(0)) + artNow.substring(1) + ".\n\n" + avatar;
