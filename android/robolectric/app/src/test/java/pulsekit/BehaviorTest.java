@@ -26150,13 +26150,13 @@ public class BehaviorTest {
     // Realistic (no style): as it was.
     String r = SogniWrites.withAfter("**Character:** A photorealistic woman, bokeh.", new String[] {"", "", "", "", "", "", ""});
     org.junit.Assert.assertTrue(r, r.contains("photorealistic") && r.contains("bokeh"));
-    // Its render: the model for art styles (Qwen Image unless picked), no LoRAs; an avatar without a style as before.
+    // Its render: the model for art styles (Krea 2 Turbo unless picked), its LoRAs kept; an avatar without a style as before.
     java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPadd.java"));
     String was = AutoRender.styleModel;
     try {
       AutoRender.styleModel = "";
       String styled = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", a, "");
-      org.junit.Assert.assertTrue(styled, styled.contains("qwen-2512") && !styled.contains("dark-beast-krea2"));
+      org.junit.Assert.assertTrue(styled, styled.contains("krea-2-turbo") && !styled.contains("dark-beast-krea2"));
       String plain = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", "**Character:** A woman.", "");
       org.junit.Assert.assertTrue(plain, plain.contains("dark-beast-krea2"));
       AutoRender.styleModel = "same";

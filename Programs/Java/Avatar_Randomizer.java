@@ -70,8 +70,8 @@ import java.util.regex.Pattern;
  *   --makeup M            her makeup: empty or "sogni" (not said), "random", or one of MAKEUP_KEYS (none, natural, light,
  *                         dewy, matte, bronzed, softglam, redlip, winged, smoky, pinup, kbeauty, goth, festival,
  *                         editorial, bold, fullglam): told to Sogni, and a trait group.
- *   --style_model M       in Pulsekit: the render model for an avatar with an art style (empty: Qwen Image; "same": the
- *                         one the other avatars get), its LoRAs left out (a photo model and photo LoRAs drew photos).
+ *   --style_model M       in Pulsekit: the render model for an avatar with an art style (empty: Krea 2 Turbo; "same": the
+ *                         one the other avatars get), its LoRAs kept (a photo model drew photos; the LoRAs need a Krea 2 model).
  *   --art_style S         her picture's style: realistic (not said), random, or one of ART_STYLES (cartoon, comic, anime,
  *                         manga, chibi, 3d, cel, watercolor, oil, pixel, popart, sketch): Sogni writes her for it, and
  *                         the avatar's text starts with a Style section (the render follows a prompt's start most).
