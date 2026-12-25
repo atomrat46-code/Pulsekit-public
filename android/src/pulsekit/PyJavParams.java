@@ -1760,49 +1760,11 @@ public final class PyJavParams {
         .setNegativeButton("Cancel", null).show();
   }
 
-  /** Custom additional text's Load list and what Save did last (the tests). */
-  static AlertDialog lastCustomLoad;
-  static volatile String customSaved;
-
-  /** Save (the text into the Film script table's Custom group) and Load (one of its texts into the field), off the screen's thread. */
+  /** Film script's Custom additional text 1 or 2: Save and Load, as Additional text's (the Additional text table's Custom group). */
   static View customTextButtons(final android.content.Context activity, final EditText field, String which) {
-    LinearLayout row = new LinearLayout(activity);
-    row.setOrientation(LinearLayout.HORIZONTAL);
-    android.widget.Button save = new android.widget.Button(activity), load = new android.widget.Button(activity);
-    save.setText("Save");
-    load.setText("Load");
-    save.setAllCaps(false);
-    load.setAllCaps(false);
-    save.setTag("params-film-add" + which + "-save");
-    load.setTag("params-film-add" + which + "-load");
-    final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
-    save.setOnClickListener(v -> {
-      final String t = field.getText().toString().trim();
-      if (t.isEmpty()) {
-        android.widget.Toast.makeText(activity, "Nothing to save", android.widget.Toast.LENGTH_SHORT).show();
-        return;
-      }
-      new Thread(() -> {
-        boolean ok = AvatarGroups.saveCustomText(t);
-        customSaved = ok ? "Saved to the Custom group" : "In the Custom group already";
-        ui.post(() -> android.widget.Toast.makeText(activity, customSaved, android.widget.Toast.LENGTH_SHORT).show());
-      }, "pulsekit-custom-save").start();
-    });
-    load.setOnClickListener(v -> new Thread(() -> {
-      final java.util.List<String> texts = AvatarGroups.customTexts();
-      ui.post(() -> {
-        if (texts.isEmpty()) {
-          android.widget.Toast.makeText(activity, "The Custom group has no texts yet (Save one)", android.widget.Toast.LENGTH_SHORT).show();
-          return;
-        }
-        final String[] items = texts.toArray(new String[0]);
-        lastCustomLoad = new AlertDialog.Builder(activity).setTitle("Custom group").setItems(items, (d, w) -> field.setText(items[w]))
-            .setNegativeButton("Cancel", null).show();
-      });
-    }, "pulsekit-custom-load").start());
-    row.addView(save);
-    row.addView(load);
-    return row;
+    return saveLoadRow(activity, field, "params-film-add" + which + "-save", "params-film-add" + which + "-load", AvatarGroups.ADDITIONAL_CUSTOM,
+        AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, ProgramParams.ADDITIONAL_SAVED,
+        ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE);
   }
 
   /** The Avoid list's window shown last (the tests). */

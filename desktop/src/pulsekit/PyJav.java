@@ -7656,30 +7656,11 @@ final class PyJav {
         }
     }
 
-    /** Film script's Custom additional text: Save (into the Film script table's Custom group) and Load (one of its texts). */
+    /** Film script's Custom additional text 1 or 2: Save and Load, as Additional text's (the Additional text table's Custom group). */
     JPanel customButtons(final JTextField field, String which) {
-        JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-        JButton save = new JButton("Save"), load = new JButton("Load");
-        save.setName("params-film-add" + which + "-save");
-        load.setName("params-film-add" + which + "-load");
-        save.addActionListener(e -> {
-            String t = field.getText().trim();
-            if (t.isEmpty()) return;
-            boolean ok = AvatarGroups.saveCustomText(t);
-            JOptionPane.showMessageDialog(field, ok ? "Saved to the Custom group" : "In the Custom group already");
-        });
-        load.addActionListener(e -> {
-            java.util.List<String> texts = AvatarGroups.customTexts();
-            if (texts.isEmpty()) {
-                JOptionPane.showMessageDialog(field, "The Custom group has no texts yet (Save one)");
-                return;
-            }
-            Object pick = JOptionPane.showInputDialog(field, "A text of the Custom group", "Custom group", JOptionPane.PLAIN_MESSAGE, null, texts.toArray(), texts.get(0));
-            if (pick != null) field.setText(pick.toString());
-        });
-        row.add(save);
-        row.add(load);
-        return row;
+        return saveLoadPanel(field, "params-film-add" + which + "-save", "params-film-add" + which + "-load", AvatarGroups.ADDITIONAL_CUSTOM,
+            AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, ProgramParams.ADDITIONAL_SAVED,
+            ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE);
     }
 
     java.awt.Component withUse(ProgramParams.Param p, int i, JPanel row, javax.swing.JComponent chosen, javax.swing.JCheckBox[] uses, java.util.Set<String> off) {

@@ -26191,13 +26191,15 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(2, ((android.widget.Spinner) w.findViewWithTag("params-film-camheight2")).getSelectedItemPosition());
     org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add1-save"));
     org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add2-load"));
+    // (Styled as Additional text's: an outline, so they show on the dark window.)
+    org.junit.Assert.assertTrue(w.findViewWithTag("params-film-add1-save").getBackground() instanceof android.graphics.drawable.GradientDrawable);
     PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
     idle();
     org.junit.Assert.assertEquals(ProgramParams.CAMERA_HEIGHT_VALUES[2], ProgramParams.filmParts(field.getText().toString())[28]);
-    // The Custom group: saved once, loaded back.
-    AvatarGroups.saveCustomText("She blows a kiss, s444.");
-    org.junit.Assert.assertFalse(AvatarGroups.saveCustomText("She blows a kiss, s444."));
-    org.junit.Assert.assertTrue(AvatarGroups.customTexts().contains("She blows a kiss, s444."));
+    // The Additional text table's Custom group: saved once, loaded back.
+    AvatarGroups.addCustomAdditional("She blows a kiss, s444.");
+    org.junit.Assert.assertFalse(AvatarGroups.addCustomAdditional("She blows a kiss, s444."));
+    org.junit.Assert.assertTrue(AvatarGroups.customAdditional().contains("She blows a kiss, s444."));
   }
 
   static String s412Why = "";
