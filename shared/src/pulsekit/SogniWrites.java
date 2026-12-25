@@ -365,17 +365,26 @@ public final class SogniWrites {
   /** As above, with each request's Custom action and Additional text added (Add after), found by the request's name in the answer's. */
   public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set, java.util.Map<String, String[]> afters) {
     List<String[]> out = new ArrayList<String[]>();
+    LEFT_OUT.clear();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
       // Only the answers to this run's own requests (their .after files): any other text the run's folder had (an earlier
       // run's answers) was an avatar too, and Auto render rendered 118 of them.
       if (afters != null && !afters.isEmpty()) {
         java.util.regex.Matcher own = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
-        if (!own.find() || !afters.containsKey(own.group())) continue;
+        if (!own.find() || !afters.containsKey(own.group())) {
+          LEFT_OUT.add(f.name + ": not an answer to this run's requests");
+          continue;
+        }
       }
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
-      String t = TextReady.result(withoutFilmScript(TextReady.lastReply(TextReady.text(f.bytes))), set).trim();
-      if (t.isEmpty()) continue;
+      String reply = TextReady.lastReply(TextReady.text(f.bytes));
+      String t = TextReady.result(withoutFilmScript(reply), set).trim();
+      if (t.isEmpty()) {
+        LEFT_OUT.add(f.name + ": " + (reply.trim().isEmpty() ? "Sogni's answer is empty" : withoutFilmScript(reply).trim().isEmpty() ? "only a film script in it, no avatar"
+            : "nothing left once SogniChat's Document ready settings (Auto-exclude, sections) cleaned it"));
+        continue;
+      }
       if (afters != null && !afters.isEmpty()) {
         java.util.regex.Matcher rn = REQUEST_NAME.matcher(f.name);
         if (rn.find()) t = withAfter(t, afters.get(rn.group())).trim();
@@ -392,6 +401,15 @@ public final class SogniWrites {
       out.add(new String[] {name, t + "\n"});
     }
     return out;
+  }
+
+  /** The answers avatars() left out last, each with why ("name: reason"). */
+  public static final List<String> LEFT_OUT = new java.util.concurrent.CopyOnWriteArrayList<String>();
+
+  /** "Sogni writes them: 2 of 10 answers became avatars; left out: ..." (null when none was left out). */
+  public static String leftOutSaid(int answers) {
+    if (LEFT_OUT.isEmpty()) return null;
+    return "Sogni writes them: " + (answers - LEFT_OUT.size()) + " of " + answers + " answers became avatars; left out: " + String.join("; ", LEFT_OUT);
   }
 
   public static String madeSaid(int n) {

@@ -1358,6 +1358,11 @@ final class PyJav {
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    String leftOut = SogniWrites.leftOutSaid(ChatFolder.answers(all).size());
+                    if (leftOut != null) {
+                        this.testNote(leftOut);
+                        Logs.write(Logs.ERRORS, "Sogni writes them: answers left out", leftOut);
+                    }
                     // Film script: Sogni's scripts kept in the Film script table (a group by role).
                     if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
                         ChatFolder.arg(ra, "--film_config"))));
@@ -6925,9 +6930,15 @@ final class PyJav {
                     javax.swing.JComboBox<String> move2 = new javax.swing.JComboBox<String>(ProgramParams.FILM_MOVES);
                     move2.setName("params-film-move2");
                     move2.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[24])));
-                    javax.swing.JComboBox<String> camHeight2 = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_HEIGHTS);
+                    javax.swing.JComboBox<String> camHeight2 = new javax.swing.JComboBox<String>(ProgramParams.FILM_HEIGHTS2);
                     camHeight2.setName("params-film-camheight2");
-                    camHeight2.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[28])));
+                    camHeight2.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_HEIGHTS2_VALUES).indexOf(c[28])));
+                    javax.swing.JComboBox<String> zoom = new javax.swing.JComboBox<String>(ProgramParams.CAMERA_ZOOMS);
+                    zoom.setName("params-film-zoom");
+                    zoom.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_ZOOM_VALUES).indexOf(c[29])));
+                    javax.swing.JComboBox<String> zoom2 = new javax.swing.JComboBox<String>(ProgramParams.FILM_ZOOMS2);
+                    zoom2.setName("params-film-zoom2");
+                    zoom2.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_ZOOMS2_VALUES).indexOf(c[30])));
                     move.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[16])));
                     final String[] poses = ProgramParams.filmPostures();
                     javax.swing.JComboBox<String> pose = new javax.swing.JComboBox<String>(poses);
@@ -6975,7 +6986,7 @@ final class PyJav {
                     autoVideo.addActionListener(x -> videoProgram.setEnabled(autoVideo.isSelected()));
                     light.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Zoom"), zoom, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Zoom 2 (from halfway)"), zoom2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, customButtons(add, ""), add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
@@ -6990,7 +7001,7 @@ final class PyJav {
                         camDir2.getSelectedIndex(), move2.getSelectedIndex(), noSpeech.isSelected(),
                         ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, mood.getSelectedIndex(), moodOwn.getText()),
                         ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, intensity.getSelectedIndex(), intensityOwn.getText()),
-                        camHeight2.getSelectedIndex()));
+                        camHeight2.getSelectedIndex(), zoom.getSelectedIndex(), zoom2.getSelectedIndex()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

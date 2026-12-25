@@ -26102,6 +26102,9 @@ public class BehaviorTest {
     made.add(new JavaRun.FileOut("Sogni_Request_261225_1_1.after", "frame\tA portrait.\n".getBytes("UTF-8")));
     made.add(new JavaRun.FileOut("Sogni_Request_261201_9_4.prompt", "x".getBytes("UTF-8")));
     org.junit.Assert.assertEquals(2, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(made)).size());
+    // What was left out said, with why.
+    String said = SogniWrites.leftOutSaid(answers.size());
+    org.junit.Assert.assertTrue(said, said.startsWith("Sogni writes them: 2 of 3 answers became avatars; left out: old-answer.txt: not an answer to this run's requests"));
   }
 
   /** The fingerprint made without copies of the text: the same as fingerprint(plain(text)) for every kind of text. */
@@ -26175,10 +26178,17 @@ public class BehaviorTest {
   @Test
   public void s444_film_height2_custom_texts() throws Exception {
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
-    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 2);
+    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 3);
     String[] p = ProgramParams.filmParts(v);
     org.junit.Assert.assertEquals(ProgramParams.CAMERA_HEIGHT_VALUES[2], p[28]);
     org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("from halfway: " + ProgramParams.CAMERA_HEIGHTS[2].toLowerCase(java.util.Locale.ROOT)));
+    // Zoom and Zoom 2 (parts 29 and 30), Zoom 2's Same as camera 1.
+    String zv = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 0, 4, 2);
+    org.junit.Assert.assertEquals("close", ProgramParams.filmParts(zv)[29]);
+    org.junit.Assert.assertEquals("same", ProgramParams.filmParts(zv)[30]);
+    org.junit.Assert.assertTrue(ProgramParams.filmSummary(zv), ProgramParams.filmSummary(zv).contains("zoom: close (zoomed in)"));
+    // Same as camera 1: its value "same".
+    org.junit.Assert.assertEquals("same", ProgramParams.filmParts(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 2))[28]);
     // The window: its Camera height 2 list and the Save / Load buttons.
     ProgramParams.Param cfg = null;
     for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
@@ -26188,7 +26198,8 @@ public class BehaviorTest {
     row.findViewWithTag("params-film-config:--film_config").performClick();
     idle();
     View w = PyJavParams.lastFilm.getWindow().getDecorView();
-    org.junit.Assert.assertEquals(2, ((android.widget.Spinner) w.findViewWithTag("params-film-camheight2")).getSelectedItemPosition());
+    org.junit.Assert.assertEquals(3, ((android.widget.Spinner) w.findViewWithTag("params-film-camheight2")).getSelectedItemPosition());
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add-save"));
     org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add1-save"));
     org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add2-load"));
     // (Styled as Additional text's: an outline, so they show on the dark window.)
@@ -26384,7 +26395,7 @@ public class BehaviorTest {
     }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 10 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 10 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"

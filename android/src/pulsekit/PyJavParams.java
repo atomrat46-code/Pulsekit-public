@@ -1964,6 +1964,14 @@ public final class PyJavParams {
       camHeight.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
       camHeight.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
       in.addView(camHeight);
+      TextView zl = new TextView(activity);
+      zl.setText("Zoom");
+      in.addView(zl);
+      final android.widget.Spinner zoom = new android.widget.Spinner(activity);
+      zoom.setTag("params-film-zoom");
+      zoom.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_ZOOMS));
+      zoom.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_ZOOM_VALUES).indexOf(c[29])));
+      in.addView(zoom);
       TextView ml = new TextView(activity);
       ml.setText("Camera movement");
       in.addView(ml);
@@ -1994,9 +2002,17 @@ public final class PyJavParams {
       in.addView(h2l);
       final android.widget.Spinner camHeight2 = new android.widget.Spinner(activity);
       camHeight2.setTag("params-film-camheight2");
-      camHeight2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
-      camHeight2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[28])));
+      camHeight2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_HEIGHTS2));
+      camHeight2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_HEIGHTS2_VALUES).indexOf(c[28])));
       in.addView(camHeight2);
+      TextView z2l = new TextView(activity);
+      z2l.setText("Zoom 2 (from halfway)");
+      in.addView(z2l);
+      final android.widget.Spinner zoom2 = new android.widget.Spinner(activity);
+      zoom2.setTag("params-film-zoom2");
+      zoom2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_ZOOMS2));
+      zoom2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_ZOOMS2_VALUES).indexOf(c[30])));
+      in.addView(zoom2);
       // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
       TextView pl = new TextView(activity);
       pl.setText("Posture");
@@ -2050,6 +2066,7 @@ public final class PyJavParams {
       add.setEnabled(addOn.isChecked());
       addOn.setOnCheckedChangeListener((b2, on2) -> add.setEnabled(on2));
       in.addView(add);
+      in.addView(customTextButtons(activity, add, ""));
       // Custom additional text 1 and 2: with Custom action text 1 or 2 (the one its avatar was given).
       final android.widget.CheckBox add1On = new android.widget.CheckBox(activity);
       add1On.setTag("params-film-add1-on");
@@ -2104,7 +2121,7 @@ public final class PyJavParams {
                 camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition(), noSpeech.isChecked(),
                 ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, moodLists[0].getSelectedItemPosition(), moodTexts[0].getText().toString()),
                 ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, moodLists[1].getSelectedItemPosition(), moodTexts[1].getText().toString()),
-                camHeight2.getSelectedItemPosition()));
+                camHeight2.getSelectedItemPosition(), zoom.getSelectedItemPosition(), zoom2.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

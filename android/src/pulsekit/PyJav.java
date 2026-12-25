@@ -2969,7 +2969,20 @@ final class PyJav {
             final java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
-            java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(pulsekit.ChatFolder.answers(made.files), pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
+            java.util.List<pulsekit.JavaRun.FileOut> chatAnswers = pulsekit.ChatFolder.answers(made.files);
+            java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(chatAnswers, pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
+            // Answers that became no avatar: which, and why (in Output and File > Logs > Errors).
+            String leftOut = pulsekit.SogniWrites.leftOutSaid(chatAnswers.size());
+            if (leftOut != null) {
+                this.pkAddLogLine(leftOut);
+                pulsekit.Logs.write(pulsekit.Logs.ERRORS, "Sogni writes them: answers left out", leftOut);
+            }
+            int asked = sogniWrote[1] instanceof Integer ? ((Integer) sogniWrote[1]).intValue() : 0;
+            if (asked > chatAnswers.size()) {
+                String fewer = "Sogni writes them: " + chatAnswers.size() + " answers for " + asked + " requests (SogniChat's run made fewer: its Output says which failed)";
+                this.pkAddLogLine(fewer);
+                pulsekit.Logs.write(pulsekit.Logs.ERRORS, "Sogni writes them: fewer answers", fewer);
+            }
             // Film script: Sogni's scripts kept in the Film script table (a group by role), off the screen's thread (the database saved).
             if (raArgv.contains("--film_script")) {
                 final java.util.List<pulsekit.JavaRun.FileOut> filmAnswers = pulsekit.ChatFolder.answers(made.files);
