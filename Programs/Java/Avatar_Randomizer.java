@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|pov|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_zoom <wide|normal|close|tight|telephoto|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2|zoom|zoom 2>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -1267,17 +1267,26 @@ public final class Avatar_Randomizer {
   /** Camera direction's choices: {value, what the request and the Framing section say}. */
   static final String[][] CAMERA_DIRECTIONS = {{"front", "from the front, she faces the camera"}, {"three-quarter left", "from her left at a three-quarter angle"},
       {"three-quarter right", "from her right at a three-quarter angle"}, {"left side", "from her left side, in profile"}, {"right side", "from her right side, in profile"},
-      {"behind", "from behind her, her back to the camera, her head turned slightly"}, {"over the shoulder", "from behind over her shoulder, she looks back at the camera"}};
+      {"behind", "from behind her, her back to the camera, her head turned slightly"}, {"over the shoulder", "from behind over her shoulder, she looks back at the camera"},
+      {"pov", "as seen through the viewer's own eyes (POV, point of view), close to her, she looks into the camera as if at the viewer"}};
   /** Camera height's choices. */
   static final String[][] CAMERA_HEIGHTS = {{"eye level", "at her eye level"}, {"above", "from slightly above, looking down at her (high angle)"},
       {"waist level", "at her waist level"}, {"below", "from below, looking up at her (low angle)"}, {"overhead", "from directly above (bird's-eye view)"}, {"ground level", "from ground level, looking up (worm's-eye view)"}};
 
+  /** Camera zoom's choices. */
+  static final String[][] CAMERA_ZOOMS = {{"wide", "zoomed out wide, a wide-angle view with much of the place around her"}, {"normal", "a natural, normal zoom"},
+      {"close", "zoomed in close on her"}, {"tight", "zoomed in tight, her face and shoulders filling the frame"},
+      {"telephoto", "a long telephoto zoom from far away, the background compressed and softly blurred"}};
+
   /** The camera's direction and height for one avatar ("Camera: from her left side, from below…."), null when neither is set. */
   static String camera(String[] a, Random random) {
     String d = cameraPart(CAMERA_DIRECTIONS, arg(a, "--camera_direction", ""), random), h = cameraPart(CAMERA_HEIGHTS, arg(a, "--camera_height", ""), random);
+    String z = cameraPart(CAMERA_ZOOMS, arg(a, "--camera_zoom", ""), random);
     String pov = has(a, "--camera_pov") ? POV_LINE : null;
-    if (d == null && h == null) return pov;
-    String c = "Camera: " + (d == null ? h : h == null ? d : d + ", " + h) + ".";
+    if (d == null && h == null && z == null) return pov;
+    List<String> cs = new ArrayList<String>();
+    for (String x : new String[] {d, h, z}) if (x != null) cs.add(x);
+    String c = "Camera: " + String.join(", ", cs) + ".";
     return pov == null ? c : pov + " " + c;
   }
 
@@ -1385,7 +1394,8 @@ public final class Avatar_Randomizer {
   static String cameraPart(String[][] choices, String v, Random random) {
     v = v == null ? "" : v.trim().toLowerCase(Locale.ROOT);
     if (v.isEmpty()) return null;
-    if (v.equals("random")) return choices[random.nextInt(choices.length)][1];
+    // (Random: POV not among them, a choice of its own.)
+    if (v.equals("random")) return choices[random.nextInt(choices == CAMERA_DIRECTIONS ? choices.length - 1 : choices.length)][1];
     for (String[] c : choices) if (c[0].equals(v)) return c[1];
     // (A word of one: "left" is the left side, "up" above.)
     if (choices == CAMERA_DIRECTIONS && (v.equals("left") || v.equals("right"))) return cameraPart(choices, v + " side", random);
@@ -1645,7 +1655,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 29), fc = new String[29];
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 31), fc = new String[31];
       java.util.Arrays.fill(fc, "");
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
@@ -1668,7 +1678,12 @@ public final class Avatar_Randomizer {
       }
       // Camera direction and height: where the video's camera is.
       String fd = cameraPart(CAMERA_DIRECTIONS, fc[8], random), fh = cameraPart(CAMERA_HEIGHTS, fc[9], random);
-      if (fd != null || fh != null) sb.append(" The video's camera: ").append(fd == null ? fh : fh == null ? fd : fd + ", " + fh).append(".");
+      String fz = cameraPart(CAMERA_ZOOMS, fc[29], random);
+      if (fd != null || fh != null || fz != null) {
+        List<String> cs = new ArrayList<String>();
+        for (String x : new String[] {fd, fh, fz}) if (x != null) cs.add(x);
+        sb.append(" The video's camera: ").append(String.join(", ", cs)).append(".");
+      }
       // Posture: hers in the video (as --posture: a posture, random, custom:text or custom-random).
       // ("same": the picture's, as her Action section above has her: the video like the picture.)
       if (fc[10].trim().equalsIgnoreCase("same")) {
@@ -1689,6 +1704,11 @@ public final class Avatar_Randomizer {
       boolean sameH = fc[28].trim().equals("same");
       String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random), fh2 = sameH ? null : cameraPart(CAMERA_HEIGHTS, fc[28], random);
       if (sameH && (fd2 != null || fm2 != null)) fh2 = fh != null ? fh + " (the same height as before)" : "the same height as before";
+      // Zoom 2: "same" camera 1's zoom kept (said with another change), else its own.
+      boolean sameZ = fc[30].trim().equals("same");
+      String fz2 = sameZ ? null : cameraPart(CAMERA_ZOOMS, fc[30], random);
+      if (fz2 != null) fh2 = fh2 == null ? "now " + fz2 : fh2 + ", now " + fz2;
+      else if (sameZ && (fd2 != null || fm2 != null || fh2 != null) && fz != null) fh2 = (fh2 == null ? "" : fh2 + ", ") + "the same zoom as before";
       if (fd2 != null || fm2 != null || fh2 != null) {
         sb.append(" Halfway through the video, the camera changes");
         String sep = ": ";
@@ -1697,7 +1717,7 @@ public final class Avatar_Randomizer {
           sep = ", ";
         }
         if (fh2 != null) {
-          sb.append(sep).append("its height ").append(fh2);
+          sb.append(sep).append(fh2.startsWith("now ") || fh2.startsWith("the same zoom") ? "" : "its height ").append(fh2);
           sep = ", ";
         }
         if (fm2 != null) sb.append(fd2 != null || fh2 != null ? ", then " : ": ").append(fm2);

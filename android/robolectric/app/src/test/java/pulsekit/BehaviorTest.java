@@ -26182,6 +26182,11 @@ public class BehaviorTest {
     String[] p = ProgramParams.filmParts(v);
     org.junit.Assert.assertEquals(ProgramParams.CAMERA_HEIGHT_VALUES[2], p[28]);
     org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("from halfway: " + ProgramParams.CAMERA_HEIGHTS[2].toLowerCase(java.util.Locale.ROOT)));
+    // Zoom and Zoom 2 (parts 29 and 30), Zoom 2's Same as camera 1.
+    String zv = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 0, 4, 2);
+    org.junit.Assert.assertEquals("close", ProgramParams.filmParts(zv)[29]);
+    org.junit.Assert.assertEquals("same", ProgramParams.filmParts(zv)[30]);
+    org.junit.Assert.assertTrue(ProgramParams.filmSummary(zv), ProgramParams.filmSummary(zv).contains("zoom: close (zoomed in)"));
     // Same as camera 1: its value "same".
     org.junit.Assert.assertEquals("same", ProgramParams.filmParts(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 2))[28]);
     // The window: its Camera height 2 list and the Save / Load buttons.
@@ -26390,7 +26395,7 @@ public class BehaviorTest {
     }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 10 Random framing null\n--camera_direction: 9 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 10 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
