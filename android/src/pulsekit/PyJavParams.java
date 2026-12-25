@@ -1994,8 +1994,8 @@ public final class PyJavParams {
       in.addView(h2l);
       final android.widget.Spinner camHeight2 = new android.widget.Spinner(activity);
       camHeight2.setTag("params-film-camheight2");
-      camHeight2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
-      camHeight2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[28])));
+      camHeight2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_HEIGHTS2));
+      camHeight2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_HEIGHTS2_VALUES).indexOf(c[28])));
       in.addView(camHeight2);
       // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
       TextView pl = new TextView(activity);
@@ -2050,6 +2050,7 @@ public final class PyJavParams {
       add.setEnabled(addOn.isChecked());
       addOn.setOnCheckedChangeListener((b2, on2) -> add.setEnabled(on2));
       in.addView(add);
+      in.addView(customTextButtons(activity, add, ""));
       // Custom additional text 1 and 2: with Custom action text 1 or 2 (the one its avatar was given).
       final android.widget.CheckBox add1On = new android.widget.CheckBox(activity);
       add1On.setTag("params-film-add1-on");

@@ -1651,7 +1651,10 @@ public final class Avatar_Randomizer {
       String fm = filmMove(fc[16], random);
       if (fm != null) sb.append(" The camera's movement: ").append(fm).append(".");
       // From halfway: the camera's second direction and movement (the first half with those above).
-      String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random), fh2 = cameraPart(CAMERA_HEIGHTS, fc[28], random);
+      // (Camera height 2 "same": camera 1's height kept, said only with a change of direction or movement.)
+      boolean sameH = fc[28].trim().equals("same");
+      String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random), fh2 = sameH ? null : cameraPart(CAMERA_HEIGHTS, fc[28], random);
+      if (sameH && (fd2 != null || fm2 != null)) fh2 = fh != null ? fh + " (the same height as before)" : "the same height as before";
       if (fd2 != null || fm2 != null || fh2 != null) {
         sb.append(" Halfway through the video, the camera changes");
         String sep = ": ";

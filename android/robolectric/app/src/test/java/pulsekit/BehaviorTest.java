@@ -26175,10 +26175,12 @@ public class BehaviorTest {
   @Test
   public void s444_film_height2_custom_texts() throws Exception {
     if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
-    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 2);
+    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 3);
     String[] p = ProgramParams.filmParts(v);
     org.junit.Assert.assertEquals(ProgramParams.CAMERA_HEIGHT_VALUES[2], p[28]);
     org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("from halfway: " + ProgramParams.CAMERA_HEIGHTS[2].toLowerCase(java.util.Locale.ROOT)));
+    // Same as camera 1: its value "same".
+    org.junit.Assert.assertEquals("same", ProgramParams.filmParts(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 2))[28]);
     // The window: its Camera height 2 list and the Save / Load buttons.
     ProgramParams.Param cfg = null;
     for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
@@ -26188,7 +26190,8 @@ public class BehaviorTest {
     row.findViewWithTag("params-film-config:--film_config").performClick();
     idle();
     View w = PyJavParams.lastFilm.getWindow().getDecorView();
-    org.junit.Assert.assertEquals(2, ((android.widget.Spinner) w.findViewWithTag("params-film-camheight2")).getSelectedItemPosition());
+    org.junit.Assert.assertEquals(3, ((android.widget.Spinner) w.findViewWithTag("params-film-camheight2")).getSelectedItemPosition());
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add-save"));
     org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add1-save"));
     org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add2-load"));
     // (Styled as Additional text's: an outline, so they show on the dark window.)

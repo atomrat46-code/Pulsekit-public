@@ -207,7 +207,7 @@ public final class ProgramParams {
         p.length > 17 && p[17].trim().equals("on") ? "on" : "", p.length > 18 && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(p[18].trim()) ? p[18].trim() : "",
         p.length > 19 && p[19].trim().equals("on") ? "on" : "", p.length > 20 ? p[20].trim() : "", p.length > 21 && p[21].trim().equals("on") ? "on" : "", p.length > 22 ? p[22].trim() : "",
         filmChoice(CAMERA_DIRECTION_VALUES, p, 23), filmChoice(FILM_MOVES_VALUES, p, 24), p.length > 25 && p[25].trim().equals("on") ? "on" : "",
-        filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27), filmChoice(CAMERA_HEIGHT_VALUES, p, 28)};
+        filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27), filmChoice(FILM_HEIGHTS2_VALUES, p, 28)};
   }
 
   /** Film script's Scene mood and Scene intensity: Not said, Random, the list, Custom (its own text: "custom:..."). */
@@ -305,6 +305,15 @@ public final class ProgramParams {
   public static final String[] CAMERA_DIRECTION_VALUES = {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder"};
   public static final String[] CAMERA_HEIGHTS = {"Not said", "Random", "Eye level", "Waist level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
   public static final String[] CAMERA_HEIGHT_VALUES = {"", "random", "eye level", "waist level", "above", "below", "overhead", "ground level"};
+  /** Camera height 2's list: Camera height's, with Same as camera 1 after Random (its value "same"). */
+  public static final String[] FILM_HEIGHTS2, FILM_HEIGHTS2_VALUES;
+  static {
+    java.util.List<String> n = new java.util.ArrayList<String>(java.util.Arrays.asList(CAMERA_HEIGHTS)), v = new java.util.ArrayList<String>(java.util.Arrays.asList(CAMERA_HEIGHT_VALUES));
+    n.add(2, "Same as camera 1");
+    v.add(2, "same");
+    FILM_HEIGHTS2 = n.toArray(new String[0]);
+    FILM_HEIGHTS2_VALUES = v.toArray(new String[0]);
+  }
 
   static String filmChoice(String[] values, String[] p, int i) {
     return p.length > i && java.util.Arrays.asList(values).contains(p[i].trim()) ? p[i].trim() : "";
@@ -429,7 +438,7 @@ public final class ProgramParams {
         add1On ? "on" : "", add1 == null ? "" : add1.replace("|", "/").replace("\n", " ").trim(), add2On ? "on" : "", add2 == null ? "" : add2.replace("|", "/").replace("\n", " ").trim(),
         CAMERA_DIRECTION_VALUES[Math.max(0, Math.min(camDir2, CAMERA_DIRECTION_VALUES.length - 1))], FILM_MOVES_VALUES[Math.max(0, Math.min(move2, FILM_MOVES_VALUES.length - 1))], noSpeech ? "on" : "",
         mood == null ? "" : mood.replace("|", "/").replace("\n", " ").trim(), intensity == null ? "" : intensity.replace("|", "/").replace("\n", " ").trim(),
-        CAMERA_HEIGHT_VALUES[Math.max(0, Math.min(camHeight2, CAMERA_HEIGHT_VALUES.length - 1))]};
+        FILM_HEIGHTS2_VALUES[Math.max(0, Math.min(camHeight2, FILM_HEIGHTS2_VALUES.length - 1))]};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -467,7 +476,7 @@ public final class ProgramParams {
     if (!p[23].isEmpty() || !p[24].isEmpty() || !p[28].isEmpty()) {
       java.util.List<String> half = new java.util.ArrayList<String>();
       if (!p[23].isEmpty()) half.add(CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[23])].toLowerCase(java.util.Locale.ROOT));
-      if (!p[28].isEmpty()) half.add(CAMERA_HEIGHTS[java.util.Arrays.asList(CAMERA_HEIGHT_VALUES).indexOf(p[28])].toLowerCase(java.util.Locale.ROOT));
+      if (!p[28].isEmpty()) half.add(FILM_HEIGHTS2[java.util.Arrays.asList(FILM_HEIGHTS2_VALUES).indexOf(p[28])].toLowerCase(java.util.Locale.ROOT));
       if (!p[24].isEmpty()) half.add(FILM_MOVES[java.util.Arrays.asList(FILM_MOVES_VALUES).indexOf(p[24])].toLowerCase(java.util.Locale.ROOT));
       s += ", from halfway: " + String.join(", ", half);
     }
