@@ -26202,6 +26202,21 @@ public class BehaviorTest {
     org.junit.Assert.assertTrue(AvatarGroups.customAdditional().contains("She blows a kiss, s444."));
   }
 
+  /** Expression: Sogni chooses, Random, the list and Custom (its own words in the row below). */
+  @Test
+  public void s445_expression() throws Exception {
+    ProgramParams.Param e = null, own = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) {
+      if (q.token.equals("--expression")) e = q;
+      if (q.token.equals("--expression_text")) own = q;
+    }
+    org.junit.Assert.assertTrue(e.dropdown);
+    org.junit.Assert.assertEquals("Sogni chooses", e.choices[0]);
+    org.junit.Assert.assertEquals("Custom", e.choices[e.choices.length - 1]);
+    org.junit.Assert.assertEquals("custom", e.choiceValues[e.choiceValues.length - 1]);
+    org.junit.Assert.assertEquals("--expression", own.showWhen);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

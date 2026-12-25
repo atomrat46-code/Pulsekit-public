@@ -2407,6 +2407,18 @@ public final class ProgramParams {
       p.choiceValues = new String[] {"", "sogni", "straight and loose", "wavy", "curly", "in loose beach waves", "in a high ponytail", "in a low ponytail", "in a messy bun",
           "in a sleek high bun", "in a single braid", "in two braids", "in a pixie cut", "in a bob", "layered", "side-swept", "in an elegant updo", "half up, half down"};
       p.showWhen = "--pk_chooses";
+    } else if (t.equals("--expression")) {
+      p.tab = INPUT;
+      p.label = "Expression: her facial expression and emotion, Sogni chooses (not said), Random, one of the list, or Custom (your own words below)";
+      p.dropdown = true;
+      p.choices = new String[] {"Sogni chooses", "Random", "Smiling", "Laughing", "Soft smile", "Serious", "Confident", "Seductive", "Flirty", "Playful", "Shy", "Surprised", "Pensive", "Dreamy", "Calm", "Sad", "Angry", "Excited", "Ecstatic", "Mischievous", "Determined", "Nervous", "Bored", "Tired", "Custom"};
+      p.choiceValues = new String[] {"", "random", "smiling", "laughing", "soft smile", "serious", "confident", "seductive", "flirty", "playful", "shy", "surprised", "pensive", "dreamy", "calm", "sad", "angry", "excited", "ecstatic", "mischievous", "determined", "nervous", "bored", "tired", "custom"};
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--expression_text")) {
+      p.tab = INPUT;
+      p.label = "Custom expression: your own words, used when Expression is Custom";
+      p.hint = "e.g. biting her lip with a sly smile";
+      p.showWhen = "--expression";
     } else if (t.equals("--makeup")) {
       p.tab = INPUT;
       p.label = "Makeup: Sogni chooses (not said), Random, or one, from no makeup to strong full glam (in between: natural, light, soft glam...; styles: smoky eye, red lip, winged liner, pin-up, K-beauty, gothic, festival...)";
