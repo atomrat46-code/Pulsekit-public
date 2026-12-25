@@ -77,7 +77,7 @@ public final class AutoRender {
     return ProgramParams.build(ps, values);
   }
 
-  /** Avatar_Randomizer's Render model for art styles ("": by its NSFW box; "same": not changed; null: not Avatar_Randomizer's render). */
+  /** The model for Avatar_Randomizer's avatars with an art style, by its NSFW box ("same": not changed; null: not Avatar_Randomizer's render). */
   public static volatile String styleModel;
   /** By NSFW: Avatar_Randomizer's NSFW box (--style_nsfw) ticked, this; unticked, STYLE_MODEL_SFW. */
   public static final String STYLE_MODEL_DEFAULT = "dark-beast-krea2", STYLE_MODEL_SFW = "qwen-2512";
