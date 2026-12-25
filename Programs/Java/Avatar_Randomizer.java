@@ -612,6 +612,38 @@ public final class Avatar_Randomizer {
       + "european|nordic|scandinavian|slavic|middle eastern|arab|persian|indian|pakistani|filipina|thai|vietnamese|chinese|japanese|korean|indigenous|"
       + "native american|polynesian|pacific islander|maori|mixed[- ]race|biracial|multiracial|ethnicity|ethnic|descent|heritage)\\b");
 
+  /**
+   * The heritages of each ethnicity (non-white ones): one picked with it, so the faces are not one generic look of the whole group
+   * (East Asian: Korean, Japanese, northern Chinese...).
+   */
+  static final Map<String, String[]> HERITAGES = new HashMap<String, String[]>();
+  static {
+    HERITAGES.put("east asian", new String[] {"Korean", "Japanese", "northern Chinese", "southern Chinese", "Taiwanese", "Mongolian", "Hong Kong Chinese"});
+    HERITAGES.put("southeast asian", new String[] {"Filipina", "Thai", "Vietnamese", "Indonesian", "Malaysian", "Cambodian", "Burmese", "Laotian"});
+    HERITAGES.put("south asian", new String[] {"Punjabi", "Tamil", "Bengali", "Gujarati", "Sri Lankan", "Nepali", "Pakistani", "Kashmiri", "Marathi", "Keralite"});
+    HERITAGES.put("middle eastern", new String[] {"Persian", "Lebanese", "Turkish", "Egyptian", "Moroccan", "Iraqi", "Syrian", "Gulf Arab", "Kurdish", "Armenian"});
+    HERITAGES.put("black", new String[] {"Nigerian", "Ghanaian", "Ethiopian", "Somali", "Kenyan", "Senegalese", "Congolese", "South African", "Jamaican", "Haitian", "African American", "Afro-Brazilian"});
+    HERITAGES.put("latina", new String[] {"Mexican", "Colombian", "Brazilian", "Argentine", "Peruvian", "Puerto Rican", "Cuban", "Venezuelan", "Chilean", "Dominican"});
+    HERITAGES.put("indigenous", new String[] {"Navajo", "Lakota", "Cree", "Inuit", "Quechua", "Maya", "Aymara", "Aboriginal Australian", "Sámi"});
+    HERITAGES.put("pacific islander", new String[] {"Samoan", "Tongan", "Native Hawaiian", "Māori", "Fijian", "Tahitian", "Chamorro"});
+    HERITAGES.put("mixed-race", new String[] {"Black and White", "East Asian and White", "Latina and Black", "South Asian and White", "Middle Eastern and White",
+        "Black and East Asian", "Indigenous and Latina", "Pacific Islander and East Asian", "Southeast Asian and White"});
+  }
+
+  /** "East Asian (Korean heritage)"; a light ethnicity or one not in the list as it is. */
+  static String withHeritage(String ethnicity, Random random) {
+    String[] h = ethnicity == null ? null : HERITAGES.get(ethnicity.trim().toLowerCase(Locale.ROOT));
+    if (h == null) return ethnicity;
+    return ethnicity + " (" + h[random.nextInt(h.length)] + " heritage)";
+  }
+
+  /** For a non-white ethnicity: her face her own, as varied as real women of that background (null for a light one). */
+  static String variedFace(String ethnicity) {
+    if (ethnicity == null || LIGHT_NAMES.matcher(ethnicity).find()) return null;
+    return "Give her an individual, distinctive face, as varied as real women of that background are (face shape, eye shape, nose, lips, "
+        + "bone structure, skin undertone), not a generic or stereotyped face.";
+  }
+
   /** Ethnicities whose answers' light skin, hair and eyes fit (Fit ethnicity leaves them as they are). */
   static final java.util.regex.Pattern LIGHT_NAMES = java.util.regex.Pattern.compile("(?i)\\b(?:white|european|nordic|scandinavian|caucasian|finnish|swedish|norwegian|danish|icelandic|"
       + "slavic|russian|polish|irish|scottish|english|british|german|dutch|baltic)\\b");
@@ -1495,7 +1527,9 @@ public final class Avatar_Randomizer {
     String herEthnicity = null;
     if (!has(a, "--sogni_seeds") && (!eth.equalsIgnoreCase("sogni") || pkChooses)) {
       herEthnicity = eth.isEmpty() || eth.equalsIgnoreCase("sogni") ? pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random) : eth;
-      sb.append("\nHer ethnicity: ").append(herEthnicity).append(".");
+      sb.append("\nHer ethnicity: ").append(withHeritage(herEthnicity, random)).append(".");
+      String varied = variedFace(herEthnicity);
+      if (varied != null) sb.append(" ").append(varied);
       tags.add(capital(herEthnicity));
     }
     if (pkChooses && !has(a, "--sogni_seeds")) {
@@ -1698,7 +1732,9 @@ public final class Avatar_Randomizer {
     }
     sb.append("\n\nFor this woman:");
     String ethnicity = pickEthnicity(ethnicityMix(has(a, "--random_ethnicity") ? arg(a, "--ethnicity_mix", "") : ""), random);
-    sb.append("\n- Ethnicity: ").append(ethnicity);
+    sb.append("\n- Ethnicity: ").append(ethnicity == null ? null : withHeritage(ethnicity, random));
+    String varied2 = variedFace(ethnicity);
+    if (varied2 != null) sb.append(" (").append(varied2.replaceAll("\\.$", "")).append(")");
     if (pkChooses) {
       String hair = pickHair(arg(a, "--hair_mix", ""), ethnicity, has(a, "--fit_ethnicity"), random);
       if (hair != null) sb.append("\n- Hair colour: ").append(hair);
