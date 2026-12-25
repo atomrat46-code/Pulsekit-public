@@ -687,7 +687,7 @@ public class BehaviorTest {
     // Art style: the avatar's text starts with its Style section (from the request's .after).
     out.append("style: ").append(SogniWrites.withAfter("**Character:** Red hair.", new String[] {"", "", "", "", "", "anime: clean line art"}).replace("\n", "/")).append('\n');
     org.junit.Assert.assertEquals("A low wooden coffee table with a glass surface. | 0\nA grey rug. | 0\n | 0\n | 0\n"
-        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\nstyle: **Style:** Anime: clean line art.//**Character:** Red hair./\n", out.toString());
+        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\nstyle: **Style:** Anime: clean line art. " + SogniWrites.NOT_PHOTO + "//**Character:** Red hair.//**Style:** Anime: clean line art, an illustration, not a photo./\n", out.toString());
   }
 
   @Test
@@ -26133,6 +26133,88 @@ public class BehaviorTest {
     java.util.List<String[]> made = AvatarGroups.takeMade();
     org.junit.Assert.assertEquals(1, made.size());
     org.junit.Assert.assertEquals("Random_Avatar_s442_2.txt", made.get(0)[0]);
+  }
+
+  /** An art style's avatar: the photo words out of its text (a photo model followed them). */
+  @Test
+  public void s443_style_without_photo_words() throws Exception {
+    String[] ae = {"", "", "", "", "", "a cartoon: bold outlines", ""};
+    String a = SogniWrites.withAfter("**Character:** A photorealistic woman, visible pores, shot on an 85mm lens, bokeh, 8k photo.\n\n**Action:** She waves.", ae);
+    org.junit.Assert.assertTrue(a, a.startsWith("**Style:** A cartoon: bold outlines. " + SogniWrites.NOT_PHOTO));
+    String low = a.substring(a.indexOf("**Character:**"), a.lastIndexOf("**Style:**")).toLowerCase();
+    org.junit.Assert.assertFalse(a, low.contains("shot on"));
+    for (String w : new String[] {"photorealistic", "pores", "85mm", "bokeh", "8k"}) org.junit.Assert.assertFalse(w + ": " + a, low.contains(w));
+    org.junit.Assert.assertTrue(a, a.contains("A woman"));
+    org.junit.Assert.assertTrue(a, a.contains("picture"));
+    org.junit.Assert.assertTrue(a, a.trim().endsWith("**Style:** A cartoon: bold outlines, an illustration, not a photo."));
+    // Realistic (no style): as it was.
+    String r = SogniWrites.withAfter("**Character:** A photorealistic woman, bokeh.", new String[] {"", "", "", "", "", "", ""});
+    org.junit.Assert.assertTrue(r, r.contains("photorealistic") && r.contains("bokeh"));
+    // Its render: the model for art styles (by the NSFW box unless picked), its LoRAs kept; an avatar without a style as before.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPadd.java"));
+    String was = AutoRender.styleModel;
+    try {
+      AutoRender.styleModel = "";
+      String styled = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", a, "");
+      org.junit.Assert.assertTrue(styled, styled.contains("dark-beast-krea2"));
+      org.junit.Assert.assertEquals("qwen-2512", AutoRender.styleModelByNsfw(false));
+      org.junit.Assert.assertEquals("dark-beast-krea2", AutoRender.styleModelByNsfw(true));
+      AutoRender.styleModel = "qwen-2512";
+      String q = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", a, "");
+      org.junit.Assert.assertTrue(q, q.contains("qwen-2512") && !q.contains("dark-beast-krea2"));
+      String plain = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", "**Character:** A woman.", "");
+      org.junit.Assert.assertTrue(plain, plain.contains("dark-beast-krea2"));
+      AutoRender.styleModel = "same";
+      org.junit.Assert.assertTrue(AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", a, "").contains("dark-beast-krea2"));
+    } finally {
+      AutoRender.styleModel = was;
+    }
+  }
+
+  /** Film script: Camera height 2 (from halfway), and Custom additional texts saved to and loaded from the Custom group. */
+  @Test
+  public void s444_film_height2_custom_texts() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 2);
+    String[] p = ProgramParams.filmParts(v);
+    org.junit.Assert.assertEquals(ProgramParams.CAMERA_HEIGHT_VALUES[2], p[28]);
+    org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("from halfway: " + ProgramParams.CAMERA_HEIGHTS[2].toLowerCase(java.util.Locale.ROOT)));
+    // The window: its Camera height 2 list and the Save / Load buttons.
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    field.setText(v);
+    View row = PyJavParams.filmRow(app, cfg, field);
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    View w = PyJavParams.lastFilm.getWindow().getDecorView();
+    org.junit.Assert.assertEquals(2, ((android.widget.Spinner) w.findViewWithTag("params-film-camheight2")).getSelectedItemPosition());
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add1-save"));
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-add2-load"));
+    // (Styled as Additional text's: an outline, so they show on the dark window.)
+    org.junit.Assert.assertTrue(w.findViewWithTag("params-film-add1-save").getBackground() instanceof android.graphics.drawable.GradientDrawable);
+    PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertEquals(ProgramParams.CAMERA_HEIGHT_VALUES[2], ProgramParams.filmParts(field.getText().toString())[28]);
+    // The Additional text table's Custom group: saved once, loaded back.
+    AvatarGroups.addCustomAdditional("She blows a kiss, s444.");
+    org.junit.Assert.assertFalse(AvatarGroups.addCustomAdditional("She blows a kiss, s444."));
+    org.junit.Assert.assertTrue(AvatarGroups.customAdditional().contains("She blows a kiss, s444."));
+  }
+
+  /** Expression: Sogni chooses, Random, the list and Custom (its own words in the row below). */
+  @Test
+  public void s445_expression() throws Exception {
+    ProgramParams.Param e = null, own = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) {
+      if (q.token.equals("--expression")) e = q;
+      if (q.token.equals("--expression_text")) own = q;
+    }
+    org.junit.Assert.assertTrue(e.dropdown);
+    org.junit.Assert.assertEquals("Sogni chooses", e.choices[0]);
+    org.junit.Assert.assertEquals("Custom", e.choices[e.choices.length - 1]);
+    org.junit.Assert.assertEquals("custom", e.choiceValues[e.choiceValues.length - 1]);
+    org.junit.Assert.assertEquals("--expression", own.showWhen);
   }
 
   static String s412Why = "";

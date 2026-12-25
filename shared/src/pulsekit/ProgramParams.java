@@ -195,7 +195,7 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 28);
+    String[] p = (value == null ? "" : value).split("\\|", 29);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
@@ -207,7 +207,7 @@ public final class ProgramParams {
         p.length > 17 && p[17].trim().equals("on") ? "on" : "", p.length > 18 && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(p[18].trim()) ? p[18].trim() : "",
         p.length > 19 && p[19].trim().equals("on") ? "on" : "", p.length > 20 ? p[20].trim() : "", p.length > 21 && p[21].trim().equals("on") ? "on" : "", p.length > 22 ? p[22].trim() : "",
         filmChoice(CAMERA_DIRECTION_VALUES, p, 23), filmChoice(FILM_MOVES_VALUES, p, 24), p.length > 25 && p[25].trim().equals("on") ? "on" : "",
-        filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27)};
+        filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27), filmChoice(CAMERA_HEIGHT_VALUES, p, 28)};
   }
 
   /** Film script's Scene mood and Scene intensity: Not said, Random, the list, Custom (its own text: "custom:..."). */
@@ -412,8 +412,12 @@ public final class ProgramParams {
     return postureValue(index <= 1 ? index : index - 2, custom);
   }
 
-  /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
   public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, camDir2, move2, noSpeech, mood, intensity, 0);
+  }
+
+  /** frame: a default framing (null or empty: none); noZoom: zooming past it avoided (only with a framing). */
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity, int camHeight2) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
@@ -424,7 +428,8 @@ public final class ProgramParams {
         autoVideo && videoProgram != null && java.util.Arrays.asList(FILM_VIDEO_PROGRAMS).contains(videoProgram) ? videoProgram : "",
         add1On ? "on" : "", add1 == null ? "" : add1.replace("|", "/").replace("\n", " ").trim(), add2On ? "on" : "", add2 == null ? "" : add2.replace("|", "/").replace("\n", " ").trim(),
         CAMERA_DIRECTION_VALUES[Math.max(0, Math.min(camDir2, CAMERA_DIRECTION_VALUES.length - 1))], FILM_MOVES_VALUES[Math.max(0, Math.min(move2, FILM_MOVES_VALUES.length - 1))], noSpeech ? "on" : "",
-        mood == null ? "" : mood.replace("|", "/").replace("\n", " ").trim(), intensity == null ? "" : intensity.replace("|", "/").replace("\n", " ").trim()};
+        mood == null ? "" : mood.replace("|", "/").replace("\n", " ").trim(), intensity == null ? "" : intensity.replace("|", "/").replace("\n", " ").trim(),
+        CAMERA_HEIGHT_VALUES[Math.max(0, Math.min(camHeight2, CAMERA_HEIGHT_VALUES.length - 1))]};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -459,8 +464,13 @@ public final class ProgramParams {
     if (!p[12].isEmpty()) s += ", same action as the image";
     if (!p[13].isEmpty()) s += ", " + p[13] + " shots";
     if (!p[16].isEmpty()) s += ", camera movement: " + FILM_MOVES[java.util.Arrays.asList(FILM_MOVES_VALUES).indexOf(p[16])].toLowerCase(java.util.Locale.ROOT);
-    if (!p[23].isEmpty() || !p[24].isEmpty()) s += ", from halfway: " + (p[23].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[23])].toLowerCase(java.util.Locale.ROOT))
-        + (p[23].isEmpty() || p[24].isEmpty() ? "" : ", ") + (p[24].isEmpty() ? "" : FILM_MOVES[java.util.Arrays.asList(FILM_MOVES_VALUES).indexOf(p[24])].toLowerCase(java.util.Locale.ROOT));
+    if (!p[23].isEmpty() || !p[24].isEmpty() || !p[28].isEmpty()) {
+      java.util.List<String> half = new java.util.ArrayList<String>();
+      if (!p[23].isEmpty()) half.add(CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[23])].toLowerCase(java.util.Locale.ROOT));
+      if (!p[28].isEmpty()) half.add(CAMERA_HEIGHTS[java.util.Arrays.asList(CAMERA_HEIGHT_VALUES).indexOf(p[28])].toLowerCase(java.util.Locale.ROOT));
+      if (!p[24].isEmpty()) half.add(FILM_MOVES[java.util.Arrays.asList(FILM_MOVES_VALUES).indexOf(p[24])].toLowerCase(java.util.Locale.ROOT));
+      s += ", from halfway: " + String.join(", ", half);
+    }
     if (!p[14].isEmpty() && !p[15].isEmpty()) s += ", additional text after it";
     if (!p[19].isEmpty() && !p[20].isEmpty() || !p[21].isEmpty() && !p[22].isEmpty()) s += ", additional texts with the custom actions";
     if (!p[17].isEmpty()) s += ", auto render with " + SogniSections.app(p[18].isEmpty() ? FILM_VIDEO_PROGRAMS[0] : p[18]);
@@ -2366,7 +2376,7 @@ public final class ProgramParams {
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--pk_chooses")) {
       p.tab = INPUT;
-      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), the hair's length and style (long and wavy, chin-length in a bob...), her body type (slim, athletic, curvy, petite...), her skin tone (for White European and Nordic how tanned she is, for the others their own tones), her eye colour, and her lip colour and eyeshadow (natural lips and none with Makeup No makeup or Natural), her nails (length, shape, manicure and polish colour), and her rings and bracelet";
+      p.label = "Pulsekit chooses ethnicity and hair: picked here for each character and told to Sogni: the ethnicity (as above, from Ethnicity mix when it says Sogni chooses), the hair colour (from Hair colour mix, dark ones only with Fit ethnicity for an ethnicity other than White European or Nordic), the hair's length and style (long and wavy, chin-length in a bob...), her body type (slim, athletic, curvy, petite...), her skin tone (for White European and Nordic how tanned she is, for the others their own tones), her eye colour, and her lip colour and eyeshadow (natural lips and none with Makeup No makeup or Natural), her nails (length, shape, manicure and polish colour), and her rings, bracelet, earrings and necklace";
       p.showWhen = "--sogni_writes";
     } else if (t.equals("--random_glasses")) {
       p.tab = INPUT;
@@ -2397,6 +2407,18 @@ public final class ProgramParams {
       p.choiceValues = new String[] {"", "sogni", "straight and loose", "wavy", "curly", "in loose beach waves", "in a high ponytail", "in a low ponytail", "in a messy bun",
           "in a sleek high bun", "in a single braid", "in two braids", "in a pixie cut", "in a bob", "layered", "side-swept", "in an elegant updo", "half up, half down"};
       p.showWhen = "--pk_chooses";
+    } else if (t.equals("--expression")) {
+      p.tab = INPUT;
+      p.label = "Expression: her facial expression and emotion, Sogni chooses (not said), Random, one of the list, or Custom (your own words below)";
+      p.dropdown = true;
+      p.choices = new String[] {"Sogni chooses", "Random", "Smiling", "Laughing", "Soft smile", "Serious", "Confident", "Seductive", "Flirty", "Playful", "Shy", "Surprised", "Pensive", "Dreamy", "Calm", "Sad", "Angry", "Excited", "Ecstatic", "Mischievous", "Determined", "Nervous", "Bored", "Tired", "Custom"};
+      p.choiceValues = new String[] {"", "random", "smiling", "laughing", "soft smile", "serious", "confident", "seductive", "flirty", "playful", "shy", "surprised", "pensive", "dreamy", "calm", "sad", "angry", "excited", "ecstatic", "mischievous", "determined", "nervous", "bored", "tired", "custom"};
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--expression_text")) {
+      p.tab = INPUT;
+      p.label = "Custom expression: your own words, used when Expression is Custom";
+      p.hint = "e.g. biting her lip with a sly smile";
+      p.showWhen = "--expression";
     } else if (t.equals("--makeup")) {
       p.tab = INPUT;
       p.label = "Makeup: Sogni chooses (not said), Random, or one, from no makeup to strong full glam (in between: natural, light, soft glam...; styles: smoky eye, red lip, winged liner, pin-up, K-beauty, gothic, festival...)";
@@ -2410,6 +2432,10 @@ public final class ProgramParams {
       p.dropdown = true;
       p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
       p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
+    } else if (t.equals("--style_nsfw")) {
+      p.tab = INPUT;
+      p.label = "NSFW: the avatars with an art style rendered with Dark Beast Krea 2 (its LoRAs kept); unticked, with Qwen Image";
+      p.showWhen = "--art_style";
     } else if (t.equals("--avoid_list")) {
       p.tab = INPUT;
       p.label = "Avoid list: what Sogni is told to avoid (missing or extra limbs, impossible postures and angles, deformation...), with natural postures, anatomy and genitalia asked for; its Config below";

@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--art_style <realistic|random|style>] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -67,9 +67,13 @@ import java.util.regex.Pattern;
  *   --hair_length L       her hair's length with --pk_chooses: empty or "random" (one that goes with the style), "sogni"
  *                         (not said), or one of HAIR_LENGTHS.
  *   --hair_style S        her hairstyle likewise: empty or "random", "sogni", or one of HAIR_STYLES ("wavy", "in a bob").
+ *   --expression E        her facial expression and emotion: empty or "sogni" (not said), "random", "custom" (--expression_text's
+ *                         own words), or one of EXPRESSION_KEYS: told to Sogni, and a trait group.
+ *   --expression_text T   Custom expression's words.
  *   --makeup M            her makeup: empty or "sogni" (not said), "random", or one of MAKEUP_KEYS (none, natural, light,
  *                         dewy, matte, bronzed, softglam, redlip, winged, smoky, pinup, kbeauty, goth, festival,
  *                         editorial, bold, fullglam): told to Sogni, and a trait group.
+ *   --style_nsfw          in Pulsekit: an avatar with an art style rendered with Dark Beast Krea 2 (NSFW); without it, Qwen Image.
  *   --art_style S         her picture's style: realistic (not said), random, or one of ART_STYLES (cartoon, comic, anime,
  *                         manga, chibi, 3d, cel, watercolor, oil, pixel, popart, sketch): Sogni writes her for it, and
  *                         the avatar's text starts with a Style section (the render follows a prompt's start most).
@@ -732,6 +736,30 @@ public final class Avatar_Randomizer {
       "mirrored sport sunglasses", "sunglasses pushed up on her head"};
 
   /** A pair of glasses for this character (Random glasses: --glasses_chance in a hundred), null for none. */
+  static final String[] EXPRESSION_KEYS = {"smiling", "laughing", "soft smile", "serious", "confident", "seductive", "flirty", "playful", "shy", "surprised", "pensive", "dreamy", "calm", "sad", "angry", "excited", "ecstatic", "mischievous", "determined", "nervous", "bored", "tired"};
+  static final String[] EXPRESSION_NAMES = {"Smiling", "Laughing", "Soft smile", "Serious", "Confident", "Seductive", "Flirty", "Playful", "Shy", "Surprised", "Pensive", "Dreamy", "Calm", "Sad", "Angry", "Excited", "Ecstatic", "Mischievous", "Determined", "Nervous", "Bored", "Tired"};
+  static final String[] EXPRESSION_TEXTS = {"a warm, natural smile", "laughing, eyes crinkled with joy", "a soft, gentle smile", "a serious, focused look", "a confident, self-assured look", "a seductive look, eyes half-closed", "a flirty look and a teasing smile", "a playful, cheeky expression", "a shy look, eyes cast down", "surprised, eyes wide and lips parted", "a pensive, thoughtful look", "a dreamy, faraway gaze", "a calm, relaxed face", "a sad look, eyes glistening", "an angry glare, brows drawn together", "an excited, beaming face", "an ecstatic expression, head tilted back", "a mischievous grin", "a determined look, jaw set", "a nervous look, biting her lip", "a bored, unimpressed look", "a tired look, heavy-lidded eyes"};
+  static String lastExpressionName = "";
+
+  /** Her expression's words ("sogni"/empty: null; "random": any; "custom": --expression_text), its group name in lastExpressionName. */
+  static String expression(String[] a, Random random) {
+    String k = arg(a, "--expression", "").trim().toLowerCase(Locale.ROOT);
+    if (k.isEmpty() || k.equals("sogni")) return null;
+    if (k.equals("custom")) {
+      String own = arg(a, "--expression_text", "").trim().replaceAll("[.\\s]+$", "");
+      if (own.isEmpty()) return null;
+      lastExpressionName = "Custom expression";
+      return own;
+    }
+    int at = k.equals("random") ? random.nextInt(EXPRESSION_KEYS.length) : java.util.Arrays.asList(EXPRESSION_KEYS).indexOf(k);
+    if (at < 0) {
+      lastExpressionName = capital(k);
+      return k;
+    }
+    lastExpressionName = EXPRESSION_NAMES[at];
+    return EXPRESSION_TEXTS[at];
+  }
+
   static final String[] MAKEUP_KEYS = {"none", "natural", "light", "dewy", "matte", "bronzed", "softglam", "redlip", "winged", "smoky", "pinup", "kbeauty", "goth", "festival", "editorial", "bold", "fullglam"};
   static final String[] MAKEUP_NAMES = {"No makeup", "Natural, barely there", "Light everyday", "Dewy glow", "Matte", "Sun-kissed bronze", "Soft glam", "Classic red lip", "Winged eyeliner", "Smoky eye", "Retro pin-up", "K-beauty", "Gothic dark", "Colourful festival", "Editorial art", "Bold glam", "Full strong glam"};
   static final String[] MAKEUP_TEXTS = {"no makeup at all, her bare natural skin, freckles and pores showing", "barely-there natural makeup: a little concealer, tinted lip balm, groomed brows", "light everyday makeup: a touch of mascara, soft blush and a nude lip", "dewy glowing makeup: luminous skin, highlighter on the cheekbones, glossy lips", "matte makeup: a smooth velvet finish, defined brows, a matte lip", "sun-kissed bronzed makeup: bronzer, warm golden eyeshadow, a peachy lip", "soft glam makeup: blended warm eyeshadow, lashes, contour and a satin lip", "classic makeup with a bold red lip and fine black eyeliner", "sharp winged eyeliner with clean skin and a neutral lip", "smoky eye makeup: dark blended eyeshadow, heavy lashes, a pale lip", "retro pin-up makeup: winged liner, false lashes, a red lip and rosy cheeks", "K-beauty makeup: glass skin, straight soft brows, a gradient tinted lip", "gothic dark makeup: pale skin, black smudged eyeliner, dark plum or black lipstick", "colourful festival makeup: bright eyeshadow, glitter, gems on her face", "editorial artistic makeup: graphic liner, bold colour blocks, a striking look", "bold glam makeup: full coverage, dramatic eyes, strong contour, a deep lip", "strong full glam makeup: flawless full coverage, dramatic false lashes, shimmering cut-crease eyes, sculpted contour, heavy highlighter and overlined glossy lips"};
@@ -857,6 +885,22 @@ public final class Avatar_Randomizer {
     if (nails.contains("French manicure")) return "French manicure";
     int at = nails.lastIndexOf(" in ");
     return at < 0 ? "Manicured nails" : capital(nails.substring(at + 4)) + " nails";
+  }
+
+  /** Earrings and a necklace (Pulsekit chooses): null, none. */
+  static final String[] EARRINGS = {"small gold studs", "silver hoop earrings", "large gold hoops", "pearl stud earrings", "diamond studs",
+      "long dangling earrings", "drop earrings with a gemstone", "tiny silver huggies", "tassel earrings", "chandelier earrings", "ear cuffs",
+      "geometric statement earrings"};
+  static final String[] NECKLACES = {"a delicate gold chain", "a thin silver chain with a small pendant", "a pearl necklace", "a choker",
+      "a layered gold necklace", "a locket on a fine chain", "a gemstone pendant", "a beaded necklace", "a statement collar necklace",
+      "a cross pendant", "a coin pendant necklace", "a velvet ribbon choker"};
+
+  static String pickEarrings(Random random) {
+    return random.nextInt(100) < 25 ? null : EARRINGS[random.nextInt(EARRINGS.length)];
+  }
+
+  static String pickNecklace(Random random) {
+    return random.nextInt(100) < 40 ? null : NECKLACES[random.nextInt(NECKLACES.length)];
   }
 
   static String pickRings(Random random) {
@@ -1478,6 +1522,10 @@ public final class Avatar_Randomizer {
       sb.append("\nOn her fingers: ").append(rings == null ? "no rings" : rings).append(". On her wrist: ").append(bracelet == null ? "no bracelet" : bracelet).append(".");
       if (rings != null) tags.add("Rings");
       if (bracelet != null) tags.add("Bracelet");
+      String earrings = pickEarrings(random), necklace = pickNecklace(random);
+      sb.append("\nIn her ears: ").append(earrings == null ? "no earrings" : earrings).append(". Around her neck: ").append(necklace == null ? "no necklace" : necklace).append(".");
+      if (earrings != null) tags.add("Earrings");
+      if (necklace != null) tags.add("Necklace");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut != null) tags.add(styleTag(cut));
       tags.add(capital(body));
@@ -1486,6 +1534,10 @@ public final class Avatar_Randomizer {
     String specs = glasses(a, random);
     if (specs != null && !has(a, "--sogni_seeds")) sb.append("\nShe wears ").append(specs).append(".");
     if (specs != null) tags.add(specs.contains("sunglasses") ? "Sunglasses" : "Glasses");
+    // Expression: her face's emotion (one of the list, random, or her own words).
+    String feel = expression(a, random);
+    if (feel != null && !has(a, "--sogni_seeds")) sb.append("\nHer facial expression and emotion: ").append(feel).append(".");
+    if (feel != null) tags.add(lastExpressionName);
     // Makeup: from none to strong full glam, or a style.
     String paint = makeup(arg(a, "--makeup", ""), random);
     if (paint != null && !has(a, "--sogni_seeds")) sb.append("\nHer makeup: ").append(paint).append(".");
@@ -1559,7 +1611,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 28), fc = new String[28];
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 29), fc = new String[29];
       java.util.Arrays.fill(fc, "");
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
@@ -1599,12 +1651,20 @@ public final class Avatar_Randomizer {
       String fm = filmMove(fc[16], random);
       if (fm != null) sb.append(" The camera's movement: ").append(fm).append(".");
       // From halfway: the camera's second direction and movement (the first half with those above).
-      String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random);
-      if (fd2 != null || fm2 != null) {
+      String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random), fh2 = cameraPart(CAMERA_HEIGHTS, fc[28], random);
+      if (fd2 != null || fm2 != null || fh2 != null) {
         sb.append(" Halfway through the video, the camera changes");
-        if (fd2 != null) sb.append(": it moves round to film her ").append(fd2);
-        if (fm2 != null) sb.append(fd2 != null ? ", then " : ": ").append(fm2);
-        sb.append("; before that, the camera direction and movement above.");
+        String sep = ": ";
+        if (fd2 != null) {
+          sb.append(sep).append("it moves round to film her ").append(fd2);
+          sep = ", ";
+        }
+        if (fh2 != null) {
+          sb.append(sep).append("its height ").append(fh2);
+          sep = ", ";
+        }
+        if (fm2 != null) sb.append(fd2 != null || fh2 != null ? ", then " : ": ").append(fm2);
+        sb.append("; before that, the camera direction, height and movement above.");
       }
       // Lighting: the video's light.
       String fl = filmLight(fc[11], random);
@@ -1660,6 +1720,10 @@ public final class Avatar_Randomizer {
       sb.append("\n- Rings: ").append(rings2 == null ? "none" : rings2).append("; bracelet: ").append(bracelet2 == null ? "none" : bracelet2);
       if (rings2 != null) tags.add("Rings");
       if (bracelet2 != null) tags.add("Bracelet");
+      String earrings2 = pickEarrings(random), necklace2 = pickNecklace(random);
+      sb.append("\n- Earrings: ").append(earrings2 == null ? "none" : earrings2).append("; necklace: ").append(necklace2 == null ? "none" : necklace2);
+      if (earrings2 != null) tags.add("Earrings");
+      if (necklace2 != null) tags.add("Necklace");
       if (hair != null) tags.add(capital(hair) + " hair");
       if (cut2 != null) tags.add(styleTag(cut2));
       tags.add(capital(body2));
@@ -1674,6 +1738,7 @@ public final class Avatar_Randomizer {
     if (has(a, "--pk_face") && !has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(faceOnly(random));
     if (specs != null) sb.append("\n- She wears: ").append(specs);
     if (paint != null) sb.append("\n- Her makeup: ").append(paint);
+    if (feel != null) sb.append("\n- Her expression: ").append(feel);
     if (has(a, "--distinct_faces")) sb.append("\n- Her face: ").append(randomFace(random, ethnicity).replaceAll("^\\*+\\s*", "").replace("**", ""));
     sb.append("\n- Place: ").append(SOGNI_PLACES[random.nextInt(SOGNI_PLACES.length)]);
     if (!own.isEmpty()) sb.append("\n- What she does: ").append(own);

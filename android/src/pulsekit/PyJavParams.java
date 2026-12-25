@@ -1760,6 +1760,13 @@ public final class PyJavParams {
         .setNegativeButton("Cancel", null).show();
   }
 
+  /** Film script's Custom additional text 1 or 2: Save and Load, as Additional text's (the Additional text table's Custom group). */
+  static View customTextButtons(final android.content.Context activity, final EditText field, String which) {
+    return saveLoadRow(activity, field, "params-film-add" + which + "-save", "params-film-add" + which + "-load", AvatarGroups.ADDITIONAL_CUSTOM,
+        AvatarGroups::customAdditional, AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, ProgramParams.ADDITIONAL_SAVED,
+        ProgramParams.ADDITIONAL_THERE, ProgramParams.ADDITIONAL_NONE);
+  }
+
   /** The Avoid list's window shown last (the tests). */
   static AlertDialog lastAvoid;
 
@@ -1982,6 +1989,14 @@ public final class PyJavParams {
       move2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.FILM_MOVES));
       move2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_MOVES_VALUES).indexOf(c[24])));
       in.addView(move2);
+      TextView h2l = new TextView(activity);
+      h2l.setText("Camera height 2 (from halfway)");
+      in.addView(h2l);
+      final android.widget.Spinner camHeight2 = new android.widget.Spinner(activity);
+      camHeight2.setTag("params-film-camheight2");
+      camHeight2.setAdapter(new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, ProgramParams.CAMERA_HEIGHTS));
+      camHeight2.setSelection(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[28])));
+      in.addView(camHeight2);
       // Posture: as Avatar_Randomizer's (Custom: its own text), Random custom a saved custom pose.
       TextView pl = new TextView(activity);
       pl.setText("Posture");
@@ -2048,6 +2063,7 @@ public final class PyJavParams {
       add1.setEnabled(add1On.isChecked());
       add1On.setOnCheckedChangeListener((b4, on4) -> add1.setEnabled(on4));
       in.addView(add1);
+      in.addView(customTextButtons(activity, add1, "1"));
       final android.widget.CheckBox add2On = new android.widget.CheckBox(activity);
       add2On.setTag("params-film-add2-on");
       add2On.setText(ProgramParams.FILM_ADD2);
@@ -2060,6 +2076,7 @@ public final class PyJavParams {
       add2.setEnabled(add2On.isChecked());
       add2On.setOnCheckedChangeListener((b5, on5) -> add2.setEnabled(on5));
       in.addView(add2);
+      in.addView(customTextButtons(activity, add2, "2"));
       // Auto render the video: the picture and the script to a program (once Auto render made the picture).
       final android.widget.CheckBox autoVideo = new android.widget.CheckBox(activity);
       autoVideo.setTag("params-film-auto-video");
@@ -2086,7 +2103,8 @@ public final class PyJavParams {
                 add1On.isChecked(), add1.getText().toString(), add2On.isChecked(), add2.getText().toString(),
                 camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition(), noSpeech.isChecked(),
                 ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, moodLists[0].getSelectedItemPosition(), moodTexts[0].getText().toString()),
-                ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, moodLists[1].getSelectedItemPosition(), moodTexts[1].getText().toString())));
+                ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, moodLists[1].getSelectedItemPosition(), moodTexts[1].getText().toString()),
+                camHeight2.getSelectedItemPosition()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
