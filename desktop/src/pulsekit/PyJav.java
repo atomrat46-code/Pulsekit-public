@@ -5769,7 +5769,7 @@ final class PyJav {
         menu.addSeparator();
         menu.add(star);
         // Delete: the program off the list (a copy no longer needed: setup_demucs (2).py); its file stays where it is.
-        javax.swing.JMenuItem delete = new javax.swing.JMenuItem("Delete " + name + " from the list\u2026");
+        javax.swing.JMenuItem delete = new javax.swing.JMenuItem("Remove " + name + " from the list\u2026");
         delete.setName("pyjav-recent-delete");
         delete.addActionListener(e -> {
             String ask = "Delete " + name + " from Select program's list? Its recent parameters go with it; the program file itself stays.";

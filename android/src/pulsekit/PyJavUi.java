@@ -243,6 +243,12 @@ public final class PyJavUi implements JavaRun.Listener {
                   button.setText(pulsekit.ProgramStars.label(name));
                   host.setNow(name + (now ? " is starred" : " is no longer starred"));
                 })
+                // Remove from list: the program and all its runs off Select program's list (its file itself stays).
+                .setPositiveButton("Remove from list", (d, w) -> {
+                  int gone = PyJavRecent.forget(host.getFilesDir(), name);
+                  list.removeView(button);
+                  host.setNow(name + " removed from the list" + (gone > 1 ? " (" + gone + " runs)" : ""));
+                })
                 .setNegativeButton("Cancel", null)
                 .show();
             return true;

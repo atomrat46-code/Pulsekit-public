@@ -26228,6 +26228,27 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals("--expression", own.showWhen);
   }
 
+  /** Select program's long press: Remove from list takes the program (and its runs) off the list. */
+  @Test
+  public void s446_recent_remove_from_list() throws Exception {
+    app.openKitView("py");
+    idle();
+    PyJavRecent.remember(app.getFilesDir(), "S446Prog.java", "--x 1", "public class S446Prog { public static void main(String[] a) {} }", null);
+    call("pkRefreshRecent", 0);
+    idle();
+    View pane = app.pyPane;
+    pane.findViewWithTag("pk-recent-toggle").performClick();
+    View item = pane.findViewWithTag("pk-recent-item:S446Prog.java");
+    org.junit.Assert.assertNotNull(item);
+    item.performLongClick();
+    idle();
+    PyJavUi.lastRuns.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertNull(pane.findViewWithTag("pk-recent-item:S446Prog.java"));
+    org.junit.Assert.assertFalse(PyJavRecent.known(app.getFilesDir(), "S446Prog.java"));
+    for (PyJavRecent.Item it : PyJavRecent.load(app.getFilesDir())) org.junit.Assert.assertNotEquals("S446Prog.java", it.name);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
