@@ -223,6 +223,23 @@ public final class AvatarGroups {
     return replaceCustom(PromptVault.ADDITIONAL_APP, ADDITIONAL_CUSTOM, oldText, newText);
   }
 
+  /** Film script's Custom additional texts saved (Save) and loaded (Load): the Film script table's group of this name. */
+  public static final String CUSTOM_GROUP = "Custom";
+
+  /** The text saved in the Custom group; false when empty or there already. */
+  public static boolean saveCustomText(String text) {
+    return addFilmScript(CUSTOM_GROUP, text, "Custom additional text", true);
+  }
+
+  /** The Custom group's texts (newest first); empty when none or the database could not be read. */
+  public static List<String> customTexts() {
+    try {
+      return tableTexts(PromptVault.FILM_APP, CUSTOM_GROUP);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
   /** A film script Sogni wrote kept in the Film script table, in its role's group; false when not added (empty or there already). */
   public static boolean addFilmScript(String role, String script, String source) {
     return addFilmScript(role, script, source, false);

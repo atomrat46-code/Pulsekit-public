@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -1580,7 +1580,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 28), fc = new String[28];
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 29), fc = new String[29];
       java.util.Arrays.fill(fc, "");
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
@@ -1620,12 +1620,20 @@ public final class Avatar_Randomizer {
       String fm = filmMove(fc[16], random);
       if (fm != null) sb.append(" The camera's movement: ").append(fm).append(".");
       // From halfway: the camera's second direction and movement (the first half with those above).
-      String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random);
-      if (fd2 != null || fm2 != null) {
+      String fd2 = cameraPart(CAMERA_DIRECTIONS, fc[23], random), fm2 = filmMove(fc[24], random), fh2 = cameraPart(CAMERA_HEIGHTS, fc[28], random);
+      if (fd2 != null || fm2 != null || fh2 != null) {
         sb.append(" Halfway through the video, the camera changes");
-        if (fd2 != null) sb.append(": it moves round to film her ").append(fd2);
-        if (fm2 != null) sb.append(fd2 != null ? ", then " : ": ").append(fm2);
-        sb.append("; before that, the camera direction and movement above.");
+        String sep = ": ";
+        if (fd2 != null) {
+          sb.append(sep).append("it moves round to film her ").append(fd2);
+          sep = ", ";
+        }
+        if (fh2 != null) {
+          sb.append(sep).append("its height ").append(fh2);
+          sep = ", ";
+        }
+        if (fm2 != null) sb.append(fd2 != null || fh2 != null ? ", then " : ": ").append(fm2);
+        sb.append("; before that, the camera direction, height and movement above.");
       }
       // Lighting: the video's light.
       String fl = filmLight(fc[11], random);
