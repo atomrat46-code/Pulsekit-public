@@ -1358,6 +1358,11 @@ final class PyJav {
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    String leftOut = SogniWrites.leftOutSaid(ChatFolder.answers(all).size());
+                    if (leftOut != null) {
+                        this.testNote(leftOut);
+                        Logs.write(Logs.ERRORS, "Sogni writes them: answers left out", leftOut);
+                    }
                     // Film script: Sogni's scripts kept in the Film script table (a group by role).
                     if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
                         ChatFolder.arg(ra, "--film_config"))));

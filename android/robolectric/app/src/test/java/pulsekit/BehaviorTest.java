@@ -26102,6 +26102,9 @@ public class BehaviorTest {
     made.add(new JavaRun.FileOut("Sogni_Request_261225_1_1.after", "frame\tA portrait.\n".getBytes("UTF-8")));
     made.add(new JavaRun.FileOut("Sogni_Request_261201_9_4.prompt", "x".getBytes("UTF-8")));
     org.junit.Assert.assertEquals(2, SogniWrites.avatars(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), SogniWrites.afters(made)).size());
+    // What was left out said, with why.
+    String said = SogniWrites.leftOutSaid(answers.size());
+    org.junit.Assert.assertTrue(said, said.startsWith("Sogni writes them: 2 of 3 answers became avatars; left out: old-answer.txt: not an answer to this run's requests"));
   }
 
   /** The fingerprint made without copies of the text: the same as fingerprint(plain(text)) for every kind of text. */
