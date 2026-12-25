@@ -213,9 +213,35 @@ public final class SogniWrites {
     t = head + t;
     // Portrait: its Framing section first (the render follows a prompt's start most).
     if (ae.length > 2 && !ae[2].isEmpty()) t = "**Framing:** " + ae[2] + "\n\n" + t;
-    // Art style (cartoon, anime...): first of all.
-    if (ae.length > 5 && !ae[5].isEmpty()) t = "**Style:** " + Character.toUpperCase(ae[5].charAt(0)) + ae[5].substring(1) + ".\n\n" + t;
+    // Art style (cartoon, anime...): first of all, said once more last, and the answer's photo words out (a photo model followed
+    // them: most cartoon avatars came out as photos).
+    if (ae.length > 5 && !ae[5].isEmpty()) {
+      String style = Character.toUpperCase(ae[5].charAt(0)) + ae[5].substring(1);
+      t = "**Style:** " + style + ". " + NOT_PHOTO + "\n\n" + withoutPhotoWords(t) + "\n\n**Style:** " + style + ", " + NOT_PHOTO_END;
+    }
     return t + "\n";
+  }
+
+  /** Said with an art style, first and last. */
+  public static final String NOT_PHOTO = "An illustration, not a photograph: not photorealistic, no real camera look.";
+  static final String NOT_PHOTO_END = "an illustration, not a photo.";
+  static final java.util.regex.Pattern PHOTO_WORDS = java.util.regex.Pattern.compile("(?i)\\b(?:(?:ultra|hyper|super)[- ]?)?(?:photo[- ]?realistic(?:ally)?|realistic|lifelike|life-like|true[- ]to[- ]life)\\b"
+      + "|\\b(?:RAW )?photo(?:graph(?:ic|ed)?)?\\b|\\bphotography\\b|\\b\\d{2,3} ?mm(?: lens)?\\b|\\bDSLR\\b|\\bbokeh\\b|\\b[48]k\\b|\\bfilm grain\\b"
+      + "|\\b(?:visible |skin )?pores\\b|\\bshallow depth of field\\b|\\bdepth of field\\b");
+
+  /** An avatar's text for an art style: the words that make a render a photo taken out ("photo" made "picture"). */
+  public static String withoutPhotoWords(String t) {
+    java.util.regex.Matcher m = PHOTO_WORDS.matcher(t);
+    StringBuffer sb = new StringBuffer();
+    while (m.find()) {
+      String w = m.group().toLowerCase(java.util.Locale.ROOT);
+      String to = w.equals("photo") || w.equals("photograph") ? "picture" : w.equals("photographed") ? "drawn" : "";
+      m.appendReplacement(sb, to);
+    }
+    m.appendTail(sb);
+    // ("shot on an 85mm lens": its words left alone, out too.)
+    return sb.toString().replaceAll("(?i)\\b(?:shot|taken|captured|filmed) (?:on|with)(?: (?:an?|the))?(?=\\s*[,.;]|\\s*$)", "").replaceAll("[ \\t]{2,}", " ").replaceAll("\\s+([,.;:])", "$1").replaceAll("([,;:])(?:\\s*[,;:])+", "$1")
+        .replaceAll("(?m)^[ \\t]*[,;:][ \\t]*", "").replaceAll("\\(\\s*\\)", "");
   }
 
   /** The text without `w` where it is in it (case and full stop aside); as it is when it is not. */

@@ -2410,6 +2410,13 @@ public final class ProgramParams {
       p.dropdown = true;
       p.choices = new String[] {"Realistic", "Random", "Cartoon", "Comic book", "Anime", "Manga", "Chibi", "3D animated", "Cel-shaded", "Watercolour", "Oil painting", "Pixel art", "Pop art", "Pencil sketch"};
       p.choiceValues = new String[] {"", "random", "cartoon", "comic", "anime", "manga", "chibi", "3d", "cel", "watercolor", "oil", "pixel", "popart", "sketch"};
+    } else if (t.equals("--style_model")) {
+      p.tab = INPUT;
+      p.label = "Render model for art styles: an avatar with an art style (cartoon, anime...) rendered with this model and no LoRAs (a photo model drew most of them as photos)";
+      p.dropdown = true;
+      p.choices = new String[] {"Qwen Image", "Same as the other avatars", "Dark Beast Krea 2", "Krea 2 Turbo", "MOSS-Image"};
+      p.choiceValues = new String[] {"", "same", "dark-beast-krea2", "krea-2-turbo", "moss-image"};
+      p.showWhen = "--art_style";
     } else if (t.equals("--avoid_list")) {
       p.tab = INPUT;
       p.label = "Avoid list: what Sogni is told to avoid (missing or extra limbs, impossible postures and angles, deformation...), with natural postures, anatomy and genitalia asked for; its Config below";

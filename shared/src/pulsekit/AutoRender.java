@@ -65,8 +65,22 @@ public final class AutoRender {
       // Model for avatar and background renders: that one, not the program's.
       else if (!AnswerParts.avatarModel.isEmpty() && p.flag && p.token.equals("--model")) values[i] = AnswerParts.avatarModel;
     }
+    // An art style's avatar (its text starts with Style): the style model, no LoRAs (a photo model and photo LoRAs drew photos).
+    String sm = styleModel;
+    if (sm != null && !sm.equals("same") && text != null && text.trim().startsWith("**Style:**")) {
+      for (int i = 0; i < ps.size() && i < values.length; i++) {
+        ProgramParams.Param p = ps.get(i);
+        if (p.flag && p.token.equals("--model")) values[i] = sm.isEmpty() ? STYLE_MODEL_DEFAULT : sm;
+        else if (p.flag && p.token.equals("--loras")) values[i] = "none";
+        else if (p.token.equals("--lora_off")) values[i] = "";
+      }
+    }
     return ProgramParams.build(ps, values);
   }
+
+  /** Avatar_Randomizer's Render model for art styles ("": Qwen Image; "same": not changed; null: not Avatar_Randomizer's render). */
+  public static volatile String styleModel;
+  public static final String STYLE_MODEL_DEFAULT = "qwen-2512";
 
   /** What an avatar render's prompt ends with: Clean dry skin's words (when ticked), then the Avatar render background. */
   public static String avatarEnd() {

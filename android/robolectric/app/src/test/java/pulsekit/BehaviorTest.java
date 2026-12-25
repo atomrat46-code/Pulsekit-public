@@ -687,7 +687,7 @@ public class BehaviorTest {
     // Art style: the avatar's text starts with its Style section (from the request's .after).
     out.append("style: ").append(SogniWrites.withAfter("**Character:** Red hair.", new String[] {"", "", "", "", "", "anime: clean line art"}).replace("\n", "/")).append('\n');
     org.junit.Assert.assertEquals("A low wooden coffee table with a glass surface. | 0\nA grey rug. | 0\n | 0\n | 0\n"
-        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\nstyle: **Style:** Anime: clean line art.//**Character:** Red hair./\n", out.toString());
+        + "Behind, a brown leather sofa faces a flat-screen television on a dark wood stand. | 0\nstyle: **Style:** Anime: clean line art. " + SogniWrites.NOT_PHOTO + "//**Character:** Red hair.//**Style:** Anime: clean line art, an illustration, not a photo./\n", out.toString());
   }
 
   @Test
@@ -26133,6 +26133,37 @@ public class BehaviorTest {
     java.util.List<String[]> made = AvatarGroups.takeMade();
     org.junit.Assert.assertEquals(1, made.size());
     org.junit.Assert.assertEquals("Random_Avatar_s442_2.txt", made.get(0)[0]);
+  }
+
+  /** An art style's avatar: the photo words out of its text (a photo model followed them). */
+  @Test
+  public void s443_style_without_photo_words() throws Exception {
+    String[] ae = {"", "", "", "", "", "a cartoon: bold outlines", ""};
+    String a = SogniWrites.withAfter("**Character:** A photorealistic woman, visible pores, shot on an 85mm lens, bokeh, 8k photo.\n\n**Action:** She waves.", ae);
+    org.junit.Assert.assertTrue(a, a.startsWith("**Style:** A cartoon: bold outlines. " + SogniWrites.NOT_PHOTO));
+    String low = a.substring(a.indexOf("**Character:**"), a.lastIndexOf("**Style:**")).toLowerCase();
+    org.junit.Assert.assertFalse(a, low.contains("shot on"));
+    for (String w : new String[] {"photorealistic", "pores", "85mm", "bokeh", "8k"}) org.junit.Assert.assertFalse(w + ": " + a, low.contains(w));
+    org.junit.Assert.assertTrue(a, a.contains("A woman"));
+    org.junit.Assert.assertTrue(a, a.contains("picture"));
+    org.junit.Assert.assertTrue(a, a.trim().endsWith("**Style:** A cartoon: bold outlines, an illustration, not a photo."));
+    // Realistic (no style): as it was.
+    String r = SogniWrites.withAfter("**Character:** A photorealistic woman, bokeh.", new String[] {"", "", "", "", "", "", ""});
+    org.junit.Assert.assertTrue(r, r.contains("photorealistic") && r.contains("bokeh"));
+    // Its render: the model for art styles (Qwen Image unless picked), no LoRAs; an avatar without a style as before.
+    java.util.List<ProgramParams.Param> ps = ProgramParams.parse(PyJavParams.programTextOf(app, "SogniPadd.java"));
+    String was = AutoRender.styleModel;
+    try {
+      AutoRender.styleModel = "";
+      String styled = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", a, "");
+      org.junit.Assert.assertTrue(styled, styled.contains("qwen-2512") && !styled.contains("dark-beast-krea2"));
+      String plain = AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", "**Character:** A woman.", "");
+      org.junit.Assert.assertTrue(plain, plain.contains("dark-beast-krea2"));
+      AutoRender.styleModel = "same";
+      org.junit.Assert.assertTrue(AutoRender.paramsForAvatar(ps, "--model dark-beast-krea2", a, "").contains("dark-beast-krea2"));
+    } finally {
+      AutoRender.styleModel = was;
+    }
   }
 
   static String s412Why = "";
