@@ -216,6 +216,7 @@ public final class AvatarGroups {
     if (POSE_CUSTOM.equals(group)) return PromptVault.POSE_APP;
     if (ACTION_CUSTOM.equals(group)) return PromptVault.ACTION_APP;
     if (ADDITIONAL_CUSTOM.equals(group)) return PromptVault.ADDITIONAL_APP;
+    if (ACTION_DIALOG.equals(group)) return PromptVault.ACTION_APP;
     return null;
   }
 
@@ -248,6 +249,23 @@ public final class AvatarGroups {
 
   public static boolean replaceCustomAction(String oldText, String newText) {
     return replaceCustom(PromptVault.ACTION_APP, ACTION_CUSTOM, oldText, newText);
+  }
+
+  /** Film script's line of dialogue: Save and Load (the Action table's Dialog group, the lines said in scripts there too). */
+  public static List<String> customDialog() {
+    try {
+      return tableTexts(PromptVault.ACTION_APP, ACTION_DIALOG);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
+  public static boolean addCustomDialog(String line) {
+    return addDialogLines(java.util.Collections.singletonList(line)) > 0;
+  }
+
+  public static boolean replaceCustomDialog(String oldText, String newText) {
+    return replaceCustom(PromptVault.ACTION_APP, ACTION_DIALOG, oldText, newText);
   }
 
   public static boolean replaceCustomAdditional(String oldText, String newText) {

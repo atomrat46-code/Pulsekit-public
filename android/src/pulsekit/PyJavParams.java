@@ -2020,6 +2020,8 @@ public final class PyJavParams {
       dialog.setEnabled(dialogOn.isChecked());
       dialogOn.setOnCheckedChangeListener((b3, on3) -> dialog.setEnabled(on3));
       in.addView(dialog);
+      in.addView(saveLoadRow(activity, dialog, "params-film-dialog-save", "params-film-dialog-load", AvatarGroups.ACTION_DIALOG, AvatarGroups::customDialog,
+          AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE, ProgramParams.DIALOG_NONE));
       // Scene mood and Scene intensity: a list each (Custom: its own text below it).
       final android.widget.Spinner[] moodLists = new android.widget.Spinner[2];
       final EditText[] moodTexts = new EditText[2];

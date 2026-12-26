@@ -26428,6 +26428,16 @@ public class BehaviorTest {
     idle();
     org.junit.Assert.assertEquals("Stay with me.", ProgramParams.filmParts(field.getText().toString())[32]);
     org.junit.Assert.assertEquals("on", ProgramParams.filmParts(field.getText().toString())[31]);
+    // Its Save and Load: the Action table's Dialog group, kept once.
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-dialog-save"));
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-dialog-load"));
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    org.junit.Assert.assertTrue(AvatarGroups.addCustomDialog("Stay with me, s451."));
+    org.junit.Assert.assertFalse(AvatarGroups.addCustomDialog("Stay with me, s451."));
+    org.junit.Assert.assertTrue(AvatarGroups.customDialog().contains("Stay with me, s451."));
+    org.junit.Assert.assertTrue(AvatarGroups.editCustom(AvatarGroups.ACTION_DIALOG, "Stay with me, s451.", "Stay here, s451."));
+    org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ACTION_DIALOG, "Stay here, s451."));
+    org.junit.Assert.assertFalse(AvatarGroups.customDialog().contains("Stay here, s451."));
   }
 
   static String s412Why = "";
