@@ -1326,8 +1326,23 @@ public class MainActivity extends UiKit {
         SidewaysVideo.turned(config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
     }
 
+    /** Windows on screen now (started, not stopped): with none and no work going, the watchers rest (Android closed Pulsekit for
+     *  the CPU they used while it sat in the background). */
+    static volatile int started;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started++;
+        // The library's busy watch again (it rests while Pulsekit is away).
+        this.handler.removeCallbacks(this.dbWatch);
+        this.handler.postDelayed(this.dbWatch, 400);
+    }
+
     @Override
     protected void onStop() {
+        if (started > 0) started--;
+        this.handler.removeCallbacks(this.dbWatch);
         // File > Downloads' list: a write waiting done now, off the screen's thread (Android may close Pulsekit while it is away).
         Thread flush = new Thread(pulsekit.SogniDownloads::flush, "pulsekit-downloads-flush");
         flush.setDaemon(true);
