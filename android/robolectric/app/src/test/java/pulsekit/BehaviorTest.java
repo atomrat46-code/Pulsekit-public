@@ -26249,6 +26249,41 @@ public class BehaviorTest {
     for (PyJavRecent.Item it : PyJavRecent.load(app.getFilesDir())) org.junit.Assert.assertNotEquals("S446Prog.java", it.name);
   }
 
+  /** Load's list: a long press edits or deletes a saved text. */
+  @Test
+  public void s447_custom_texts_edit_delete() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    AvatarGroups.addCustomAdditional("Soft rain outside, s447.");
+    android.widget.EditText et = new android.widget.EditText(app);
+    View row = PyJavParams.saveLoadRow(app, et, "s447-save", "s447-load", AvatarGroups.ADDITIONAL_CUSTOM, AvatarGroups::customAdditional,
+        AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, "saved", "there", "none");
+    java.util.function.Function<String, Integer> at = t -> {
+      android.widget.ListView lv = PyJavParams.lastPoseLoad.getListView();
+      for (int k = 0; k < lv.getCount(); k++) if (t.equals(lv.getItemAtPosition(k))) return k;
+      return -1;
+    };
+    row.findViewWithTag("s447-load").performClick();
+    idle();
+    int k = at.apply("Soft rain outside, s447.");
+    org.junit.Assert.assertTrue(k >= 0);
+    android.widget.ListView lv = PyJavParams.lastPoseLoad.getListView();
+    lv.getOnItemLongClickListener().onItemLongClick(lv, null, k, k);
+    idle();
+    PyJavParams.lastCustomAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    ((android.widget.EditText) PyJavParams.lastCustomAsk.getWindow().getDecorView().findViewWithTag("params-custom-edit")).setText("Heavy rain outside, s447.");
+    PyJavParams.lastCustomAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int w = 0; w < 50 && !AvatarGroups.customAdditional().contains("Heavy rain outside, s447."); w++) {
+      Thread.sleep(100);
+      idle();
+    }
+    org.junit.Assert.assertTrue(AvatarGroups.customAdditional().contains("Heavy rain outside, s447."));
+    org.junit.Assert.assertFalse(AvatarGroups.customAdditional().contains("Soft rain outside, s447."));
+    // Delete: gone from the group.
+    org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ADDITIONAL_CUSTOM, "Heavy rain outside, s447."));
+    org.junit.Assert.assertFalse(AvatarGroups.customAdditional().contains("Heavy rain outside, s447."));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

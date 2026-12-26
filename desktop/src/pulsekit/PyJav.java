@@ -1764,7 +1764,44 @@ final class PyJav {
                 JOptionPane.showMessageDialog(load, none);
                 return;
             }
-            Object got = JOptionPane.showInputDialog(load, group, ProgramParams.POSE_LOAD, JOptionPane.PLAIN_MESSAGE, null, items.toArray(), items.get(0));
+            // The list with Edit and Delete beside it (the phone's long press), Load: the one selected into the text.
+            final javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<String>();
+            for (String it : items) model.addElement(it);
+            final javax.swing.JList<String> jl = new javax.swing.JList<String>(model);
+            jl.setName("params-custom-list");
+            jl.setSelectedIndex(0);
+            jl.setVisibleRowCount(12);
+            JPanel pane = new JPanel(new java.awt.BorderLayout(4, 4));
+            pane.add(new javax.swing.JScrollPane(jl), java.awt.BorderLayout.CENTER);
+            if (AvatarGroups.tableOfCustom(group) != null) {
+                JButton edit = new JButton("Edit\u2026"), del = new JButton("Delete");
+                edit.setName("params-custom-edit");
+                del.setName("params-custom-delete");
+                edit.addActionListener(x -> {
+                    String was = jl.getSelectedValue();
+                    if (was == null) return;
+                    String now = (String) JOptionPane.showInputDialog(pane, "The text", "Edit", JOptionPane.PLAIN_MESSAGE, null, null, was);
+                    if (now == null || now.trim().isEmpty() || now.trim().equals(was)) return;
+                    if (AvatarGroups.editCustom(group, was, now.trim())) {
+                        model.set(jl.getSelectedIndex(), now.trim());
+                        if (was.equals(loaded[0])) loaded[0] = now.trim();
+                    }
+                });
+                del.addActionListener(x -> {
+                    String was = jl.getSelectedValue();
+                    if (was == null) return;
+                    if (JOptionPane.showConfirmDialog(pane, "Delete this text from " + group + "?\n\n" + was, "Delete", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                    if (AvatarGroups.deleteCustom(group, was)) model.removeElement(was);
+                });
+                JPanel side = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
+                side.add(edit);
+                side.add(del);
+                JPanel top = new JPanel(new java.awt.BorderLayout());
+                top.add(side, java.awt.BorderLayout.NORTH);
+                pane.add(top, java.awt.BorderLayout.EAST);
+            }
+            if (JOptionPane.showConfirmDialog(load, pane, group, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            Object got = jl.getSelectedValue();
             if (got == null) return;
             own.setText(String.valueOf(got));
             loaded[0] = String.valueOf(got);

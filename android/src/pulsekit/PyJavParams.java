@@ -2238,6 +2238,9 @@ public final class PyJavParams {
   }
 
   /** As above; a text loaded and then changed: Save asks whether to replace the saved one (`replace`) or add it as a new one. */
+  /** Load list's long press: its Edit / Delete menu and their windows shown last (the tests). */
+  static AlertDialog lastCustomAsk;
+
   static LinearLayout saveLoadRow(final android.content.Context activity, final EditText own, String saveTag, String loadTag, final String group,
       final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add,
       final java.util.function.BiPredicate<String, String> replace, final String saved, final String there, final String none) {
@@ -2279,6 +2282,40 @@ public final class PyJavParams {
             loaded[0] = items.get(which);
           })
           .setNegativeButton("Cancel", null).show();
+      // Long press: Edit or Delete the saved text (the list shown again after).
+      final AlertDialog shownList = lastPoseLoad;
+      if (AvatarGroups.tableOfCustom(group) != null) shownList.getListView().setOnItemLongClickListener((parent, view, pos, id) -> {
+        final String text = items.get(pos);
+        lastCustomAsk = new AlertDialog.Builder(activity).setTitle(text.length() > 60 ? text.substring(0, 60) + "\u2026" : text)
+            .setItems(new String[] {"Edit", "Delete"}, (d3, w3) -> {
+              if (w3 == 1) {
+                lastCustomAsk = new AlertDialog.Builder(activity).setTitle("Delete").setMessage("Delete this text from " + group + "?\n\n" + text)
+                    .setPositiveButton("Delete", (d4, w4) -> saveInBackground(activity, () -> AvatarGroups.deleteCustom(group, text) ? "Deleted from " + group : "It was not there any more", () -> {
+                      shownList.dismiss();
+                      load.performClick();
+                    }))
+                    .setNegativeButton("Cancel", null).show();
+                return;
+              }
+              final EditText edit = new EditText(activity);
+              edit.setTag("params-custom-edit");
+              edit.setText(text);
+              edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+              lastCustomAsk = new AlertDialog.Builder(activity).setTitle("Edit").setView(edit)
+                  .setPositiveButton("Save", (d4, w4) -> {
+                    final String now = edit.getText().toString().trim();
+                    if (now.isEmpty() || now.equals(text)) return;
+                    saveInBackground(activity, () -> AvatarGroups.editCustom(group, text, now) ? "Changed in " + group : "It was not there any more", () -> {
+                      if (text.equals(loaded[0])) loaded[0] = now;
+                      shownList.dismiss();
+                      load.performClick();
+                    });
+                  })
+                  .setNegativeButton("Cancel", null).show();
+            })
+            .setNegativeButton("Cancel", null).show();
+        return true;
+      });
     });
     for (android.widget.Button b : new android.widget.Button[] {save, load}) {
       b.setAllCaps(false);
