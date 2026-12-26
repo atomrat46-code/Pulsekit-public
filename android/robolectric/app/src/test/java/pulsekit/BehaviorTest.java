@@ -26314,6 +26314,46 @@ public class BehaviorTest {
     org.junit.Assert.assertTrue(((TextView) row.findViewWithTag("params-activities-shown:--sogni_activity")).getText().toString().contains("3 ticked: eating, cooking, feeding the ducks"));
   }
 
+  /** A window made again during a run takes up the running program and its own live view (not the earlier window's stale Output). */
+  @Test
+  public void s449_new_window_takes_up_the_run() throws Exception {
+    BatchQueue.stop();
+    PyJav.PK_RUNNING.clear();
+    PyJav.pkRunner = null;
+    app.openKitView("py");
+    idle();
+    if (app.pyJav.pkLive != null) app.pyJav.pkLive.abort();
+    app.pyJav.pkLive = null;
+    MainActivity old = app;
+    // The run going in the earlier window, SogniVideo's; its Output stale there.
+    JavaRun.Live live = new JavaRun.Live();
+    old.pyJav.pkLive = live;
+    PyJav.PK_RUNNING.put("SogniVideo.java", new Object[] {live, "SogniVideo.java\n"});
+    PyJav.pkRunner = new java.lang.ref.WeakReference<PyJav>(old.pyJav);
+    old.pyJav.pkPyLog.setText("stale Output");
+    PyJav.followedRun = null;
+    try {
+      org.robolectric.android.controller.ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity fresh = again.get();
+      fresh.openKitView("py");
+      idle();
+      fresh.pyName = "drum_midi.py";
+      MainActivity.previous = old;
+      fresh.pyJav.pkMirrorEarlier();
+      for (int k = 0; k < 5 && fresh.pyJav.pkLive != live; k++) ShadowLooper.idleMainLooper(1200, java.util.concurrent.TimeUnit.MILLISECONDS);
+      org.junit.Assert.assertSame(live, fresh.pyJav.pkLive);
+      org.junit.Assert.assertEquals("SogniVideo.java", PyJav.followedRun);
+      org.junit.Assert.assertNotEquals("stale Output", fresh.pyJav.pkPyLog.getText().toString());
+      live.abort();
+      again.pause().stop().destroy();
+    } finally {
+      PyJav.PK_RUNNING.clear();
+      PyJav.pkRunner = null;
+      MainActivity.current = app;
+      MainActivity.previous = null;
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
