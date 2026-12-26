@@ -7011,6 +7011,12 @@ final class PyJav {
                     nsfw.setName("params-film-nsfw");
                     javax.swing.JCheckBox noSpeech = new javax.swing.JCheckBox(ProgramParams.FILM_NO_SPEECH, "on".equals(c[25]));
                     noSpeech.setName("params-film-nospeech");
+                    javax.swing.JCheckBox dialogOn = new javax.swing.JCheckBox(ProgramParams.FILM_DIALOG, "on".equals(c[31]));
+                    dialogOn.setName("params-film-dialog-on");
+                    JTextField dialog = new JTextField(c[32], 30);
+                    dialog.setName("params-film-dialog");
+                    dialog.setEnabled(dialogOn.isSelected());
+                    dialogOn.addItemListener(ev -> dialog.setEnabled(dialogOn.isSelected()));
                     javax.swing.JComboBox<String> mood = new javax.swing.JComboBox<String>(ProgramParams.FILM_MOODS);
                     mood.setName("params-film-mood");
                     mood.setSelectedIndex(ProgramParams.filmMoodIndex(ProgramParams.FILM_MOOD_VALUES, c[26]));
@@ -7096,7 +7102,7 @@ final class PyJav {
                     autoVideo.addActionListener(x -> videoProgram.setEnabled(autoVideo.isSelected()));
                     light.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Zoom"), zoom, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Zoom 2 (from halfway)"), zoom2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, customButtons(add, ""), add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, dialogOn, dialog, new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Zoom"), zoom, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Zoom 2 (from halfway)"), zoom2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, customButtons(add, ""), add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }
@@ -7111,7 +7117,7 @@ final class PyJav {
                         camDir2.getSelectedIndex(), move2.getSelectedIndex(), noSpeech.isSelected(),
                         ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, mood.getSelectedIndex(), moodOwn.getText()),
                         ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, intensity.getSelectedIndex(), intensityOwn.getText()),
-                        camHeight2.getSelectedIndex(), zoom.getSelectedIndex(), zoom2.getSelectedIndex()));
+                        camHeight2.getSelectedIndex(), zoom.getSelectedIndex(), zoom2.getSelectedIndex(), dialogOn.isSelected(), dialog.getText()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

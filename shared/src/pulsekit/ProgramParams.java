@@ -243,7 +243,7 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 31);
+    String[] p = (value == null ? "" : value).split("\\|", 33);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
@@ -256,8 +256,12 @@ public final class ProgramParams {
         p.length > 19 && p[19].trim().equals("on") ? "on" : "", p.length > 20 ? p[20].trim() : "", p.length > 21 && p[21].trim().equals("on") ? "on" : "", p.length > 22 ? p[22].trim() : "",
         filmChoice(CAMERA_DIRECTION_VALUES, p, 23), filmChoice(FILM_MOVES_VALUES, p, 24), p.length > 25 && p[25].trim().equals("on") ? "on" : "",
         filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27), filmChoice(FILM_HEIGHTS2_VALUES, p, 28),
-        filmChoice(CAMERA_ZOOM_VALUES, p, 29), filmChoice(FILM_ZOOMS2_VALUES, p, 30)};
+        filmChoice(CAMERA_ZOOM_VALUES, p, 29), filmChoice(FILM_ZOOMS2_VALUES, p, 30),
+        p.length > 31 && p[31].trim().equals("on") ? "on" : "", p.length > 32 ? p[32].trim() : ""};
   }
+
+  /** Film script's line of dialogue: hers, said word for word in the scene (ignored unticked). */
+  public static final String FILM_DIALOG = "Her line of dialogue (said word for word in the scene; ignored unticked)";
 
   /** Film script's Scene mood and Scene intensity: Not said, Random, the list, Custom (its own text: "custom:..."). */
   public static final String[] FILM_MOODS = {"Not said", "Random", "Romantic", "Tender", "Playful", "Passionate", "Sensual", "Seductive", "Mysterious", "Dreamy",
@@ -486,6 +490,10 @@ public final class ProgramParams {
   }
 
   public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity, int camHeight2, int zoom, int zoom2) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, camDir2, move2, noSpeech, mood, intensity, camHeight2, zoom, zoom2, false, "");
+  }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity, int camHeight2, int zoom, int zoom2, boolean dialogOn, String dialog) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
@@ -498,7 +506,8 @@ public final class ProgramParams {
         CAMERA_DIRECTION_VALUES[Math.max(0, Math.min(camDir2, CAMERA_DIRECTION_VALUES.length - 1))], FILM_MOVES_VALUES[Math.max(0, Math.min(move2, FILM_MOVES_VALUES.length - 1))], noSpeech ? "on" : "",
         mood == null ? "" : mood.replace("|", "/").replace("\n", " ").trim(), intensity == null ? "" : intensity.replace("|", "/").replace("\n", " ").trim(),
         FILM_HEIGHTS2_VALUES[Math.max(0, Math.min(camHeight2, FILM_HEIGHTS2_VALUES.length - 1))],
-        CAMERA_ZOOM_VALUES[Math.max(0, Math.min(zoom, CAMERA_ZOOM_VALUES.length - 1))], FILM_ZOOMS2_VALUES[Math.max(0, Math.min(zoom2, FILM_ZOOMS2_VALUES.length - 1))]};
+        CAMERA_ZOOM_VALUES[Math.max(0, Math.min(zoom, CAMERA_ZOOM_VALUES.length - 1))], FILM_ZOOMS2_VALUES[Math.max(0, Math.min(zoom2, FILM_ZOOMS2_VALUES.length - 1))],
+        dialogOn ? "on" : "", dialog == null ? "" : dialog.replace("|", "/").replace("\n", " ").trim()};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -523,7 +532,9 @@ public final class ProgramParams {
     if (!p[4].isEmpty()) s += ", its background noted";
     if (!p[5].isEmpty()) s += ", default framing " + p[5] + (p[6].isEmpty() ? "" : " (no zooming outside it)");
     if (!p[7].isEmpty()) s += ", NSFW project";
-    if (!p[25].isEmpty()) s += ", no speech";
+    boolean says = !p[31].isEmpty() && !p[32].isEmpty();
+    if (says) s += ", she says: \u201c" + p[32] + "\u201d";
+    if (!p[25].isEmpty()) s += says ? ", no other speech" : ", no speech";
     if (!p[26].isEmpty()) s += ", mood: " + filmMoodSaid(FILM_MOODS, FILM_MOOD_VALUES, p[26]);
     if (!p[27].isEmpty()) s += ", intensity: " + filmMoodSaid(FILM_INTENSITIES, FILM_INTENSITY_VALUES, p[27]);
     if (!p[8].isEmpty() || !p[9].isEmpty()) s += ", camera " + (p[8].isEmpty() ? "" : CAMERA_DIRECTIONS[java.util.Arrays.asList(CAMERA_DIRECTION_VALUES).indexOf(p[8])].toLowerCase(java.util.Locale.ROOT))

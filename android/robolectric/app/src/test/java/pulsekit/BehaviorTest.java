@@ -26400,6 +26400,36 @@ public class BehaviorTest {
     }
   }
 
+  @Test
+  public void s451_film_dialog_line() throws Exception {
+    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, true, "", "", 0, 0, 0, true, "Come closer.");
+    String[] p = ProgramParams.filmParts(v);
+    org.junit.Assert.assertEquals("on", p[31]);
+    org.junit.Assert.assertEquals("Come closer.", p[32]);
+    org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("she says: \u201cCome closer.\u201d, no other speech"));
+    // Unticked: ignored.
+    String off = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 0, 0, 0, false, "Come closer.");
+    org.junit.Assert.assertFalse(ProgramParams.filmSummary(off).contains("she says"));
+    // The window: the box and its text, kept on OK.
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    field.setText(off);
+    View row = PyJavParams.filmRow(app, cfg, field);
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    View w = PyJavParams.lastFilm.getWindow().getDecorView();
+    android.widget.EditText d = (android.widget.EditText) w.findViewWithTag("params-film-dialog");
+    org.junit.Assert.assertFalse(d.isEnabled());
+    ((android.widget.CheckBox) w.findViewWithTag("params-film-dialog-on")).setChecked(true);
+    org.junit.Assert.assertTrue(d.isEnabled());
+    d.setText("Stay with me.");
+    PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertEquals("Stay with me.", ProgramParams.filmParts(field.getText().toString())[32]);
+    org.junit.Assert.assertEquals("on", ProgramParams.filmParts(field.getText().toString())[31]);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

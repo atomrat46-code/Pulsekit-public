@@ -1705,7 +1705,7 @@ public final class Avatar_Randomizer {
     }
     // Film script: a short video scene of her asked too, last, in the role picked (Pulsekit keeps it apart from the avatar).
     if (has(a, "--film_script")) {
-      String[] fc0 = arg(a, "--film_config", "").split("\\|", 31), fc = new String[31];
+      String[] fc0 = arg(a, "--film_config", "").split("\\|", 33), fc = new String[33];
       java.util.Arrays.fill(fc, "");
       for (int k = 0; k < fc0.length; k++) fc[k] = fc0[k];
       String role = fc[0].trim().toLowerCase(Locale.ROOT);
@@ -1781,7 +1781,12 @@ public final class Avatar_Randomizer {
       if (fmood != null) sb.append(" The scene's mood: ").append(fmood).append(".");
       if (fint != null) sb.append(" The scene's intensity: ").append(fint).append(".");
       // No speech: nothing said aloud, only the other sounds.
-      if (fc[25].trim().equals("on")) sb.append(" No speech: nobody says anything aloud (no dialogue, no voice-over); only the other sounds: breathing, the place, movement, music.");
+      // Her line of dialogue (ticked, with a text): said word for word; with No speech, the only words said.
+      String say = fc[31].trim().equals("on") ? fc[32].trim().replaceAll("^[\"\u201c\u201d']+|[\"\u201c\u201d']+$", "").trim() : "";
+      if (!say.isEmpty()) sb.append(" Her line of dialogue: at a fitting moment in the scene she says aloud, word for word, exactly: \"").append(say)
+          .append("\" (her spoken line in the script, unchanged).");
+      if (fc[25].trim().equals("on")) sb.append(say.isEmpty() ? " No speech: nobody says anything aloud (no dialogue, no voice-over); only the other sounds: breathing, the place, movement, music."
+          : " No other speech: apart from her line above, nobody says anything aloud (no other dialogue, no voice-over); only the other sounds.");
       // Avoid list: in the video's script too.
       String avoidFilm = avoidList(a);
       if (avoidFilm != null) sb.append(" In the script too: ").append(avoidFilm);
