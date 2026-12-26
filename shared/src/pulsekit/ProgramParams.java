@@ -89,6 +89,54 @@ public final class ProgramParams {
     return i == POSTURES.length + 2 ? "Custom: " + postureCustom(value) : postureChoices()[i];
   }
 
+  /** Activities' ready list (as Avatar_Randomizer's SOGNI_ACTIVITIES). */
+  public static final String[] ACTIVITIES_READY = {"eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game",
+      "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie",
+      "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
+  public static final String ACTIVITIES_TITLE = "Activities";
+
+  /** The activities of a value ("eating; !cooking": "!" unticked; empty or "random": the ready ones, all ticked; one alone: only it ticked). */
+  public static java.util.List<Role> activities(String value) {
+    String v = value == null ? "" : value.trim();
+    java.util.List<Role> out = new java.util.ArrayList<Role>();
+    if (v.isEmpty() || v.equalsIgnoreCase("random") || !v.contains(";") && !v.startsWith("!")) {
+      boolean one = !v.isEmpty() && !v.equalsIgnoreCase("random"), found = false;
+      for (String a : ACTIVITIES_READY) {
+        boolean on = !one || a.equalsIgnoreCase(v);
+        found |= one && on;
+        out.add(new Role("", a, on));
+      }
+      if (one && !found) out.add(new Role("", v, true));
+      return out;
+    }
+    for (String t : v.split(";")) {
+      String x = t.trim();
+      boolean on = !x.startsWith("!");
+      if (!on) x = x.substring(1).trim();
+      if (!x.isEmpty()) out.add(new Role("", x, on));
+    }
+    return out;
+  }
+
+  public static String activitiesValue(java.util.List<Role> list) {
+    StringBuilder sb = new StringBuilder();
+    for (Role r : list) {
+      String n = r.name == null ? "" : r.name.replace(";", ",").trim();
+      if (n.isEmpty()) continue;
+      sb.append(sb.length() == 0 ? "" : "; ").append(r.on ? "" : "!").append(n);
+    }
+    // (One ticked and no others: still a list, so the others are kept.)
+    return sb.toString().contains(";") ? sb.toString() : sb + ";";
+  }
+
+  public static String activitiesSummary(String value) {
+    java.util.List<Role> rs = activities(value);
+    java.util.List<String> on = new java.util.ArrayList<String>();
+    for (Role r : rs) if (r.on) on.add(r.name);
+    String s = String.join(", ", on);
+    return rs.size() + " activities, " + on.size() + " ticked" + (on.isEmpty() ? " (none: any of the ready ones)" : ": " + (s.length() > 110 ? s.substring(0, 110) + "\u2026" : s));
+  }
+
   /** Woman role's ready roles: {kind, name}; the kinds Profession and Fantasy role. */
   public static final String ROLE_PROFESSION = "Profession", ROLE_FANTASY = "Fantasy role";
   public static final String[] ROLE_PROFESSIONS = {"Photo model", "Actress", "Doctor", "Nurse", "Singer", "Musician", "Dancer", "Athlete", "Rock band member",
@@ -109,7 +157,7 @@ public final class ProgramParams {
     }
 
     public String label() {
-      return this.name + " (" + this.kind.toLowerCase(java.util.Locale.ROOT) + ")";
+      return this.kind == null || this.kind.isEmpty() ? this.name : this.name + " (" + this.kind.toLowerCase(java.util.Locale.ROOT) + ")";
     }
   }
 
@@ -609,6 +657,8 @@ public final class ProgramParams {
     public boolean avoidWindow;
     /** Woman role (Avatar_Randomizer): its Config window, a list of roles (on or off) with Add, Edit and Delete. */
     public boolean rolesWindow;
+    /** Activities (Avatar_Randomizer): its Config window, a list of activities (on or off) with Add, Edit and Delete. */
+    public boolean activityWindow;
     /** A button, not a value (SogniChat's Document ready settings): its text; the app does what it says. */
     public String action;
 
@@ -2509,10 +2559,8 @@ public final class ProgramParams {
       p.showWhen = "--sogni_action";
     } else if (t.equals("--sogni_activity")) {
       p.tab = INPUT;
-      p.label = "Activity (Random: one of the list each time)";
-      p.dropdown = true;
-      p.choices = new String[] {"Random", "Eating", "Drinking coffee", "Reading a book", "Singing", "Playing cards", "Playing chess", "Playing a ball game", "Enjoying the sun", "Watching TV", "Cooking", "Dancing", "Working on a laptop", "Painting", "Playing a musical instrument", "Talking on the phone", "Taking a selfie", "Shopping", "Gardening", "Doing yoga", "Swimming", "Walking", "Resting", "Writing", "Listening to music"};
-      p.choiceValues = new String[] {"", "eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game", "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie", "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
+      p.label = "Activities: what she does (Config: tick them, Add, Edit, Delete; each character gets one of the ticked at random), said first in the request and in the avatar";
+      p.activityWindow = true;
       p.showWhen = "--sogni_action";
     } else if (t.equals("--sogni_scene")) {
       p.tab = INPUT;

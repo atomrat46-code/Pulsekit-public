@@ -26284,6 +26284,36 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(AvatarGroups.customAdditional().contains("Heavy rain outside, s447."));
   }
 
+  /** Activities' window: tick, Add, Edit, Delete; the value kept and read back. */
+  @Test
+  public void s448_activities_window() throws Exception {
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--sogni_activity")) cfg = q;
+    org.junit.Assert.assertTrue(cfg.activityWindow);
+    android.widget.EditText field = new android.widget.EditText(app);
+    // An old single value: only it ticked.
+    field.setText("cooking");
+    View row = PyJavParams.activitiesRow(app, cfg, field);
+    org.junit.Assert.assertTrue(((TextView) row.findViewWithTag("params-activities-shown:--sogni_activity")).getText().toString().contains("1 ticked: cooking"));
+    row.findViewWithTag("params-activities-config:--sogni_activity").performClick();
+    idle();
+    android.widget.ListView list = (android.widget.ListView) PyJavParams.lastActivities.getWindow().getDecorView().findViewWithTag("params-activities-list");
+    // Tick eating too; add one of my own.
+    list.setItemChecked(0, true);
+    list.getOnItemClickListener().onItemClick(list, null, 0, 0);
+    PyJavParams.lastActivities.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    ((android.widget.EditText) PyJavParams.lastActivityEdit.getWindow().getDecorView().findViewWithTag("params-activity-name")).setText("feeding the ducks");
+    PyJavParams.lastActivityEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PyJavParams.lastActivities.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String v = field.getText().toString();
+    org.junit.Assert.assertTrue(v, v.startsWith("eating; !drinking coffee") && v.contains("; cooking;") && v.endsWith("; feeding the ducks"));
+    org.junit.Assert.assertEquals(v, ProgramParams.activitiesValue(ProgramParams.activities(v)));
+    org.junit.Assert.assertTrue(((TextView) row.findViewWithTag("params-activities-shown:--sogni_activity")).getText().toString().contains("3 ticked: eating, cooking, feeding the ducks"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
@@ -26451,7 +26481,7 @@ public class BehaviorTest {
     }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 10 Random framing null\n--camera_direction: 11 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 11 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: box --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"

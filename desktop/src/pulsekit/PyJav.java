@@ -6794,6 +6794,79 @@ final class PyJav {
             if (p.hint.length() > 0) field.setToolTipText("Default: " + p.hint);
             TextMenu.attach(field);
             fields[i] = field;
+            if (p.activityWindow) {
+                // Activities' Config: its list (ticked: selected), Add, Edit and Delete.
+                final JLabel shownA = new JLabel(ProgramParams.activitiesSummary(field.getText()));
+                shownA.setName("params-activities-shown:" + p.token);
+                JButton cfgA = new JButton("Config\u2026");
+                cfgA.setName("params-activities-config:" + p.token);
+                cfgA.addActionListener(e -> {
+                    final java.util.List<ProgramParams.Role> roles = ProgramParams.activities(field.getText());
+                    final javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<String>();
+                    final javax.swing.JList<String> list = new javax.swing.JList<String>(model);
+                    list.setName("params-activities-list");
+                    list.setVisibleRowCount(16);
+                    final Runnable fill = () -> {
+                        model.clear();
+                        java.util.List<Integer> on = new java.util.ArrayList<Integer>();
+                        for (int k = 0; k < roles.size(); k++) {
+                            model.addElement(roles.get(k).label());
+                            if (roles.get(k).on) on.add(k);
+                        }
+                        int[] sel = new int[on.size()];
+                        for (int k = 0; k < sel.length; k++) sel[k] = on.get(k);
+                        list.setSelectedIndices(sel);
+                    };
+                    fill.run();
+                    JPanel pane = new JPanel(new BorderLayout(4, 4));
+                    pane.add(new JLabel("Each character gets one of the selected (ticked) activities; Ctrl-click to select more."), BorderLayout.NORTH);
+                    pane.add(new javax.swing.JScrollPane(list), BorderLayout.CENTER);
+                    JPanel btns = new JPanel();
+                    JButton add = new JButton("Add"), edit = new JButton("Edit"), del = new JButton("Delete");
+                    java.util.function.Consumer<ProgramParams.Role> ask = r -> {
+                        JTextField nm = new JTextField(r.name, 20);
+                        JPanel q = new JPanel(new java.awt.GridLayout(0, 1, 2, 2));
+                        q.add(nm);
+                        if (JOptionPane.showConfirmDialog(cfgA, q, "Activity", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                        r.name = nm.getText().trim();
+                    };
+                    final Runnable keepSel = () -> {
+                        for (int k = 0; k < roles.size(); k++) roles.get(k).on = list.isSelectedIndex(k);
+                    };
+                    add.addActionListener(x -> {
+                        keepSel.run();
+                        ProgramParams.Role r = new ProgramParams.Role("", "", true);
+                        ask.accept(r);
+                        if (!r.name.isEmpty()) roles.add(r);
+                        fill.run();
+                    });
+                    edit.addActionListener(x -> {
+                        int at = list.getLeadSelectionIndex();
+                        keepSel.run();
+                        if (at >= 0 && at < roles.size()) ask.accept(roles.get(at));
+                        fill.run();
+                    });
+                    del.addActionListener(x -> {
+                        int at = list.getLeadSelectionIndex();
+                        keepSel.run();
+                        if (at >= 0 && at < roles.size()) roles.remove(at);
+                        fill.run();
+                    });
+                    btns.add(add);
+                    btns.add(edit);
+                    btns.add(del);
+                    pane.add(btns, BorderLayout.SOUTH);
+                    if (JOptionPane.showConfirmDialog(cfgA, pane, ProgramParams.ACTIVITIES_TITLE, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+                    keepSel.run();
+                    field.setText(ProgramParams.activitiesValue(roles));
+                    shownA.setText(ProgramParams.activitiesSummary(field.getText()));
+                });
+                JPanel rowA2 = new JPanel(new BorderLayout(6, 2));
+                rowA2.add(cfgA, BorderLayout.WEST);
+                rowA2.add(shownA, BorderLayout.CENTER);
+                form.add(this.withUse(p, i, rowA2, field, uses, off));
+                continue;
+            }
             if (p.rolesWindow) {
                 // Woman role's Config: its list (ticked: selected), Add, Edit and Delete.
                 final JLabel shownR = new JLabel(ProgramParams.rolesSummary(field.getText()));
