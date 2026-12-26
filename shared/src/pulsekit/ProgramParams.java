@@ -302,15 +302,15 @@ public final class ProgramParams {
   public static final String[] FILM_LIGHT_VALUES = {"", "random", "daylight", "golden hour", "studio", "low-key", "high-key", "candlelight", "neon", "night", "backlit", "overcast"};
 
   /** Camera direction and height: Avatar_Randomizer's choices (Params and the film script's Config). */
-  public static final String[] CAMERA_DIRECTIONS = {"Not said", "Random", "Front", "Three-quarter left", "Three-quarter right", "Left side", "Right side", "Behind", "Over the shoulder", "POV (the viewer's own eyes)"};
-  public static final String[] CAMERA_DIRECTION_VALUES = {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder", "pov"};
+  public static final String[] CAMERA_DIRECTIONS = {"Not said", "Random", "Front", "Three-quarter left", "Three-quarter right", "Left side", "Right side", "Behind", "Over the shoulder", "POV (the viewer's own eyes)", "POV front (face to face with her)"};
+  public static final String[] CAMERA_DIRECTION_VALUES = {"", "random", "front", "three-quarter left", "three-quarter right", "left side", "right side", "behind", "over the shoulder", "pov", "pov front"};
   public static final String[] CAMERA_HEIGHTS = {"Not said", "Random", "Eye level", "Waist level", "From above (high angle)", "From below (low angle)", "Overhead (bird's-eye)", "Ground level (worm's-eye)"};
   public static final String[] CAMERA_HEIGHT_VALUES = {"", "random", "eye level", "waist level", "above", "below", "overhead", "ground level"};
   /** Camera zoom's choices (the picture's, and the film script's Zoom); Zoom 2's with Same as camera 1 after Random. */
-  public static final String[] CAMERA_ZOOMS = {"Not said", "Random", "Wide (zoomed out)", "Normal", "Close (zoomed in)", "Tight (face and shoulders)", "Telephoto (from far away)"};
-  public static final String[] CAMERA_ZOOM_VALUES = {"", "random", "wide", "normal", "close", "tight", "telephoto"};
-  public static final String[] FILM_ZOOMS2 = {"Not said", "Random", "Same as camera 1", "Wide (zoomed out)", "Normal", "Close (zoomed in)", "Tight (face and shoulders)", "Telephoto (from far away)"};
-  public static final String[] FILM_ZOOMS2_VALUES = {"", "random", "same", "wide", "normal", "close", "tight", "telephoto"};
+  public static final String[] CAMERA_ZOOMS = {"Not said", "Random", "Wide (zoomed out)", "Normal", "Close (zoomed in)", "Very close (extreme close-up)", "Tight (face and shoulders)", "Telephoto (from far away)"};
+  public static final String[] CAMERA_ZOOM_VALUES = {"", "random", "wide", "normal", "close", "very close", "tight", "telephoto"};
+  public static final String[] FILM_ZOOMS2 = {"Not said", "Random", "Same as camera 1", "Wide (zoomed out)", "Normal", "Close (zoomed in)", "Very close (extreme close-up)", "Tight (face and shoulders)", "Telephoto (from far away)"};
+  public static final String[] FILM_ZOOMS2_VALUES = {"", "random", "same", "wide", "normal", "close", "very close", "tight", "telephoto"};
 
   /** Camera height 2's list: Camera height's, with Same as camera 1 after Random (its value "same"). */
   public static final String[] FILM_HEIGHTS2, FILM_HEIGHTS2_VALUES;

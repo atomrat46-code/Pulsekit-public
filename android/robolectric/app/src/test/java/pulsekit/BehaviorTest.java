@@ -26228,6 +26228,27 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals("--expression", own.showWhen);
   }
 
+  /** Select program's long press: Remove from list takes the program (and its runs) off the list. */
+  @Test
+  public void s446_recent_remove_from_list() throws Exception {
+    app.openKitView("py");
+    idle();
+    PyJavRecent.remember(app.getFilesDir(), "S446Prog.java", "--x 1", "public class S446Prog { public static void main(String[] a) {} }", null);
+    call("pkRefreshRecent", 0);
+    idle();
+    View pane = app.pyPane;
+    pane.findViewWithTag("pk-recent-toggle").performClick();
+    View item = pane.findViewWithTag("pk-recent-item:S446Prog.java");
+    org.junit.Assert.assertNotNull(item);
+    item.performLongClick();
+    idle();
+    PyJavUi.lastRuns.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertNull(pane.findViewWithTag("pk-recent-item:S446Prog.java"));
+    org.junit.Assert.assertFalse(PyJavRecent.known(app.getFilesDir(), "S446Prog.java"));
+    for (PyJavRecent.Item it : PyJavRecent.load(app.getFilesDir())) org.junit.Assert.assertNotEquals("S446Prog.java", it.name);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
@@ -26395,7 +26416,7 @@ public class BehaviorTest {
     }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 10 Random framing null\n--camera_direction: 10 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 11 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"

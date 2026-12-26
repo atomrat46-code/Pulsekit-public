@@ -256,6 +256,14 @@ public final class CrashLog {
       int ticks = 0;
       while (true) {
         try {
+          // Away (no window on screen) with no work going: resting, no checks (the checks were the CPU Android closed it for).
+          if (MainActivity.started == 0 && !PyJav.pkWorkGoing()) {
+            Thread.sleep(5000);
+            beat = android.os.SystemClock.uptimeMillis();
+            lastCpu = -1;
+            said = 0;
+            continue;
+          }
           main.post(alive);
           Thread.sleep(500);
           // Every 10 s: the CPU the process used (a busy loop in the background: Android closes the app for it).
