@@ -118,6 +118,9 @@ public final class TextReady {
     /** Kept for the next save (see of): its database, and its sections' sig when this index last matched them (0: not kept). */
     PromptVault vault;
     long sig;
+    /** The database's change count after this index's own last change; another change in between: not kept (it may miss it). */
+    int editsAt;
+    boolean keepable = true;
 
     public GroupIndex(PromptVault vault, String app) {
       this.app = app;
@@ -133,7 +136,19 @@ public final class TextReady {
         if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
       }
       savePlains();
-      if (vault != null) this.sig = vault.sectionsSig(app);
+      if (vault != null) this.editsAt = vault.edits;
+    }
+
+    /**
+     * A save over: its indexes kept for the next save, each with its sections' sig worked out once now (worked out on every answer
+     * sent before: each counted all of a big program's sections twice, a core busy through the whole save).
+     */
+    public static void keep(java.util.Map<String, GroupIndex> made) {
+      if (made != null) for (GroupIndex g : made.values()) g.keepNow();
+    }
+
+    void keepNow() {
+      this.sig = this.keepable && this.vault != null ? this.vault.sectionsSig(this.app) : 0;
     }
 
     /** The last indexes made, by program and database: the next save's when its sections have not changed since (a soft hold). */
@@ -200,7 +215,7 @@ public final class TextReady {
       }
       String k = key(group, fp);
       // Changed by something else since it was made or last sent to: not kept for the next save (it may miss those).
-      if (this.sig != 0 && (vault != this.vault || vault.sectionsSig(this.app) != this.sig)) this.sig = 0;
+      if (vault != this.vault || vault.edits != this.editsAt) this.keepable = false;
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
       SectionCollection.Form f = new SectionCollection.Form();
       String name = DownloadMove.nameFor(fileName, choices(null)).replaceAll("\\.[A-Za-z0-9]{1,5}$", "");
@@ -214,12 +229,12 @@ public final class TextReady {
         this.keys.add(k);
         this.texts.add(fp);
         older[1] = k;
-        if (this.sig != 0) this.sig = vault.sectionsSig(this.app);
+        this.editsAt = vault.edits;
         return REPLACED + "in " + this.app + "'s group " + group + ": the answer's older version";
       }
       String bad = SectionCollection.addInGroup(vault, this.app, f);
       if (bad != null) return bad;
-      if (this.sig != 0) this.sig = vault.sectionsSig(this.app);
+      this.editsAt = vault.edits;
       this.keys.add(k);
       this.texts.add(fp);
       if (SectionCollection.lastAdded != null && !name.trim().isEmpty()) this.byName.put(nk, new Object[] {Long.valueOf(SectionCollection.lastAdded.id), k});

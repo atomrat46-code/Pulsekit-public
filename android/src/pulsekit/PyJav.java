@@ -631,6 +631,42 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+
+    /**
+     * A run started in this window while another is on top (a batch's next run, in the window it began in): the window on top
+     * takes it up at once, its program picked and its own live view of the run shown. (Left to the following loop, which ends a
+     * while after the work stops: a batch's next file went on unseen, Output and timer frozen until the program was picked again.)
+     */
+    void pkTellShown(final String name, final pulsekit.JavaRun.Live live) {
+        try {
+            final MainActivity top = MainActivity.current;
+            if (top == null || top == app || top.pyJav == null || top.isFinishing() || top.handler == null) return;
+            top.handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    top.pyJav.pkTakeUpRun(name, live);
+                }
+            });
+        } catch (Throwable ignored) {
+            // shown when picked
+        }
+    }
+
+    void pkTakeUpRun(String name, pulsekit.JavaRun.Live live) {
+        if (live == null || live.done || live.aborted() || app.isFinishing() || MainActivity.current != app) return;
+        pulsekit.BatchQueue bq = pulsekit.BatchQueue.current();
+        if (bq != null && bq.silent) return;
+        pulsekit.JavaRun.Live own = pkLive;
+        // (A run of its own going here: left as it is.)
+        if (own == live || (own != null && !own.done && !own.aborted())) return;
+        try {
+            if (!name.equals(app.pyName) && app.programMenus != null) app.programMenus.selectProgram(name.toLowerCase(java.util.Locale.ROOT).endsWith(".py") ? "Python" : "Java", name);
+            if (pkLive != live) pkShowRunning(name);
+            followedRun = name;
+        } catch (Throwable ignored) {
+            // shown when picked
+        }
+    }
     /** The program the window made again took up to show its run (the tests). */
     static volatile String followedRun;
 
@@ -2340,6 +2376,7 @@ final class PyJav {
         this.pkCodeShown(false);
         // Kept by the program: shown again when it is picked after another (SogniPedit's Params looked at meanwhile).
         PK_RUNNING.put(name, new Object[] {live, head});
+        pkTellShown(name, live);
         // The program this run is (the result is its own, whichever program is on the page when it ends).
         this.pkRunProgram = name;
         if (this.pkPyLog != null) {

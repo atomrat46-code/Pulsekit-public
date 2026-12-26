@@ -786,6 +786,9 @@ public class BehaviorTest {
     int b = TextReady.GroupIndex.built, r = TextReady.GroupIndex.reused;
     TextReady.GroupIndex g = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
     org.junit.Assert.assertTrue(g.send(v, "two.txt", "A woman in a blue hat.", "Unsorted").startsWith("Sent"));
+    java.util.Map<String, TextReady.GroupIndex> m = new java.util.HashMap<String, TextReady.GroupIndex>();
+    m.put("SogniPadd", g);
+    TextReady.GroupIndex.keep(m);
     // The next save: the same index, nothing else changed.
     TextReady.GroupIndex g2 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
     org.junit.Assert.assertSame(g, g2);
@@ -795,7 +798,15 @@ public class BehaviorTest {
     TextReady.GroupIndex g3 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
     org.junit.Assert.assertNotSame(g, g3);
     org.junit.Assert.assertTrue(g3.inAnyGroup("A woman with a green scarf."));
-    org.junit.Assert.assertEquals(2, TextReady.GroupIndex.built - b);
+    // Changed by another way between its own sends: not kept.
+    TextReady.toGroup(v, "SogniPadd", "four", "A woman with silver boots.", "Boots");
+    org.junit.Assert.assertTrue(g3.send(v, "five.txt", "A woman in a yellow dress.", "Unsorted").startsWith("Sent"));
+    m.put("SogniPadd", g3);
+    TextReady.GroupIndex.keep(m);
+    TextReady.GroupIndex g4 = TextReady.GroupIndex.of(new java.util.HashMap<String, TextReady.GroupIndex>(), v, "SogniPadd");
+    org.junit.Assert.assertNotSame(g3, g4);
+    org.junit.Assert.assertTrue(g4.inAnyGroup("A woman with silver boots."));
+    org.junit.Assert.assertEquals(3, TextReady.GroupIndex.built - b);
     org.junit.Assert.assertEquals(1, TextReady.GroupIndex.reused - r);
     // addPart: the same text not added twice, others added (its look-up kept up).
     org.junit.Assert.assertNotNull(v.addPart(PromptVault.ACTION_PART, "a", "She waves."));
@@ -26344,6 +26355,41 @@ public class BehaviorTest {
       org.junit.Assert.assertSame(live, fresh.pyJav.pkLive);
       org.junit.Assert.assertEquals("SogniVideo.java", PyJav.followedRun);
       org.junit.Assert.assertNotEquals("stale Output", fresh.pyJav.pkPyLog.getText().toString());
+      live.abort();
+      again.pause().stop().destroy();
+    } finally {
+      PyJav.PK_RUNNING.clear();
+      PyJav.pkRunner = null;
+      MainActivity.current = app;
+      MainActivity.previous = null;
+    }
+  }
+
+  @Test
+  public void s450_run_started_elsewhere_taken_up() throws Exception {
+    BatchQueue.stop();
+    PyJav.PK_RUNNING.clear();
+    app.openKitView("py");
+    idle();
+    MainActivity old = app;
+    try {
+      org.robolectric.android.controller.ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).setup();
+      MainActivity fresh = again.get();
+      fresh.openKitView("py");
+      idle();
+      if (fresh.pyJav.pkLive != null) fresh.pyJav.pkLive.abort();
+      fresh.pyJav.pkLive = null;
+      fresh.pyName = "drum_midi.py";
+      MainActivity.current = fresh;
+      PyJav.followedRun = null;
+      // The batch's next run starts in the earlier window: the one on top takes it up at once (no following loop going).
+      JavaRun.Live live = new JavaRun.Live();
+      old.pyJav.pkLive = live;
+      PyJav.PK_RUNNING.put("SogniVideo.java", new Object[] {live, "SogniVideo.java\n"});
+      old.pyJav.pkTellShown("SogniVideo.java", live);
+      idle();
+      org.junit.Assert.assertSame(live, fresh.pyJav.pkLive);
+      org.junit.Assert.assertEquals("SogniVideo.java", PyJav.followedRun);
       live.abort();
       again.pause().stop().destroy();
     } finally {

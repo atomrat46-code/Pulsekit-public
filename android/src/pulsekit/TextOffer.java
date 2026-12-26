@@ -530,6 +530,7 @@ final class TextOffer {
                     if (log != null) log.accept("Could not save the sections sent: " + ex.getMessage());
                 }
             }
+            TextReady.GroupIndex.keep(groupIndexes);
         }
         String tableNote = !toTables ? "" : (AnswerParts.backgroundTable ? "; Background table: " + tabled[0] + " added" + (tabled[1] > 0 ? " (" + tabled[1] + " there already)" : "") : "")
             + (AnswerParts.processActions ? "; Action table: " + tabled[2] + " added" + (tabled[3] > 0 ? " (" + tabled[3] + " there already)" : "") : "")
