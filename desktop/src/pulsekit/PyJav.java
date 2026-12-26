@@ -1902,15 +1902,20 @@ final class PyJav {
         JPanel panel = new JPanel();
         panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
         // Base text: written before a text whose "Base text first" box is ticked.
-        JLabel bl = new JLabel("Base text (before the texts that tick it)");
-        bl.setAlignmentX(0f);
-        panel.add(bl);
+        final javax.swing.JCheckBox baseOn = new javax.swing.JCheckBox(ProgramParams.CUSTOM_BASE_USE, "on".equals(c[9]));
+        baseOn.setName("params-custom-base-on");
+        baseOn.setAlignmentX(0f);
+        panel.add(baseOn);
         final javax.swing.JTextField base = new javax.swing.JTextField(c[6], 30);
         base.setName("params-custom-base");
         base.setAlignmentX(0f);
         base.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, base.getPreferredSize().height));
         TextMenu.attach(base);
+        base.setEnabled(baseOn.isSelected());
+        baseOn.addItemListener(ev -> base.setEnabled(baseOn.isSelected()));
         panel.add(base);
+        panel.add(saveLoadPanel(base, "params-custom-base-save", "params-custom-base-load", AvatarGroups.ACTION_BASE, AvatarGroups::customBases,
+            AvatarGroups::addCustomBase, AvatarGroups::replaceCustomBase, ProgramParams.BASE_SAVED, ProgramParams.BASE_THERE, ProgramParams.BASE_NONE));
         final javax.swing.JCheckBox[] bases = new javax.swing.JCheckBox[2];
         final javax.swing.JTextArea[] texts = new javax.swing.JTextArea[2];
         final javax.swing.JCheckBox[] uses = new javax.swing.JCheckBox[2];
@@ -1958,7 +1963,7 @@ final class PyJav {
         ConfigPane pane = new ConfigPane();
         pane.panel = panel;
         pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedIndex())], texts[0].getText(), texts[1].getText(), uses[0].isSelected(), uses[1].isSelected(),
-            base.getText(), bases[0].isSelected(), bases[1].isSelected());
+            base.getText(), bases[0].isSelected(), bases[1].isSelected(), baseOn.isSelected());
         return pane;
     }
 

@@ -26,6 +26,7 @@ public final class ProgramParams {
   public static final String POSTURE_NOT_SAID = "Not said", POSTURE_RANDOM = "Random", POSTURE_CUSTOM = "Custom", POSTURE_BUTTON = "Posture\u2026",
       POSTURE_NEW = "New pose (write it below)", POSE_SAVE = "Save", POSE_LOAD = "Load\u2026", POSE_SAVED = "Saved in Custom poses",
       POSE_THERE = "In Custom poses already", POSE_NONE = "No custom poses saved yet",
+      BASE_SAVED = "Saved in the Action table's Base texts", BASE_THERE = "In Base texts already", BASE_NONE = "No base texts saved yet",
       ACTION_SAVED = "Saved in Custom actions", ACTION_THERE = "In Custom actions already", ACTION_NONE = "No custom actions saved yet",
       SAVE_CHANGED = "This text was loaded from %s and changed. Replace the saved one with it, or add it as a new one?",
       SAVE_REPLACE = "Replace", SAVE_AS_NEW = "Add as new", SAVE_REPLACED = "Replaced in %s", SAVE_GONE = "The loaded one is gone: added as new",
@@ -3317,8 +3318,12 @@ public final class ProgramParams {
     return new String[] {f.length > 0 && f[0].trim().equalsIgnoreCase("beginning") ? "beginning" : "end", f.length > 1 && f[1].trim().equalsIgnoreCase("both") ? "both" : f.length > 1 && f[1].trim().equalsIgnoreCase("alternate") ? "alternate" : "random",
         f.length > 2 ? f[2].trim() : "", f.length > 3 ? f[3].trim() : "", f.length > 4 && f[4].trim().equalsIgnoreCase("off") ? "off" : "on",
         f.length > 5 && f[5].trim().equalsIgnoreCase("off") ? "off" : "on", f.length > 6 ? f[6].trim() : "",
-        f.length > 7 && f[7].trim().equalsIgnoreCase("on") ? "on" : "off", f.length > 8 && f[8].trim().equalsIgnoreCase("on") ? "on" : "off"};
+        f.length > 7 && f[7].trim().equalsIgnoreCase("on") ? "on" : "off", f.length > 8 && f[8].trim().equalsIgnoreCase("on") ? "on" : "off",
+        f.length > 9 && f[9].trim().equalsIgnoreCase("off") ? "off" : "on"};
   }
+
+  /** The Custom action window's Base text checkbox: unticked, the base text kept but not written. */
+  public static final String CUSTOM_BASE_USE = "Base text (before the texts that tick it)";
 
   /** The setting from the window's fields ("|" in a text made "/": it separates the parts). */
   /** With two texts ticked: one at random, alternately (1, 2, 1...: as many of each), or both; their settings' words. */
@@ -3330,8 +3335,12 @@ public final class ProgramParams {
   }
 
   public static String customValue(boolean beginning, String mode, String t1, String t2, boolean use1, boolean use2, String base, boolean base1, boolean base2) {
+    return customValue(beginning, mode, t1, t2, use1, use2, base, base1, base2, true);
+  }
+
+  public static String customValue(boolean beginning, String mode, String t1, String t2, boolean use1, boolean use2, String base, boolean base1, boolean base2, boolean baseOn) {
     return (beginning ? "beginning" : "end") + "|" + mode + "|" + t1.replace("|", "/").trim() + "|" + t2.replace("|", "/").trim()
-        + "|" + (use1 ? "on" : "off") + "|" + (use2 ? "on" : "off") + "|" + base.replace("|", "/").trim() + "|" + (base1 ? "on" : "off") + "|" + (base2 ? "on" : "off");
+        + "|" + (use1 ? "on" : "off") + "|" + (use2 ? "on" : "off") + "|" + base.replace("|", "/").trim() + "|" + (base1 ? "on" : "off") + "|" + (base2 ? "on" : "off") + (baseOn ? "" : "|off");
   }
 
   public static String customValue(boolean beginning, boolean random, String t1, String t2, boolean use1, boolean use2) {
@@ -3345,7 +3354,7 @@ public final class ProgramParams {
   /** A text as it is written: the base text before it when its box is ticked. */
   static String customText(String[] c, int k) {
     String t = c[2 + k];
-    return !c[6].isEmpty() && "on".equals(c[7 + k]) ? (c[6] + " " + t).trim() : t;
+    return !c[6].isEmpty() && "on".equals(c[9]) && "on".equals(c[7 + k]) ? (c[6] + " " + t).trim() : t;
   }
 
   /** Under the Config button: what is set (a text unticked left out; the base text before those that take it). */

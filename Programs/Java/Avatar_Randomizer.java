@@ -547,7 +547,8 @@ public final class Avatar_Randomizer {
     String t1 = f.length > 2 ? f[2].trim() : "", t2 = f.length > 3 ? f[3].trim() : "";
     // (Its checkbox unticked, "off" after the texts: that text not used.)
     // (A base text before a text whose "base" box is ticked: "She is" + "smiling at the viewer.")
-    String base = f.length > 6 ? f[6].trim() : "";
+    // (Its own checkbox unticked, "off" last: the base text kept but not written.)
+    String base = f.length > 9 && f[9].trim().equalsIgnoreCase("off") ? "" : f.length > 6 ? f[6].trim() : "";
     if (!base.isEmpty() && f.length > 7 && f[7].trim().equalsIgnoreCase("on")) t1 = (base + " " + t1).trim();
     if (!base.isEmpty() && f.length > 8 && f[8].trim().equalsIgnoreCase("on")) t2 = (base + " " + t2).trim();
     if (f.length > 4 && f[4].trim().equalsIgnoreCase("off")) t1 = "";

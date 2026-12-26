@@ -26440,6 +26440,39 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(AvatarGroups.customDialog().contains("Stay here, s451."));
   }
 
+  @Test
+  public void s452_custom_base_on_off() throws Exception {
+    String on = ProgramParams.customValue(false, "random", "smiling.", "", true, false, "She is", true, false);
+    org.junit.Assert.assertEquals("\"She is smiling.\" at the end of the action", ProgramParams.customSummary(on));
+    String off = ProgramParams.customValue(false, "random", "smiling.", "", true, false, "She is", true, false, false);
+    org.junit.Assert.assertEquals("off", ProgramParams.customParts(off)[9]);
+    org.junit.Assert.assertEquals("She is", ProgramParams.customParts(off)[6]);
+    org.junit.Assert.assertEquals("\"smiling.\" at the end of the action", ProgramParams.customSummary(off));
+    // The window: its checkbox (unticked: the field greyed), Save and Load, kept on OK.
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--custom_actions")) p = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    field.setText(on);
+    View row = PyJavParams.customActionRow(app, p, field);
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    View w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    android.widget.CheckBox box = (android.widget.CheckBox) w.findViewWithTag("params-custom-base-on");
+    org.junit.Assert.assertTrue(box.isChecked());
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-custom-base-save"));
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-custom-base-load"));
+    box.setChecked(false);
+    org.junit.Assert.assertFalse(w.findViewWithTag("params-custom-base").isEnabled());
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertEquals("off", ProgramParams.customParts(field.getText().toString())[9]);
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    org.junit.Assert.assertTrue(AvatarGroups.addCustomBase("She is s452"));
+    org.junit.Assert.assertFalse(AvatarGroups.addCustomBase("She is s452"));
+    org.junit.Assert.assertTrue(AvatarGroups.customBases().contains("She is s452"));
+    org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ACTION_BASE, "She is s452"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
