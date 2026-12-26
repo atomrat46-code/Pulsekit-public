@@ -771,10 +771,12 @@ public final class AvatarGroups {
   /** The run's writes saved (the program calls it when it is over, stopped or not). */
   public static synchronized void finish() throws Exception {
     PromptVault v = writing;
+    TextReady.GroupIndex i = index;
     writing = null;
     index = null;
     unsaved = 0;
     if (v != null) v.releaseSaves();
+    if (v != null && i != null) i.keepNow();
   }
 
   /** The avatars the last run made ({name, text}), taken (none left). */
