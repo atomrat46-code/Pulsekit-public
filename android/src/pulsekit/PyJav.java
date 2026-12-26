@@ -570,13 +570,37 @@ final class PyJav {
                     else pkMirrorFrom = null;
                     return;
                 }
+                // The run going (not a silent batch's): this window shows it itself, its program picked here and its own live view
+                // kept up (the earlier window's Output copied over it was stale: Output and timer froze until the program was
+                // picked again by hand, and Params opened the program this window had before).
+                Object[] runNow = runningEntry(runner);
+                pulsekit.BatchQueue bqNow = pulsekit.BatchQueue.current();
+                if (runNow != null && (bqNow == null || !bqNow.silent)) {
+                    String rn = (String) runNow[0];
+                    pulsekit.JavaRun.Live rl = (pulsekit.JavaRun.Live) runNow[1];
+                    try {
+                        if (pkLive != rl) {
+                            if (!rn.equals(app.pyName) && app.programMenus != null) app.programMenus.selectProgram(rn.toLowerCase(java.util.Locale.ROOT).endsWith(".py") ? "Python" : "Java", rn);
+                            // (Its program not loaded here: its run's view at least.)
+                            if (pkLive != rl) pkShowRunning(rn);
+                            followedRun = rn;
+                        }
+                    } catch (Throwable ignored) {
+                        // copied as before
+                    }
+                    if (pkLive == rl) {
+                        app.handler.postDelayed(this, 1000);
+                        return;
+                    }
+                }
                 try {
                     // This window shows its own (its own live view of the run, a run or sort of its own): followed no more, its
                     // status lines too (each second the other's put back: the two programs' lines flashed in turn).
                     // Followed no more once this window has a run of its own going (a stray line written here, such as the
                     // program opened last, stopped it before: the run's Output froze).
                     pulsekit.JavaRun.Live own = pkLive;
-                    boolean mine = own != null && own != from.pkLive && !own.done && !own.aborted();
+                    // (Its own view of the run going, the same run as the earlier window's too: not copied over.)
+                    boolean mine = own != null && !own.done && !own.aborted();
                     // (The link kept: the earlier window is still where the work writes, for a window made later; looked at again
                     // in a second, and followed once this window's own run is over.)
                     if (mine) {
@@ -607,6 +631,22 @@ final class PyJav {
     }
 
     static final int MIRROR_MAX = 20000;
+    /** The program the window made again took up to show its run (the tests). */
+    static volatile String followedRun;
+
+    /** The run going ({program, its Live}), the one of `prefer`'s window first; null when none. */
+    static Object[] runningEntry(PyJav prefer) {
+        Object[] any = null;
+        for (java.util.Map.Entry<String, Object[]> e : PK_RUNNING.entrySet()) {
+            Object[] v = e.getValue();
+            if (v == null || v.length == 0 || !(v[0] instanceof pulsekit.JavaRun.Live)) continue;
+            pulsekit.JavaRun.Live l = (pulsekit.JavaRun.Live) v[0];
+            if (l.done || l.aborted()) continue;
+            if (prefer != null && prefer.pkLive == l) return new Object[] {e.getKey(), l};
+            if (any == null) any = new Object[] {e.getKey(), l};
+        }
+        return any;
+    }
     /** The window the latest run started in (where its Output is written). */
     static volatile java.lang.ref.WeakReference<PyJav> pkRunner;
     /** How long the Output is followed on with no work going (the gap before what comes after a batch). */
