@@ -2007,6 +2007,19 @@ public final class PyJavParams {
       noSpeech.setText(ProgramParams.FILM_NO_SPEECH);
       noSpeech.setChecked("on".equals(c[25]));
       in.addView(noSpeech);
+      final android.widget.CheckBox dialogOn = new android.widget.CheckBox(activity);
+      dialogOn.setTag("params-film-dialog-on");
+      dialogOn.setText(ProgramParams.FILM_DIALOG);
+      dialogOn.setChecked("on".equals(c[31]));
+      in.addView(dialogOn);
+      final EditText dialog = new EditText(activity);
+      dialog.setTag("params-film-dialog");
+      dialog.setHint("e.g. Come closer, I want to show you something.");
+      dialog.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      dialog.setText(c[32]);
+      dialog.setEnabled(dialogOn.isChecked());
+      dialogOn.setOnCheckedChangeListener((b3, on3) -> dialog.setEnabled(on3));
+      in.addView(dialog);
       // Scene mood and Scene intensity: a list each (Custom: its own text below it).
       final android.widget.Spinner[] moodLists = new android.widget.Spinner[2];
       final EditText[] moodTexts = new EditText[2];
@@ -2215,7 +2228,8 @@ public final class PyJavParams {
                 camDir2.getSelectedItemPosition(), move2.getSelectedItemPosition(), noSpeech.isChecked(),
                 ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, moodLists[0].getSelectedItemPosition(), moodTexts[0].getText().toString()),
                 ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, moodLists[1].getSelectedItemPosition(), moodTexts[1].getText().toString()),
-                camHeight2.getSelectedItemPosition(), zoom.getSelectedItemPosition(), zoom2.getSelectedItemPosition()));
+                camHeight2.getSelectedItemPosition(), zoom.getSelectedItemPosition(), zoom2.getSelectedItemPosition(),
+                dialogOn.isChecked(), dialog.getText().toString()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
