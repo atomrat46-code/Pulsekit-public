@@ -486,7 +486,21 @@ final class PyJav {
     /** Work going on now (a run, a batch, answers being saved or sorted). */
     static boolean pkWorkGoing() {
         Thread a = pkAnswersThread, b = pkSaveAgainThread;
-        return RUNS.get() > 0 || !PK_RUNNING.isEmpty() || pulsekit.BatchQueue.current() != null || a != null && a.isAlive() || b != null && b.isAlive();
+        return RUNS.get() > 0 || runGoingAnywhere() || pulsekit.BatchQueue.current() != null || a != null && a.isAlive() || b != null && b.isAlive();
+    }
+
+    /**
+     * A run going in any window (PK_RUNNING's finished ones taken off: they stayed until their program was shown again, and Pulsekit
+     * counted itself busy all along, its watchers never resting in the background: Android closed it for their CPU).
+     */
+    static boolean runGoingAnywhere() {
+        boolean going = false;
+        for (java.util.Map.Entry<String, Object[]> e : PK_RUNNING.entrySet()) {
+            pulsekit.JavaRun.Live live = e.getValue() == null || e.getValue().length == 0 ? null : (pulsekit.JavaRun.Live) e.getValue()[0];
+            if (live == null || live.done || live.aborted()) PK_RUNNING.remove(e.getKey(), e.getValue());
+            else going = true;
+        }
+        return going;
     }
 
     /** What pkMirrorEarlier did last (the tests). */
