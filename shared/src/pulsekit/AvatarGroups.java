@@ -211,6 +211,37 @@ public final class AvatarGroups {
     return false;
   }
 
+  /** The table a Save / Load group's texts are in (Custom poses, Custom actions, Additional text's Custom); null: none known. */
+  public static String tableOfCustom(String group) {
+    if (POSE_CUSTOM.equals(group)) return PromptVault.POSE_APP;
+    if (ACTION_CUSTOM.equals(group)) return PromptVault.ACTION_APP;
+    if (ADDITIONAL_CUSTOM.equals(group)) return PromptVault.ADDITIONAL_APP;
+    return null;
+  }
+
+  /** A saved text changed in Load's list (its long press: Edit); false when it is not there any more. */
+  public static boolean editCustom(String group, String oldText, String newText) {
+    String app = tableOfCustom(group);
+    return app != null && replaceCustom(app, group, oldText, newText);
+  }
+
+  /** A saved text deleted from its group (Load's list, its long press: Delete); false when it was not there. */
+  public static boolean deleteCustom(String group, String text) {
+    String app = tableOfCustom(group), o = text == null ? "" : text.trim().replaceAll("\\s+", " ");
+    if (app == null || o.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      List<Long> ids = new ArrayList<Long>();
+      for (PromptVault.SogniSection s : v.sogniSections(app)) {
+        if (s.group == null || !s.group.trim().equalsIgnoreCase(group)) continue;
+        if (SogniSections.promptOf(s.text).trim().replaceAll("\\s+", " ").equals(o)) ids.add(Long.valueOf(s.id));
+      }
+      return !ids.isEmpty() && v.deleteSogniSections(ids) > 0;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   public static boolean replaceCustomPose(String oldText, String newText) {
     return replaceCustom(PromptVault.POSE_APP, POSE_CUSTOM, oldText, newText);
   }

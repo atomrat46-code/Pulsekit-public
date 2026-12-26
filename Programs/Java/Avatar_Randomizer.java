@@ -1473,6 +1473,22 @@ public final class Avatar_Randomizer {
   }
 
   /** Action type's activities. */
+  /**
+   * One activity: --sogni_activity is the Activity list ("eating; !cooking; my own": "!" not ticked; one picked of the ticked), a
+   * single one ("eating"), or empty / "random" (SOGNI_ACTIVITIES).
+   */
+  static String activity(String v, Random random) {
+    v = v == null ? "" : v.trim();
+    if (v.isEmpty() || v.equalsIgnoreCase("random")) return SOGNI_ACTIVITIES[random.nextInt(SOGNI_ACTIVITIES.length)];
+    if (!v.contains(";") && !v.startsWith("!")) return v;
+    List<String> on = new ArrayList<String>();
+    for (String t : v.split(";")) {
+      String x = t.trim();
+      if (!x.isEmpty() && !x.startsWith("!")) on.add(x);
+    }
+    return on.isEmpty() ? SOGNI_ACTIVITIES[random.nextInt(SOGNI_ACTIVITIES.length)] : on.get(random.nextInt(on.size()));
+  }
+
   static final String[] SOGNI_ACTIVITIES = {"eating", "drinking coffee", "reading a book", "singing", "playing cards", "playing chess", "playing a ball game", "enjoying the sun", "watching TV", "cooking", "dancing", "working on a laptop", "painting", "playing a musical instrument", "talking on the phone", "taking a selfie", "shopping", "gardening", "doing yoga", "swimming", "walking", "resting", "writing", "listening to music"};
 
   /** Background type's places: {name, I(ndoors) or O(utdoors), C(ity), K (countryside) or B (both)}. */
@@ -1646,14 +1662,21 @@ public final class Avatar_Randomizer {
     if (has(a, "--trait_groups") && !tags.isEmpty() && !has(a, "--sogni_seeds")) lastAfter += "groups\t" + String.join("; ", tags) + "\n";
     // Action type: what she does picked here (its activity, alone or with someone), Sogni describing it its own way.
     if (has(a, "--sogni_action")) {
-      String act = arg(a, "--sogni_activity", "").trim();
-      if (act.isEmpty() || act.equalsIgnoreCase("random")) act = SOGNI_ACTIVITIES[random.nextInt(SOGNI_ACTIVITIES.length)];
+      String act = activity(arg(a, "--sogni_activity", ""), random);
       String with = arg(a, "--sogni_company", "").trim().toLowerCase(Locale.ROOT);
       if (with.isEmpty()) with = random.nextBoolean() ? "alone" : "with someone";
-      sb.append("\nWhat she does (her action): ").append(act).append(", ").append(with.startsWith("with") ? "with someone (the other person in the Action section, she stays the one described)" : "alone");
+      boolean withSomeone = with.startsWith("with");
+      String ownNow = own.isEmpty() ? (lastAfter.contains("action\t") ? lastAfter.replaceAll("(?s).*?action\t([^\n]*).*", "$1") : "") : own;
+      // Her main action said plainly and first in its line: it was one line among many, lost in the answer (and the picture).
+      sb.append("\nHER MAIN ACTION (the most important part of the Action section, clearly visible in the picture): she is ").append(act)
+          .append(withSomeone ? ", with someone (the other person in the Action section, she stays the one described)" : ", alone");
       // (Custom action too: in the same line, both done. A second "What she does" line was taken for the only one: no activity.)
+      // (Add after: the custom action not asked of Sogni, only put in the avatar.)
       if (!own.isEmpty()) sb.append("; and while doing it: ").append(own.replaceAll("[.\\s]+$", ""));
-      sb.append(".");
+      sb.append(". Write the Action section around it.");
+      // In the avatar too, first (after Style and Framing): "What she does: eating, alone; and ...".
+      String line = capital(act) + (withSomeone ? ", with someone" : ", alone") + (ownNow.isEmpty() ? "" : "; " + ownNow.replaceAll("[.\\s]+$", "")) + ".";
+      lastAfter = lastAfter.replaceAll("(?m)^action\t[^\n]*\n", "") + "action\t" + line + "\n";
       own = "";
     }
     // Woman role: what it brings with it.

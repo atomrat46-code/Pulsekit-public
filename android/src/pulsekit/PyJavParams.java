@@ -651,6 +651,10 @@ public final class PyJavParams {
         box.addView(p.checkListWindow ? checkListWindowRow(activity, p, field) : checkListRow(activity, p, field));
         continue;
       }
+      if (p.activityWindow) {
+        box.addView(activitiesRow(activity, p, field));
+        continue;
+      }
       if (p.rolesWindow) {
         // Woman role's Config: its list (tick, Add, Edit, Delete); what is set shown under it.
         box.addView(rolesRow(activity, p, field));
@@ -1731,6 +1735,96 @@ public final class PyJavParams {
     return col;
   }
 
+  /** The Activities window and its Edit / Delete question shown last (the tests). */
+  static AlertDialog lastActivities, lastActivityAsk;
+
+  static View activitiesRow(final android.content.Context activity, final ProgramParams.Param p, final EditText field) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    field.setVisibility(View.GONE);
+    col.addView(field);
+    final TextView shown = new TextView(activity);
+    shown.setTag("params-activities-shown:" + p.token);
+    shown.setTextSize(12);
+    final Runnable show = () -> shown.setText(ProgramParams.activitiesSummary(field.getText().toString()));
+    show.run();
+    android.widget.Button open = new android.widget.Button(activity);
+    open.setText("Config\u2026");
+    open.setAllCaps(false);
+    open.setTag("params-activities-config:" + p.token);
+    open.setOnClickListener(v -> {
+      final java.util.List<ProgramParams.Role> roles = ProgramParams.activities(field.getText().toString());
+      final android.widget.ListView list = new android.widget.ListView(activity);
+      list.setTag("params-activities-list");
+      list.setChoiceMode(android.widget.ListView.CHOICE_MODE_MULTIPLE);
+      final java.util.List<String> labels = new java.util.ArrayList<String>();
+      final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_list_item_multiple_choice, labels);
+      list.setAdapter(adapter);
+      final Runnable fill = () -> {
+        labels.clear();
+        for (ProgramParams.Role r : roles) labels.add(r.label());
+        adapter.notifyDataSetChanged();
+        for (int i = 0; i < roles.size(); i++) list.setItemChecked(i, roles.get(i).on);
+      };
+      fill.run();
+      list.setOnItemClickListener((a0, v0, pos, id) -> roles.get(pos).on = list.isItemChecked(pos));
+      // Long press: Edit or Delete the role.
+      list.setOnItemLongClickListener((a0, v0, pos, id) -> {
+        lastActivityAsk = new AlertDialog.Builder(activity).setTitle(roles.get(pos).name).setItems(new String[] {"Edit", "Delete"}, (d, w) -> {
+          if (w == 1) {
+            roles.remove(pos);
+            fill.run();
+          } else editActivity(activity, roles.get(pos), () -> fill.run());
+        }).setNegativeButton("Cancel", null).show();
+        return true;
+      });
+      LinearLayout in = new LinearLayout(activity);
+      in.setOrientation(LinearLayout.VERTICAL);
+      int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+      in.setPadding(pad, pad / 2, pad, 0);
+      TextView note = new TextView(activity);
+      note.setText("Each character gets one of the ticked activities. Long press one to edit or delete it.");
+      in.addView(note);
+      in.addView(list, new LinearLayout.LayoutParams(-1, Math.round(380 * activity.getResources().getDisplayMetrics().density)));
+      lastActivities = new AlertDialog.Builder(activity).setTitle(ProgramParams.ACTIVITIES_TITLE).setView(in)
+          .setPositiveButton("OK", (d, w) -> {
+            field.setText(ProgramParams.activitiesValue(roles));
+            show.run();
+          })
+          .setNeutralButton("Add", null)
+          .setNegativeButton("Cancel", null).show();
+      lastActivities.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(x -> {
+        ProgramParams.Role r = new ProgramParams.Role("", "", true);
+        editActivity(activity, r, () -> {
+          if (r.name != null && !r.name.trim().isEmpty()) {
+            roles.add(r);
+            fill.run();
+          }
+        });
+      });
+    });
+    col.addView(open, new LinearLayout.LayoutParams(-2, -2));
+    col.addView(shown);
+    return col;
+  }
+
+  /** Add or Edit an activity: its words, then `then`. */
+  static void editActivity(final android.content.Context activity, final ProgramParams.Role r, final Runnable then) {
+    final EditText name = new EditText(activity);
+    name.setTag("params-activity-name");
+    name.setHint("e.g. painting her nails, feeding the ducks");
+    name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+    name.setText(r.name);
+    lastActivityEdit = new AlertDialog.Builder(activity).setTitle(r.name == null || r.name.isEmpty() ? "Add an activity" : "Edit the activity").setView(name)
+        .setPositiveButton("OK", (d, w) -> {
+          r.name = name.getText().toString().trim();
+          then.run();
+        })
+        .setNegativeButton("Cancel", null).show();
+  }
+
+  static AlertDialog lastActivityEdit;
+
   /** The role's window shown last (the tests). */
   static AlertDialog lastRoleEdit;
 
@@ -2238,6 +2332,9 @@ public final class PyJavParams {
   }
 
   /** As above; a text loaded and then changed: Save asks whether to replace the saved one (`replace`) or add it as a new one. */
+  /** Load list's long press: its Edit / Delete menu and their windows shown last (the tests). */
+  static AlertDialog lastCustomAsk;
+
   static LinearLayout saveLoadRow(final android.content.Context activity, final EditText own, String saveTag, String loadTag, final String group,
       final java.util.function.Supplier<java.util.List<String>> list, final java.util.function.Predicate<String> add,
       final java.util.function.BiPredicate<String, String> replace, final String saved, final String there, final String none) {
@@ -2279,6 +2376,40 @@ public final class PyJavParams {
             loaded[0] = items.get(which);
           })
           .setNegativeButton("Cancel", null).show();
+      // Long press: Edit or Delete the saved text (the list shown again after).
+      final AlertDialog shownList = lastPoseLoad;
+      if (AvatarGroups.tableOfCustom(group) != null) shownList.getListView().setOnItemLongClickListener((parent, view, pos, id) -> {
+        final String text = items.get(pos);
+        lastCustomAsk = new AlertDialog.Builder(activity).setTitle(text.length() > 60 ? text.substring(0, 60) + "\u2026" : text)
+            .setItems(new String[] {"Edit", "Delete"}, (d3, w3) -> {
+              if (w3 == 1) {
+                lastCustomAsk = new AlertDialog.Builder(activity).setTitle("Delete").setMessage("Delete this text from " + group + "?\n\n" + text)
+                    .setPositiveButton("Delete", (d4, w4) -> saveInBackground(activity, () -> AvatarGroups.deleteCustom(group, text) ? "Deleted from " + group : "It was not there any more", () -> {
+                      shownList.dismiss();
+                      load.performClick();
+                    }))
+                    .setNegativeButton("Cancel", null).show();
+                return;
+              }
+              final EditText edit = new EditText(activity);
+              edit.setTag("params-custom-edit");
+              edit.setText(text);
+              edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+              lastCustomAsk = new AlertDialog.Builder(activity).setTitle("Edit").setView(edit)
+                  .setPositiveButton("Save", (d4, w4) -> {
+                    final String now = edit.getText().toString().trim();
+                    if (now.isEmpty() || now.equals(text)) return;
+                    saveInBackground(activity, () -> AvatarGroups.editCustom(group, text, now) ? "Changed in " + group : "It was not there any more", () -> {
+                      if (text.equals(loaded[0])) loaded[0] = now;
+                      shownList.dismiss();
+                      load.performClick();
+                    });
+                  })
+                  .setNegativeButton("Cancel", null).show();
+            })
+            .setNegativeButton("Cancel", null).show();
+        return true;
+      });
     });
     for (android.widget.Button b : new android.widget.Button[] {save, load}) {
       b.setAllCaps(false);

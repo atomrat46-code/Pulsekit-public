@@ -26249,6 +26249,71 @@ public class BehaviorTest {
     for (PyJavRecent.Item it : PyJavRecent.load(app.getFilesDir())) org.junit.Assert.assertNotEquals("S446Prog.java", it.name);
   }
 
+  /** Load's list: a long press edits or deletes a saved text. */
+  @Test
+  public void s447_custom_texts_edit_delete() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    AvatarGroups.addCustomAdditional("Soft rain outside, s447.");
+    android.widget.EditText et = new android.widget.EditText(app);
+    View row = PyJavParams.saveLoadRow(app, et, "s447-save", "s447-load", AvatarGroups.ADDITIONAL_CUSTOM, AvatarGroups::customAdditional,
+        AvatarGroups::addCustomAdditional, AvatarGroups::replaceCustomAdditional, "saved", "there", "none");
+    java.util.function.Function<String, Integer> at = t -> {
+      android.widget.ListView lv = PyJavParams.lastPoseLoad.getListView();
+      for (int k = 0; k < lv.getCount(); k++) if (t.equals(lv.getItemAtPosition(k))) return k;
+      return -1;
+    };
+    row.findViewWithTag("s447-load").performClick();
+    idle();
+    int k = at.apply("Soft rain outside, s447.");
+    org.junit.Assert.assertTrue(k >= 0);
+    android.widget.ListView lv = PyJavParams.lastPoseLoad.getListView();
+    lv.getOnItemLongClickListener().onItemLongClick(lv, null, k, k);
+    idle();
+    PyJavParams.lastCustomAsk.getListView().performItemClick(null, 0, 0);
+    idle();
+    ((android.widget.EditText) PyJavParams.lastCustomAsk.getWindow().getDecorView().findViewWithTag("params-custom-edit")).setText("Heavy rain outside, s447.");
+    PyJavParams.lastCustomAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    for (int w = 0; w < 50 && !AvatarGroups.customAdditional().contains("Heavy rain outside, s447."); w++) {
+      Thread.sleep(100);
+      idle();
+    }
+    org.junit.Assert.assertTrue(AvatarGroups.customAdditional().contains("Heavy rain outside, s447."));
+    org.junit.Assert.assertFalse(AvatarGroups.customAdditional().contains("Soft rain outside, s447."));
+    // Delete: gone from the group.
+    org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ADDITIONAL_CUSTOM, "Heavy rain outside, s447."));
+    org.junit.Assert.assertFalse(AvatarGroups.customAdditional().contains("Heavy rain outside, s447."));
+  }
+
+  /** Activities' window: tick, Add, Edit, Delete; the value kept and read back. */
+  @Test
+  public void s448_activities_window() throws Exception {
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--sogni_activity")) cfg = q;
+    org.junit.Assert.assertTrue(cfg.activityWindow);
+    android.widget.EditText field = new android.widget.EditText(app);
+    // An old single value: only it ticked.
+    field.setText("cooking");
+    View row = PyJavParams.activitiesRow(app, cfg, field);
+    org.junit.Assert.assertTrue(((TextView) row.findViewWithTag("params-activities-shown:--sogni_activity")).getText().toString().contains("1 ticked: cooking"));
+    row.findViewWithTag("params-activities-config:--sogni_activity").performClick();
+    idle();
+    android.widget.ListView list = (android.widget.ListView) PyJavParams.lastActivities.getWindow().getDecorView().findViewWithTag("params-activities-list");
+    // Tick eating too; add one of my own.
+    list.setItemChecked(0, true);
+    list.getOnItemClickListener().onItemClick(list, null, 0, 0);
+    PyJavParams.lastActivities.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+    idle();
+    ((android.widget.EditText) PyJavParams.lastActivityEdit.getWindow().getDecorView().findViewWithTag("params-activity-name")).setText("feeding the ducks");
+    PyJavParams.lastActivityEdit.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    PyJavParams.lastActivities.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    String v = field.getText().toString();
+    org.junit.Assert.assertTrue(v, v.startsWith("eating; !drinking coffee") && v.contains("; cooking;") && v.endsWith("; feeding the ducks"));
+    org.junit.Assert.assertEquals(v, ProgramParams.activitiesValue(ProgramParams.activities(v)));
+    org.junit.Assert.assertTrue(((TextView) row.findViewWithTag("params-activities-shown:--sogni_activity")).getText().toString().contains("3 ticked: eating, cooking, feeding the ducks"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
@@ -26416,7 +26481,7 @@ public class BehaviorTest {
     }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 10 Random framing null\n--camera_direction: 11 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: 25 Eating --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 11 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: box --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"
