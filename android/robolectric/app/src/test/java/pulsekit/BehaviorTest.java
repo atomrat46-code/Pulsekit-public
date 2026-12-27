@@ -26480,7 +26480,7 @@ public class BehaviorTest {
     PromptVault v = PromptVault.openAt(home);
     TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat.", "Coats");
     synchronized (TextReady.PLAINS) {
-      TextReady.PLAINS.put(Long.valueOf(-453L), new String[] {"1:1", "gone"});
+      TextReady.PLAINS.put(Long.valueOf(-453L), new TextReady.Plain(1L, "gone"));
     }
     TextReady.plainsPruned = null;
     TextReady.GroupIndex g = new TextReady.GroupIndex(v, "SogniPadd");
@@ -26567,6 +26567,45 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(1, found.size());
     answers.addAll(found);
     org.junit.Assert.assertEquals(java.util.Arrays.asList("Sogni_Request_261227_140000_3"), SogniWrites.missing(answers, afters));
+  }
+
+  @Test
+  public void s457_resume_bar_discard() throws Exception {
+    java.io.File dir = app.getFilesDir();
+    BatchQueue.stop();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("in" + i + ".png"));
+    BatchQueue q = BatchQueue.restore("vst_render.py", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a.txt", "b.txt", "c.txt"), null, null);
+    q.nextArgs();
+    BatchSave.stash(dir, q, q.next, BatchSave.CANCELLED, new java.util.ArrayList<Object[]>());
+    BatchQueue.stop();
+    org.junit.Assert.assertNotNull(BatchSave.jobOf(dir, "vst_render.py"));
+    String src = new String(Files.readAllBytes(new File("../../../Programs/Python/vst_render.py").toPath()), StandardCharsets.UTF_8);
+    PyJavParams.open(app, "vst_render.py", "", src);
+    idle();
+    View w = PyJavParams.shown.getWindow().getDecorView();
+    w.findViewWithTag("params-resume-discard").performClick();
+    idle();
+    PyJavParams.lastDiscardAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertNull(BatchSave.jobOf(dir, "vst_render.py"));
+    org.junit.Assert.assertNotEquals(View.VISIBLE, ((View) w.findViewWithTag("params-resume").getParent()).getVisibility());
+    PyJavParams.shown.dismiss();
+  }
+
+  @Test
+  public void s458_group_index_hashes_and_fingerprint_keys() throws Exception {
+    // The text's length and hash kept as one number, and back as "length:hash" on disk.
+    for (String t : new String[] {"", "A woman in a red coat.", "\u00e9t\u00e9 \u2014 long text " + "x".repeat(500)}) {
+      long k = TextReady.textKey(t);
+      org.junit.Assert.assertEquals(k, TextReady.textKeyOf(TextReady.textKeySaid(k)));
+      org.junit.Assert.assertEquals(t.length() + ":" + t.hashCode(), TextReady.textKeySaid(k));
+    }
+    // Group and text as one hash: another group or text, another key.
+    long a = TextReady.GroupIndex.key("Coats", "22:abc"), b = TextReady.GroupIndex.key("coats ", "22:abc");
+    org.junit.Assert.assertEquals(a, b);
+    org.junit.Assert.assertNotEquals(a, TextReady.GroupIndex.key("Hats", "22:abc"));
+    org.junit.Assert.assertNotEquals(a, TextReady.GroupIndex.key("Coat", "s22:abc"));
   }
 
   static String s412Why = "";

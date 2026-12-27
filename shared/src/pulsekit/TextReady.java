@@ -107,11 +107,15 @@ public final class TextReady {
    * each group it matches once; the same text in another group does not keep it out (it reached only its first group).
    */
   public static final class GroupIndex {
-    final java.util.Set<String> keys = new java.util.HashSet<String>();
+    /**
+     * (64-bit hashes, not strings: a text's group and fingerprint as one string for each of a big program's 85000 sections, in each
+     * index kept, took tens of MB; with the save's other work Pulsekit ran out of memory.)
+     */
+    final java.util.Set<Long> keys = new java.util.HashSet<Long>();
     /** The texts in any of the program's groups (an answer sorted by hand out of Unsorted is there still). */
-    final java.util.Set<String> texts = new java.util.HashSet<String>();
+    final java.util.Set<Long> texts = new java.util.HashSet<Long>();
     /** Each group's sections by name (an answer's, by its file): {id, its key}; a rescan's newer text replaces it. */
-    final java.util.Map<String, Object[]> byName = new java.util.HashMap<String, Object[]>();
+    final java.util.Map<Long, long[]> byName = new java.util.HashMap<Long, long[]>();
     /** Each group's name as the program has it (lower case to it): a list's "Brown hair" goes into a "brown hair" there. */
     final java.util.Map<String, String> spelled = new java.util.HashMap<String, String>();
     final String app;
@@ -129,13 +133,13 @@ public final class TextReady {
       prunePlains(vault);
       if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) {
         String p = plainOf(s);
-        String k = key(s.group, p);
-        this.keys.add(k);
-        this.texts.add(p);
+        long k = key(s.group, p);
+        this.keys.add(Long.valueOf(k));
+        this.texts.add(Long.valueOf(h64(p)));
         if (s.group != null && !s.group.trim().isEmpty()) this.spelled.put(s.group.trim().toLowerCase(java.util.Locale.ROOT), s.group.trim());
         // (Newest first: the newest of an answer's sections is the one kept and replaced.)
-        String n = key(s.group, nameKey(s.name));
-        if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new Object[] {Long.valueOf(s.id), k});
+        Long n = Long.valueOf(key(s.group, nameKey(s.name)));
+        if (s.name != null && !s.name.trim().isEmpty() && !this.byName.containsKey(n)) this.byName.put(n, new long[] {s.id, k});
       }
       savePlains();
       if (vault != null) this.editsAt = vault.edits;
@@ -180,8 +184,24 @@ public final class TextReady {
       return g;
     }
 
-    static String key(String group, String plain) {
-      return (group == null ? "" : group.trim().toLowerCase(java.util.Locale.ROOT)) + "\u0000" + plain;
+    static long key(String group, String plain) {
+      long f = h64(0xcbf29ce484222325L, group == null ? "" : group.trim().toLowerCase(java.util.Locale.ROOT));
+      f ^= 0;
+      f *= 0x100000001b3L;
+      return h64(f, plain);
+    }
+
+    /** A string's 64-bit FNV-1a hash. */
+    static long h64(String t) {
+      return h64(0xcbf29ce484222325L, t);
+    }
+
+    static long h64(long f, String t) {
+      if (t != null) for (int i = 0; i < t.length(); i++) {
+        f ^= t.charAt(i);
+        f *= 0x100000001b3L;
+      }
+      return f;
     }
 
     static String nameKey(String name) {
@@ -195,8 +215,8 @@ public final class TextReady {
      */
     /** The text in one of the program's groups already, whichever. */
     public boolean inAnyGroup(String text) {
-      if (text != null && text == this.lastText) return this.texts.contains(this.lastFp);
-      return this.texts.contains(plainFingerprint(text));
+      if (text != null && text == this.lastText) return this.texts.contains(Long.valueOf(h64(this.lastFp)));
+      return this.texts.contains(Long.valueOf(h64(plainFingerprint(text))));
     }
 
     private String lastText, lastFp;
@@ -215,7 +235,7 @@ public final class TextReady {
         this.lastText = text;
         this.lastFp = fp;
       }
-      String k = key(group, fp);
+      Long k = Long.valueOf(key(group, fp));
       // Changed by something else since it was made or last sent to: not kept for the next save (it may miss those).
       if (vault != this.vault || vault.edits != this.editsAt) this.keepable = false;
       if (this.keys.contains(k)) return ALREADY + "in " + this.app + "'s group " + group + ": not added again";
@@ -224,13 +244,13 @@ public final class TextReady {
       f.name = name.trim().isEmpty() ? customName(text) : name.trim();
       f.prompt = text == null ? "" : text.trim();
       f.group = group == null ? SectionCollection.NO_GROUP_PICK : group;
-      String nk = key(group, nameKey(f.name));
-      Object[] older = name.trim().isEmpty() ? null : this.byName.get(nk);
-      if (older != null && vault.updateSogniSection(((Long) older[0]).longValue(), SectionCollection.textOf(f))) {
-        this.keys.remove(older[1]);
+      Long nk = Long.valueOf(key(group, nameKey(f.name)));
+      long[] older = name.trim().isEmpty() ? null : this.byName.get(nk);
+      if (older != null && vault.updateSogniSection(older[0], SectionCollection.textOf(f))) {
+        this.keys.remove(Long.valueOf(older[1]));
         this.keys.add(k);
-        this.texts.add(fp);
-        older[1] = k;
+        this.texts.add(Long.valueOf(h64(fp)));
+        older[1] = k.longValue();
         this.editsAt = vault.edits;
         return REPLACED + "in " + this.app + "'s group " + group + ": the answer's older version";
       }
@@ -238,8 +258,8 @@ public final class TextReady {
       if (bad != null) return bad;
       this.editsAt = vault.edits;
       this.keys.add(k);
-      this.texts.add(fp);
-      if (SectionCollection.lastAdded != null && !name.trim().isEmpty()) this.byName.put(nk, new Object[] {Long.valueOf(SectionCollection.lastAdded.id), k});
+      this.texts.add(Long.valueOf(h64(fp)));
+      if (SectionCollection.lastAdded != null && !name.trim().isEmpty()) this.byName.put(nk, new long[] {SectionCollection.lastAdded.id, k.longValue()});
       return "Sent to " + this.app + "'s group " + group + " as a section";
     }
   }
@@ -875,10 +895,67 @@ public final class TextReady {
    * sections in order put each out before it was asked again: every save worked them all out again and wrote the whole file each
    * 20000, minutes of the CPU. Those of sections no longer there are let go instead, see prunePlains.)
    */
-  static final java.util.Map<Long, String[]> PLAINS = new java.util.HashMap<Long, String[]>(1024);
+  static final java.util.Map<Long, Plain> PLAINS = new java.util.HashMap<Long, Plain>(1024);
+
+  /** A section's fingerprint, with its text's length and hash (a changed text: made again); no strings but the fingerprint. */
+  static final class Plain {
+    final long k;
+    final String p;
+
+    Plain(long k, String p) {
+      this.k = k;
+      this.p = p;
+    }
+  }
+
+  static long textKey(String t) {
+    return ((long) t.length() << 32) | (t.hashCode() & 0xffffffffL);
+  }
+
+  /** "length:hash" as kept on disk, and back. */
+  static String textKeySaid(long k) {
+    return (k >>> 32) + ":" + (int) k;
+  }
+
+  static long textKeyOf(String said) {
+    int c = said.indexOf(':');
+    return (Long.parseLong(said.substring(0, c)) << 32) | (Integer.parseInt(said.substring(c + 1)) & 0xffffffffL);
+  }
   /** The database whose sections the fingerprints were last pruned to (once a database a session). */
   static java.lang.ref.WeakReference<PromptVault> plainsPruned;
   static final int PLAINS_MAX = 400000;
+
+  /**
+   * Memory nearly all in use (a big save going on): the indexes kept for later saves let go, the fingerprints kept on disk and let
+   * go (made again or read back when needed). True when anything was let go. (The heap filled up during a save: Pulsekit was closed.)
+   */
+  public static boolean relieveMemory() {
+    Runtime rt = Runtime.getRuntime();
+    long left = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+    if (left > Math.max(48L << 20, rt.maxMemory() / 8)) return false;
+    // (Nothing kept to let go: not said again for each answer.)
+    synchronized (GroupIndex.KEPT) {
+      synchronized (PLAINS) {
+        if (GroupIndex.KEPT.isEmpty() && PLAINS.isEmpty()) return false;
+      }
+    }
+    synchronized (GroupIndex.KEPT) {
+      GroupIndex.KEPT.clear();
+    }
+    // (Not written now: the whole list as one text would take the memory that is short. Those made since the last write are
+    // made again when needed.)
+    synchronized (PLAINS) {
+      plainsNew = 0;
+      PLAINS.clear();
+      plainsLoaded = false;
+      plainsPruned = null;
+    }
+    relieved++;
+    return true;
+  }
+
+  /** How often memory was relieved (the tests, the log). */
+  static int relieved;
 
   /** The fingerprints of sections no longer in `vault` let go (all its programs'); kept on disk then when any went. */
   static void prunePlains(PromptVault vault) {
@@ -923,7 +1000,13 @@ public final class TextReady {
       try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
         for (String line = r.readLine(); line != null; line = r.readLine()) {
           String[] p = line.split("\t");
-          if (p.length == 3 && PLAINS.size() < PLAINS_MAX) PLAINS.put(Long.valueOf(p[0]), new String[] {p[1], p[2]});
+          if (p.length == 3 && PLAINS.size() < PLAINS_MAX) {
+            try {
+              PLAINS.put(Long.valueOf(p[0]), new Plain(textKeyOf(p[1]), p[2]));
+            } catch (RuntimeException bad) {
+              // a line not read: made again
+            }
+          }
         }
       } catch (Exception ignored) {
         // made again as needed
@@ -939,7 +1022,7 @@ public final class TextReady {
       if (plainsNew < 200) return;
       plainsNew = 0;
       StringBuilder sb = new StringBuilder(PLAINS.size() * 48);
-      for (java.util.Map.Entry<Long, String[]> e : PLAINS.entrySet()) sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\n');
+      for (java.util.Map.Entry<Long, Plain> e : PLAINS.entrySet()) sb.append(e.getKey()).append('\t').append(textKeySaid(e.getValue().k)).append('\t').append(e.getValue().p).append('\n');
       try {
         f.getParentFile().mkdirs();
         java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
@@ -958,18 +1041,18 @@ public final class TextReady {
     if (!plainsLoaded) loadPlains();
     String t = s.text == null ? "" : s.text;
     // (Kept by the section's id, with its text's own fingerprint: the text itself not kept; a changed text made again.)
-    String k = t.length() + ":" + t.hashCode();
+    long k = textKey(t);
     Long id = Long.valueOf(s.id);
     synchronized (PLAINS) {
-      String[] p = PLAINS.get(id);
-      if (p != null && p[0].equals(k)) return p[1];
+      Plain p = PLAINS.get(id);
+      if (p != null && p.k == k) return p.p;
     }
     String p = plainFingerprint(SogniSections.promptOf(t));
     boolean keep;
     synchronized (PLAINS) {
       // (Over the limit even with the gone ones let go: made again from now, the work of one save.)
       if (PLAINS.size() >= PLAINS_MAX) PLAINS.clear();
-      PLAINS.put(id, new String[] {k, p});
+      PLAINS.put(id, new Plain(k, p));
       keep = ++plainsNew >= 20000;
     }
     // (Kept on disk as they are made: Pulsekit closed by Android in the middle of a big program's first save made them all
