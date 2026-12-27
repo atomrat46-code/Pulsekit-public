@@ -2153,6 +2153,11 @@ public final class AnswerParts {
    * The background text: the place only. Where things are from her kept without her ("Behind her to the right is a
    * staircase": "Behind, to the right, is a staircase"), a clause about her cut, a sentence still about someone left out.
    */
+  static final Pattern HER_FIRST = RX.p("(?i)^\\W*(?:she|her|the\\s+woman|the\\s+subject)\\b");
+  static final Pattern UNDER_HER_VERB = RX.p("(?i)\\s+(?:lies|lie|lying|runs|run|sits|sit|stretches|spreads|rests|is|are|extends|sprawls)\\b[^,.;]*?\\b(?:beneath|under|underneath|below)\\s+her\\b[^.!?]*");
+  static final Pattern BENEATH_HER_IS = RX.p("(?i)^\\W*(?:beneath|under|underneath|below)\\s+her(?:\\s+(?:torso|body|back|knees|hips|feet|legs))?\\s*,?\\s+(?:is|are|lies|lie|there\\s+(?:is|are))\\s+");
+  static final Pattern UNDER_HER_CUT = RX.p("(?i),?\\s+(?:beneath|under|underneath|below)\\s+her\\b[^.!?]*");
+
   static String backgroundOnly(String text) {
     StringBuilder out = new StringBuilder();
     Pattern label = RX.p("^(\\s*[*\\-+]\\s+\\*\\*[^*]+\\*\\*:?\\s*)(.*)$");
@@ -2175,7 +2180,17 @@ public final class AnswerParts {
         // "They are positioned on a surface that appears to be a bed...": the place only.
         String place = placedPlace(sentence);
         if (place != null) sentence = place;
+        // ("Beneath her is a wooden floor": the floor.)
+        Matcher bh = BENEATH_HER_IS.matcher(sentence);
+        if (bh.lookingAt() && sentence.length() > bh.end() + 2) sentence = Character.toUpperCase(sentence.charAt(bh.end())) + sentence.substring(bh.end() + 1);
         sentence = HER_CLAUSE.matcher(sentence).replaceAll("");
+        // ("A dark leather sofa runs horizontally under her torso": the sofa kept, the "under her" its action's.)
+        if (!HER_FIRST.matcher(sentence).lookingAt()) {
+          String was = sentence;
+          sentence = UNDER_HER_VERB.matcher(sentence).replaceAll("");
+          if (sentence.equals(was)) sentence = UNDER_HER_CUT.matcher(sentence).replaceAll("");
+          if (!sentence.equals(was) && !RX.matches(sentence, ".*[.!?]$")) sentence = sentence.trim() + ".";
+        }
         // (Where things are from her first: "around the woman's head" keeps "around".)
         Matcher f = FROM_HER.matcher(sentence);
         StringBuffer sb = new StringBuffer();

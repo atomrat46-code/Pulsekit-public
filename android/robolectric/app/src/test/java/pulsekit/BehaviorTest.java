@@ -26522,6 +26522,35 @@ public class BehaviorTest {
     }
   }
 
+  @Test
+  public void s455_coactor_line_and_things_under_her() throws Exception {
+    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 0, 0, 0,
+        false, "", true, "You look beautiful.");
+    String[] p = ProgramParams.filmParts(v);
+    org.junit.Assert.assertEquals("on", p[33]);
+    org.junit.Assert.assertEquals("You look beautiful.", p[34]);
+    org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("co-actor says: \u201cYou look beautiful.\u201d"));
+    ProgramParams.Param cfg = null;
+    for (ProgramParams.Param q : ProgramParams.parse(PyJavParams.programTextOf(app, "Avatar_Randomizer.java"))) if (q.token.equals("--film_config")) cfg = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    field.setText(v);
+    View row = PyJavParams.filmRow(app, cfg, field);
+    row.findViewWithTag("params-film-config:--film_config").performClick();
+    idle();
+    View w = PyJavParams.lastFilm.getWindow().getDecorView();
+    org.junit.Assert.assertTrue(((android.widget.CheckBox) w.findViewWithTag("params-film-dialog2-on")).isChecked());
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-dialog2-load"));
+    ((android.widget.EditText) w.findViewWithTag("params-film-dialog2")).setText("Stay.");
+    PyJavParams.lastFilm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertEquals("Stay.", ProgramParams.filmParts(field.getText().toString())[34]);
+    // The rug and the sofa under her: in the background, the "under her" left to her action.
+    String t = "**Background:**\nA cream-colored plush rug lies flat beneath her, slightly rumpled where her knees press. A dark leather sofa runs horizontally under her torso. "
+        + "Beneath her is a wooden floor. A large window shows the city skyline.\n";
+    String bg = AnswerParts.part(t, false);
+    org.junit.Assert.assertTrue(bg, bg.contains("A cream-colored plush rug.") && bg.contains("A dark leather sofa.") && bg.contains("A wooden floor.") && !bg.matches("(?s).*\\bher\\b.*"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
