@@ -26473,6 +26473,26 @@ public class BehaviorTest {
     org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ACTION_BASE, "She is s452"));
   }
 
+  @Test
+  public void s453_fingerprints_let_go_of_deleted_sections() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File home = java.nio.file.Files.createTempDirectory("vault").toFile();
+    PromptVault v = PromptVault.openAt(home);
+    TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat.", "Coats");
+    synchronized (TextReady.PLAINS) {
+      TextReady.PLAINS.put(Long.valueOf(-453L), new String[] {"1:1", "gone"});
+    }
+    TextReady.plainsPruned = null;
+    TextReady.GroupIndex g = new TextReady.GroupIndex(v, "SogniPadd");
+    org.junit.Assert.assertTrue(g.inAnyGroup("A woman in a red coat."));
+    synchronized (TextReady.PLAINS) {
+      org.junit.Assert.assertFalse(TextReady.PLAINS.containsKey(Long.valueOf(-453L)));
+      // (The live one's kept: not worked out again at the next index.)
+      long id = v.sogniSections("SogniPadd").get(0).id;
+      org.junit.Assert.assertTrue(TextReady.PLAINS.containsKey(Long.valueOf(id)));
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
