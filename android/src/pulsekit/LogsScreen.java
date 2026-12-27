@@ -672,7 +672,35 @@ final class LogsScreen {
                     }
                 } catch (Exception ex) {
                     if (why == null) why = ex.getMessage();
-                    tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : ex instanceof java.io.FileNotFoundException ? "not found (" + ex.getMessage() + ")" : ex.toString()));
+                    // ("Failed to determine if ... is child of ...: java.io.FileNotFoundException: Missing file": the file is gone from its
+                    // folder, said as not found; it was said "there but could not be read".)
+                    String m = String.valueOf(ex.getMessage());
+                    boolean gone = ex instanceof java.io.FileNotFoundException || m.contains("FileNotFoundException") || m.contains("Missing file")
+                        || ex.getCause() instanceof java.io.FileNotFoundException;
+                    tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : gone ? "not found (" + ex.getMessage() + ")" : ex.toString()));
+                }
+            }
+            // Its address a picked folder's document that cannot be opened (a malformed or old address: "Missing file" while the
+            // file is there): looked for by its name in that picked folder and its subfolders, and the log's address rewritten.
+            if (data == null && !input && where != null && where.startsWith("content:") && where.contains("/tree/")) {
+                try {
+                    int d = where.indexOf("/document/");
+                    String treeOnly = d > 0 ? where.substring(0, d) : where;
+                    foundAddr.remove();
+                    found.remove();
+                    java.io.InputStream in = openIn(app, treeOnly, name);
+                    if (in != null) {
+                        data = readAll(in);
+                        addr = foundAddr.get();
+                        String[] at = found.get();
+                        if (at != null) {
+                            hint = at;
+                            hintFor = log;
+                            hintKind = MediaDir.kind(name);
+                        }
+                    } else tried.add("Its folder, by its name: not there");
+                } catch (Exception ex) {
+                    tried.add("Its folder, by its name: " + ex);
                 }
             }
             final byte[] got = data;
@@ -1795,6 +1823,16 @@ final class LogsScreen {
     static AlertDialog cannotDialog;
     static String cannotSaid;
 
+    /** What the places that have the file said when it was read (not those it is not in), one line each. */
+    static String readFailures(java.util.List<String> tried) {
+        StringBuilder sb = new StringBuilder();
+        for (String t : tried) {
+            if (t.endsWith("not there") || t.contains("not found")) continue;
+            sb.append("\n\u2022 ").append(t.length() > 300 ? t.substring(0, 300) + "\u2026" : t);
+        }
+        return sb.length() == 0 ? "(no reason given)" : sb.toString();
+    }
+
     /** A preview that could not open its file: a popup saying where it was looked for, what each place said, and what may be wrong. */
     static void cannotOpen(MainActivity app, String name, String where, java.util.List<String> tried) {
         boolean permission = false, missing = true;
@@ -1805,7 +1843,7 @@ final class LogsScreen {
         // Short: what to do, not where it was looked for.
         cannotSaid = permission ? name + " cannot be read: Pulsekit lost its permission to read its folder. Browse for the folder it is in to give it again."
             : missing ? name + " is not where the log says. Browse for the folder it is in (or one above it): it is looked for there and in its subfolders, and the log keeps where it is."
-            : name + " is there but could not be read.";
+            : name + " is there but could not be read: " + readFailures(tried);
         // Next: the batch log's next file of the same kind (the next picture, the next text), when there is one.
         Runnable next = null;
         try {

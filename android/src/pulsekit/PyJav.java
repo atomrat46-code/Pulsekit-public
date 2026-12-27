@@ -1990,7 +1990,12 @@ final class PyJav {
         extra = pulsekit.PyJavParams.merge(pulsekit.PyJavHints.programText(name, src, app.pkPyBytes), extra, savedNow);
         // Avatar_Randomizer's Sogni writes them: SogniChat's Params with its requests' folder as the Input folder.
         if (this.pkSogniWrites != null && "SogniChat.java".equals(name)) {
-            java.util.List<String> chat = pulsekit.SogniWrites.chatArgs(pulsekit.JavaRun.split(extra), (java.io.File) this.pkSogniWrites[0], ((Integer) this.pkSogniWrites[1]).intValue());
+            @SuppressWarnings("unchecked")
+            java.util.List<String> raNow = this.pkSogniWrites.length > 2 ? (java.util.List<String>) this.pkSogniWrites[2] : null;
+            // Blend with other: its picture (a video's first frame) sent with each request.
+            java.io.File blend = pulsekit.SogniWrites.blendPicture(raNow);
+            if (raNow != null && raNow.contains("--blend_other")) this.pkAddLogLine(pulsekit.SogniWrites.blendSaid(raNow, blend));
+            java.util.List<String> chat = pulsekit.SogniWrites.chatArgs(pulsekit.JavaRun.split(extra), (java.io.File) this.pkSogniWrites[0], ((Integer) this.pkSogniWrites[1]).intValue(), blend);
             StringBuilder sb = new StringBuilder();
             for (String a : chat) sb.append(sb.length() == 0 ? "" : " ").append(pulsekit.JavaRun.quoteArg(a));
             extra = sb.toString();

@@ -26608,6 +26608,57 @@ public class BehaviorTest {
     org.junit.Assert.assertNotEquals(a, TextReady.GroupIndex.key("Coat", "s22:abc"));
   }
 
+  @Test
+  public void s459_add_after_what() throws Exception {
+    ProgramParams.Param w = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--sogni_add_after_what")) w = q;
+    org.junit.Assert.assertNotNull(w);
+    org.junit.Assert.assertTrue(w.dropdown);
+    org.junit.Assert.assertEquals("--sogni_add_after", w.showWhen);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("both", "action", "extra"), java.util.Arrays.asList(w.choiceValues));
+  }
+
+  @Test
+  public void s460_read_failures_said_and_kinds_kept() throws Exception {
+    String said = LogsScreen.readFailures(java.util.Arrays.asList("Its address: java.lang.IllegalStateException: Only owner is able to interact with pending item",
+        "Its path: not there", "Download, by its place: not found (x)"));
+    org.junit.Assert.assertTrue(said, said.contains("pending item") && !said.contains("Its path") && !said.contains("Download"));
+    org.junit.Assert.assertEquals("(no reason given)", LogsScreen.readFailures(java.util.Arrays.asList("Its path: not there")));
+    // A gone file's "Missing file" (in an IllegalArgumentException) is said as not found: the popup says to browse for it.
+    LogsScreen.cannotOpen(app, "x.txt", "content://a", java.util.Arrays.asList("Its address: not found (Failed to determine if ... is child of ...: java.io.FileNotFoundException: Missing file for ...)"));
+    idle();
+    org.junit.Assert.assertTrue(LogsScreen.cannotSaid, LogsScreen.cannotSaid.contains("is not where the log says"));
+    LogsScreen.cannotDialog.dismiss();
+    // A heading's kind worked out once, the same after.
+    int k = AnswerParts.kind("Subject and Physical Features");
+    org.junit.Assert.assertEquals(k, AnswerParts.kind("Subject and Physical Features"));
+    org.junit.Assert.assertEquals(AnswerParts.kindOf("Background and Setting"), AnswerParts.kind("Background and Setting"));
+  }
+
+  @Test
+  public void s461_blend_with_other() throws Exception {
+    java.util.Map<String, ProgramParams.Param> ps = new java.util.HashMap<String, ProgramParams.Param>();
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) ps.put(q.token, q);
+    org.junit.Assert.assertEquals("--sogni_writes", ps.get("--blend_other").showWhen);
+    org.junit.Assert.assertTrue(ps.get("--blend_file").isFile());
+    org.junit.Assert.assertEquals("--blend_other", ps.get("--blend_file").showWhen);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("even", "light", "strong"), java.util.Arrays.asList(ps.get("--blend_mix").choiceValues));
+    // The picture picked: sent with each request (--file2), the question saying which file to answer.
+    java.io.File pic = java.io.File.createTempFile("blend", ".png");
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2, 3});
+    java.util.List<String> ra = java.util.Arrays.asList("--sogni_writes", "--blend_other", "--blend_file", pic.getPath());
+    java.io.File b = SogniWrites.blendPicture(ra);
+    org.junit.Assert.assertEquals(pic.getAbsolutePath(), b.getAbsolutePath());
+    java.util.List<String> chat = SogniWrites.chatArgs(new java.util.ArrayList<String>(java.util.Arrays.asList("--model", "x")), new java.io.File("/tmp/req"), 3, b);
+    org.junit.Assert.assertEquals(pic.getAbsolutePath(), chat.get(chat.indexOf("--file2") + 1));
+    org.junit.Assert.assertEquals(SogniWrites.CHAT_PROMPT_BLEND, chat.get(chat.indexOf("--prompt") + 1));
+    org.junit.Assert.assertTrue(SogniWrites.blendSaid(ra, b).contains("sent with each request"));
+    // Off, or nothing picked: none.
+    org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));
+    org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_other")));
+    org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

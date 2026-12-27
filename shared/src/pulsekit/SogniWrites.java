@@ -353,6 +353,43 @@ public final class SogniWrites {
   }
 
   /** SogniChat's arguments for them: its own as they are, the requests' folder its Input folder (all of them), its prompt the request's. */
+  /**
+   * Blend with other: the picture to send with each request (`ra`: Avatar_Randomizer's arguments), a video's first frame
+   * read for it; null when Blend with other is off, no file is picked, or it cannot be read.
+   */
+  public static File blendPicture(List<String> ra) {
+    if (ra == null || !ra.contains("--blend_other")) return null;
+    String v = ChatFolder.arg(ra, "--blend_file");
+    if (v == null || v.trim().isEmpty()) return null;
+    File f = new File(v.trim());
+    if (!f.isFile()) return null;
+    if (FirstFrames.video(f.getName())) return FirstFrames.frameOf(f);
+    return f;
+  }
+
+  /** Output's line for Blend with other: the picture sent, or why none. */
+  public static String blendSaid(List<String> ra, File blend) {
+    String v = ChatFolder.arg(ra, "--blend_file");
+    if (blend != null) return "Blend with other: " + blend.getName() + (v != null && FirstFrames.video(v) ? " (the video's first frame)" : "") + " sent with each request";
+    if (v == null || v.trim().isEmpty()) return "Blend with other: no picture or video picked, the requests sent without one";
+    return "Blend with other: " + new File(v.trim()).getName() + " could not be read" + (FirstFrames.video(v) ? " (its first frame)" : "") + ", the requests sent without it";
+  }
+
+  /** The chat's question with a picture to blend with sent too (the request file is the one to answer). */
+  public static final String CHAT_PROMPT_BLEND = "Write what the attached text file asks for: only that, under its headings. The attached picture is the one its blend line names.";
+
+  /** As below, with Blend with other's picture sent with each request (null: none). */
+  public static List<String> chatArgs(List<String> argv, File dir, int n, File blend) {
+    List<String> out = chatArgs(argv, dir, n);
+    if (blend == null) return out;
+    int p = out.lastIndexOf("--prompt");
+    if (p >= 0 && p + 1 < out.size()) out.set(p + 1, CHAT_PROMPT_BLEND);
+    DownloadMove.takeValue(out, "--file2");
+    out.add("--file2");
+    out.add(blend.getAbsolutePath());
+    return out;
+  }
+
   public static List<String> chatArgs(List<String> argv, File dir, int n) {
     List<String> out = new ArrayList<String>(argv);
     BatchInput.strip(out);
