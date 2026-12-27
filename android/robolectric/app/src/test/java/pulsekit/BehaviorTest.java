@@ -26551,6 +26551,24 @@ public class BehaviorTest {
     org.junit.Assert.assertTrue(bg, bg.contains("A cream-colored plush rug.") && bg.contains("A dark leather sofa.") && bg.contains("A wooden floor.") && !bg.matches("(?s).*\\bher\\b.*"));
   }
 
+  @Test
+  public void s456_missing_answers_found_in_folder() throws Exception {
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    for (int i = 1; i <= 3; i++) afters.put("Sogni_Request_261227_140000_" + i, new String[] {"", "", "", "", "", "", ""});
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_-Sogni_Request_261227_140000_1.prompt.txt", "**Character:** She smiles.".getBytes("UTF-8")));
+    java.util.List<String> missing = SogniWrites.missing(answers, afters);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("Sogni_Request_261227_140000_2", "Sogni_Request_261227_140000_3"), missing);
+    java.io.File dir = java.nio.file.Files.createTempDirectory("answers").toFile();
+    java.io.File sub = new java.io.File(dir, "Avatars");
+    sub.mkdirs();
+    java.nio.file.Files.write(new java.io.File(sub, "answer_-Sogni_Request_261227_140000_2.prompt.txt").toPath(), "**Character:** She waves.".getBytes("UTF-8"));
+    java.util.List<JavaRun.FileOut> found = SogniWrites.findAnswers(missing, dir);
+    org.junit.Assert.assertEquals(1, found.size());
+    answers.addAll(found);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("Sogni_Request_261227_140000_3"), SogniWrites.missing(answers, afters));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

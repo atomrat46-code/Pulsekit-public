@@ -728,6 +728,8 @@ final class PyJav {
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> af = this.sogniWrites.length > 3 ? (java.util.Map<String, String[]>) this.sogniWrites[3] : null;
             this.sogniWroteAfters = af;
+            this.sogniWroteDir = (File) this.sogniWrites[0];
+            this.sogniWroteAsked = ((Integer) this.sogniWrites[1]).intValue();
             StringBuilder sb = new StringBuilder();
             for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue()))
                 sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
@@ -1357,6 +1359,23 @@ final class PyJav {
                     this.sogniWroteArgv = null;
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
+                    // Requests with no answer among the run's files: looked for in the folders; those still missing named in the log.
+                    java.util.List<String> missing = SogniWrites.missing(ChatFolder.answers(all), this.sogniWroteAfters);
+                    if (!missing.isEmpty()) {
+                        String ansDir = ChatFolder.arg(argv, "--output_dir");
+                        java.util.List<JavaRun.FileOut> found = SogniWrites.findAnswers(missing, this.sogniWroteDir, ansDir != null ? new File(ansDir) : null);
+                        all.addAll(found);
+                        if (!found.isEmpty()) this.testNote("Sogni writes them: " + found.size() + " answer" + (found.size() == 1 ? "" : "s") + " not in the run's own files found in their folder and used");
+                        missing = SogniWrites.missing(ChatFolder.answers(all), this.sogniWroteAfters);
+                    }
+                    int answered = ChatFolder.answers(all).size();
+                    if (this.sogniWroteAsked > answered || !missing.isEmpty()) {
+                        String fewer = "Sogni writes them: " + answered + " answers for " + this.sogniWroteAsked + " requests"
+                            + (missing.isEmpty() ? " (SogniChat's run made fewer: its Output says which failed)"
+                                : "; no answer found to: " + String.join(", ", missing) + " (not in the run's files nor its folders: SogniChat's Output says why, or the run went on after Pulsekit was closed)");
+                        this.testNote(fewer);
+                        Logs.write(Logs.ERRORS, "Sogni writes them: fewer answers", fewer);
+                    }
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
                     String leftOut = SogniWrites.leftOutSaid(ChatFolder.answers(all).size());
                     if (leftOut != null) {
@@ -4566,6 +4585,8 @@ final class PyJav {
     /** Sogni writes them: Avatar_Randomizer's arguments, kept for the SogniChat run that asks its requests. */
     java.util.List<String> sogniWroteArgv;
     java.util.Map<String, String[]> sogniWroteAfters;
+    File sogniWroteDir;
+    int sogniWroteAsked;
     static volatile String sogniWritesSaid;
     /** Avatar_Randomizer's Stop at usage, for the render it starts. */
     int nextUsageStop;

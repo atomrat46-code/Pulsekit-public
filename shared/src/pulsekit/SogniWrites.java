@@ -51,6 +51,56 @@ public final class SogniWrites {
     return out;
   }
 
+  /** This run's requests with no answer among `answers` (their names, in order). */
+  public static List<String> missing(List<JavaRun.FileOut> answers, java.util.Map<String, String[]> afters) {
+    List<String> out = new ArrayList<String>();
+    if (afters == null) return out;
+    java.util.Set<String> answered = new java.util.HashSet<String>();
+    if (answers != null) for (JavaRun.FileOut f : answers) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+      if (m.find()) answered.add(m.group());
+    }
+    for (String k : new java.util.TreeSet<String>(afters.keySet())) if (!answered.contains(k)) out.add(k);
+    return out;
+  }
+
+  /**
+   * The missing requests' answers found in these folders (and their folders one down): a text file named after the request.
+   * (SogniChat answered all 10, the run's own files held 5: a folder run gone on after Pulsekit was closed, its first answers saved
+   * in the first part.)
+   */
+  public static List<JavaRun.FileOut> findAnswers(List<String> missing, java.io.File... dirs) {
+    List<JavaRun.FileOut> out = new ArrayList<JavaRun.FileOut>();
+    if (missing == null || missing.isEmpty()) return out;
+    java.util.Set<String> left = new java.util.LinkedHashSet<String>(missing);
+    for (java.io.File d : dirs) {
+      if (d == null || !d.isDirectory()) continue;
+      List<java.io.File> files = new ArrayList<java.io.File>();
+      java.io.File[] kids = d.listFiles();
+      if (kids == null) continue;
+      for (java.io.File k : kids) {
+        if (k.isFile()) files.add(k);
+        else if (k.isDirectory()) {
+          java.io.File[] more = k.listFiles();
+          if (more != null) for (java.io.File m : more) if (m.isFile()) files.add(m);
+        }
+      }
+      for (java.io.File f : files) {
+        String n = f.getName();
+        if (!n.toLowerCase(java.util.Locale.ROOT).endsWith(".txt") || f.length() > 2000000) continue;
+        java.util.regex.Matcher m = REQUEST_NAME.matcher(n);
+        if (!m.find() || !left.contains(m.group())) continue;
+        try {
+          out.add(new JavaRun.FileOut(n, java.nio.file.Files.readAllBytes(f.toPath())));
+          left.remove(m.group());
+        } catch (Exception ignored) {
+          // not read
+        }
+      }
+    }
+    return out;
+  }
+
   static final java.util.regex.Pattern REQUEST_NAME = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(PREFIX) + "[0-9]+_[0-9]+_[0-9]+");
   static final java.util.regex.Pattern ACTION_SECTION = java.util.regex.Pattern.compile("(?is)(\\*\\*\\s*Action\\s*:?\\s*\\*\\*:?.*?)(\\s*\\n\\s*\\n\\s*\\*\\*|\\s*$)");
 
