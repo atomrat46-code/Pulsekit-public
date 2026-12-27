@@ -26663,6 +26663,31 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
   }
 
+  @Test
+  public void s462_empty_answer_reuses_cleaned_text() throws Exception {
+    String[] set = TextReady.setting(app.getFilesDir(), "SogniChat.java").clone();
+    String raw = "**Character:**\nShe is a young woman with long red hair.\n";
+    String cleaned = TextReady.result(raw, set);
+    org.junit.Assert.assertEquals(TextReady.emptyAnswer(raw, set), TextReady.emptyAnswer(raw, set, cleaned));
+  }
+
+  @Test
+  public void s463_avatar_folder_fix_button() throws Exception {
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    idle();
+    View fix = PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-avatar-folder-fix");
+    org.junit.Assert.assertNotNull(fix);
+    PyJavParams.lastFixSaid = null;
+    fix.performClick();
+    for (int k = 0; k < 50 && PyJavParams.lastFixSaid == null; k++) {
+      Thread.sleep(50);
+      idle();
+    }
+    org.junit.Assert.assertTrue(String.valueOf(PyJavParams.lastFixSaid), String.valueOf(PyJavParams.lastFixSaid).startsWith("Nothing to fix"));
+    org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+    PyJavParams.shown.dismiss();
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

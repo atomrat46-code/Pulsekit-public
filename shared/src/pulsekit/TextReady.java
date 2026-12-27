@@ -934,13 +934,19 @@ public final class TextReady {
     long left = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
     if (left > Math.max(48L << 20, rt.maxMemory() / 8)) return false;
     // (Nothing kept to let go: not said again for each answer.)
+    // (The fingerprints only when memory is very short: let go, a big program's were all worked out again, minutes of the CPU.)
+    boolean veryShort = left < Math.max(24L << 20, rt.maxMemory() / 16);
     synchronized (GroupIndex.KEPT) {
       synchronized (PLAINS) {
-        if (GroupIndex.KEPT.isEmpty() && PLAINS.isEmpty()) return false;
+        if (GroupIndex.KEPT.isEmpty() && (!veryShort || PLAINS.isEmpty())) return false;
       }
     }
     synchronized (GroupIndex.KEPT) {
       GroupIndex.KEPT.clear();
+    }
+    if (!veryShort) {
+      relieved++;
+      return true;
     }
     // (Not written now: the whole list as one text would take the memory that is short. Those made since the last write are
     // made again when needed.)
@@ -1386,11 +1392,20 @@ public final class TextReady {
   /** The answer as shown and saved: cut at the delimiter, the text after added after it (on a line of its own) when Add is on. */
   /** Whether the answer itself is empty once processed (a refusal, all cut): the text after it and Custom text not counted. */
   public static boolean emptyAnswer(String text, String[] set) {
+    return emptyAnswer(text, set, null);
+  }
+
+  /**
+   * As above; `cleaned`: the answer as result() made it with `set` already. Without Custom text that is the same answer: not cleaned
+   * a second time (each answer's whole cleaning done twice, a core busy through the save).
+   */
+  public static boolean emptyAnswer(String text, String[] set, String cleaned) {
     String[] bare = set.clone();
     if (bare.length > 4) bare[4] = OFF;
     else bare[2] = "";
     if (bare.length > F_CUSTOM_ADD) bare[F_CUSTOM_ADD] = OFF;
     if (bare.length > F_CUSTOM) bare[F_CUSTOM] = "";
+    if (cleaned != null && java.util.Arrays.equals(bare, set)) return cleaned.trim().isEmpty();
     return result(text, bare).trim().isEmpty();
   }
 
