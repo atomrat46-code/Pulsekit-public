@@ -1088,8 +1088,20 @@ public final class AnswerParts {
   }
 
   /** 1: avatar, 2: background, 0: neither (by the words in `name`). */
+  /** kind's answers by heading (the same few headings asked for every sentence of every answer: a core busy sorting a batch log). */
+  static final java.util.Map<String, Integer> KINDS = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
+
   static int kind(String name) {
     if (name == null) return 0;
+    Integer had = KINDS.get(name);
+    if (had != null) return had.intValue();
+    int k = kindOf(name);
+    if (KINDS.size() > 5000) KINDS.clear();
+    KINDS.put(name, Integer.valueOf(k));
+    return k;
+  }
+
+  static int kindOf(String name) {
     String low = " " + RX.all(name.toLowerCase(Locale.ROOT), "[^a-z\\-]+", " ") + " ";
     int a = 0, b = 0;
     // (A picture's panels ("Top Panel", "Bottom Panel") hold anything: each sentence goes where it fits.)

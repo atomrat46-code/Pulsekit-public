@@ -1795,6 +1795,16 @@ final class LogsScreen {
     static AlertDialog cannotDialog;
     static String cannotSaid;
 
+    /** What the places that have the file said when it was read (not those it is not in), one line each. */
+    static String readFailures(java.util.List<String> tried) {
+        StringBuilder sb = new StringBuilder();
+        for (String t : tried) {
+            if (t.endsWith("not there") || t.contains("not found")) continue;
+            sb.append("\n\u2022 ").append(t.length() > 300 ? t.substring(0, 300) + "\u2026" : t);
+        }
+        return sb.length() == 0 ? "(no reason given)" : sb.toString();
+    }
+
     /** A preview that could not open its file: a popup saying where it was looked for, what each place said, and what may be wrong. */
     static void cannotOpen(MainActivity app, String name, String where, java.util.List<String> tried) {
         boolean permission = false, missing = true;
@@ -1805,7 +1815,7 @@ final class LogsScreen {
         // Short: what to do, not where it was looked for.
         cannotSaid = permission ? name + " cannot be read: Pulsekit lost its permission to read its folder. Browse for the folder it is in to give it again."
             : missing ? name + " is not where the log says. Browse for the folder it is in (or one above it): it is looked for there and in its subfolders, and the log keeps where it is."
-            : name + " is there but could not be read.";
+            : name + " is there but could not be read: " + readFailures(tried);
         // Next: the batch log's next file of the same kind (the next picture, the next text), when there is one.
         Runnable next = null;
         try {

@@ -26618,6 +26618,18 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(java.util.Arrays.asList("both", "action", "extra"), java.util.Arrays.asList(w.choiceValues));
   }
 
+  @Test
+  public void s460_read_failures_said_and_kinds_kept() throws Exception {
+    String said = LogsScreen.readFailures(java.util.Arrays.asList("Its address: java.lang.IllegalStateException: Only owner is able to interact with pending item",
+        "Its path: not there", "Download, by its place: not found (x)"));
+    org.junit.Assert.assertTrue(said, said.contains("pending item") && !said.contains("Its path") && !said.contains("Download"));
+    org.junit.Assert.assertEquals("(no reason given)", LogsScreen.readFailures(java.util.Arrays.asList("Its path: not there")));
+    // A heading's kind worked out once, the same after.
+    int k = AnswerParts.kind("Subject and Physical Features");
+    org.junit.Assert.assertEquals(k, AnswerParts.kind("Subject and Physical Features"));
+    org.junit.Assert.assertEquals(AnswerParts.kindOf("Background and Setting"), AnswerParts.kind("Background and Setting"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
