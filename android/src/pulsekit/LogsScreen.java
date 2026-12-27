@@ -680,6 +680,29 @@ final class LogsScreen {
                     tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : gone ? "not found (" + ex.getMessage() + ")" : ex.toString()));
                 }
             }
+            // Its address a picked folder's document that cannot be opened (a malformed or old address: "Missing file" while the
+            // file is there): looked for by its name in that picked folder and its subfolders, and the log's address rewritten.
+            if (data == null && !input && where != null && where.startsWith("content:") && where.contains("/tree/")) {
+                try {
+                    int d = where.indexOf("/document/");
+                    String treeOnly = d > 0 ? where.substring(0, d) : where;
+                    foundAddr.remove();
+                    found.remove();
+                    java.io.InputStream in = openIn(app, treeOnly, name);
+                    if (in != null) {
+                        data = readAll(in);
+                        addr = foundAddr.get();
+                        String[] at = found.get();
+                        if (at != null) {
+                            hint = at;
+                            hintFor = log;
+                            hintKind = MediaDir.kind(name);
+                        }
+                    } else tried.add("Its folder, by its name: not there");
+                } catch (Exception ex) {
+                    tried.add("Its folder, by its name: " + ex);
+                }
+            }
             final byte[] got = data;
             final String failed = why;
             final String foundBy = from;

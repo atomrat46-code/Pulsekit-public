@@ -2527,6 +2527,23 @@ public final class ProgramParams {
       p.label = "Custom expression: your own words, used when Expression is Custom";
       p.hint = "e.g. biting her lip with a sly smile";
       p.showWhen = "--expression";
+    } else if (t.equals("--blend_other")) {
+      p.tab = INPUT;
+      p.label = "Blend with other: a picture (or a video's first frame) sent with each request; Sogni describes the person in it and blends her with the character";
+      p.showWhen = "--sogni_writes";
+    } else if (t.equals("--blend_file")) {
+      p.tab = INPUT;
+      p.label = "Picture or video to blend with (a video: its first frame)";
+      p.ext = "any";
+      p.refs = true;
+      p.showWhen = "--blend_other";
+    } else if (t.equals("--blend_mix")) {
+      p.tab = INPUT;
+      p.label = "Blend: how much of the pictured person";
+      p.dropdown = true;
+      p.choices = new String[] {"Even (half of each)", "Light (a touch of her)", "Strong (mostly her)"};
+      p.choiceValues = new String[] {"even", "light", "strong"};
+      p.showWhen = "--blend_other";
     } else if (t.equals("--makeup")) {
       p.tab = INPUT;
       p.label = "Makeup: Sogni chooses (not said), Random, or one, from no makeup to strong full glam (in between: natural, light, soft glam...; styles: smoky eye, red lip, winged liner, pin-up, K-beauty, gothic, festival...)";

@@ -731,7 +731,10 @@ final class PyJav {
             this.sogniWroteDir = (File) this.sogniWrites[0];
             this.sogniWroteAsked = ((Integer) this.sogniWrites[1]).intValue();
             StringBuilder sb = new StringBuilder();
-            for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue()))
+            // Blend with other: its picture (a video's first frame) sent with each request.
+            File blend = SogniWrites.blendPicture(ra);
+            if (ra != null && ra.contains("--blend_other")) this.testNote(SogniWrites.blendSaid(ra, blend));
+            for (String a : SogniWrites.chatArgs(JavaRun.split(extra0), (File) this.sogniWrites[0], ((Integer) this.sogniWrites[1]).intValue(), blend))
                 sb.append(sb.length() == 0 ? "" : " ").append(JavaRun.quoteArg(a));
             extra0 = sb.toString();
         }

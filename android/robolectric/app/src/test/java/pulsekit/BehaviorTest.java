@@ -26635,6 +26635,30 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(AnswerParts.kindOf("Background and Setting"), AnswerParts.kind("Background and Setting"));
   }
 
+  @Test
+  public void s461_blend_with_other() throws Exception {
+    java.util.Map<String, ProgramParams.Param> ps = new java.util.HashMap<String, ProgramParams.Param>();
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) ps.put(q.token, q);
+    org.junit.Assert.assertEquals("--sogni_writes", ps.get("--blend_other").showWhen);
+    org.junit.Assert.assertTrue(ps.get("--blend_file").isFile());
+    org.junit.Assert.assertEquals("--blend_other", ps.get("--blend_file").showWhen);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("even", "light", "strong"), java.util.Arrays.asList(ps.get("--blend_mix").choiceValues));
+    // The picture picked: sent with each request (--file2), the question saying which file to answer.
+    java.io.File pic = java.io.File.createTempFile("blend", ".png");
+    java.nio.file.Files.write(pic.toPath(), new byte[] {1, 2, 3});
+    java.util.List<String> ra = java.util.Arrays.asList("--sogni_writes", "--blend_other", "--blend_file", pic.getPath());
+    java.io.File b = SogniWrites.blendPicture(ra);
+    org.junit.Assert.assertEquals(pic.getAbsolutePath(), b.getAbsolutePath());
+    java.util.List<String> chat = SogniWrites.chatArgs(new java.util.ArrayList<String>(java.util.Arrays.asList("--model", "x")), new java.io.File("/tmp/req"), 3, b);
+    org.junit.Assert.assertEquals(pic.getAbsolutePath(), chat.get(chat.indexOf("--file2") + 1));
+    org.junit.Assert.assertEquals(SogniWrites.CHAT_PROMPT_BLEND, chat.get(chat.indexOf("--prompt") + 1));
+    org.junit.Assert.assertTrue(SogniWrites.blendSaid(ra, b).contains("sent with each request"));
+    // Off, or nothing picked: none.
+    org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));
+    org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_other")));
+    org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
