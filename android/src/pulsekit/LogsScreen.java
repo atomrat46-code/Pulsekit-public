@@ -653,7 +653,9 @@ final class LogsScreen {
                 // A text (an answer, its avatar and background) is where Output folder and Output name put it (Move does not move
                 // texts): its own address, the kept one and its path only, not looked for by its name (another batch's file).
                 boolean media = MediaDir.kind(name) == MediaDir.PICTURE || MediaDir.kind(name) == MediaDir.VIDEO || MediaDir.kind(name) == MediaDir.SOUND;
-                if (!media && k >= 4 && k < 10) continue;
+                // (A name with its date and time in it, Random_Avatar_261227_202237_1.txt, is no other batch's: found by its name in
+                // Download and its subfolders too, SogniChat's Output folder Download/Testit/Tekstit/27122026 among them.)
+                if (!media && k >= 4 && k < 10 && !(k == 8 && stampedName(name))) continue;
                 try {
                     java.io.InputStream in = open(app, name, where, k);
                     if (in == null) {
@@ -1831,6 +1833,11 @@ final class LogsScreen {
             sb.append("\n\u2022 ").append(t.length() > 300 ? t.substring(0, 300) + "\u2026" : t);
         }
         return sb.length() == 0 ? "(no reason given)" : sb.toString();
+    }
+
+    /** A file name with a date and time in it (yymmdd_hhmmss): no other run's. */
+    static boolean stampedName(String name) {
+        return name != null && name.matches(".*(?<![0-9])[0-9]{6}_[0-9]{6}(?![0-9]).*");
     }
 
     /** Each place tried and what it said, one line each. */
