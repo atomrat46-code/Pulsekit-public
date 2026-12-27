@@ -879,7 +879,8 @@ public final class AnswerParts {
 
   /** Not listed in Not sorted, the parts leave it out on purpose (ONE_PURPOSE_SAID). */
   public static final String ON_PURPOSE_SAID = "Not listed, left out on purpose: a plain backdrop (nothing to render), the picture itself (framing, composition, "
-      + "aesthetic, depth of field), light or shadows on her, nudity (unless Keep nudity descriptions), other people, empty field names.";
+      + "aesthetic, depth of field), the camera's view (worm's-eye, from ground level), the art style (cartoon, comic), sounds, what she lies or kneels on (under her), "
+      + "light or shadows on her, nudity (unless Keep nudity descriptions), other people, empty field names.";
   static final Pattern OP_PLAIN = RX.p("(?i)\\b(?:plain|solid|neutral|seamless|simple|uniform|flat|mottled|muted|gradient|out[- ]of[- ]focus|blurr?(?:ed|y)|bokeh|vignette|depth\\s+of\\s+field|backdrop)\\b");
   static final Pattern OP_BACKDROP = RX.p("(?i)\\b(?:background|backdrop|wall|studio|focus|bokeh|depth\\s+of\\s+field)\\b");
   static final Pattern OP_STRONG_PLACE = RX.p("(?i)\\b(?:castle|tower|mountains?|building|mansion|chateau|trees?|street|road|car|aircraft|plane|windows?|staircase|flag|garden|park|city|beach|sea|ocean|sky|forest|fields|lake|river|bridge|room|furniture|sofa|bed|door|stairs|balcony|battlements?|aircraft|airplane|vehicle|flags?|standards?|griffin|heraldic|carvings?|stonework|railings?|handrails?|staircase|interior|lawn|surfboard|flowers?|roses?|lavender|palms?|pillow|velvet|grass|foliage|hedges?|cabin|doorway|path|pathway|parapet|alley|alleyway|avenue|facade|fa\\u00e7ade|balconies|chairs?|armrests?|plants?|leaves|vegetation|greenery|trellis|poles?|floor|shoreline|pillar|plaza|banners?|ivy|vines?|moss|structure|roof|entrance|niches?|arch(?:es|way)?|columns?|dome|fountain|statues?|vehicles|cars|road|railing|aircraft|sedan|airplane|fuselage|jets?|helicopters?|yachts?|fence|gate|seats?|bench|chandelier|fixtures?|desert|tropical|jungle|meadow|climate|sunny\\s+day|pipe|wooden\\s+surface|table|desk|cloth|office|supermarket|drugstore|store|shop|retail|kitchen|bathroom|bedroom|living\\s+room|gym|cafe|restaurant|hotel|library|classroom|marina|harbou?r|dock|pier|horses|sandy|counter|springtime|spring|summer|autumn|winter|hedges?|greenery|brick\\s+wall|high-rise|cart|linens|pillars|columns|event|exhibition|gallery|museum|party|ballroom|gala|corridor|hallway|snowflakes|towels?|slat|fronds|cushions?|couch|armchair|banister|balustrade|spindles|water|waves|pool|shelving|sconces?|framed\\s+(?:[\\w-]+\\s+){0,3}?print|curtains?|drapes|monitor|keyboard|computer|shelf|shelves|bookshelf|papers|balloon|cobblestones?|cobblestone)\\b");
@@ -899,10 +900,23 @@ public final class AnswerParts {
         && !OP_STRONG_PLACE.matcher(t).find();
   }
 
+  static final Pattern CAM_VIEW = RX.p("(?i)\\b(?:worm|bird)['\u2019]?s[- ]eye\\b|\\b(?:seen\\s+|viewed\\s+)?from\\s+(?:the\\s+)?ground\\s+level\\b|\\bcamera\\s+(?:looking|tilted|angled)\\s+(?:up|down)\\b|\\b(?:seen|viewed)\\s+from\\s+(?:far\\s+)?(?:below|above|a\\s+low|a\\s+high)\\b");
+  static final Pattern ART_LOOK = RX.p("(?i)\\b(?:cartoon|comic|anime|manga|cel)(?:[- ](?:style|yellow|like|book))?\\b|\\bdrawn\\s+in\\b|\\bcolou?r\\s+blocks\\b|\\bbold\\s+(?:black\\s+)?outlines\\b");
+  static final Pattern SOUNDS = RX.p("(?i)\\b(?:quiet|silent|silence|sounds?|noises?|noisy|humm?(?:s|ing)?|echo(?:es|ing)?)\\b");
+  static final Pattern UNDER_HER = RX.p("(?i)\\b(?:beneath|under|underneath|below)\\s+her(?:\\s+(?:torso|body|back|knees|hips|stomach|belly|legs|feet|chest|head))?\\b");
+
   static boolean onPurpose(String s) {
     String t = s.trim();
     if (RX.matches(t, "^[^.!?]{0,80}:\\s*$") || RX.all(t, "[A-Z][A-Za-z /&-]{0,30}:\\s*", "").trim().isEmpty()) return true;
     if (!keepNudity && NUDITY.matcher(t).find()) return true;
+    // (The camera's view of the place, "A bedroom seen from ground level, looking up (worm's-eye view)": the camera's, the room said elsewhere.)
+    if (CAM_VIEW.matcher(t).find()) return true;
+    // (The art style, "drawn in the same cartoon style", "flat, bright, cartoon-style color blocks": the picture's look.)
+    if (ART_LOOK.matcher(t).find()) return true;
+    // (Sounds, "The scene is quiet except for the movement of her body": nothing to render.)
+    if (SOUNDS.matcher(t).find() && !OP_STRONG_PLACE.matcher(t).find()) return true;
+    // (What she lies or kneels on, "A dark leather sofa runs horizontally under her torso": her action's.)
+    if (UNDER_HER.matcher(t).find()) return true;
     boolean strong = OP_STRONG_PLACE.matcher(t).find();
     if (OP_BACKDROP.matcher(t).find() && OP_PLAIN.matcher(t).find() && !strong) return true;
     if (RESCUE_SHOT.matcher(t).lookingAt()) return true;
@@ -1867,7 +1881,7 @@ public final class AnswerParts {
    */
   static final Pattern NOT_AVATAR = RX.p("(?i)^\\s*(?:the|this)\\s+(?:image|picture|photo|frame|framing|composition)\\b|^\\s*only\\b.*\\bvisible\\b|\\bcropped\\b|\\blighting\\b"
       // The room behind her, the light on her, how the picture was made: not the person.
-      + "|\\b(?:the|in\\s+the|into\\s+the|against\\s+the)\\s+(?:back|fore)ground\\b|\\bbehind\\s+her\\b|\\bwalls?\\b|\\bwindows?\\b|\\bsunlit\\b|\\bshaded\\b|\\bshadows?\\s+(?:is\\s+|are\\s+)?cast\\b|\\b(?:of|in)\\s+the\\s+(?:image|picture|photo|frame)\\b|\\bdoors?\\b|\\b(?:living\\s+|bed|class|bath)?room\\b|\\bdaylight\\b|\\bsunlight\\b|\\billuminat\\w*|\\bscene\\b"
+      + "|\\b(?:the|in\\s+the|into\\s+the|against\\s+the)\\s+(?:back|fore)ground\\b|\\bbehind\\s+her\\b|\\bwalls?\\b|\\bwindows?\\b|\\bsunlit\\b|\\bshaded\\b(?![^.]*\\b(?:eyeshadow|eye\\s+shadow|eyeliner|makeup|make-up|blush|kohl)\\b)|\\bshadows?\\s+(?:is\\s+|are\\s+)?cast\\b|\\b(?:of|in)\\s+the\\s+(?:image|picture|photo|frame)\\b|\\bdoors?\\b|\\b(?:living\\s+|bed|class|bath)?room\\b|\\bdaylight\\b|\\bsunlight\\b|\\billuminat\\w*|\\bscene\\b"
       + "|\\b(?:digitally\\s+)?rendered\\b|\\brendering\\b|\\bretouched\\b|\\bairbrushed\\b|\\bai\\s+images?\\b"
       + "|\\b(?:penetrat\\w*|cowgirl|fellatio|penis|erect|erection|sexual(?:ly)?|intercourse|ejaculat\\w*|masturbat\\w*|genitals?|vagina|male\\s+figure|second\\s+figure|another\\s+(?:person|figure))\\b");
   /** Sentences about nudity (left out of the avatar text unless Keep nudity descriptions is ticked). */

@@ -26493,6 +26493,35 @@ public class BehaviorTest {
     }
   }
 
+  @Test
+  public void s454_not_sorted_camera_style_under_her_makeup() throws Exception {
+    String t = "**Character:**\nShe is a young woman with long red hair. Her eyelids are shaded with smoky grey eyeshadow.\n\n**Background:**\n"
+        + "An office at night, lit by flat, bright cartoon-yellow light from overhead panels. A bedroom seen from ground level, looking up (worm's-eye view). "
+        + "A cream-colored plush rug lies flat beneath her, slightly rumpled where her knees press. A dark leather sofa runs horizontally under her torso. "
+        + "The scene is quiet except for the movement of her body. A large window shows the city skyline.\n\n**Action:**\nShe kneels on the rug, smiling.\n";
+    org.junit.Assert.assertTrue(AnswerParts.part(t, true).contains("smoky grey eyeshadow"));
+    org.junit.Assert.assertTrue(AnswerParts.part(t, false).contains("city skyline"));
+    org.junit.Assert.assertTrue(AnswerParts.unsorted(t).isEmpty());
+    // A kept "Running…" line of a run Pulsekit was closed in: said stopped (it looked stalled).
+    org.junit.Assert.assertEquals("SogniPadd.java: Stopped (Pulsekit was closed) \u00b7 Batch 9/9 \u00b7 Status: stopped",
+        PyJav.stoppedLine("SogniPadd.java: Running\u2026 0:07 \u00b7 Batch 9/9 \u00b7 Status: running"));
+    // Params in a window that followed another's run and has no program of its own: that run's program's Params.
+    app.openKitView("py");
+    idle();
+    String had = app.pyName;
+    app.pyName = "drum_midi.py";
+    app.pyJav.pkFollowedProgram = "SogniChat.java";
+    try {
+      app.pyJav.pkOpenParams();
+      idle();
+      org.junit.Assert.assertEquals("SogniChat.java", app.pyName);
+    } finally {
+      app.pyJav.pkFollowedProgram = null;
+      for (android.app.Dialog d : new android.app.Dialog[] {org.robolectric.shadows.ShadowDialog.getLatestDialog()}) if (d != null) d.dismiss();
+      app.pyName = had;
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
