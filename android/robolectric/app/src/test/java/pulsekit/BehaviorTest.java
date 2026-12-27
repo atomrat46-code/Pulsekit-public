@@ -26624,6 +26624,11 @@ public class BehaviorTest {
         "Its path: not there", "Download, by its place: not found (x)"));
     org.junit.Assert.assertTrue(said, said.contains("pending item") && !said.contains("Its path") && !said.contains("Download"));
     org.junit.Assert.assertEquals("(no reason given)", LogsScreen.readFailures(java.util.Arrays.asList("Its path: not there")));
+    // A gone file's "Missing file" (in an IllegalArgumentException) is said as not found: the popup says to browse for it.
+    LogsScreen.cannotOpen(app, "x.txt", "content://a", java.util.Arrays.asList("Its address: not found (Failed to determine if ... is child of ...: java.io.FileNotFoundException: Missing file for ...)"));
+    idle();
+    org.junit.Assert.assertTrue(LogsScreen.cannotSaid, LogsScreen.cannotSaid.contains("is not where the log says"));
+    LogsScreen.cannotDialog.dismiss();
     // A heading's kind worked out once, the same after.
     int k = AnswerParts.kind("Subject and Physical Features");
     org.junit.Assert.assertEquals(k, AnswerParts.kind("Subject and Physical Features"));

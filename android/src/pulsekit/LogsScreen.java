@@ -672,7 +672,12 @@ final class LogsScreen {
                     }
                 } catch (Exception ex) {
                     if (why == null) why = ex.getMessage();
-                    tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : ex instanceof java.io.FileNotFoundException ? "not found (" + ex.getMessage() + ")" : ex.toString()));
+                    // ("Failed to determine if ... is child of ...: java.io.FileNotFoundException: Missing file": the file is gone from its
+                    // folder, said as not found; it was said "there but could not be read".)
+                    String m = String.valueOf(ex.getMessage());
+                    boolean gone = ex instanceof java.io.FileNotFoundException || m.contains("FileNotFoundException") || m.contains("Missing file")
+                        || ex.getCause() instanceof java.io.FileNotFoundException;
+                    tried.add(TRIES[k] + ": " + (ex instanceof SecurityException ? "no permission (" + ex.getMessage() + ")" : gone ? "not found (" + ex.getMessage() + ")" : ex.toString()));
                 }
             }
             final byte[] got = data;
