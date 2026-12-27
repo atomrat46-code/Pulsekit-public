@@ -26608,6 +26608,16 @@ public class BehaviorTest {
     org.junit.Assert.assertNotEquals(a, TextReady.GroupIndex.key("Coat", "s22:abc"));
   }
 
+  @Test
+  public void s459_add_after_what() throws Exception {
+    ProgramParams.Param w = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--sogni_add_after_what")) w = q;
+    org.junit.Assert.assertNotNull(w);
+    org.junit.Assert.assertTrue(w.dropdown);
+    org.junit.Assert.assertEquals("--sogni_add_after", w.showWhen);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("both", "action", "extra"), java.util.Arrays.asList(w.choiceValues));
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

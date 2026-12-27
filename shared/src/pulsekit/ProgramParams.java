@@ -2468,6 +2468,13 @@ public final class ProgramParams {
       p.tab = INPUT;
       p.label = "Add after: Custom action and Additional text not given to Sogni, but added to its answer once it is back (the custom action at the end of its Action section, the additional text last). Unticked: they are in the request";
       p.showWhen = "--sogni_writes";
+    } else if (t.equals("--sogni_add_after_what")) {
+      p.tab = INPUT;
+      p.label = "Add after what: both, Custom action only or Additional text only (the other is in the request)";
+      p.dropdown = true;
+      p.choices = new String[] {"Both", "Custom action", "Additional text"};
+      p.choiceValues = new String[] {"both", "action", "extra"};
+      p.showWhen = "--sogni_add_after";
     } else if (t.equals("--sogni_ethnicity")) {
       p.tab = INPUT;
       p.label = "Ethnicity: picked for each character (left to Sogni, nine in ten were Asian). Random: from Ethnicity mix (Character tab; with Random ethnicity unticked, each as likely)";
