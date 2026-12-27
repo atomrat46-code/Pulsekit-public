@@ -26569,6 +26569,30 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(java.util.Arrays.asList("Sogni_Request_261227_140000_3"), SogniWrites.missing(answers, afters));
   }
 
+  @Test
+  public void s457_resume_bar_discard() throws Exception {
+    java.io.File dir = app.getFilesDir();
+    BatchQueue.stop();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    for (int i = 0; i < 3; i++) runs.add(java.util.Arrays.asList("in" + i + ".png"));
+    BatchQueue q = BatchQueue.restore("vst_render.py", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a.txt", "b.txt", "c.txt"), null, null);
+    q.nextArgs();
+    BatchSave.stash(dir, q, q.next, BatchSave.CANCELLED, new java.util.ArrayList<Object[]>());
+    BatchQueue.stop();
+    org.junit.Assert.assertNotNull(BatchSave.jobOf(dir, "vst_render.py"));
+    String src = new String(Files.readAllBytes(new File("../../../Programs/Python/vst_render.py").toPath()), StandardCharsets.UTF_8);
+    PyJavParams.open(app, "vst_render.py", "", src);
+    idle();
+    View w = PyJavParams.shown.getWindow().getDecorView();
+    w.findViewWithTag("params-resume-discard").performClick();
+    idle();
+    PyJavParams.lastDiscardAsk.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertNull(BatchSave.jobOf(dir, "vst_render.py"));
+    org.junit.Assert.assertNotEquals(View.VISIBLE, ((View) w.findViewWithTag("params-resume").getParent()).getVisibility());
+    PyJavParams.shown.dismiss();
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

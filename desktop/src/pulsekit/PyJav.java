@@ -7469,7 +7469,21 @@ final class PyJav {
                 if (w != null) w.dispose();
                 this.resume(job);
             });
-            top.add(resumeJob);
+            // Discard: the kept batch let go for good (asked first), the bar gone.
+            JButton discardJob = new JButton("Discard");
+            discardJob.setName("params-resume-discard");
+            JPanel resumeBar = new JPanel(new BorderLayout(4, 0));
+            resumeBar.setAlignmentX(0.0f);
+            resumeBar.add(resumeJob, BorderLayout.CENTER);
+            resumeBar.add(discardJob, BorderLayout.EAST);
+            discardJob.addActionListener(e -> {
+                if (JOptionPane.showConfirmDialog(discardJob, "The kept batch (" + job.said() + ") is deleted: it is not offered to resume again.", "Discard?",
+                    JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                BatchSave.remove(job);
+                resumeBar.setVisible(false);
+                resumeBar.revalidate();
+            });
+            top.add(resumeBar);
         }
         if (vst) {
             // vst_render: Save session and the saved sessions at the left, the resets at the right.

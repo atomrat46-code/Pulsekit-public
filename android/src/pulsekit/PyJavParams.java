@@ -1017,10 +1017,31 @@ public final class PyJavParams {
         if (shown != null) shown.dismiss();
         ((MainActivity) activity).pyJav.pkResume(job);
       });
+      // Discard: the kept batch let go for good (asked first), the bar gone.
+      final LinearLayout bar = new LinearLayout(activity);
+      bar.setOrientation(LinearLayout.HORIZONTAL);
+      bar.addView(resume, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+      TextView discard = new TextView(activity);
+      discard.setTag("params-resume-discard");
+      discard.setText(RESUME_DISCARD);
+      discard.setTextColor(0xFFFFFFFF);
+      discard.setBackgroundColor(0xFF8E2E2E);
+      discard.setGravity(android.view.Gravity.CENTER);
+      discard.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+      discard.setOnClickListener(v -> lastDiscardAsk = new AlertDialog.Builder(activity).setTitle(RESUME_DISCARD + "?")
+          .setMessage("The kept batch (" + job.said() + ") is deleted: it is not offered to resume again.")
+          .setPositiveButton(RESUME_DISCARD, (d, w) -> {
+            BatchSave.remove(job);
+            bar.setVisibility(View.GONE);
+          })
+          .setNegativeButton("Cancel", null).show());
+      LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+      dl.leftMargin = dp(activity, 4);
+      bar.addView(discard, dl);
       LinearLayout.LayoutParams top = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
       top.leftMargin = top.rightMargin = dp(activity, 12);
       top.topMargin = dp(activity, 6);
-      outer.addView(resume, top);
+      outer.addView(bar, top);
       outer.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
       content = outer;
     }
@@ -1521,6 +1542,9 @@ public final class PyJavParams {
   static android.app.AlertDialog wordEdit;
   /** Params' Resume bar's words. */
   public static final String RESUME = "Resume batch";
+  public static final String RESUME_DISCARD = "Discard";
+  /** Discard's question, shown last (the tests). */
+  static AlertDialog lastDiscardAsk;
 
   /** Reset processed's question and what it said last (the tests). */
   static android.app.AlertDialog resetAsk;
