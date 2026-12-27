@@ -135,12 +135,21 @@ public final class PyJavParams {
           java.util.List<String> dirs = new java.util.ArrayList<String>();
           for (int j = 0; j < ps.size(); j++) if (ps.get(j).token.equals("--outdir") || ps.get(j).token.equals("--image_outdir")) dirs.add(values[j]);
           fix.setEnabled(false);
+          fix.setText("Fixing\u2026");
+          android.widget.Toast.makeText(activity, "Fix: looking for the misplaced avatar files\u2026", android.widget.Toast.LENGTH_SHORT).show();
           new Thread(() -> {
-            String said = AvatarFolderFix.fix(activity, dirs.toArray(new String[0]));
+            String said;
+            try {
+              said = AvatarFolderFix.fix(activity, dirs.toArray(new String[0]));
+            } catch (Throwable ex) {
+              said = "Fix failed: " + ex;
+            }
+            final String shownSaid = said;
             activity.runOnUiThread(() -> {
               fix.setEnabled(true);
-              lastFixSaid = said;
-              new AlertDialog.Builder(activity).setTitle("Fix").setMessage(said).setPositiveButton("OK", null).show();
+              fix.setText("Fix");
+              lastFixSaid = shownSaid;
+              new AlertDialog.Builder(activity).setTitle("Fix").setMessage(shownSaid).setPositiveButton("OK", null).show();
             });
           }, "pulsekit-avatar-fix").start();
         });

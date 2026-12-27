@@ -33,34 +33,51 @@ final class AvatarFolderFix {
             if (seg.isEmpty() || !done.add(tree + "|" + seg)) continue;
             try {
                 Uri treeUri = Uri.parse(tree);
-                Uri root = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri));
-                Uri docDir = ArtJava.childDir(ctx, treeUri, root, "document");
-                Uri wrong = docDir == null ? null : ArtJava.childDir(ctx, treeUri, docDir, seg);
-                if (wrong == null) continue;
-                folders++;
-                Uri target = Uri.parse(tree + "/document/" + seg);
-                for (String[] k : kids(ctx, treeUri, wrong)) {
-                    Uri child = DocumentsContract.buildDocumentUriUsingTree(treeUri, k[0]);
-                    try {
-                        if (DocumentsContract.moveDocument(ctx.getContentResolver(), child, wrong, target) != null) moved++;
-                        else failed++;
-                    } catch (Exception ex) {
-                        failed++;
-                        if (why.length() == 0) why.append(ex.getMessage());
-                    }
+                String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+                Uri root = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
+                // .bck/Document (any case), and each folder in it: the misplaced files.
+                Uri docDir = null;
+                for (String[] k : kids(ctx, treeUri, root)) {
+                    if (DocumentsContract.Document.MIME_TYPE_DIR.equals(k[2]) && "document".equalsIgnoreCase(k[1])) docDir = DocumentsContract.buildDocumentUriUsingTree(treeUri, k[0]);
                 }
-                // The wrong folders gone once empty.
-                if (kids(ctx, treeUri, wrong).isEmpty()) DocumentsContract.deleteDocument(ctx.getContentResolver(), wrong);
+                if (docDir == null) continue;
+                Uri target = Uri.parse(tree + "/document/" + seg);
+                java.util.List<Uri> wrongs = new java.util.ArrayList<Uri>();
+                for (String[] k : kids(ctx, treeUri, docDir)) if (DocumentsContract.Document.MIME_TYPE_DIR.equals(k[2])) wrongs.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, k[0]));
+                for (Uri wrong : wrongs) {
+                    folders++;
+                    for (String[] k : kids(ctx, treeUri, wrong)) {
+                        Uri child = DocumentsContract.buildDocumentUriUsingTree(treeUri, k[0]);
+                        try {
+                            if (DocumentsContract.moveDocument(ctx.getContentResolver(), child, wrong, target) != null) moved++;
+                            else failed++;
+                        } catch (Exception ex) {
+                            failed++;
+                            if (why.length() == 0) why.append(ex.getMessage());
+                        }
+                    }
+                    if (kids(ctx, treeUri, wrong).isEmpty()) DocumentsContract.deleteDocument(ctx.getContentResolver(), wrong);
+                }
+                // The wrong folder gone once empty.
                 if (kids(ctx, treeUri, docDir).isEmpty()) DocumentsContract.deleteDocument(ctx.getContentResolver(), docDir);
-            } catch (Exception ex) {
+            } catch (Throwable ex) {
                 failed++;
-                if (why.length() == 0) why.append(ex.getMessage());
+                if (why.length() == 0) why.append(ex);
             }
         }
         // The folders' look-ups kept by ArtJava made again (a folder deleted here).
         ArtJava.DIRS.clear();
-        if (folders == 0) return "Nothing to fix: no misplaced folder (\"document\" in the allowed folder) found";
+        if (folders == 0) return "Nothing to fix: no \"Document\" folder with folders in it found in the allowed folder";
         return "Fix: " + moved + " file" + (moved == 1 ? "" : "s") + " moved into the Output folder" + (failed > 0 ? "; " + failed + " could not be moved" + (why.length() > 0 ? " (" + why + ")" : "") : "");
+    }
+
+    /** Whether a document is there (its row can be read). */
+    static boolean exists(Context ctx, Uri doc) {
+        try (android.database.Cursor c = ctx.getContentResolver().query(doc, new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID}, null, null, null)) {
+            return c != null && c.moveToFirst();
+        } catch (Throwable ex) {
+            return false;
+        }
     }
 
     /** A folder's children: {document id, name}. */
@@ -68,8 +85,8 @@ final class AvatarFolderFix {
         java.util.List<String[]> out = new java.util.ArrayList<String[]>();
         Uri q = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, DocumentsContract.getDocumentId(dir));
         try (android.database.Cursor c = ctx.getContentResolver().query(q, new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
-            while (c != null && c.moveToNext()) out.add(new String[] {c.getString(0), c.getString(1)});
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            while (c != null && c.moveToNext()) out.add(new String[] {c.getString(0), c.getString(1), c.getString(2)});
         } catch (Exception ignored) {
             // none read
         }
