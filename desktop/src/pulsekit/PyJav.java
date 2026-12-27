@@ -7022,6 +7022,12 @@ final class PyJav {
                     dialog.setName("params-film-dialog");
                     dialog.setEnabled(dialogOn.isSelected());
                     dialogOn.addItemListener(ev -> dialog.setEnabled(dialogOn.isSelected()));
+                    javax.swing.JCheckBox dialog2On = new javax.swing.JCheckBox(ProgramParams.FILM_DIALOG2, "on".equals(c[33]));
+                    dialog2On.setName("params-film-dialog2-on");
+                    JTextField dialog2 = new JTextField(c[34], 30);
+                    dialog2.setName("params-film-dialog2");
+                    dialog2.setEnabled(dialog2On.isSelected());
+                    dialog2On.addItemListener(ev -> dialog2.setEnabled(dialog2On.isSelected()));
                     javax.swing.JComboBox<String> mood = new javax.swing.JComboBox<String>(ProgramParams.FILM_MOODS);
                     mood.setName("params-film-mood");
                     mood.setSelectedIndex(ProgramParams.filmMoodIndex(ProgramParams.FILM_MOOD_VALUES, c[26]));
@@ -7109,6 +7115,8 @@ final class PyJav {
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
                     for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, dialogOn, dialog, saveLoadPanel(dialog, "params-film-dialog-save", "params-film-dialog-load", AvatarGroups.ACTION_DIALOG,
                         AvatarGroups::customDialog, AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE,
+                        ProgramParams.DIALOG_NONE), dialog2On, dialog2, saveLoadPanel(dialog2, "params-film-dialog2-save", "params-film-dialog2-load", AvatarGroups.ACTION_DIALOG,
+                        AvatarGroups::customDialog, AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE,
                         ProgramParams.DIALOG_NONE), new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Zoom"), zoom, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Zoom 2 (from halfway)"), zoom2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, customButtons(add, ""), add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
@@ -7124,7 +7132,7 @@ final class PyJav {
                         camDir2.getSelectedIndex(), move2.getSelectedIndex(), noSpeech.isSelected(),
                         ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, mood.getSelectedIndex(), moodOwn.getText()),
                         ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, intensity.getSelectedIndex(), intensityOwn.getText()),
-                        camHeight2.getSelectedIndex(), zoom.getSelectedIndex(), zoom2.getSelectedIndex(), dialogOn.isSelected(), dialog.getText()));
+                        camHeight2.getSelectedIndex(), zoom.getSelectedIndex(), zoom2.getSelectedIndex(), dialogOn.isSelected(), dialog.getText(), dialog2On.isSelected(), dialog2.getText()));
                     shown.setText(ProgramParams.filmSummary(field.getText()));
                 });
                 JPanel row = new JPanel(new BorderLayout(6, 2));

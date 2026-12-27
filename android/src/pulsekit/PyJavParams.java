@@ -2022,6 +2022,21 @@ public final class PyJavParams {
       in.addView(dialog);
       in.addView(saveLoadRow(activity, dialog, "params-film-dialog-save", "params-film-dialog-load", AvatarGroups.ACTION_DIALOG, AvatarGroups::customDialog,
           AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE, ProgramParams.DIALOG_NONE));
+      final android.widget.CheckBox dialog2On = new android.widget.CheckBox(activity);
+      dialog2On.setTag("params-film-dialog2-on");
+      dialog2On.setText(ProgramParams.FILM_DIALOG2);
+      dialog2On.setChecked("on".equals(c[33]));
+      in.addView(dialog2On);
+      final EditText dialog2 = new EditText(activity);
+      dialog2.setTag("params-film-dialog2");
+      dialog2.setHint("e.g. You look beautiful tonight.");
+      dialog2.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      dialog2.setText(c[34]);
+      dialog2.setEnabled(dialog2On.isChecked());
+      dialog2On.setOnCheckedChangeListener((b5, on5) -> dialog2.setEnabled(on5));
+      in.addView(dialog2);
+      in.addView(saveLoadRow(activity, dialog2, "params-film-dialog2-save", "params-film-dialog2-load", AvatarGroups.ACTION_DIALOG, AvatarGroups::customDialog,
+          AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE, ProgramParams.DIALOG_NONE));
       // Scene mood and Scene intensity: a list each (Custom: its own text below it).
       final android.widget.Spinner[] moodLists = new android.widget.Spinner[2];
       final EditText[] moodTexts = new EditText[2];
@@ -2231,7 +2246,7 @@ public final class PyJavParams {
                 ProgramParams.filmMoodPick(ProgramParams.FILM_MOOD_VALUES, moodLists[0].getSelectedItemPosition(), moodTexts[0].getText().toString()),
                 ProgramParams.filmMoodPick(ProgramParams.FILM_INTENSITY_VALUES, moodLists[1].getSelectedItemPosition(), moodTexts[1].getText().toString()),
                 camHeight2.getSelectedItemPosition(), zoom.getSelectedItemPosition(), zoom2.getSelectedItemPosition(),
-                dialogOn.isChecked(), dialog.getText().toString()));
+                dialogOn.isChecked(), dialog.getText().toString(), dialog2On.isChecked(), dialog2.getText().toString()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();
