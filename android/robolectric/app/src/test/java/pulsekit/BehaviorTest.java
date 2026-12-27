@@ -1019,6 +1019,10 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(tree, ArtJava.subOf(tree + "/"));
     org.junit.Assert.assertEquals(tree + "|1", ArtJava.subOf(tree + "/%n"));
     org.junit.Assert.assertEquals(tree + "|zips" + today, ArtJava.subOf(tree + "/zips%ddmmyy"));
+    // A folder picked inside the allowed one (its document address): that folder itself, not folders made of its address.
+    String inner = tree + "/document/primary%3A.bck%2Fkv%2Fai%2FRandomizer";
+    org.junit.Assert.assertEquals(inner, ArtJava.subOf(inner));
+    org.junit.Assert.assertEquals(inner + "|1", ArtJava.subOf(inner + "/%n"));
     org.junit.Assert.assertEquals("Sogni", ArtJava.subOf("Sogni"));
   }
 
