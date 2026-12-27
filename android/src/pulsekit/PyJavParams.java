@@ -2020,6 +2020,8 @@ public final class PyJavParams {
       dialog.setEnabled(dialogOn.isChecked());
       dialogOn.setOnCheckedChangeListener((b3, on3) -> dialog.setEnabled(on3));
       in.addView(dialog);
+      in.addView(saveLoadRow(activity, dialog, "params-film-dialog-save", "params-film-dialog-load", AvatarGroups.ACTION_DIALOG, AvatarGroups::customDialog,
+          AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE, ProgramParams.DIALOG_NONE));
       // Scene mood and Scene intensity: a list each (Custom: its own text below it).
       final android.widget.Spinner[] moodLists = new android.widget.Spinner[2];
       final EditText[] moodTexts = new EditText[2];
@@ -2464,15 +2466,21 @@ public final class PyJavParams {
       int pad = Math.round(16 * activity.getResources().getDisplayMetrics().density);
       in.setPadding(pad, pad / 2, pad, 0);
       // Base text: written before a text whose "Base text first" box is ticked.
-      TextView bl = new TextView(activity);
-      bl.setText("Base text (before the texts that tick it)");
-      in.addView(bl);
+      final android.widget.CheckBox baseOn = new android.widget.CheckBox(activity);
+      baseOn.setTag("params-custom-base-on");
+      baseOn.setText(ProgramParams.CUSTOM_BASE_USE);
+      baseOn.setChecked("on".equals(c[9]));
+      in.addView(baseOn);
       final EditText base = new EditText(activity);
       base.setTag("params-custom-base");
       base.setText(c[6]);
       base.setHint("e.g. She is");
       base.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+      base.setEnabled(baseOn.isChecked());
+      baseOn.setOnCheckedChangeListener((b4, on4) -> base.setEnabled(on4));
       in.addView(base);
+      in.addView(saveLoadRow(activity, base, "params-custom-base-save", "params-custom-base-load", AvatarGroups.ACTION_BASE, AvatarGroups::customBases,
+          AvatarGroups::addCustomBase, AvatarGroups::replaceCustomBase, ProgramParams.BASE_SAVED, ProgramParams.BASE_THERE, ProgramParams.BASE_NONE));
       final android.widget.CheckBox[] bases = new android.widget.CheckBox[2];
       final EditText[] texts = new EditText[2];
       final android.widget.CheckBox[] uses = new android.widget.CheckBox[2];
@@ -2520,7 +2528,7 @@ public final class PyJavParams {
       lastCustomAction = new AlertDialog.Builder(activity).setTitle("Custom action").setView(sv)
           .setPositiveButton("OK", (d, w) -> {
             field.setText(ProgramParams.customValue(at.getSelectedItemPosition() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedItemPosition())], texts[0].getText().toString(), texts[1].getText().toString(), uses[0].isChecked(), uses[1].isChecked(),
-                base.getText().toString(), bases[0].isChecked(), bases[1].isChecked()));
+                base.getText().toString(), bases[0].isChecked(), bases[1].isChecked(), baseOn.isChecked()));
             show.run();
           })
           .setNegativeButton("Cancel", null).show();

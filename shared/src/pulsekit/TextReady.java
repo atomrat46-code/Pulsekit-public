@@ -125,6 +125,8 @@ public final class TextReady {
     public GroupIndex(PromptVault vault, String app) {
       this.app = app;
       this.vault = vault;
+      if (!plainsLoaded) loadPlains();
+      prunePlains(vault);
       if (vault != null) for (PromptVault.SogniSection s : vault.sogniSections(app)) {
         String p = plainOf(s);
         String k = key(s.group, p);
@@ -868,14 +870,36 @@ public final class TextReady {
   }
 
   /** A section's prompt as plain() makes it, kept by its text (hundreds of sections compared with each answer sent: each made once). */
-  private static final java.util.Map<Long, String[]> PLAINS = new java.util.LinkedHashMap<Long, String[]>(1024, 0.75f, true) {
-    @Override
-    protected boolean removeEldestEntry(java.util.Map.Entry<Long, String[]> eldest) {
-      // (More than a big program has: past the limit, going over all the sections in order put each out before it was asked
-      // again, so every save worked all 85000 of SogniPadd's out again, half a minute of the CPU.)
-      return size() > 250000;
+  /**
+   * (Not dropped oldest first past a limit: the deleted sections' were never let go, the map grew past it, and going over all the
+   * sections in order put each out before it was asked again: every save worked them all out again and wrote the whole file each
+   * 20000, minutes of the CPU. Those of sections no longer there are let go instead, see prunePlains.)
+   */
+  static final java.util.Map<Long, String[]> PLAINS = new java.util.HashMap<Long, String[]>(1024);
+  /** The database whose sections the fingerprints were last pruned to (once a database a session). */
+  static java.lang.ref.WeakReference<PromptVault> plainsPruned;
+  static final int PLAINS_MAX = 400000;
+
+  /** The fingerprints of sections no longer in `vault` let go (all its programs'); kept on disk then when any went. */
+  static void prunePlains(PromptVault vault) {
+    if (vault == null) return;
+    synchronized (PLAINS) {
+      if (plainsPruned != null && plainsPruned.get() == vault) return;
+      plainsPruned = new java.lang.ref.WeakReference<PromptVault>(vault);
     }
-  };
+    java.util.Set<Long> live;
+    try {
+      live = vault.sectionIds();
+    } catch (Exception e) {
+      return;
+    }
+    int before;
+    synchronized (PLAINS) {
+      before = PLAINS.size();
+      PLAINS.keySet().retainAll(live);
+      if (PLAINS.size() < before) plainsNew = Math.max(plainsNew, 200);
+    }
+  }
 
   /**
    * A section's prompt as plain() makes it, as a fingerprint (its length and two hashes): only compared, so the texts of tens of
@@ -899,7 +923,7 @@ public final class TextReady {
       try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
         for (String line = r.readLine(); line != null; line = r.readLine()) {
           String[] p = line.split("\t");
-          if (p.length == 3) PLAINS.put(Long.valueOf(p[0]), new String[] {p[1], p[2]});
+          if (p.length == 3 && PLAINS.size() < PLAINS_MAX) PLAINS.put(Long.valueOf(p[0]), new String[] {p[1], p[2]});
         }
       } catch (Exception ignored) {
         // made again as needed
@@ -943,6 +967,8 @@ public final class TextReady {
     String p = plainFingerprint(SogniSections.promptOf(t));
     boolean keep;
     synchronized (PLAINS) {
+      // (Over the limit even with the gone ones let go: made again from now, the work of one save.)
+      if (PLAINS.size() >= PLAINS_MAX) PLAINS.clear();
       PLAINS.put(id, new String[] {k, p});
       keep = ++plainsNew >= 20000;
     }

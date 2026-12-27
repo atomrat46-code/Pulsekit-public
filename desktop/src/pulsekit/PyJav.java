@@ -1902,15 +1902,20 @@ final class PyJav {
         JPanel panel = new JPanel();
         panel.setLayout(new javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS));
         // Base text: written before a text whose "Base text first" box is ticked.
-        JLabel bl = new JLabel("Base text (before the texts that tick it)");
-        bl.setAlignmentX(0f);
-        panel.add(bl);
+        final javax.swing.JCheckBox baseOn = new javax.swing.JCheckBox(ProgramParams.CUSTOM_BASE_USE, "on".equals(c[9]));
+        baseOn.setName("params-custom-base-on");
+        baseOn.setAlignmentX(0f);
+        panel.add(baseOn);
         final javax.swing.JTextField base = new javax.swing.JTextField(c[6], 30);
         base.setName("params-custom-base");
         base.setAlignmentX(0f);
         base.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, base.getPreferredSize().height));
         TextMenu.attach(base);
+        base.setEnabled(baseOn.isSelected());
+        baseOn.addItemListener(ev -> base.setEnabled(baseOn.isSelected()));
         panel.add(base);
+        panel.add(saveLoadPanel(base, "params-custom-base-save", "params-custom-base-load", AvatarGroups.ACTION_BASE, AvatarGroups::customBases,
+            AvatarGroups::addCustomBase, AvatarGroups::replaceCustomBase, ProgramParams.BASE_SAVED, ProgramParams.BASE_THERE, ProgramParams.BASE_NONE));
         final javax.swing.JCheckBox[] bases = new javax.swing.JCheckBox[2];
         final javax.swing.JTextArea[] texts = new javax.swing.JTextArea[2];
         final javax.swing.JCheckBox[] uses = new javax.swing.JCheckBox[2];
@@ -1958,7 +1963,7 @@ final class PyJav {
         ConfigPane pane = new ConfigPane();
         pane.panel = panel;
         pane.value = () -> ProgramParams.customValue(at.getSelectedIndex() == 0, ProgramParams.CUSTOM_MODE_WORDS[Math.max(0, mode.getSelectedIndex())], texts[0].getText(), texts[1].getText(), uses[0].isSelected(), uses[1].isSelected(),
-            base.getText(), bases[0].isSelected(), bases[1].isSelected());
+            base.getText(), bases[0].isSelected(), bases[1].isSelected(), baseOn.isSelected());
         return pane;
     }
 
@@ -7102,7 +7107,9 @@ final class PyJav {
                     autoVideo.addActionListener(x -> videoProgram.setEnabled(autoVideo.isSelected()));
                     light.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.FILM_LIGHT_VALUES).indexOf(c[11])));
                     camHeight.setSelectedIndex(Math.max(0, java.util.Arrays.asList(ProgramParams.CAMERA_HEIGHT_VALUES).indexOf(c[9])));
-                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, dialogOn, dialog, new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Zoom"), zoom, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Zoom 2 (from halfway)"), zoom2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, customButtons(add, ""), add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
+                    for (java.awt.Component x : new java.awt.Component[] {new JLabel("Role: who writes the scene"), role, new JLabel("Length of the scene"), length, new JLabel("Shots"), shots, new JLabel("A note for the script (optional)"), note, look, bg, frameOn, frame, noZoom, nsfw, noSpeech, dialogOn, dialog, saveLoadPanel(dialog, "params-film-dialog-save", "params-film-dialog-load", AvatarGroups.ACTION_DIALOG,
+                        AvatarGroups::customDialog, AvatarGroups::addCustomDialog, AvatarGroups::replaceCustomDialog, ProgramParams.DIALOG_SAVED, ProgramParams.DIALOG_THERE,
+                        ProgramParams.DIALOG_NONE), new JLabel("Scene mood (Custom: your own below)"), mood, moodOwn, new JLabel("Scene intensity (Custom: your own below)"), intensity, intensityOwn, new JLabel("Camera direction"), camDir, new JLabel("Camera height"), camHeight, new JLabel("Zoom"), zoom, new JLabel("Camera movement"), move, new JLabel("Camera direction 2 (from halfway)"), camDir2, new JLabel("Camera movement 2 (from halfway)"), move2, new JLabel("Camera height 2 (from halfway)"), camHeight2, new JLabel("Zoom 2 (from halfway)"), zoom2, new JLabel("Posture (Custom: your own text below)"), pose, poseText, new JLabel("Lighting"), light, sameAction, addOn, add, customButtons(add, ""), add1On, add1, customButtons(add1, "1"), add2On, add2, customButtons(add2, "2"), autoVideo, videoProgram}) {
                         ((javax.swing.JComponent) x).setAlignmentX(0f);
                         pane.add(x);
                     }

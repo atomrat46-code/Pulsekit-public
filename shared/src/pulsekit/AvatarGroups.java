@@ -216,6 +216,7 @@ public final class AvatarGroups {
     if (POSE_CUSTOM.equals(group)) return PromptVault.POSE_APP;
     if (ACTION_CUSTOM.equals(group)) return PromptVault.ACTION_APP;
     if (ADDITIONAL_CUSTOM.equals(group)) return PromptVault.ADDITIONAL_APP;
+    if (ACTION_DIALOG.equals(group) || ACTION_BASE.equals(group)) return PromptVault.ACTION_APP;
     return null;
   }
 
@@ -248,6 +249,23 @@ public final class AvatarGroups {
 
   public static boolean replaceCustomAction(String oldText, String newText) {
     return replaceCustom(PromptVault.ACTION_APP, ACTION_CUSTOM, oldText, newText);
+  }
+
+  /** Film script's line of dialogue: Save and Load (the Action table's Dialog group, the lines said in scripts there too). */
+  public static List<String> customDialog() {
+    try {
+      return tableTexts(PromptVault.ACTION_APP, ACTION_DIALOG);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
+  public static boolean addCustomDialog(String line) {
+    return addDialogLines(java.util.Collections.singletonList(line)) > 0;
+  }
+
+  public static boolean replaceCustomDialog(String oldText, String newText) {
+    return replaceCustom(PromptVault.ACTION_APP, ACTION_DIALOG, oldText, newText);
   }
 
   public static boolean replaceCustomAdditional(String oldText, String newText) {
@@ -352,6 +370,35 @@ public final class AvatarGroups {
       // the script is kept still
     }
     return n;
+  }
+
+  /** The Action table's group the Custom action window's base texts are saved into (its Save and Load…). */
+  public static final String ACTION_BASE = "Base texts";
+
+  public static List<String> customBases() {
+    try {
+      return tableTexts(PromptVault.ACTION_APP, ACTION_BASE);
+    } catch (Exception e) {
+      return new ArrayList<String>();
+    }
+  }
+
+  public static boolean addCustomBase(String text) {
+    String t = text == null ? "" : text.replace("\n", " ").trim();
+    if (t.isEmpty()) return false;
+    try {
+      PromptVault v = open();
+      PromptVault.PartRow r = v.addPart(PromptVault.ACTION_PART, "Custom action window", t);
+      if (r == null) return false;
+      v.groupSogniSection(r.id, ACTION_BASE);
+      return true;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  public static boolean replaceCustomBase(String oldText, String newText) {
+    return replaceCustom(PromptVault.ACTION_APP, ACTION_BASE, oldText, newText);
   }
 
   public static boolean addCustomAction(String action) {

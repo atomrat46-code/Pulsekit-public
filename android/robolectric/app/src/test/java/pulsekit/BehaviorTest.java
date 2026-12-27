@@ -26428,6 +26428,98 @@ public class BehaviorTest {
     idle();
     org.junit.Assert.assertEquals("Stay with me.", ProgramParams.filmParts(field.getText().toString())[32]);
     org.junit.Assert.assertEquals("on", ProgramParams.filmParts(field.getText().toString())[31]);
+    // Its Save and Load: the Action table's Dialog group, kept once.
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-dialog-save"));
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-film-dialog-load"));
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    org.junit.Assert.assertTrue(AvatarGroups.addCustomDialog("Stay with me, s451."));
+    org.junit.Assert.assertFalse(AvatarGroups.addCustomDialog("Stay with me, s451."));
+    org.junit.Assert.assertTrue(AvatarGroups.customDialog().contains("Stay with me, s451."));
+    org.junit.Assert.assertTrue(AvatarGroups.editCustom(AvatarGroups.ACTION_DIALOG, "Stay with me, s451.", "Stay here, s451."));
+    org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ACTION_DIALOG, "Stay here, s451."));
+    org.junit.Assert.assertFalse(AvatarGroups.customDialog().contains("Stay here, s451."));
+  }
+
+  @Test
+  public void s452_custom_base_on_off() throws Exception {
+    String on = ProgramParams.customValue(false, "random", "smiling.", "", true, false, "She is", true, false);
+    org.junit.Assert.assertEquals("\"She is smiling.\" at the end of the action", ProgramParams.customSummary(on));
+    String off = ProgramParams.customValue(false, "random", "smiling.", "", true, false, "She is", true, false, false);
+    org.junit.Assert.assertEquals("off", ProgramParams.customParts(off)[9]);
+    org.junit.Assert.assertEquals("She is", ProgramParams.customParts(off)[6]);
+    org.junit.Assert.assertEquals("\"smiling.\" at the end of the action", ProgramParams.customSummary(off));
+    // The window: its checkbox (unticked: the field greyed), Save and Load, kept on OK.
+    ProgramParams.Param p = null;
+    for (ProgramParams.Param q : ProgramParams.parse(Avatar_RandomizerUsage())) if (q.token.equals("--custom_actions")) p = q;
+    android.widget.EditText field = new android.widget.EditText(app);
+    field.setText(on);
+    View row = PyJavParams.customActionRow(app, p, field);
+    row.findViewWithTag("params-custom-config:--custom_actions").performClick();
+    idle();
+    View w = PyJavParams.lastCustomAction.getWindow().getDecorView();
+    android.widget.CheckBox box = (android.widget.CheckBox) w.findViewWithTag("params-custom-base-on");
+    org.junit.Assert.assertTrue(box.isChecked());
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-custom-base-save"));
+    org.junit.Assert.assertNotNull(w.findViewWithTag("params-custom-base-load"));
+    box.setChecked(false);
+    org.junit.Assert.assertFalse(w.findViewWithTag("params-custom-base").isEnabled());
+    PyJavParams.lastCustomAction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    idle();
+    org.junit.Assert.assertEquals("off", ProgramParams.customParts(field.getText().toString())[9]);
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    org.junit.Assert.assertTrue(AvatarGroups.addCustomBase("She is s452"));
+    org.junit.Assert.assertFalse(AvatarGroups.addCustomBase("She is s452"));
+    org.junit.Assert.assertTrue(AvatarGroups.customBases().contains("She is s452"));
+    org.junit.Assert.assertTrue(AvatarGroups.deleteCustom(AvatarGroups.ACTION_BASE, "She is s452"));
+  }
+
+  @Test
+  public void s453_fingerprints_let_go_of_deleted_sections() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File home = java.nio.file.Files.createTempDirectory("vault").toFile();
+    PromptVault v = PromptVault.openAt(home);
+    TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat.", "Coats");
+    synchronized (TextReady.PLAINS) {
+      TextReady.PLAINS.put(Long.valueOf(-453L), new String[] {"1:1", "gone"});
+    }
+    TextReady.plainsPruned = null;
+    TextReady.GroupIndex g = new TextReady.GroupIndex(v, "SogniPadd");
+    org.junit.Assert.assertTrue(g.inAnyGroup("A woman in a red coat."));
+    synchronized (TextReady.PLAINS) {
+      org.junit.Assert.assertFalse(TextReady.PLAINS.containsKey(Long.valueOf(-453L)));
+      // (The live one's kept: not worked out again at the next index.)
+      long id = v.sogniSections("SogniPadd").get(0).id;
+      org.junit.Assert.assertTrue(TextReady.PLAINS.containsKey(Long.valueOf(id)));
+    }
+  }
+
+  @Test
+  public void s454_not_sorted_camera_style_under_her_makeup() throws Exception {
+    String t = "**Character:**\nShe is a young woman with long red hair. Her eyelids are shaded with smoky grey eyeshadow.\n\n**Background:**\n"
+        + "An office at night, lit by flat, bright cartoon-yellow light from overhead panels. A bedroom seen from ground level, looking up (worm's-eye view). "
+        + "A cream-colored plush rug lies flat beneath her, slightly rumpled where her knees press. A dark leather sofa runs horizontally under her torso. "
+        + "The scene is quiet except for the movement of her body. A large window shows the city skyline.\n\n**Action:**\nShe kneels on the rug, smiling.\n";
+    org.junit.Assert.assertTrue(AnswerParts.part(t, true).contains("smoky grey eyeshadow"));
+    org.junit.Assert.assertTrue(AnswerParts.part(t, false).contains("city skyline"));
+    org.junit.Assert.assertTrue(AnswerParts.unsorted(t).isEmpty());
+    // A kept "Running…" line of a run Pulsekit was closed in: said stopped (it looked stalled).
+    org.junit.Assert.assertEquals("SogniPadd.java: Stopped (Pulsekit was closed) \u00b7 Batch 9/9 \u00b7 Status: stopped",
+        PyJav.stoppedLine("SogniPadd.java: Running\u2026 0:07 \u00b7 Batch 9/9 \u00b7 Status: running"));
+    // Params in a window that followed another's run and has no program of its own: that run's program's Params.
+    app.openKitView("py");
+    idle();
+    String had = app.pyName;
+    app.pyName = "drum_midi.py";
+    app.pyJav.pkFollowedProgram = "SogniChat.java";
+    try {
+      app.pyJav.pkOpenParams();
+      idle();
+      org.junit.Assert.assertEquals("SogniChat.java", app.pyName);
+    } finally {
+      app.pyJav.pkFollowedProgram = null;
+      for (android.app.Dialog d : new android.app.Dialog[] {org.robolectric.shadows.ShadowDialog.getLatestDialog()}) if (d != null) d.dismiss();
+      app.pyName = had;
+    }
   }
 
   static String s412Why = "";
@@ -26597,7 +26689,7 @@ public class BehaviorTest {
     }
     String r = out.toString();
     if (!r.equals("--sogni_writes: Input false null false\n--sogni_prompt: Input true --sogni_writes true\n"
-        + "--mode: 10 Random framing null\n--camera_direction: 11 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: box --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
+        + "--mode: 10 Random framing null\n--camera_direction: 12 Random null\n--camera_height: 8 Random null\n--camera_pov: box null\n--sogni_ethnicity: 13 Sogni chooses --sogni_writes\n--sogni_action: box --sogni_writes\n--sogni_activity: box --sogni_action\n--sogni_company: 3 Alone --sogni_action\n--sogni_scene: box --sogni_writes\n--sogni_setting: 3 Indoors --sogni_scene\n--sogni_area: 3 City --sogni_scene\n--sogni_place: 34 Random nature --sogni_scene\n"
         + "said: " + SogniWrites.said(2) + "\n"
         + "SogniChat: SogniChat.java | prompt " + SogniWrites.CHAT_PROMPT + " | max 2 | model qwen | false false | [Sogni_Request_261220_1.prompt, Sogni_Request_261220_2.prompt]\n"
         + "avatars: 1 Random_Avatar_ true\n"

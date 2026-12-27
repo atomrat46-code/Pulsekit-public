@@ -608,6 +608,9 @@ final class PyJav {
                         else pkMirrorFrom = null;
                         return;
                     }
+                    // The earlier window's program: Params opens it while this window has none of its own picked (it opened drum_midi.py once
+                    // the run was over).
+                    if (o.pyName != null && !"drum_midi.py".equals(o.pyName)) pkFollowedProgram = o.pyName;
                     if (from.pkPyLog != null) {
                         CharSequence t = from.pkPyLog.getText();
                         if (t.length() > MIRROR_MAX) t = t.subSequence(t.length() - MIRROR_MAX, t.length()).toString();
@@ -667,6 +670,8 @@ final class PyJav {
             // shown when picked
         }
     }
+    /** The program of the earlier window this one's Output followed (Params opens it, see pkOpenParams). */
+    String pkFollowedProgram;
     /** The program the window made again took up to show its run (the tests). */
     static volatile String followedRun;
 
@@ -702,6 +707,8 @@ final class PyJav {
         if (this.pkPyLog == null || app.pyName == null || PK_RUNNING.containsKey(app.pyName)) return;
         // Work still going (in the earlier window): shown as it goes by pkMirrorEarlier, not as "closed before the run ended".
         if (pkWorkGoing() && MainActivity.previous != null) return;
+        // A run going still: not said closed before it ended (it was not; its window shows it).
+        if (runningEntry(null) != null) return;
         String shown = String.valueOf(this.pkPyLog.getText());
         if (!shown.isEmpty() && !shown.equals("Output appears here.")) return;
         java.io.File f = new java.io.File(app.getFilesDir(), LAST_OUTPUT);
@@ -716,11 +723,17 @@ final class PyJav {
             boolean wasRunning = part[2].contains("Running\u2026") || part[2].contains("Please wait");
             restoredSaid = wasRunning ? "(As it was at " + when + ": Pulsekit was closed before the run ended)" : "(Kept from " + when + ", when Pulsekit was left)";
             if (this.pkPyHint != null && !part[1].isEmpty()) this.pkPyHint.setText(part[1]);
-            if (!part[2].isEmpty()) app.setNow(part[2]);
+            // (Its "Running… 0:07" line was kept as it was: the timer looked stalled. The run went with Pulsekit.)
+            if (!part[2].isEmpty()) app.setNow(wasRunning ? stoppedLine(part[2]) : part[2]);
             this.pkPyLog.setText(part[3] + "\n" + restoredSaid);
         } catch (Exception ignored) {
             // nothing put back
         }
+    }
+
+    /** A kept "Running… 0:07 · Batch 9/9" line of a run Pulsekit was closed in: said stopped. */
+    static String stoppedLine(String line) {
+        return line.replaceFirst("Running\u2026\\s*[0-9:]*", "Stopped (Pulsekit was closed)").replace("Please wait", "Stopped (Pulsekit was closed)").replace("Status: running", "Status: stopped");
     }
 
     void pkOpenLastProgram() {
@@ -2496,6 +2509,16 @@ final class PyJav {
     }
 
     public void pkOpenParams() {
+        // This window never had a program picked, its Output a run's followed from the earlier window: that run's program.
+        if ("drum_midi.py".equals(app.pyName) && pkFollowedProgram != null && app.programMenus != null && !pulsekit.AudioMix.PROGRAM.equals(pkFollowedProgram)) {
+            String fp = pkFollowedProgram;
+            pkFollowedProgram = null;
+            try {
+                app.programMenus.selectProgram(fp.toLowerCase(java.util.Locale.ROOT).endsWith(".py") ? "Python" : "Java", fp);
+            } catch (Throwable ignored) {
+                // its own Params
+            }
+        }
         // A silent run going (Render, Edit, Autosend): the program shown is not the one running; its Params open.
         Object[] shown = this.pkShownState();
         if (shown != null && shown[0] != null) {

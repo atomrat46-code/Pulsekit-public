@@ -2125,6 +2125,14 @@ public final class PromptVault {
    * A program's sections as they are now, in one number: which sections (the objects: a reload makes new ones), their texts and
    * groups (a change makes a new string). Equal: nothing of them changed (an index made of them still holds).
    */
+  /** Every section's id (all programs): what TextReady's fingerprints keep (those of deleted sections let go). */
+  public synchronized java.util.Set<Long> sectionIds() {
+    ensureSections();
+    java.util.Set<Long> ids = new java.util.HashSet<Long>(sogniSections.size() * 2);
+    for (SogniSection x : sogniSections) ids.add(Long.valueOf(x.id));
+    return ids;
+  }
+
   public synchronized long sectionsSig(String app) {
     ensureSections();
     long sig = 0;

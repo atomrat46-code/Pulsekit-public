@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|pov|pov front|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_zoom <wide|normal|close|very close|tight|telephoto|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2|zoom|zoom 2>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|pov|pov front|pov front below|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_zoom <wide|normal|close|very close|face portrait|tight|telephoto|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2|zoom|zoom 2>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -547,7 +547,8 @@ public final class Avatar_Randomizer {
     String t1 = f.length > 2 ? f[2].trim() : "", t2 = f.length > 3 ? f[3].trim() : "";
     // (Its checkbox unticked, "off" after the texts: that text not used.)
     // (A base text before a text whose "base" box is ticked: "She is" + "smiling at the viewer.")
-    String base = f.length > 6 ? f[6].trim() : "";
+    // (Its own checkbox unticked, "off" last: the base text kept but not written.)
+    String base = f.length > 9 && f[9].trim().equalsIgnoreCase("off") ? "" : f.length > 6 ? f[6].trim() : "";
     if (!base.isEmpty() && f.length > 7 && f[7].trim().equalsIgnoreCase("on")) t1 = (base + " " + t1).trim();
     if (!base.isEmpty() && f.length > 8 && f[8].trim().equalsIgnoreCase("on")) t2 = (base + " " + t2).trim();
     if (f.length > 4 && f[4].trim().equalsIgnoreCase("off")) t1 = "";
@@ -1269,7 +1270,8 @@ public final class Avatar_Randomizer {
       {"three-quarter right", "from her right at a three-quarter angle"}, {"left side", "from her left side, in profile"}, {"right side", "from her right side, in profile"},
       {"behind", "from behind her, her back to the camera, her head turned slightly"}, {"over the shoulder", "from behind over her shoulder, she looks back at the camera"},
       {"pov", "as seen through the viewer's own eyes (POV, point of view), close to her, she looks into the camera as if at the viewer"},
-      {"pov front", "as seen through the viewer's own eyes (POV) straight in front of her, face to face, close to her, she looks straight into the camera as if at the viewer"}};
+      {"pov front", "as seen through the viewer's own eyes (POV) straight in front of her, face to face, close to her, she looks straight into the camera as if at the viewer"},
+      {"pov front below", "as seen through the viewer's own eyes (POV) in front of her and below her, close to her, looking up at her face, she looks down into the camera as if at the viewer"}};
   /** Camera height's choices. */
   static final String[][] CAMERA_HEIGHTS = {{"eye level", "at her eye level"}, {"above", "from slightly above, looking down at her (high angle)"},
       {"waist level", "at her waist level"}, {"below", "from below, looking up at her (low angle)"}, {"overhead", "from directly above (bird's-eye view)"}, {"ground level", "from ground level, looking up (worm's-eye view)"}};
@@ -1279,6 +1281,7 @@ public final class Avatar_Randomizer {
   static {
     ZOOM_FRAMES.put("close", "A close-up: her head and shoulders fill the frame, the camera zoomed in close on her; nothing below her chest is in the picture");
     ZOOM_FRAMES.put("very close", "An extreme close-up: only her face fills the whole frame, cropped at the forehead and the chin, the camera zoomed in very close");
+    ZOOM_FRAMES.put("face portrait", "A very close face portrait: only her face fills the frame, from the forehead to the chin, every detail of her eyes, skin and lips sharp, the background softly blurred");
     ZOOM_FRAMES.put("tight", "A tight close-up: her face and shoulders fill the frame, nothing below her collarbones in the picture");
   }
 
@@ -1298,7 +1301,8 @@ public final class Avatar_Randomizer {
 
   /** Camera zoom's choices. */
   static final String[][] CAMERA_ZOOMS = {{"wide", "zoomed out wide, a wide-angle view with much of the place around her"}, {"normal", "a natural, normal zoom"},
-      {"close", "zoomed in close on her"}, {"very close", "zoomed in very close, an extreme close-up"}, {"tight", "zoomed in tight, her face and shoulders filling the frame"},
+      {"close", "zoomed in close on her"}, {"very close", "zoomed in very close, an extreme close-up"},
+      {"face portrait", "zoomed in very close on her face, a face portrait"}, {"tight", "zoomed in tight, her face and shoulders filling the frame"},
       {"telephoto", "a long telephoto zoom from far away, the background compressed and softly blurred"}};
 
   /** The camera's direction and height for one avatar ("Camera: from her left side, from below…."), null when neither is set. */
@@ -1418,7 +1422,7 @@ public final class Avatar_Randomizer {
     v = v == null ? "" : v.trim().toLowerCase(Locale.ROOT);
     if (v.isEmpty()) return null;
     // (Random: POV not among them, a choice of its own.)
-    if (v.equals("random")) return choices[random.nextInt(choices == CAMERA_DIRECTIONS ? choices.length - 2 : choices.length)][1];
+    if (v.equals("random")) return choices[random.nextInt(choices == CAMERA_DIRECTIONS ? choices.length - 3 : choices.length)][1];
     for (String[] c : choices) if (c[0].equals(v)) return c[1];
     // (A word of one: "left" is the left side, "up" above.)
     if (choices == CAMERA_DIRECTIONS && (v.equals("left") || v.equals("right"))) return cameraPart(choices, v + " side", random);
