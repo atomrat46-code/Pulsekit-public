@@ -174,6 +174,8 @@ final class TextOffer {
         final java.util.List<String> unflushed = new java.util.ArrayList<String>();
         long lastFlush = System.currentTimeMillis();
         for (JavaRun.FileOut f : answers) {
+            // Memory nearly all in use: the kept indexes and fingerprints let go (the heap filled during a big save; Pulsekit was closed).
+            if (TextReady.relieveMemory() && log != null) log.accept("Memory nearly full while saving: kept look-ups let go (made again as needed)");
             k++;
             // (At most every FLUSH_MS too: each write is the whole database, its sections too, a minute's work on the phone.)
             if (unflushed.size() >= FLUSH && System.currentTimeMillis() - lastFlush >= FLUSH_MS) {
