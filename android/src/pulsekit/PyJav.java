@@ -3084,6 +3084,21 @@ final class PyJav {
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
             java.util.List<pulsekit.JavaRun.FileOut> chatAnswers = pulsekit.ChatFolder.answers(made.files);
+            // Requests the run's own files hold no answer to: looked for in the requests' folder and the answers' folder.
+            java.util.List<String> missing = pulsekit.SogniWrites.missing(chatAnswers, afters);
+            int foundOnDisk = 0;
+            if (!missing.isEmpty()) {
+                String outDir = pulsekit.ChatFolder.arg(argv, "--output_dir");
+                java.util.List<pulsekit.JavaRun.FileOut> found = pulsekit.SogniWrites.findAnswers(missing, sogniWrote[0] instanceof java.io.File ? (java.io.File) sogniWrote[0] : null,
+                    outDir != null && !outDir.startsWith("content:") ? new java.io.File(outDir) : null);
+                foundOnDisk = found.size();
+                if (!found.isEmpty()) {
+                    chatAnswers = new java.util.ArrayList<pulsekit.JavaRun.FileOut>(chatAnswers);
+                    chatAnswers.addAll(found);
+                    missing = pulsekit.SogniWrites.missing(chatAnswers, afters);
+                    this.pkAddLogLine("Sogni writes them: " + found.size() + " answer" + (found.size() == 1 ? "" : "s") + " not in the run's own files found in their folder and used");
+                }
+            }
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(chatAnswers, pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
             // Answers that became no avatar: which, and why (in Output and File > Logs > Errors).
             String leftOut = pulsekit.SogniWrites.leftOutSaid(chatAnswers.size());
@@ -3092,8 +3107,12 @@ final class PyJav {
                 pulsekit.Logs.write(pulsekit.Logs.ERRORS, "Sogni writes them: answers left out", leftOut);
             }
             int asked = sogniWrote[1] instanceof Integer ? ((Integer) sogniWrote[1]).intValue() : 0;
-            if (asked > chatAnswers.size()) {
-                String fewer = "Sogni writes them: " + chatAnswers.size() + " answers for " + asked + " requests (SogniChat's run made fewer: its Output says which failed)";
+            if (asked > chatAnswers.size() || !missing.isEmpty()) {
+                // (Which requests got no answer: written here too, the SogniChat log may be missing.)
+                String fewer = "Sogni writes them: " + chatAnswers.size() + " answers for " + asked + " requests"
+                    + (foundOnDisk > 0 ? " (" + foundOnDisk + " of them found in the folder, not in the run's own files)" : "")
+                    + (missing.isEmpty() ? " (SogniChat's run made fewer: its Output says which failed)"
+                        : "; no answer found to: " + String.join(", ", missing) + " (not in the run's files nor its folders: SogniChat's Output says why, or the run went on after Pulsekit was closed)");
                 this.pkAddLogLine(fewer);
                 pulsekit.Logs.write(pulsekit.Logs.ERRORS, "Sogni writes them: fewer answers", fewer);
             }
