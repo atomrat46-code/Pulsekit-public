@@ -446,6 +446,16 @@ public final class Logs {
     return null;
   }
 
+  /** The film script entry whose picture is `picture` (the newest), null when none: a video's picture opened from its batch log. */
+  public static Entry filmOfPicture(String picture) {
+    if (picture == null || picture.isEmpty()) return null;
+    for (Entry e : entries(FILMS)) {
+      String[] p = pictureOf(text(e));
+      if (p != null && p[0].equals(picture)) return e;
+    }
+    return null;
+  }
+
   /** The film script entry a video is linked in (the newest), null when none: ReRender wherever the video is opened from. */
   public static Entry filmOfVideo(String video) {
     if (video == null || video.isEmpty()) return null;

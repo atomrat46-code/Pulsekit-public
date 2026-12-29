@@ -1343,21 +1343,18 @@ public class MainActivity extends UiKit {
     static volatile String trimmed;
 
     /**
-     * Android: memory short (running low, or Pulsekit in the background in a phone that needs memory). The kept look-ups let go,
-     * and the database's sections when no save holds them (read again when next needed): Pulsekit at 578 MB was closed by the
-     * phone's own memory killer. (Not when the window is only hidden: its sections were read again each time Pulsekit came back.)
+     * Android: memory short (running low, or Pulsekit in the background in a phone that needs memory): the kept look-ups let go.
      */
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN || level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
-        final java.io.File dir = getFilesDir();
         new Thread(() -> {
             boolean looks = false, sections = false;
             try {
                 looks = pulsekit.TextReady.relieveMemory(true);
-                PromptVault v = PromptVault.ready(dir);
-                sections = v != null && v.unloadSections();
+                // (The sections not let go: still held elsewhere (lists, screens), reading them again made a second copy of
+                // 85000 texts, and Pulsekit ran out of memory at once, 1111.)
             } catch (Throwable ignored) {
                 // kept as it was
             }
