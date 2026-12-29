@@ -26672,6 +26672,9 @@ public class BehaviorTest {
     java.util.List<String> chat = SogniWrites.chatArgs(new java.util.ArrayList<String>(java.util.Arrays.asList("--model", "x")), new java.io.File("/tmp/req"), 3, b);
     org.junit.Assert.assertEquals(pic.getAbsolutePath(), chat.get(chat.indexOf("--file2") + 1));
     org.junit.Assert.assertEquals(SogniWrites.CHAT_PROMPT_BLEND, chat.get(chat.indexOf("--prompt") + 1));
+    // An answer without its **Character** section asked again (SogniChat's folder run), twice at most.
+    org.junit.Assert.assertEquals("Character", chat.get(chat.indexOf("--require_section") + 1));
+    org.junit.Assert.assertEquals("2", chat.get(chat.indexOf("--section_retries") + 1));
     org.junit.Assert.assertTrue(SogniWrites.blendSaid(ra, b).contains("sent with each request"));
     // Off, or nothing picked: none.
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));
@@ -26693,6 +26696,7 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("**Character:** She smiles.\n**Blend:** not used\n"));
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("I can't see the attached image, so here is the character: She smiles."));
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("The image was filtered by the content filter."));
+    org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She stands by the window, soft light filtered through the curtains."));
     org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles warmly."));
     org.junit.Assert.assertEquals("**Character:** She smiles.\n", SogniWrites.BLEND_LINE.matcher("**Character:** She smiles.\nBlend: used\n").replaceAll(""));
     // The blended avatars named for the render's batch log.
@@ -26717,7 +26721,25 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(3, rr.size());
     org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), rr.get(1)[0]);
     org.junit.Assert.assertEquals(2, SogniWrites.withCharacters(made, java.util.Arrays.asList("--blend_other")).size());
+    // Count: the avatars only; First n keeps their characters.
+    org.junit.Assert.assertEquals(2, SogniWrites.avatarsOnly(rr));
+    java.util.List<String[]> first = SogniWrites.firstAvatars(rr, 1);
+    org.junit.Assert.assertEquals(2, first.size());
+    org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), first.get(1)[0]);
     org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
+    // The one not blended named, with why.
+    org.junit.Assert.assertTrue(String.valueOf(SogniWrites.blendNotesSaid()), String.valueOf(SogniWrites.blendNotesSaid()).contains("Blend: not used"));
+    // No **Character** section: no character; such an answer is incomplete, no avatar made of it.
+    org.junit.Assert.assertEquals("", SogniWrites.characterOf("**Appearance and Clothing:**\nShe has red hair.\n\n**Pose:**\nShe sits."));
+    SogniWrites.triesFrom("=== File 1 of 1: Sogni_Request_261229_9_1.prompt ===\nNo **Character** section in the answer: asking again (try 2 of 3)\nNo **Character** section in the answer: asking again (try 3 of 3)\n");
+    java.util.List<String[]> none = SogniWrites.avatars(java.util.Arrays.asList(new JavaRun.FileOut("answer_-Sogni_Request_261229_9_1.prompt.txt",
+        "**Appearance:** She has red hair and green eyes, a tall woman.\n\n**Action:** She waves.".getBytes("UTF-8"))), TextReady.setting(app.getFilesDir(), "SogniChat.java"), null);
+    org.junit.Assert.assertTrue(none.isEmpty());
+    org.junit.Assert.assertTrue(String.valueOf(SogniWrites.leftOutSaid(1)), String.valueOf(SogniWrites.leftOutSaid(1)).contains("no **Character** section"));
+    org.junit.Assert.assertTrue(String.valueOf(SogniWrites.leftOutSaid(1)), String.valueOf(SogniWrites.leftOutSaid(1)).contains("(after 3 tries)"));
+    SogniWrites.TRIES.clear();
+    // The blended character from Sogni's answer itself (the avatar text's headings changed by SogniChat's settings).
+    org.junit.Assert.assertEquals("A woman.", SogniWrites.characterOf("**Character:** A woman.\n\n**Action:** She waves."));
   }
 
   @Test
@@ -26804,6 +26826,23 @@ public class BehaviorTest {
       PyJav.pkRendersWaiting.clear();
       BatchQueue.stop();
     }
+  }
+
+  @Test
+  public void s467_answers_of_no_use_asked_again() throws Exception {
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    for (int i = 1; i <= 3; i++) afters.put("Sogni_Request_261229_7_" + i, new String[] {"", "", "", "", "", "", ""});
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_-Sogni_Request_261229_7_1.prompt.txt", "**Character:** A tall woman with red hair, s467.\n\n**Action:** She waves.".getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("answer_-Sogni_Request_261229_7_2.prompt.txt", "**Appearance:** A woman.\n\n**Action:** She waves.".getBytes("UTF-8")));
+    // _3: no answer at all.
+    java.util.List<String> again = SogniWrites.unusable(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("Sogni_Request_261229_7_2", "Sogni_Request_261229_7_3"), again);
+    java.io.File from = java.nio.file.Files.createTempDirectory("req").toFile(), to = new java.io.File(from.getParentFile(), from.getName() + "-again");
+    for (int i = 1; i <= 3; i++) java.nio.file.Files.write(new java.io.File(from, "Sogni_Request_261229_7_" + i + ".prompt").toPath(), "x".getBytes("UTF-8"));
+    org.junit.Assert.assertEquals(2, SogniWrites.copyRequests(from, to, again));
+    org.junit.Assert.assertFalse(new java.io.File(to, "Sogni_Request_261229_7_1.prompt").exists());
+    org.junit.Assert.assertEquals(1, SogniWrites.without(answers, again).size());
   }
 
   static String s412Why = "";

@@ -729,7 +729,11 @@ final class PyJav {
             java.util.Map<String, String[]> af = this.sogniWrites.length > 3 ? (java.util.Map<String, String[]>) this.sogniWrites[3] : null;
             this.sogniWroteAfters = af;
             this.sogniWroteDir = (File) this.sogniWrites[0];
-            this.sogniWroteAsked = ((Integer) this.sogniWrites[1]).intValue();
+            this.sogniWroteAsked = this.sogniWrites.length > 6 && this.sogniWrites[6] instanceof Integer ? ((Integer) this.sogniWrites[6]).intValue() : ((Integer) this.sogniWrites[1]).intValue();
+            this.sogniWroteRound = this.sogniWrites.length > 4 && this.sogniWrites[4] instanceof Integer ? ((Integer) this.sogniWrites[4]).intValue() : 0;
+            @SuppressWarnings("unchecked")
+            java.util.List<JavaRun.FileOut> kept = this.sogniWrites.length > 5 && this.sogniWrites[5] instanceof java.util.List ? (java.util.List<JavaRun.FileOut>) this.sogniWrites[5] : null;
+            this.sogniWroteKept = kept;
             StringBuilder sb = new StringBuilder();
             // Blend with other: its picture (a video's first frame) sent with each request.
             File blend = SogniWrites.blendPicture(ra);
@@ -1357,10 +1361,13 @@ final class PyJav {
                 boolean readyShown = !inBatch && !chatFolder && madeText != null && result.code == 0 && TextReady.wanted(name);
                 if (result.code == 0 && !readyShown && (chatFolder || PictureCopies.wants(name) && ChatFolder.arg(argv, "--output_dir") != null)) this.saveAnswers(name, argv, result.files);
                 // Sogni writes them: SogniChat's answers become Avatar_Randomizer's avatars (its files, Avatar db and Auto render as its Params say).
-                if (result.code == 0 && "SogniChat.java".equals(name) && this.sogniWroteArgv != null) {
+                // (Answers of no use asked once more first: their requests in a SogniChat run of their own, the rest kept for after it.)
+                if (result.code == 0 && "SogniChat.java".equals(name) && this.sogniWroteArgv != null && !this.sogniAskAgain(result, name)) {
                     java.util.List<String> ra = new java.util.ArrayList<String>(this.sogniWroteArgv);
                     this.sogniWroteArgv = null;
                     java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
+                    if (this.sogniWroteKept != null) all.addAll(this.sogniWroteKept);
+                    this.sogniWroteKept = null;
                     if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
                     // Requests with no answer among the run's files: looked for in the folders; those still missing named in the log.
                     java.util.List<String> missing = SogniWrites.missing(ChatFolder.answers(all), this.sogniWroteAfters);
@@ -1379,7 +1386,13 @@ final class PyJav {
                         this.testNote(fewer);
                         Logs.write(Logs.ERRORS, "Sogni writes them: fewer answers", fewer);
                     }
+                    SogniWrites.triesFrom(result.log);
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    String blendNotes = SogniWrites.blendNotesSaid();
+                    if (blendNotes != null) {
+                        this.testNote(blendNotes);
+                        Logs.write(Logs.ERRORS, "Blend with other: avatars without a character", blendNotes);
+                    }
                     String leftOut = SogniWrites.leftOutSaid(ChatFolder.answers(all).size());
                     if (leftOut != null) {
                         this.testNote(leftOut);
@@ -4603,6 +4616,32 @@ final class PyJav {
     java.util.Map<String, String[]> sogniWroteAfters;
     File sogniWroteDir;
     int sogniWroteAsked;
+    /** Sogni writes them: 1 once its answers of no use were asked again; the good answers kept from the first run meanwhile. */
+    int sogniWroteRound;
+    java.util.List<JavaRun.FileOut> sogniWroteKept;
+
+    /** The first SogniChat run back: the requests whose answer is of no use asked once more in a run of their own. True when asked again. */
+    boolean sogniAskAgain(PythonRun.Result result, String name) {
+        if (this.sogniWroteRound >= 1 || this.sogniWroteDir == null) return false;
+        java.util.List<JavaRun.FileOut> all = new java.util.ArrayList<JavaRun.FileOut>();
+        if (result.files != null) for (PythonRun.FileOut f : result.files) if (f != null) all.add(new JavaRun.FileOut(f.name, f.bytes));
+        java.util.List<JavaRun.FileOut> answers = ChatFolder.answers(all);
+        java.util.List<String> again = SogniWrites.unusable(answers, TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+        if (again.isEmpty()) return false;
+        File dir2 = SogniWrites.folder(new File(System.getProperty("user.home"), ".pulsekit"));
+        int n2 = SogniWrites.copyRequests(this.sogniWroteDir, dir2, again);
+        if (n2 == 0) return false;
+        final Object[] w = {dir2, Integer.valueOf(n2), new java.util.ArrayList<String>(this.sogniWroteArgv), this.sogniWroteAfters, Integer.valueOf(1),
+            SogniWrites.without(answers, again), Integer.valueOf(this.sogniWroteAsked)};
+        this.sogniWroteArgv = null;
+        this.testNote(SogniWrites.askedAgainSaid(n2));
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            app.programMenus.selectListedProgram("Java", "SogniChat.java");
+            this.sogniWrites = w;
+            this.runPython();
+        });
+        return true;
+    }
     static volatile String sogniWritesSaid;
     /** Avatar_Randomizer's Stop at usage, for the render it starts. */
     int nextUsageStop;

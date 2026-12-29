@@ -408,6 +408,11 @@ public final class SogniWrites {
     out.add(dir.getAbsolutePath());
     out.add("--max_files");
     out.add(String.valueOf(Math.max(1, n)));
+    // An answer without its **Character** section (incomplete: no avatar) asked again, twice at most.
+    out.add("--require_section");
+    out.add("Character");
+    out.add("--section_retries");
+    out.add("2");
     return out;
   }
 
@@ -475,6 +480,26 @@ public final class SogniWrites {
     return out;
   }
 
+  /** How many of these are avatars (a blended character's own text not counted). */
+  public static int avatarsOnly(List<String[]> rows) {
+    int n = 0;
+    if (rows != null) for (String[] r : rows) if (!r[0].endsWith("_character.txt")) n++;
+    return n;
+  }
+
+  /** The first `n` avatars, each with its blended character's text when it has one. */
+  public static List<String[]> firstAvatars(List<String[]> rows, int n) {
+    List<String[]> out = new ArrayList<String[]>();
+    int k = 0;
+    for (String[] r : rows) {
+      boolean ch = r[0].endsWith("_character.txt");
+      if (!ch && k >= n) break;
+      if (!ch) k++;
+      out.add(r);
+    }
+    return out;
+  }
+
   /** A blended character's file's text: its Character section, under its heading (a prompt of its own). */
   public static String characterFile(String character) {
     return "**Character:**\n" + character.trim() + "\n";
@@ -482,6 +507,14 @@ public final class SogniWrites {
 
   /** The heading of a section ("**Character:**", "## Action", "Character:"), its name in group 1. */
   static final java.util.regex.Pattern SECTION_HEAD = java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#+[ \\t]*)?(?:[*\\-+][ \\t]+)?\\*\\*[ \\t]*([^*\\n:]{1,40}?)[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?|(?m)^[ \\t]*#+[ \\t]*([^\\n:]{1,40}):?[ \\t]*$");
+
+  static final String NOT_CHARACTER = "action|actions|pose|posture|background|setting|scene|framing|camera|style|film script|what she does|lighting|place|environment|composition";
+
+  /** A heading at the start of its line, not a field inside a section ("*   **Hair:**"). */
+  static boolean isTopHeading(String text, java.util.regex.Matcher m) {
+    String head = text.substring(m.start(), m.end()).replaceAll("^[ \\t]+", "");
+    return head.startsWith("**") || head.startsWith("#");
+  }
 
   /** The avatar's Character section alone (her look, without her action, pose or the place); "" when it has none. */
   public static String characterOf(String text) {
@@ -495,7 +528,7 @@ public final class SogniWrites {
         if (h.matches("action|actions|pose|posture|background|setting|scene|framing|camera|style|film script|what she does|lighting|place|environment")) return text.substring(from, m.start()).trim();
         continue;
       }
-      if (h.matches("character|her character|the character|appearance|her appearance|subject|the woman|woman")) from = m.end();
+      if (h.matches("character|her character|the character")) from = m.end();
     }
     return from < 0 ? "" : text.substring(from).trim();
   }
@@ -504,10 +537,111 @@ public final class SogniWrites {
 
   /** The answer's "Blend: used" / "Blend: not used" line (Avatar_Randomizer's blend line asks for it). */
   static final java.util.regex.Pattern BLEND_LINE = java.util.regex.Pattern.compile("(?im)^[ \\t*#>_-]*blend\\s*:?\\s*\\**\\s*(not\\s+used|used)\\b[^\\n]*\\n?");
-  /** Sogni saying it could not see or use the picture, or a filter's refusal. */
+  /** Sogni saying it could not see or use the picture, or a filter's refusal. (Not "filtered" alone: "light filtered through the
+   * curtains" left half of the blended avatars without their characters.) */
   static final java.util.regex.Pattern BLEND_FAILED = java.util.regex.Pattern.compile("(?is)\\b(?:can(?:no|')t|unable\\s+to|could\\s*n[o']t|not\\s+able\\s+to|don'?t\\s+see|do\\s+not\\s+see)\\s+(?:\\w+\\s+){0,3}?(?:see|view|open|access|process|analy[sz]e|read|look\\s+at|describe)\\s+(?:\\w+\\s+){0,3}?(?:image|picture|photo|attachment)"
       + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
-      + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b|\\bfiltered\\b");
+      + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b");
+
+  /**
+   * This run's requests whose answer is no use (no answer, no **Character** section, or nothing left once SogniChat's settings
+   * cleaned it): asked once more in a run of their own (`set`: SogniChat's Document ready settings).
+   */
+  public static List<String> unusable(List<JavaRun.FileOut> answers, String[] set, java.util.Map<String, String[]> afters) {
+    List<String> out = new ArrayList<String>();
+    if (afters == null || afters.isEmpty()) return out;
+    java.util.Set<String> good = new java.util.HashSet<String>();
+    if (answers != null) for (JavaRun.FileOut f : answers) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+      if (!m.find() || !afters.containsKey(m.group())) continue;
+      String reply = BLEND_LINE.matcher(TextReady.lastReply(TextReady.text(f.bytes))).replaceAll("");
+      if (characterOf(reply).replaceAll("[^\\p{L}]", "").length() < 3) continue;
+      if (TextReady.result(withoutFilmScript(reply), set).trim().isEmpty()) continue;
+      good.add(m.group());
+    }
+    for (String k : new java.util.TreeSet<String>(afters.keySet())) if (!good.contains(k)) out.add(k);
+    return out;
+  }
+
+  /** Those requests' files (Sogni_Request_..._n.prompt) copied from `from` into `to`; how many. */
+  public static int copyRequests(File from, File to, List<String> keys) {
+    int n = 0;
+    File[] kids = from == null ? null : from.listFiles();
+    if (kids == null) return 0;
+    to.mkdirs();
+    for (File f : kids) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.getName());
+      if (!f.isFile() || !m.find() || !keys.contains(m.group())) continue;
+      try {
+        java.nio.file.Files.copy(f.toPath(), new File(to, f.getName()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        n++;
+      } catch (Exception ignored) {
+        // not asked again
+      }
+    }
+    return n;
+  }
+
+  /** The answers whose request is not among `keys` (those kept from the first run while the others are asked again). */
+  public static List<JavaRun.FileOut> without(List<JavaRun.FileOut> answers, List<String> keys) {
+    List<JavaRun.FileOut> out = new ArrayList<JavaRun.FileOut>();
+    if (answers != null) for (JavaRun.FileOut f : answers) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+      if (m.find() && keys.contains(m.group())) continue;
+      out.add(f);
+    }
+    return out;
+  }
+
+  /** Output's line for the requests asked again. */
+  public static String askedAgainSaid(int n) {
+    return "Sogni writes them: " + n + " answer" + (n == 1 ? "" : "s") + " of no use (no **Character** section, or empty once cleaned): asked again";
+  }
+
+  /** How many times SogniChat asked each request (its folder run's "asking again (try n of m)" lines), by the request's name. */
+  public static final java.util.Map<String, Integer> TRIES = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
+
+  /** The tries read from SogniChat's run log ("=== File k of n: Sogni_Request_... ===" then its "try n of m" lines). */
+  public static void triesFrom(String log) {
+    TRIES.clear();
+    if (log == null) return;
+    String at = null;
+    java.util.regex.Pattern tryLine = java.util.regex.Pattern.compile("asking again \\(try (\\d+) of \\d+\\)");
+    for (String line : log.split("\n")) {
+      if (line.startsWith("=== File ")) {
+        java.util.regex.Matcher m = REQUEST_NAME.matcher(line);
+        at = m.find() ? m.group() : null;
+        continue;
+      }
+      java.util.regex.Matcher t = tryLine.matcher(line);
+      if (at != null && t.find()) TRIES.put(at, Integer.valueOf(t.group(1)));
+    }
+  }
+
+  /** " (after n tries)" for an answer whose request SogniChat asked more than once; "" otherwise. */
+  static String triesSaid(String answerName) {
+    java.util.regex.Matcher m = REQUEST_NAME.matcher(answerName == null ? "" : answerName);
+    Integer n = m.find() ? TRIES.get(m.group()) : null;
+    return n == null ? "" : " (after " + n + " tries)";
+  }
+
+  /** Why an avatar got no blended character, one line each (Output and the Errors log): the last avatars() call's. */
+  public static final List<String> BLEND_NOTES = new java.util.concurrent.CopyOnWriteArrayList<String>();
+
+  /** Why Sogni's answer is taken as not blended: its own line, or its words (quoted). */
+  static String blendWhyNot(String reply) {
+    java.util.regex.Matcher m = BLEND_LINE.matcher(reply == null ? "" : reply);
+    if (m.find()) return "Sogni wrote \"" + m.group().trim() + "\"";
+    java.util.regex.Matcher f = BLEND_FAILED.matcher(reply == null ? "" : reply);
+    if (f.find()) return "its answer says \"" + f.group().trim() + "\" (no Blend: line)";
+    return "no reason found";
+  }
+
+  /** Output's lines for the avatars without a blended character ("" when none). */
+  public static String blendNotesSaid() {
+    if (BLEND_NOTES.isEmpty()) return null;
+    return "Blend with other: " + BLEND_NOTES.size() + " avatar" + (BLEND_NOTES.size() == 1 ? "" : "s") + " without a blended character:\n  " + String.join("\n  ", BLEND_NOTES);
+  }
 
   /** Whether Sogni used the blend picture: its own line says so; without it, no word of not seeing it (or of a filter). */
   public static boolean blendUsed(String reply) {
@@ -554,6 +688,7 @@ public final class SogniWrites {
   public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set, java.util.Map<String, String[]> afters) {
     List<String[]> out = new ArrayList<String[]>();
     LEFT_OUT.clear();
+    BLEND_NOTES.clear();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
       // Only the answers to this run's own requests (their .after files): any other text the run's folder had (an earlier
@@ -568,7 +703,13 @@ public final class SogniWrites {
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
       String reply = TextReady.lastReply(TextReady.text(f.bytes));
       // Blend with other: whether Sogni used the picture (its "Blend: used" line, else no word of not seeing it); the line itself out.
+      // (A clear **Character** section with something in it, or Sogni's answer is incomplete: no avatar of it.)
+      if (characterOf(reply).replaceAll("[^\\p{L}]", "").length() < 3) {
+        LEFT_OUT.add(f.name + ": no **Character** section in Sogni's answer" + triesSaid(f.name) + " (incomplete: no avatar made of it)");
+        continue;
+      }
       boolean blended = blendSent && blendUsed(reply);
+      String notBlended = blendSent && !blended ? blendWhyNot(reply) : null;
       reply = BLEND_LINE.matcher(reply).replaceAll("");
       String t = TextReady.result(withoutFilmScript(reply), set).trim();
       if (t.isEmpty()) {
@@ -590,9 +731,12 @@ public final class SogniWrites {
           String gs = blended ? ga[6] : withoutGroup(ga[6], BLENDED);
           if (blended && !gs.equals(withoutGroup(gs, BLENDED))) {
             BLENDED_NAMES.add(name);
-            String ch = characterOf(t);
+            // (From Sogni's own answer: SogniChat's Document ready settings may have changed the avatar text's headings.)
+            String ch = characterOf(reply);
+            if (ch.isEmpty()) ch = characterOf(t);
             if (!ch.isEmpty()) BLENDED_TEXT.put(name, ch);
-          }
+            else BLEND_NOTES.add(name + ": no character text found in it" + triesSaid(f.name));
+          } else if (notBlended != null && ga[6].contains(BLENDED)) BLEND_NOTES.add(name + ": not blended, " + notBlended);
           if (!gs.isEmpty()) TRAIT_GROUPS.put(name, gs);
         }
       }
