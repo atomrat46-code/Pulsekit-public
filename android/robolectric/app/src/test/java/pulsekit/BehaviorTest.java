@@ -588,8 +588,12 @@ public class BehaviorTest {
       org.junit.Assert.assertNotNull(vd.findViewWithTag("video-offer:picture"));
       vd.findViewWithTag("video-offer:script").performClick();
       idle();
-      org.junit.Assert.assertTrue(String.valueOf(org.robolectric.shadows.ShadowDialog.getLatestDialog()), org.robolectric.shadows.ShadowDialog.getLatestDialog() != VideoOffer.last.dialog);
-      org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+      org.junit.Assert.assertNotNull(LogsScreen.lastFilmScript.getButton(AlertDialog.BUTTON_POSITIVE));
+      org.junit.Assert.assertEquals("Back to video", LogsScreen.lastFilmScript.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+      LogsScreen.lastFilmScript.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
+      org.junit.Assert.assertFalse(LogsScreen.lastFilmScript.isShowing());
+      org.junit.Assert.assertTrue(VideoOffer.last.dialog.isShowing());
       // The picture's name in a video's batch log: its film entry found by it.
       org.junit.Assert.assertNotNull(Logs.filmOfPicture(Logs.pictureOf(Logs.text(e))[0]));
       // In its long press menu too.
@@ -26673,6 +26677,47 @@ public class BehaviorTest {
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_other")));
     org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
+    // Its avatars into the Blended group (with Into groups by trait off too).
+    SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, b);
+    org.junit.Assert.assertTrue(SogniWrites.groupsWanted(java.util.Arrays.asList("--blend_other")));
+    org.junit.Assert.assertFalse(SogniWrites.groupsWanted(java.util.Arrays.asList("--sogni_writes")));
+    org.junit.Assert.assertTrue(SogniWrites.groupsSaid(2, java.util.Arrays.asList("--blend_other")).contains("Blended"));
+    java.util.Map<String, String[]> af = SogniWrites.afters(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_261229_1_1.after", "groups\tBlended\n".getBytes("UTF-8"))));
+    org.junit.Assert.assertEquals("Blended", af.get("Sogni_Request_261229_1_1")[6]);
+    // The picture not sent (not read): no Blended group.
+    SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null);
+    org.junit.Assert.assertFalse(SogniWrites.groupsWanted(java.util.Arrays.asList("--blend_other")));
+    org.junit.Assert.assertEquals("Anime", SogniWrites.withoutGroup("Anime; Blended", "Blended"));
+    // Sogni's own word whether it used the picture; without it, no word of not seeing it or of a filter.
+    org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles.\nBlend: used\n"));
+    org.junit.Assert.assertFalse(SogniWrites.blendUsed("**Character:** She smiles.\n**Blend:** not used\n"));
+    org.junit.Assert.assertFalse(SogniWrites.blendUsed("I can't see the attached image, so here is the character: She smiles."));
+    org.junit.Assert.assertFalse(SogniWrites.blendUsed("The image was filtered by the content filter."));
+    org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles warmly."));
+    org.junit.Assert.assertEquals("**Character:** She smiles.\n", SogniWrites.BLEND_LINE.matcher("**Character:** She smiles.\nBlend: used\n").replaceAll(""));
+    // The blended avatars named for the render's batch log.
+    SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, b);
+    SogniWrites.BLENDED_NAMES.clear();
+    java.util.List<JavaRun.FileOut> ans = java.util.Arrays.asList(
+        new JavaRun.FileOut("answer_-Sogni_Request_261229_1_1.prompt.txt", "**Character:** She smiles, s461.\nBlend: used\n".getBytes("UTF-8")),
+        new JavaRun.FileOut("answer_-Sogni_Request_261229_1_2.prompt.txt", "**Character:** She waves, s461.\nBlend: not used\n".getBytes("UTF-8")));
+    java.util.Map<String, String[]> af2 = SogniWrites.afters(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_261229_1_1.after", "groups\tBlended\n".getBytes("UTF-8")),
+        new JavaRun.FileOut("Sogni_Request_261229_1_2.after", "groups\tBlended\n".getBytes("UTF-8"))));
+    java.util.List<String[]> made = SogniWrites.avatars(ans, TextReady.setting(app.getFilesDir(), "SogniChat.java"), af2);
+    org.junit.Assert.assertEquals(2, made.size());
+    org.junit.Assert.assertTrue(SogniWrites.BLENDED_NAMES.contains(made.get(0)[0]));
+    org.junit.Assert.assertFalse(SogniWrites.BLENDED_NAMES.contains(made.get(1)[0]));
+    org.junit.Assert.assertFalse(made.get(0)[1].contains("Blend: used"));
+    org.junit.Assert.assertEquals("Blended with p.png (Blend with other): 1 avatar: a.txt", BatchLog.blendedSaid(java.util.Arrays.asList("a.txt"), "p.png"));
+    org.junit.Assert.assertEquals("She smiles, s461.", SogniWrites.BLENDED_TEXT.get(made.get(0)[0]));
+    org.junit.Assert.assertEquals("Random_Avatar_261229_1_1_character.txt", SogniWrites.characterName("Random_Avatar_261229_1_1.txt"));
+    org.junit.Assert.assertEquals("**Character:**\nShe smiles.\n", SogniWrites.characterFile("She smiles."));
+    // Render blended characters: each one's own text rendered after its avatar.
+    java.util.List<String[]> rr = SogniWrites.withCharacters(made, java.util.Arrays.asList("--render_blended"));
+    org.junit.Assert.assertEquals(3, rr.size());
+    org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), rr.get(1)[0]);
+    org.junit.Assert.assertEquals(2, SogniWrites.withCharacters(made, java.util.Arrays.asList("--blend_other")).size());
+    org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
   }
 
   @Test
@@ -26722,6 +26767,43 @@ public class BehaviorTest {
     int n = 0;
     for (PromptVault.SogniSection x : PromptVault.openAt(home).sogniSections("SogniPadd")) if (SogniSections.promptOf(x.text).contains("s464")) n++;
     org.junit.Assert.assertEquals(2, n);
+  }
+
+  @Test
+  public void s465_blended_characters_group() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    SogniWrites.BLENDED_TEXT.clear();
+    SogniWrites.BLENDED_TEXT.put("Random_Avatar_s465_1.txt", "A tall woman with red hair, s465.");
+    java.util.List<String[]> av = new java.util.ArrayList<String[]>();
+    av.add(new String[] {"Random_Avatar_s465_1.txt", "**Character:** A tall woman with red hair, s465.\n\n**Action:** She waves."});
+    SogniWrites.traitGroups(av, "Avatar_Randomizer");
+    org.junit.Assert.assertEquals(1, SogniWrites.lastCharacters);
+    org.junit.Assert.assertTrue(SogniWrites.groupsSaid(0, java.util.Arrays.asList("--blend_other")).contains("1 character into Blended characters"));
+    boolean found = false;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(SogniSections.app("Avatar_Randomizer.java")))
+      if (SogniWrites.BLENDED_CHARACTERS.equals(x.group) && SogniSections.promptOf(x.text).contains("s465") && !SogniSections.promptOf(x.text).contains("She waves")) found = true;
+    org.junit.Assert.assertTrue(found);
+    AvatarGroups.takeMade();
+  }
+
+  @Test
+  public void s466_render_waits_for_the_batch() throws Exception {
+    app.openKitView("py");
+    idle();
+    BatchQueue.stop();
+    PyJav.pkRendersWaiting.clear();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    runs.add(java.util.Arrays.asList("in0.png"));
+    BatchQueue q = BatchQueue.restore("SogniVideo.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a.txt"), null, null);
+    org.junit.Assert.assertNotNull(BatchQueue.current());
+    try {
+      app.pyJav.pkTestRender("Random_Avatar_s466_1_character.txt", "**Character:** A woman, s466.");
+      org.junit.Assert.assertEquals(1, PyJav.pkRendersWaiting.size());
+      org.junit.Assert.assertTrue(PyJav.testRenderSaid, PyJav.testRenderSaid.contains("waits for the batch going"));
+    } finally {
+      PyJav.pkRendersWaiting.clear();
+      BatchQueue.stop();
+    }
   }
 
   static String s412Why = "";

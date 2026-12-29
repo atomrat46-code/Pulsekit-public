@@ -380,6 +380,8 @@ public final class SogniWrites {
 
   /** As below, with Blend with other's picture sent with each request (null: none). */
   public static List<String> chatArgs(List<String> argv, File dir, int n, File blend) {
+    blendSent = blend != null;
+    blendPictureName = blend == null ? null : blend.getName();
     List<String> out = chatArgs(argv, dir, n);
     if (blend == null) return out;
     int p = out.lastIndexOf("--prompt");
@@ -416,9 +418,14 @@ public final class SogniWrites {
   /** The avatars ({name, text}) into the groups of their traits, in `program`'s groups; how many went in. */
   public static int traitGroups(List<String[]> avatars, String program) {
     int n = 0;
+    lastCharacters = 0;
     if (avatars == null) return 0;
     try {
       for (String[] r : avatars) {
+        // Blend with other: the blended character alone (its Character section) into Blended characters too.
+        String ch = BLENDED_TEXT.get(r[0]);
+        if (ch != null && String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), BLENDED_CHARACTERS,
+            characterName(r[0]), characterFile(ch), false)).startsWith("Sent")) lastCharacters++;
         String gs = TRAIT_GROUPS.remove(r[0]);
         if (gs == null) continue;
         for (String g : gs.split(";")) {
@@ -436,6 +443,100 @@ public final class SogniWrites {
       }
     }
     return n;
+  }
+
+  /** Blend with other's group; whether its picture went with this run's requests (chatArgs). */
+  public static final String BLENDED = "Blended", BLENDED_CHARACTERS = "Blended characters";
+  /** How many blended characters the last traitGroups put into Blended characters. */
+  public static volatile int lastCharacters;
+  public static volatile boolean blendSent;
+  /** The picture sent (its file's name), and the avatars Sogni blended with it (their names): the render's batch log marks them. */
+  public static volatile String blendPictureName;
+  /** Each blended avatar's character text (its Character section only), by its name: in the render's batch log. */
+  public static final java.util.Map<String, String> BLENDED_TEXT = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** Each blended character's own text file (Random_Avatar_..._1_character.txt): where it was saved, by its avatar's name. */
+  public static final java.util.Map<String, String> BLENDED_FILE = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** A blended avatar's character file's name: "Random_Avatar_261229_1_1.txt" gives "Random_Avatar_261229_1_1_character.txt". */
+  public static String characterName(String avatarName) {
+    return avatarName.replaceAll("\\.txt$", "") + "_character.txt";
+  }
+
+  /** Render blended characters: the avatars to render with each blended character's own text after its avatar. */
+  public static List<String[]> withCharacters(List<String[]> avatars, List<String> ra) {
+    if (avatars == null || ra == null || !ra.contains("--render_blended")) return avatars;
+    List<String[]> out = new ArrayList<String[]>();
+    for (String[] r : avatars) {
+      out.add(r);
+      String ch = BLENDED_TEXT.get(r[0]);
+      if (ch != null) out.add(new String[] {characterName(r[0]), characterFile(ch)});
+    }
+    return out;
+  }
+
+  /** A blended character's file's text: its Character section, under its heading (a prompt of its own). */
+  public static String characterFile(String character) {
+    return "**Character:**\n" + character.trim() + "\n";
+  }
+
+  /** The heading of a section ("**Character:**", "## Action", "Character:"), its name in group 1. */
+  static final java.util.regex.Pattern SECTION_HEAD = java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#+[ \\t]*)?(?:[*\\-+][ \\t]+)?\\*\\*[ \\t]*([^*\\n:]{1,40}?)[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?|(?m)^[ \\t]*#+[ \\t]*([^\\n:]{1,40}):?[ \\t]*$");
+
+  /** The avatar's Character section alone (her look, without her action, pose or the place); "" when it has none. */
+  public static String characterOf(String text) {
+    if (text == null) return "";
+    java.util.regex.Matcher m = SECTION_HEAD.matcher(text);
+    int from = -1;
+    while (m.find()) {
+      String h = (m.group(1) != null ? m.group(1) : m.group(2)).trim().toLowerCase(java.util.Locale.ROOT);
+      if (from >= 0) {
+        // (A field inside it, "**Hair:**", stays: only a section of its own ends it.)
+        if (h.matches("action|actions|pose|posture|background|setting|scene|framing|camera|style|film script|what she does|lighting|place|environment")) return text.substring(from, m.start()).trim();
+        continue;
+      }
+      if (h.matches("character|her character|the character|appearance|her appearance|subject|the woman|woman")) from = m.end();
+    }
+    return from < 0 ? "" : text.substring(from).trim();
+  }
+
+  public static final java.util.Set<String> BLENDED_NAMES = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+
+  /** The answer's "Blend: used" / "Blend: not used" line (Avatar_Randomizer's blend line asks for it). */
+  static final java.util.regex.Pattern BLEND_LINE = java.util.regex.Pattern.compile("(?im)^[ \\t*#>_-]*blend\\s*:?\\s*\\**\\s*(not\\s+used|used)\\b[^\\n]*\\n?");
+  /** Sogni saying it could not see or use the picture, or a filter's refusal. */
+  static final java.util.regex.Pattern BLEND_FAILED = java.util.regex.Pattern.compile("(?is)\\b(?:can(?:no|')t|unable\\s+to|could\\s*n[o']t|not\\s+able\\s+to|don'?t\\s+see|do\\s+not\\s+see)\\s+(?:\\w+\\s+){0,3}?(?:see|view|open|access|process|analy[sz]e|read|look\\s+at|describe)\\s+(?:\\w+\\s+){0,3}?(?:image|picture|photo|attachment)"
+      + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
+      + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b|\\bfiltered\\b");
+
+  /** Whether Sogni used the blend picture: its own line says so; without it, no word of not seeing it (or of a filter). */
+  public static boolean blendUsed(String reply) {
+    if (reply == null) return false;
+    java.util.regex.Matcher m = BLEND_LINE.matcher(reply);
+    if (m.find()) return !m.group(1).toLowerCase(java.util.Locale.ROOT).startsWith("not");
+    return !BLEND_FAILED.matcher(reply).find();
+  }
+
+  /** "Anime; Blended; Red hair" without `group`. */
+  static String withoutGroup(String groups, String group) {
+    StringBuilder sb = new StringBuilder();
+    for (String g : groups.split(";")) {
+      if (g.trim().isEmpty() || g.trim().equalsIgnoreCase(group)) continue;
+      sb.append(sb.length() == 0 ? "" : "; ").append(g.trim());
+    }
+    return sb.toString();
+  }
+
+  /** Whether the avatars' groups from their .after are put in: Into groups by trait, or Blend with other (its Blended group, its picture sent). */
+  public static boolean groupsWanted(List<String> ra) {
+    return ra != null && (ra.contains("--trait_groups") || ra.contains("--blend_other") && blendSent);
+  }
+
+  /** What putting them in said: Into groups by trait's words, or Blend with other's alone. */
+  public static String groupsSaid(int n, List<String> ra) {
+    String chars = lastCharacters == 0 ? "" : "; " + lastCharacters + " character" + (lastCharacters == 1 ? "" : "s") + " into Blended characters";
+    if (ra != null && ra.contains("--trait_groups")) return traitGroupsSaid(n) + chars;
+    return "Blend with other: " + n + " avatar" + (n == 1 ? "" : "s") + " into the Blended group" + chars;
   }
 
   public static String traitGroupsSaid(int n) {
@@ -466,6 +567,9 @@ public final class SogniWrites {
       }
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
       String reply = TextReady.lastReply(TextReady.text(f.bytes));
+      // Blend with other: whether Sogni used the picture (its "Blend: used" line, else no word of not seeing it); the line itself out.
+      boolean blended = blendSent && blendUsed(reply);
+      reply = BLEND_LINE.matcher(reply).replaceAll("");
       String t = TextReady.result(withoutFilmScript(reply), set).trim();
       if (t.isEmpty()) {
         LEFT_OUT.add(f.name + ": " + (reply.trim().isEmpty() ? "Sogni's answer is empty" : withoutFilmScript(reply).trim().isEmpty() ? "only a film script in it, no avatar"
@@ -481,7 +585,16 @@ public final class SogniWrites {
       if (afters != null) {
         java.util.regex.Matcher gn = REQUEST_NAME.matcher(f.name);
         String[] ga = gn.find() ? afters.get(gn.group()) : null;
-        if (ga != null && ga.length > 6 && !ga[6].isEmpty()) TRAIT_GROUPS.put(name, ga[6]);
+        if (ga != null && ga.length > 6 && !ga[6].isEmpty()) {
+          // (Blended only when its picture was sent with the requests: not read, the avatar is no blend.)
+          String gs = blended ? ga[6] : withoutGroup(ga[6], BLENDED);
+          if (blended && !gs.equals(withoutGroup(gs, BLENDED))) {
+            BLENDED_NAMES.add(name);
+            String ch = characterOf(t);
+            if (!ch.isEmpty()) BLENDED_TEXT.put(name, ch);
+          }
+          if (!gs.isEmpty()) TRAIT_GROUPS.put(name, gs);
+        }
       }
       // (Its film script's log entry: the avatar's picture shown with it once rendered.)
       if (f.name != null) AVATAR_OF.put(f.name, name);

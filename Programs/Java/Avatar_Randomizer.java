@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * property taken from an avatar text picked at random. The texts come from a program's groups (SogniPadd's: the
  * groups SogniChat's word lists filled), or from a folder of text files.
  *
- * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|pov|pov front|pov front below|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_zoom <wide|normal|close|very close|face portrait|tight|telephoto|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2|zoom|zoom 2|her line on|her line|co-actor line on|co-actor line>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_add_after_what <both|action|extra>] [--blend_other] [--blend_file <picture or video>] [--blend_mix <light|even|strong>] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
+ * Usage: java Avatar_Randomizer [--mode <framing group|random>] [--camera_direction <front|left|right|behind|pov|pov front|pov front below|random>] [--camera_height <eye level|waist level|above|below|random>] [--camera_zoom <wide|normal|close|very close|face portrait|tight|telephoto|random>] [--camera_pov] [--posture <posture|random|custom:text|custom-random>] [--sogni_writes] [--film_script] [--film_config <role|length|note|look|bg|framing|nozoom|nsfw|camera direction|camera height|posture|lighting|same action|shots|add on|add text|camera movement|auto video|video program|add1 on|add1|add2 on|add2|camera direction 2|camera movement 2|no speech|mood|intensity|camera height 2|zoom|zoom 2|her line on|her line|co-actor line on|co-actor line>] [--sogni_prompt <text>] [--sogni_seeds] [--sogni_add_after] [--sogni_add_after_what <both|action|extra>] [--blend_other] [--blend_file <picture or video>] [--blend_mix <light|even|strong>] [--render_blended] [--sogni_age 19-50] [--sogni_ethnicity <mix|sogni|name>] [--pk_chooses] [--hair_mix <weights>] [--hair_length <random|sogni|length>] [--hair_style <random|sogni|style>] [--pk_face] [--makeup <sogni|random|style>] [--expression <sogni|random|custom|expression>] [--expression_text <text>] [--art_style <realistic|random|style>] [--style_nsfw] [--trait_groups] [--woman_role] [--roles <roles>] [--avoid_list] [--avoid_items <definitions>] [--random_glasses] [--glasses_chance 25] [--sunglasses] [--sogni_action] [--sogni_activity <activity>] [--sogni_company <alone|with someone>] [--sogni_scene] [--sogni_setting <indoors|outdoors>] [--sogni_area <city|countryside>] [--sogni_place <place>] [--from_program SogniPadd] [--pool 2000] [--groups <names>] [--exclude_groups <names>] [--text_dir <folder>] [--text_zip <file>] [--use_additional_text] [--additional_text <text>] [--use_additional_text2] [--additional_text2 <text>] [--use_additional_text3] [--additional_text3 <text>] [--additional_random] [--sections <names>] [--count 10] [--max_chars 2500] [--every_section] [--until_stop] [--pause 0] [--outdir <folder>] [--image_outdir <folder>] [--to_program Avatar_Randomizer] [--to_group <group>] [--no_group] [--to_avatar_db] [--auto_render] [--render_program SogniPadd] [--autosend_image] [--secondary_autosend] [--stop_at_usage 95] [--want <terms>] [--avoid <terms>] [--character_model] [--variety] [--mixed_faces] [--distinct_faces] [--random_ethnicity] [--ethnicity_mix <weights>] [--fit_ethnicity] [--random_actions] [--action_groups <names>] [--custom_action] [--custom_actions <spec>] [--action_first] [--random_backgrounds] [--background_groups <names>] [--seed N]
  *
  *   --mode M              the framing: a group of Pulsekit's Framing table (Full body, Portrait, your own; empty: Full body;
  *                         "random": any group's, each avatar), a text of it picked: the avatar's first section (Framing) and
@@ -100,6 +100,7 @@ import java.util.regex.Pattern;
  *   --blend_other         blend with another: Pulsekit attaches --blend_file (a picture, or a video's first frame) to each
  *                         request; Sogni looks at the person in it and blends her with the character asked for
  *                         (--blend_mix: light, even or strong, how much of the pictured person).
+ *   --render_blended      Pulsekit renders each blended character's own text too (with Auto render).
  *   --sogni_add_after_what  which of them Add after keeps out of the request: both (default), action (Custom action only)
  *                         or extra (Additional text only); the other is in the request.
  *   --sogni_seeds         each request with seeds of its own too (an ethnicity, Distinct faces' face, a place, an action);
@@ -544,6 +545,9 @@ public final class Avatar_Randomizer {
     return head.toString() + face + "\n" + action.trim() + "\n\n" + rest;
   }
 
+  /** The group blended avatars go into (besides the usual one). */
+  static final String BLENDED_GROUP = "Blended";
+
   /** Blend with other's line in the request: how much of the pictured person (light, even, strong). */
   static String blendLine(String mix) {
     String m = mix == null ? "" : mix.trim().toLowerCase(Locale.ROOT);
@@ -553,7 +557,8 @@ public final class Avatar_Randomizer {
     return "BLEND WITH THE ATTACHED PICTURE: a picture is attached with this request. Look at the person in it (her face, hair, body, skin, "
         + "clothing and style) and blend her with the character asked for here into one new woman: " + how + ". (If the picture shows no "
         + "person, take its style, colours and mood instead.) Write her as one person, in your sections, without mentioning the picture "
-        + "or the blending.";
+        + "or the blending. After your sections (before any Film script), write one line of its own: \"Blend: used\" when you could see the "
+        + "picture and blended her in, or \"Blend: not used\" when you could not see it or did not use it.";
   }
 
   /** Custom actions' setting "end|random|text 1|text 2" as {at, mode, text 1, text 2}; null when no text is given. */
@@ -1703,7 +1708,11 @@ public final class Avatar_Randomizer {
       own = "";
     }
     // Blend with other: the picture Pulsekit attaches, its person mixed into this character (Sogni sees it with the request).
-    if (has(a, "--blend_other") && !arg(a, "--blend_file", "").trim().isEmpty()) sb.append("\n").append(blendLine(arg(a, "--blend_mix", "")));
+    if (has(a, "--blend_other") && !arg(a, "--blend_file", "").trim().isEmpty()) {
+      sb.append("\n").append(blendLine(arg(a, "--blend_mix", "")));
+      // Into a group of its own, Blended (Pulsekit puts it there, from the .after).
+      lastAfter += "groups\t" + BLENDED_GROUP + "\n";
+    }
     // Woman role: what it brings with it.
     if (herRole != null) sb.append("\nHer role: ").append(herRole).append(". Let her role shape her appearance, her clothing, what she holds, the things in the scene and the place.");
     // Avoid list: what to avoid, and natural people asked for.
