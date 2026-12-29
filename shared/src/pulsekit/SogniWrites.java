@@ -503,6 +503,14 @@ public final class SogniWrites {
   /** The heading of a section ("**Character:**", "## Action", "Character:"), its name in group 1. */
   static final java.util.regex.Pattern SECTION_HEAD = java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#+[ \\t]*)?(?:[*\\-+][ \\t]+)?\\*\\*[ \\t]*([^*\\n:]{1,40}?)[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?|(?m)^[ \\t]*#+[ \\t]*([^\\n:]{1,40}):?[ \\t]*$");
 
+  static final String NOT_CHARACTER = "action|actions|pose|posture|background|setting|scene|framing|camera|style|film script|what she does|lighting|place|environment|composition";
+
+  /** A heading at the start of its line, not a field inside a section ("*   **Hair:**"). */
+  static boolean isTopHeading(String text, java.util.regex.Matcher m) {
+    String head = text.substring(m.start(), m.end()).replaceAll("^[ \\t]+", "");
+    return head.startsWith("**") || head.startsWith("#");
+  }
+
   /** The avatar's Character section alone (her look, without her action, pose or the place); "" when it has none. */
   public static String characterOf(String text) {
     if (text == null) return "";
@@ -515,9 +523,27 @@ public final class SogniWrites {
         if (h.matches("action|actions|pose|posture|background|setting|scene|framing|camera|style|film script|what she does|lighting|place|environment")) return text.substring(from, m.start()).trim();
         continue;
       }
-      if (h.matches("character|her character|the character|appearance|her appearance|subject|the woman|woman")) from = m.end();
+      if (h.matches("character|her character|the character|appearance|her appearance|subject|the woman|woman|randomized character|physical features|subject and physical features")) from = m.end();
     }
-    return from < 0 ? "" : text.substring(from).trim();
+    if (from >= 0) return text.substring(from).trim();
+    // No Character heading: the text without its action, pose, framing, style and place sections (each top heading's section
+    // kept or left out whole; a field inside one, "*   **Hair:**", goes with it).
+    StringBuilder kept = new StringBuilder();
+    java.util.List<int[]> tops = new java.util.ArrayList<int[]>();
+    java.util.List<String> names = new java.util.ArrayList<String>();
+    java.util.regex.Matcher a = SECTION_HEAD.matcher(text);
+    while (a.find()) {
+      if (!isTopHeading(text, a)) continue;
+      tops.add(new int[] {a.start(), a.end()});
+      names.add((a.group(1) != null ? a.group(1) : a.group(2)).trim().toLowerCase(java.util.Locale.ROOT));
+    }
+    if (tops.isEmpty()) return text.trim();
+    kept.append(text, 0, tops.get(0)[0]);
+    for (int k = 0; k < tops.size(); k++) {
+      int end = k + 1 < tops.size() ? tops.get(k + 1)[0] : text.length();
+      if (!names.get(k).matches(NOT_CHARACTER)) kept.append(text, tops.get(k)[0], end);
+    }
+    return kept.toString().replaceAll("\\n{3,}", "\n\n").trim();
   }
 
   public static final java.util.Set<String> BLENDED_NAMES = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
@@ -529,6 +555,24 @@ public final class SogniWrites {
   static final java.util.regex.Pattern BLEND_FAILED = java.util.regex.Pattern.compile("(?is)\\b(?:can(?:no|')t|unable\\s+to|could\\s*n[o']t|not\\s+able\\s+to|don'?t\\s+see|do\\s+not\\s+see)\\s+(?:\\w+\\s+){0,3}?(?:see|view|open|access|process|analy[sz]e|read|look\\s+at|describe)\\s+(?:\\w+\\s+){0,3}?(?:image|picture|photo|attachment)"
       + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
       + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b");
+
+  /** Why an avatar got no blended character, one line each (Output and the Errors log): the last avatars() call's. */
+  public static final List<String> BLEND_NOTES = new java.util.concurrent.CopyOnWriteArrayList<String>();
+
+  /** Why Sogni's answer is taken as not blended: its own line, or its words (quoted). */
+  static String blendWhyNot(String reply) {
+    java.util.regex.Matcher m = BLEND_LINE.matcher(reply == null ? "" : reply);
+    if (m.find()) return "Sogni wrote \"" + m.group().trim() + "\"";
+    java.util.regex.Matcher f = BLEND_FAILED.matcher(reply == null ? "" : reply);
+    if (f.find()) return "its answer says \"" + f.group().trim() + "\" (no Blend: line)";
+    return "no reason found";
+  }
+
+  /** Output's lines for the avatars without a blended character ("" when none). */
+  public static String blendNotesSaid() {
+    if (BLEND_NOTES.isEmpty()) return null;
+    return "Blend with other: " + BLEND_NOTES.size() + " avatar" + (BLEND_NOTES.size() == 1 ? "" : "s") + " without a blended character:\n  " + String.join("\n  ", BLEND_NOTES);
+  }
 
   /** Whether Sogni used the blend picture: its own line says so; without it, no word of not seeing it (or of a filter). */
   public static boolean blendUsed(String reply) {
@@ -575,6 +619,7 @@ public final class SogniWrites {
   public static List<String[]> avatars(List<JavaRun.FileOut> answers, String[] set, java.util.Map<String, String[]> afters) {
     List<String[]> out = new ArrayList<String[]>();
     LEFT_OUT.clear();
+    BLEND_NOTES.clear();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
       // Only the answers to this run's own requests (their .after files): any other text the run's folder had (an earlier
@@ -590,6 +635,7 @@ public final class SogniWrites {
       String reply = TextReady.lastReply(TextReady.text(f.bytes));
       // Blend with other: whether Sogni used the picture (its "Blend: used" line, else no word of not seeing it); the line itself out.
       boolean blended = blendSent && blendUsed(reply);
+      String notBlended = blendSent && !blended ? blendWhyNot(reply) : null;
       reply = BLEND_LINE.matcher(reply).replaceAll("");
       String t = TextReady.result(withoutFilmScript(reply), set).trim();
       if (t.isEmpty()) {
@@ -613,7 +659,8 @@ public final class SogniWrites {
             BLENDED_NAMES.add(name);
             String ch = characterOf(t);
             if (!ch.isEmpty()) BLENDED_TEXT.put(name, ch);
-          }
+            else BLEND_NOTES.add(name + ": no character text found in it (no Character section, and nothing but action, pose, place)");
+          } else if (notBlended != null && ga[6].contains(BLENDED)) BLEND_NOTES.add(name + ": not blended, " + notBlended);
           if (!gs.isEmpty()) TRAIT_GROUPS.put(name, gs);
         }
       }

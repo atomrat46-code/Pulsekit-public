@@ -1380,6 +1380,11 @@ final class PyJav {
                         Logs.write(Logs.ERRORS, "Sogni writes them: fewer answers", fewer);
                     }
                     java.util.List<String[]> wrote = SogniWrites.avatars(ChatFolder.answers(all), TextReady.setting(PromptDb.dir(), name), this.sogniWroteAfters);
+                    String blendNotes = SogniWrites.blendNotesSaid();
+                    if (blendNotes != null) {
+                        this.testNote(blendNotes);
+                        Logs.write(Logs.ERRORS, "Blend with other: avatars without a character", blendNotes);
+                    }
                     String leftOut = SogniWrites.leftOutSaid(ChatFolder.answers(all).size());
                     if (leftOut != null) {
                         this.testNote(leftOut);

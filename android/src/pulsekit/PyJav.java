@@ -3106,6 +3106,12 @@ final class PyJav {
             }
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(chatAnswers, pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
             // Answers that became no avatar: which, and why (in Output and File > Logs > Errors).
+            // Blend with other: the avatars without a blended character, and why.
+            String blendNotes = pulsekit.SogniWrites.blendNotesSaid();
+            if (blendNotes != null) {
+                this.pkAddLogLine(blendNotes);
+                pulsekit.Logs.write(pulsekit.Logs.ERRORS, "Blend with other: avatars without a character", blendNotes);
+            }
             String leftOut = pulsekit.SogniWrites.leftOutSaid(chatAnswers.size());
             if (leftOut != null) {
                 this.pkAddLogLine(leftOut);

@@ -26724,6 +26724,11 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(2, first.size());
     org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), first.get(1)[0]);
     org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
+    // No Character heading: all but the action, pose, framing and place sections.
+    String noHead = SogniWrites.characterOf("**Appearance and Clothing:**\nShe has red hair.\n*   **Eyes:** Green.\n\n**Pose:**\nShe sits.\n\n**Background:**\nA park.");
+    org.junit.Assert.assertTrue(noHead, noHead.contains("red hair") && noHead.contains("Green") && !noHead.contains("sits") && !noHead.contains("park"));
+    // The one not blended named, with why.
+    org.junit.Assert.assertTrue(String.valueOf(SogniWrites.blendNotesSaid()), String.valueOf(SogniWrites.blendNotesSaid()).contains("Blend: not used"));
   }
 
   @Test
