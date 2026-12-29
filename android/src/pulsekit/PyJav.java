@@ -3158,7 +3158,7 @@ final class PyJav {
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
             // (Rendered once SogniChat's answers are saved: both going, the save's timer and the render's wrote the status line and
             // Output in turn, the two programs flashing.)
-            final java.util.List<String[]> toRender = randoms;
+            final java.util.List<String[]> toRender = pulsekit.SogniWrites.withCharacters(randoms, raArgv);
             final String st = status;
             app.handler.postDelayed(new Runnable() {
                 @Override
@@ -4106,7 +4106,13 @@ final class PyJav {
         // (A batch left with no run going, ended: it would keep Render waiting for nothing.)
         this.pkEndStaleBatch(null);
         if (pulsekit.BatchQueue.current() != null) {
-            this.pkSilentFailed(target, "render", label, "a batch is running (Render waits until it is over)");
+            // (Not failed: kept, and started by itself once the batch going (SogniVideo's film videos) is over.)
+            pkRendersWaiting.add(new String[] {label, text, target, token, value});
+            testRenderSaid = "Render " + label + ": waits for the batch going (" + pulsekit.SogniSections.app(pulsekit.BatchQueue.current().program) + ") and starts when it is over";
+            app.setNow(testRenderSaid);
+            this.pkToast(testRenderSaid);
+            this.pkAddLogLine(testRenderSaid);
+            this.pkWatchRendersWaiting();
             return;
         }
         String program = pulsekit.PyJavParams.programTextOf(app, target);
@@ -4128,6 +4134,33 @@ final class PyJav {
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
+    }
+
+    /** Renders asked while a batch ran: {label, text, program, row, value}, started one at a time once no batch is going. */
+    static final java.util.List<String[]> pkRendersWaiting = new java.util.concurrent.CopyOnWriteArrayList<String[]>();
+    static boolean pkRendersWatched;
+
+    /** Looks every few seconds: no batch going, the next Render waiting started (its own batch: the rest wait for it). */
+    void pkWatchRendersWaiting() {
+        if (pkRendersWatched) return;
+        pkRendersWatched = true;
+        app.handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (pkRendersWaiting.isEmpty()) {
+                    pkRendersWatched = false;
+                    return;
+                }
+                if (pulsekit.BatchQueue.current() == null && !pkMultiRunning()) {
+                    String[] r = pkRendersWaiting.remove(0);
+                    pkRendersWatched = false;
+                    pkTestRender(r[0], r[1], r[2], r[3], r[4]);
+                    if (!pkRendersWaiting.isEmpty()) pkWatchRendersWaiting();
+                    return;
+                }
+                app.handler.postDelayed(this, 3000);
+            }
+        }, 3000);
     }
 
     /** Clean up skin: SogniPedit run once on the picture with the cleanup prompt, in the background; Picture ready shows it. */

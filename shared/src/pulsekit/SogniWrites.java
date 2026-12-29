@@ -463,6 +463,18 @@ public final class SogniWrites {
     return avatarName.replaceAll("\\.txt$", "") + "_character.txt";
   }
 
+  /** Render blended characters: the avatars to render with each blended character's own text after its avatar. */
+  public static List<String[]> withCharacters(List<String[]> avatars, List<String> ra) {
+    if (avatars == null || ra == null || !ra.contains("--render_blended")) return avatars;
+    List<String[]> out = new ArrayList<String[]>();
+    for (String[] r : avatars) {
+      out.add(r);
+      String ch = BLENDED_TEXT.get(r[0]);
+      if (ch != null) out.add(new String[] {characterName(r[0]), characterFile(ch)});
+    }
+    return out;
+  }
+
   /** A blended character's file's text: its Character section, under its heading (a prompt of its own). */
   public static String characterFile(String character) {
     return "**Character:**\n" + character.trim() + "\n";

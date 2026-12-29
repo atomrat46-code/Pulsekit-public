@@ -2537,6 +2537,10 @@ public final class ProgramParams {
       p.ext = "any";
       p.refs = true;
       p.showWhen = "--blend_other";
+    } else if (t.equals("--render_blended")) {
+      p.tab = INPUT;
+      p.label = "Render blended characters: each blended character's own text (its Character alone) rendered too, with Auto render";
+      p.showWhen = "--blend_other";
     } else if (t.equals("--blend_mix")) {
       p.tab = INPUT;
       p.label = "Blend: how much of the pictured person";

@@ -26712,6 +26712,11 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals("She smiles, s461.", SogniWrites.BLENDED_TEXT.get(made.get(0)[0]));
     org.junit.Assert.assertEquals("Random_Avatar_261229_1_1_character.txt", SogniWrites.characterName("Random_Avatar_261229_1_1.txt"));
     org.junit.Assert.assertEquals("**Character:**\nShe smiles.\n", SogniWrites.characterFile("She smiles."));
+    // Render blended characters: each one's own text rendered after its avatar.
+    java.util.List<String[]> rr = SogniWrites.withCharacters(made, java.util.Arrays.asList("--render_blended"));
+    org.junit.Assert.assertEquals(3, rr.size());
+    org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), rr.get(1)[0]);
+    org.junit.Assert.assertEquals(2, SogniWrites.withCharacters(made, java.util.Arrays.asList("--blend_other")).size());
     org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
   }
 
@@ -26779,6 +26784,26 @@ public class BehaviorTest {
       if (SogniWrites.BLENDED_CHARACTERS.equals(x.group) && SogniSections.promptOf(x.text).contains("s465") && !SogniSections.promptOf(x.text).contains("She waves")) found = true;
     org.junit.Assert.assertTrue(found);
     AvatarGroups.takeMade();
+  }
+
+  @Test
+  public void s466_render_waits_for_the_batch() throws Exception {
+    app.openKitView("py");
+    idle();
+    BatchQueue.stop();
+    PyJav.pkRendersWaiting.clear();
+    java.util.List<java.util.List<String>> runs = new java.util.ArrayList<java.util.List<String>>();
+    runs.add(java.util.Arrays.asList("in0.png"));
+    BatchQueue q = BatchQueue.restore("SogniVideo.java", new java.util.ArrayList<ProgramParams.Param>(), runs, null, java.util.Arrays.asList("a.txt"), null, null);
+    org.junit.Assert.assertNotNull(BatchQueue.current());
+    try {
+      app.pyJav.pkTestRender("Random_Avatar_s466_1_character.txt", "**Character:** A woman, s466.");
+      org.junit.Assert.assertEquals(1, PyJav.pkRendersWaiting.size());
+      org.junit.Assert.assertTrue(PyJav.testRenderSaid, PyJav.testRenderSaid.contains("waits for the batch going"));
+    } finally {
+      PyJav.pkRendersWaiting.clear();
+      BatchQueue.stop();
+    }
   }
 
   static String s412Why = "";
