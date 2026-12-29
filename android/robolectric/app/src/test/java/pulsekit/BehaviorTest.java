@@ -26695,6 +26695,22 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("The image was filtered by the content filter."));
     org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles warmly."));
     org.junit.Assert.assertEquals("**Character:** She smiles.\n", SogniWrites.BLEND_LINE.matcher("**Character:** She smiles.\nBlend: used\n").replaceAll(""));
+    // The blended avatars named for the render's batch log.
+    SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, b);
+    SogniWrites.BLENDED_NAMES.clear();
+    java.util.List<JavaRun.FileOut> ans = java.util.Arrays.asList(
+        new JavaRun.FileOut("answer_-Sogni_Request_261229_1_1.prompt.txt", "**Character:** She smiles, s461.\nBlend: used\n".getBytes("UTF-8")),
+        new JavaRun.FileOut("answer_-Sogni_Request_261229_1_2.prompt.txt", "**Character:** She waves, s461.\nBlend: not used\n".getBytes("UTF-8")));
+    java.util.Map<String, String[]> af2 = SogniWrites.afters(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_261229_1_1.after", "groups\tBlended\n".getBytes("UTF-8")),
+        new JavaRun.FileOut("Sogni_Request_261229_1_2.after", "groups\tBlended\n".getBytes("UTF-8"))));
+    java.util.List<String[]> made = SogniWrites.avatars(ans, TextReady.setting(app.getFilesDir(), "SogniChat.java"), af2);
+    org.junit.Assert.assertEquals(2, made.size());
+    org.junit.Assert.assertTrue(SogniWrites.BLENDED_NAMES.contains(made.get(0)[0]));
+    org.junit.Assert.assertFalse(SogniWrites.BLENDED_NAMES.contains(made.get(1)[0]));
+    org.junit.Assert.assertFalse(made.get(0)[1].contains("Blend: used"));
+    org.junit.Assert.assertEquals("Blended with p.png (Blend with other): 1 avatar: a.txt", BatchLog.blendedSaid(java.util.Arrays.asList("a.txt"), "p.png"));
+    org.junit.Assert.assertEquals("She smiles, s461.", SogniWrites.BLENDED_TEXT.get(made.get(0)[0]));
+    org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
   }
 
   @Test

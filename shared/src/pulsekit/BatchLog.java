@@ -302,6 +302,12 @@ public final class BatchLog {
     return -1;
   }
 
+  /** The batch log's line for the blended avatars. */
+  public static String blendedSaid(List<String> names, String picture) {
+    return "Blended" + (picture == null ? "" : " with " + picture) + " (Blend with other): " + names.size() + " avatar" + (names.size() == 1 ? "" : "s") + ": "
+        + String.join(", ", names);
+  }
+
   /** The trace arrow: source picture --> answer --> picture made. */
   public static final String ARROW = " --> ";
 
@@ -327,6 +333,20 @@ public final class BatchLog {
       named = true;
     }
     if (named) e.write();
+    // Blend with other: the avatars Sogni blended with the picture, named (their names open them).
+    List<String> blended = new ArrayList<String>();
+    for (String l : q.labels) if (l != null && SogniWrites.BLENDED_NAMES.contains(l)) blended.add(l);
+    if (!blended.isEmpty()) {
+      e.add(blendedSaid(blended, SogniWrites.blendPictureName));
+      // Each blended character's text (its Character section only), after the runs.
+      for (String l : blended) {
+        String ch = SogniWrites.BLENDED_TEXT.get(l);
+        if (ch == null) continue;
+        e.addAfter("");
+        e.addAfter("Blended character, " + l + ":");
+        for (String line : ch.split("\n")) e.addAfter("  " + line);
+      }
+    }
     if (q.avatarRound) {
       boolean av = false, bg = false;
       for (String l : q.labels) {

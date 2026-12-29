@@ -381,6 +381,7 @@ public final class SogniWrites {
   /** As below, with Blend with other's picture sent with each request (null: none). */
   public static List<String> chatArgs(List<String> argv, File dir, int n, File blend) {
     blendSent = blend != null;
+    blendPictureName = blend == null ? null : blend.getName();
     List<String> out = chatArgs(argv, dir, n);
     if (blend == null) return out;
     int p = out.lastIndexOf("--prompt");
@@ -442,6 +443,32 @@ public final class SogniWrites {
   /** Blend with other's group; whether its picture went with this run's requests (chatArgs). */
   public static final String BLENDED = "Blended";
   public static volatile boolean blendSent;
+  /** The picture sent (its file's name), and the avatars Sogni blended with it (their names): the render's batch log marks them. */
+  public static volatile String blendPictureName;
+  /** Each blended avatar's character text (its Character section only), by its name: in the render's batch log. */
+  public static final java.util.Map<String, String> BLENDED_TEXT = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** The heading of a section ("**Character:**", "## Action", "Character:"), its name in group 1. */
+  static final java.util.regex.Pattern SECTION_HEAD = java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#+[ \\t]*)?(?:[*\\-+][ \\t]+)?\\*\\*[ \\t]*([^*\\n:]{1,40}?)[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?|(?m)^[ \\t]*#+[ \\t]*([^\\n:]{1,40}):?[ \\t]*$");
+
+  /** The avatar's Character section alone (her look, without her action, pose or the place); "" when it has none. */
+  public static String characterOf(String text) {
+    if (text == null) return "";
+    java.util.regex.Matcher m = SECTION_HEAD.matcher(text);
+    int from = -1;
+    while (m.find()) {
+      String h = (m.group(1) != null ? m.group(1) : m.group(2)).trim().toLowerCase(java.util.Locale.ROOT);
+      if (from >= 0) {
+        // (A field inside it, "**Hair:**", stays: only a section of its own ends it.)
+        if (h.matches("action|actions|pose|posture|background|setting|scene|framing|camera|style|film script|what she does|lighting|place|environment")) return text.substring(from, m.start()).trim();
+        continue;
+      }
+      if (h.matches("character|her character|the character|appearance|her appearance|subject|the woman|woman")) from = m.end();
+    }
+    return from < 0 ? "" : text.substring(from).trim();
+  }
+
+  public static final java.util.Set<String> BLENDED_NAMES = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
 
   /** The answer's "Blend: used" / "Blend: not used" line (Avatar_Randomizer's blend line asks for it). */
   static final java.util.regex.Pattern BLEND_LINE = java.util.regex.Pattern.compile("(?im)^[ \\t*#>_-]*blend\\s*:?\\s*\\**\\s*(not\\s+used|used)\\b[^\\n]*\\n?");
@@ -528,6 +555,11 @@ public final class SogniWrites {
         if (ga != null && ga.length > 6 && !ga[6].isEmpty()) {
           // (Blended only when its picture was sent with the requests: not read, the avatar is no blend.)
           String gs = blended ? ga[6] : withoutGroup(ga[6], BLENDED);
+          if (blended && !gs.equals(withoutGroup(gs, BLENDED))) {
+            BLENDED_NAMES.add(name);
+            String ch = characterOf(t);
+            if (!ch.isEmpty()) BLENDED_TEXT.put(name, ch);
+          }
           if (!gs.isEmpty()) TRAIT_GROUPS.put(name, gs);
         }
       }
