@@ -448,6 +448,19 @@ public final class SogniWrites {
   /** Each blended avatar's character text (its Character section only), by its name: in the render's batch log. */
   public static final java.util.Map<String, String> BLENDED_TEXT = new java.util.concurrent.ConcurrentHashMap<String, String>();
 
+  /** Each blended character's own text file (Random_Avatar_..._1_character.txt): where it was saved, by its avatar's name. */
+  public static final java.util.Map<String, String> BLENDED_FILE = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** A blended avatar's character file's name: "Random_Avatar_261229_1_1.txt" gives "Random_Avatar_261229_1_1_character.txt". */
+  public static String characterName(String avatarName) {
+    return avatarName.replaceAll("\\.txt$", "") + "_character.txt";
+  }
+
+  /** A blended character's file's text: its Character section, under its heading (a prompt of its own). */
+  public static String characterFile(String character) {
+    return "**Character:**\n" + character.trim() + "\n";
+  }
+
   /** The heading of a section ("**Character:**", "## Action", "Character:"), its name in group 1. */
   static final java.util.regex.Pattern SECTION_HEAD = java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#+[ \\t]*)?(?:[*\\-+][ \\t]+)?\\*\\*[ \\t]*([^*\\n:]{1,40}?)[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?|(?m)^[ \\t]*#+[ \\t]*([^\\n:]{1,40}):?[ \\t]*$");
 

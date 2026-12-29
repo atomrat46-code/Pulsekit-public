@@ -342,8 +342,12 @@ public final class BatchLog {
       for (String l : blended) {
         String ch = SogniWrites.BLENDED_TEXT.get(l);
         if (ch == null) continue;
+        // Its own text file (opened in the preview, rendered from there): its name in the heading.
+        String at = SogniWrites.BLENDED_FILE.get(l);
+        String cn = SogniWrites.characterName(l);
+        if (at != null) e.file(cn, at);
         e.addAfter("");
-        e.addAfter("Blended character, " + l + ":");
+        e.addAfter("Blended character, " + (at != null ? cn : l) + ":");
         for (String line : ch.split("\n")) e.addAfter("  " + line);
       }
     }

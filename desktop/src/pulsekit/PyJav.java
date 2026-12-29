@@ -1403,6 +1403,15 @@ final class PyJav {
                             this.testNote("Sogni writes them: " + r[0] + " not written (" + ex.getMessage() + ")");
                         }
                         files.add(new PythonRun.FileOut(r[0], b));
+                        // Blend with other: the blended character's own text file beside it.
+                        String ch = SogniWrites.BLENDED_TEXT.get(r[0]);
+                        if (ch != null) try {
+                            File cf = new File(dir, SogniWrites.characterName(r[0]));
+                            java.nio.file.Files.write(cf.toPath(), SogniWrites.characterFile(ch).getBytes(StandardCharsets.UTF_8));
+                            SogniWrites.BLENDED_FILE.put(r[0], cf.getAbsolutePath());
+                        } catch (Exception ex) {
+                            this.testNote("Blend with other: " + SogniWrites.characterName(r[0]) + " not written (" + ex.getMessage() + ")");
+                        }
                     }
                     this.testNote(SogniWrites.madeSaid(wrote.size()));
                     while (ra.remove(SogniWrites.TOKEN)) {

@@ -3147,6 +3147,14 @@ final class PyJav {
             }
             String outdir = pulsekit.ChatFolder.arg(raArgv, "--outdir");
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
+            // Blend with other: each blended character's own text file beside its avatar (opened and rendered from the batch log).
+            for (String[] r : randoms) {
+                String ch = pulsekit.SogniWrites.BLENDED_TEXT.get(r[0]);
+                if (ch == null) continue;
+                String cat = ArtJava.publish(app, pulsekit.SogniWrites.characterName(r[0]), pulsekit.SogniWrites.characterFile(ch).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
+                if (cat != null) pulsekit.SogniWrites.BLENDED_FILE.put(r[0], ArtJava.SAVED.get(cat) != null ? ArtJava.SAVED.get(cat) : cat);
+            }
             this.pkAddLogLine(pulsekit.SogniWrites.madeSaid(randoms.size()));
             // (Rendered once SogniChat's answers are saved: both going, the save's timer and the render's wrote the status line and
             // Output in turn, the two programs flashing.)

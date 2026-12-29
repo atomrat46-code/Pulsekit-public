@@ -26710,6 +26710,8 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(made.get(0)[1].contains("Blend: used"));
     org.junit.Assert.assertEquals("Blended with p.png (Blend with other): 1 avatar: a.txt", BatchLog.blendedSaid(java.util.Arrays.asList("a.txt"), "p.png"));
     org.junit.Assert.assertEquals("She smiles, s461.", SogniWrites.BLENDED_TEXT.get(made.get(0)[0]));
+    org.junit.Assert.assertEquals("Random_Avatar_261229_1_1_character.txt", SogniWrites.characterName("Random_Avatar_261229_1_1.txt"));
+    org.junit.Assert.assertEquals("**Character:**\nShe smiles.\n", SogniWrites.characterFile("She smiles."));
     org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
   }
 
