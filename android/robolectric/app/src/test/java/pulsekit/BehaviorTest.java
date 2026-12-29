@@ -26764,6 +26764,23 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(2, n);
   }
 
+  @Test
+  public void s465_blended_characters_group() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    SogniWrites.BLENDED_TEXT.clear();
+    SogniWrites.BLENDED_TEXT.put("Random_Avatar_s465_1.txt", "A tall woman with red hair, s465.");
+    java.util.List<String[]> av = new java.util.ArrayList<String[]>();
+    av.add(new String[] {"Random_Avatar_s465_1.txt", "**Character:** A tall woman with red hair, s465.\n\n**Action:** She waves."});
+    SogniWrites.traitGroups(av, "Avatar_Randomizer");
+    org.junit.Assert.assertEquals(1, SogniWrites.lastCharacters);
+    org.junit.Assert.assertTrue(SogniWrites.groupsSaid(0, java.util.Arrays.asList("--blend_other")).contains("1 character into Blended characters"));
+    boolean found = false;
+    for (PromptVault.SogniSection x : PromptVault.open(app.getFilesDir()).sogniSections(SogniSections.app("Avatar_Randomizer.java")))
+      if (SogniWrites.BLENDED_CHARACTERS.equals(x.group) && SogniSections.promptOf(x.text).contains("s465") && !SogniSections.promptOf(x.text).contains("She waves")) found = true;
+    org.junit.Assert.assertTrue(found);
+    AvatarGroups.takeMade();
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

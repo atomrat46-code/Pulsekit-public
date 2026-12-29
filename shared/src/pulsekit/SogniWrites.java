@@ -418,9 +418,14 @@ public final class SogniWrites {
   /** The avatars ({name, text}) into the groups of their traits, in `program`'s groups; how many went in. */
   public static int traitGroups(List<String[]> avatars, String program) {
     int n = 0;
+    lastCharacters = 0;
     if (avatars == null) return 0;
     try {
       for (String[] r : avatars) {
+        // Blend with other: the blended character alone (its Character section) into Blended characters too.
+        String ch = BLENDED_TEXT.get(r[0]);
+        if (ch != null && String.valueOf(AvatarGroups.add(program == null || program.trim().isEmpty() ? "Avatar_Randomizer" : program.trim(), BLENDED_CHARACTERS,
+            characterName(r[0]), characterFile(ch), false)).startsWith("Sent")) lastCharacters++;
         String gs = TRAIT_GROUPS.remove(r[0]);
         if (gs == null) continue;
         for (String g : gs.split(";")) {
@@ -441,7 +446,9 @@ public final class SogniWrites {
   }
 
   /** Blend with other's group; whether its picture went with this run's requests (chatArgs). */
-  public static final String BLENDED = "Blended";
+  public static final String BLENDED = "Blended", BLENDED_CHARACTERS = "Blended characters";
+  /** How many blended characters the last traitGroups put into Blended characters. */
+  public static volatile int lastCharacters;
   public static volatile boolean blendSent;
   /** The picture sent (its file's name), and the avatars Sogni blended with it (their names): the render's batch log marks them. */
   public static volatile String blendPictureName;
@@ -515,8 +522,9 @@ public final class SogniWrites {
 
   /** What putting them in said: Into groups by trait's words, or Blend with other's alone. */
   public static String groupsSaid(int n, List<String> ra) {
-    if (ra != null && ra.contains("--trait_groups")) return traitGroupsSaid(n);
-    return "Blend with other: " + n + " avatar" + (n == 1 ? "" : "s") + " into the Blended group";
+    String chars = lastCharacters == 0 ? "" : "; " + lastCharacters + " character" + (lastCharacters == 1 ? "" : "s") + " into Blended characters";
+    if (ra != null && ra.contains("--trait_groups")) return traitGroupsSaid(n) + chars;
+    return "Blend with other: " + n + " avatar" + (n == 1 ? "" : "s") + " into the Blended group" + chars;
   }
 
   public static String traitGroupsSaid(int n) {
