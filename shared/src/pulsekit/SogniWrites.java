@@ -475,6 +475,26 @@ public final class SogniWrites {
     return out;
   }
 
+  /** How many of these are avatars (a blended character's own text not counted). */
+  public static int avatarsOnly(List<String[]> rows) {
+    int n = 0;
+    if (rows != null) for (String[] r : rows) if (!r[0].endsWith("_character.txt")) n++;
+    return n;
+  }
+
+  /** The first `n` avatars, each with its blended character's text when it has one. */
+  public static List<String[]> firstAvatars(List<String[]> rows, int n) {
+    List<String[]> out = new ArrayList<String[]>();
+    int k = 0;
+    for (String[] r : rows) {
+      boolean ch = r[0].endsWith("_character.txt");
+      if (!ch && k >= n) break;
+      if (!ch) k++;
+      out.add(r);
+    }
+    return out;
+  }
+
   /** A blended character's file's text: its Character section, under its heading (a prompt of its own). */
   public static String characterFile(String character) {
     return "**Character:**\n" + character.trim() + "\n";
@@ -504,10 +524,11 @@ public final class SogniWrites {
 
   /** The answer's "Blend: used" / "Blend: not used" line (Avatar_Randomizer's blend line asks for it). */
   static final java.util.regex.Pattern BLEND_LINE = java.util.regex.Pattern.compile("(?im)^[ \\t*#>_-]*blend\\s*:?\\s*\\**\\s*(not\\s+used|used)\\b[^\\n]*\\n?");
-  /** Sogni saying it could not see or use the picture, or a filter's refusal. */
+  /** Sogni saying it could not see or use the picture, or a filter's refusal. (Not "filtered" alone: "light filtered through the
+   * curtains" left half of the blended avatars without their characters.) */
   static final java.util.regex.Pattern BLEND_FAILED = java.util.regex.Pattern.compile("(?is)\\b(?:can(?:no|')t|unable\\s+to|could\\s*n[o']t|not\\s+able\\s+to|don'?t\\s+see|do\\s+not\\s+see)\\s+(?:\\w+\\s+){0,3}?(?:see|view|open|access|process|analy[sz]e|read|look\\s+at|describe)\\s+(?:\\w+\\s+){0,3}?(?:image|picture|photo|attachment)"
       + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
-      + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b|\\bfiltered\\b");
+      + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b");
 
   /** Whether Sogni used the blend picture: its own line says so; without it, no word of not seeing it (or of a filter). */
   public static boolean blendUsed(String reply) {

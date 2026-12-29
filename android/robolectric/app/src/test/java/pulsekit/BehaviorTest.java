@@ -26693,6 +26693,7 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("**Character:** She smiles.\n**Blend:** not used\n"));
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("I can't see the attached image, so here is the character: She smiles."));
     org.junit.Assert.assertFalse(SogniWrites.blendUsed("The image was filtered by the content filter."));
+    org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She stands by the window, soft light filtered through the curtains."));
     org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles warmly."));
     org.junit.Assert.assertEquals("**Character:** She smiles.\n", SogniWrites.BLEND_LINE.matcher("**Character:** She smiles.\nBlend: used\n").replaceAll(""));
     // The blended avatars named for the render's batch log.
@@ -26717,6 +26718,11 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(3, rr.size());
     org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), rr.get(1)[0]);
     org.junit.Assert.assertEquals(2, SogniWrites.withCharacters(made, java.util.Arrays.asList("--blend_other")).size());
+    // Count: the avatars only; First n keeps their characters.
+    org.junit.Assert.assertEquals(2, SogniWrites.avatarsOnly(rr));
+    java.util.List<String[]> first = SogniWrites.firstAvatars(rr, 1);
+    org.junit.Assert.assertEquals(2, first.size());
+    org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), first.get(1)[0]);
     org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
   }
 

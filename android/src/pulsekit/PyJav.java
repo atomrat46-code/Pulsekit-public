@@ -5476,12 +5476,14 @@ final class PyJav {
                     // (Each avatar once.)
                     java.util.Set<String> names = new java.util.HashSet<String>();
                     for (java.util.Iterator<String[]> it = toRender.iterator(); it.hasNext();) if (!names.add(it.next()[0])) it.remove();
-                    if (!argv.contains("--until_stop") && toRender.size() > count) {
-                        this.pkAddLogLine("Avatar_Randomizer: " + toRender.size() + " avatars to render, Count is " + count + ": asked first");
+                    // (The blended characters rendered with their avatars are not counted: 10 avatars and their characters asked about.)
+                    int avatars = pulsekit.SogniWrites.avatarsOnly(toRender);
+                    if (!argv.contains("--until_stop") && avatars > count) {
+                        this.pkAddLogLine("Avatar_Randomizer: " + avatars + " avatars to render, Count is " + count + ": asked first");
                         pkTooManyAsk = new android.app.AlertDialog.Builder(app).setTitle("Auto render")
-                            .setMessage(toRender.size() + " avatars are ready to render, but Count is " + count + ". Render them all, only the first " + count + ", or none?")
-                            .setPositiveButton("First " + count, (d, w) -> this.pkRenderRandoms(new java.util.ArrayList<String[]>(toRender.subList(0, count)), renderer, imageDir, where, send, send2))
-                            .setNeutralButton("All " + toRender.size(), (d, w) -> this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2))
+                            .setMessage(avatars + " avatars are ready to render, but Count is " + count + ". Render them all, only the first " + count + ", or none?")
+                            .setPositiveButton("First " + count, (d, w) -> this.pkRenderRandoms(pulsekit.SogniWrites.firstAvatars(toRender, count), renderer, imageDir, where, send, send2))
+                            .setNeutralButton("All " + avatars, (d, w) -> this.pkRenderRandoms(toRender, renderer, imageDir, where, send, send2))
                             .setNegativeButton("Reject all", (d, w) -> {
                                 // Rejected: not rendered, and nothing of them kept to be asked about again.
                                 pulsekit.AvatarGroups.takeMade();
