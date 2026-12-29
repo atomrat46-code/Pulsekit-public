@@ -1581,6 +1581,23 @@ public final class PromptVault {
     }
   }
 
+  /**
+   * The sections let go of (memory short: Android's onTrimMemory), read again from their file when next asked. Only when nothing
+   * of them is unsaved and they have a file of their own (a library holding its own sections keeps them). True when let go.
+   * (A big program's 85000 sections held all the time: Pulsekit at 578 MB, closed by the phone's own memory killer.)
+   */
+  public synchronized boolean unloadSections() {
+    if (!sectionsLoaded || held > 0 || dirty || !sectionsFile().isFile()) return false;
+    if (sectionsHash == Long.MIN_VALUE || sectionsHash() != sectionsHash) return false;
+    sogniSections.clear();
+    sectionsLoaded = false;
+    partIdx.clear();
+    partIdxOf = null;
+    partIdxEdits = -1;
+    edits++;
+    return true;
+  }
+
   /** Each change counted (a save asked for, held or not): a screen's search kept while nothing changed. */
   public volatile int edits;
 

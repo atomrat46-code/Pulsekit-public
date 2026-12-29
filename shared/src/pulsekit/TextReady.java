@@ -930,8 +930,13 @@ public final class TextReady {
    * go (made again or read back when needed). True when anything was let go. (The heap filled up during a save: Pulsekit was closed.)
    */
   public static boolean relieveMemory() {
+    return relieveMemory(false);
+  }
+
+  /** As above; `now`: let go whatever memory is left (Android said memory is short). */
+  public static boolean relieveMemory(boolean now) {
     Runtime rt = Runtime.getRuntime();
-    long left = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+    long left = now ? 0 : rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
     if (left > Math.max(48L << 20, rt.maxMemory() / 8)) return false;
     // (Nothing kept to let go: not said again for each answer.)
     // (The fingerprints only when memory is very short: let go, a big program's were all worked out again, minutes of the CPU.)

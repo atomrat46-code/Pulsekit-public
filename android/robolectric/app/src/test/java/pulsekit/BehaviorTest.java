@@ -26690,6 +26690,30 @@ public class BehaviorTest {
     PyJavParams.shown.dismiss();
   }
 
+  @Test
+  public void s464_sections_let_go_when_memory_short() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File home = java.nio.file.Files.createTempDirectory("vault").toFile();
+    PromptVault v = PromptVault.openAt(home);
+    TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat, s464.", "Coats");
+    // Held by a save: kept.
+    v.holdSaves();
+    org.junit.Assert.assertFalse(v.unloadSections());
+    v.releaseSaves();
+    // Saved: let go, and read back as they were when asked.
+    org.junit.Assert.assertTrue(v.unloadSections());
+    org.junit.Assert.assertFalse(v.unloadSections());
+    boolean back = false;
+    for (PromptVault.SogniSection x : v.sogniSections("SogniPadd")) back |= SogniSections.promptOf(x.text).contains("s464");
+    org.junit.Assert.assertTrue(back);
+    // A change after: written as before (not lost by the letting go).
+    TextReady.toGroup(v, "SogniPadd", "two", "A woman in a blue hat, s464.", "Hats");
+    org.junit.Assert.assertTrue(v.unloadSections());
+    int n = 0;
+    for (PromptVault.SogniSection x : PromptVault.openAt(home).sogniSections("SogniPadd")) if (SogniSections.promptOf(x.text).contains("s464")) n++;
+    org.junit.Assert.assertEquals(2, n);
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {
