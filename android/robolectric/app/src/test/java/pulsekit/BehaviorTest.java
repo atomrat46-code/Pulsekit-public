@@ -582,6 +582,16 @@ public class BehaviorTest {
       View nextV = VideoOffer.last == null || VideoOffer.last.dialog == null ? null : VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("preview:next");
       out.append("next: ").append(nextV != null && nextV.isEnabled()).append('\n');
       out.append("rerender: ").append(VideoOffer.last != null && VideoOffer.last.dialog != null && VideoOffer.last.dialog.getWindow().getDecorView().findViewWithTag("video-offer:rerender") != null).append('\n');
+      // Script and Picture: the film script's text and the picture the video was made from.
+      View vd = VideoOffer.last.dialog.getWindow().getDecorView();
+      org.junit.Assert.assertNotNull(vd.findViewWithTag("video-offer:script"));
+      org.junit.Assert.assertNotNull(vd.findViewWithTag("video-offer:picture"));
+      vd.findViewWithTag("video-offer:script").performClick();
+      idle();
+      org.junit.Assert.assertTrue(String.valueOf(org.robolectric.shadows.ShadowDialog.getLatestDialog()), org.robolectric.shadows.ShadowDialog.getLatestDialog() != VideoOffer.last.dialog);
+      org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+      // The picture's name in a video's batch log: its film entry found by it.
+      org.junit.Assert.assertNotNull(Logs.filmOfPicture(Logs.pictureOf(Logs.text(e))[0]));
       // In its long press menu too.
       VideoOffer.lastFrameItems = null;
       if (VideoOffer.last != null && VideoOffer.last.view != null) VideoOffer.last.view.performLongClick();

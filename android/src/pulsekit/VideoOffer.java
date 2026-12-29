@@ -388,10 +388,16 @@ final class VideoOffer {
 
     /** ReRender for the next offer (a film script's video opened from its entry), taken by it; null: none. */
     static Runnable rerenderNext;
+    /** Script and Picture for the next offer (a film script's video): its film script's text, the picture it was made from. */
+    static Runnable scriptNext, pictureNext;
+    static final String SCRIPT = "Script", PICTURE = "Picture";
 
     static boolean offer(final MainActivity app, final JavaRun.Result result) {
         final Runnable rerender = rerenderNext;
         rerenderNext = null;
+        final Runnable script = scriptNext, picture = pictureNext;
+        scriptNext = null;
+        pictureNext = null;
         if (result == null || result.files == null) return false;
         List<JavaRun.FileOut> videos = new ArrayList<JavaRun.FileOut>();
         for (JavaRun.FileOut f : result.files) if (isVideo(f.name) && f.bytes != null && f.bytes.length > 0) videos.add(f);
@@ -502,12 +508,24 @@ final class VideoOffer {
         }
         col.addView(buttons);
         // ReRender (a film script's video): the same picture and script rendered again.
-        if (rerender != null) {
-            TextView again = app.pill(RERENDER, false, v -> rerender.run());
-            again.setTag("video-offer:rerender");
+        // Script and Picture: the film script it was made from, and its picture.
+        if (rerender != null || script != null || picture != null) {
             LinearLayout againRow = app.row();
             againRow.setPadding(0, app.dp(2), 0, app.dp(4));
-            againRow.addView(again, new LinearLayout.LayoutParams(-2, -2));
+            if (rerender != null) {
+                TextView again = app.pill(RERENDER, false, v -> rerender.run());
+                again.setTag("video-offer:rerender");
+                againRow.addView(again, new LinearLayout.LayoutParams(-2, -2));
+            }
+            for (Object[] b : new Object[][] {{SCRIPT, script, "video-offer:script"}, {PICTURE, picture, "video-offer:picture"}}) {
+                final Runnable run = (Runnable) b[1];
+                if (run == null) continue;
+                TextView t = app.pill((String) b[0], false, v -> run.run());
+                t.setTag(b[2]);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.leftMargin = app.dp(6);
+                againRow.addView(t, lp);
+            }
             col.addView(againRow);
         }
         // Where the clip is: mm:ss / mm:ss, ticking while it plays.

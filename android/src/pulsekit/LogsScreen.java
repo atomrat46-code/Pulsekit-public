@@ -714,6 +714,12 @@ final class LogsScreen {
             app.runOnUiThread(() -> {
                 if (got != null && name.equals(previewed)) previewedAt = now;
                 if (got == null) {
+                    // A video's picture (its batch log's input, a copy gone after the run): the film entry's picture it was made from.
+                    final Logs.Entry fe = MediaDir.kind(name) == MediaDir.PICTURE ? Logs.filmOfPicture(name) : null;
+                    if (fe != null) {
+                        filmPicture(app, fe);
+                        return;
+                    }
                     app.setNow("Could not open " + name + " (" + (failed == null ? "it is gone from " + where : failed) + ")");
                     cannotOpen(app, name, where, tried);
                     return;
@@ -2119,6 +2125,9 @@ final class LogsScreen {
             Logs.Entry f0 = openEntry != null && Logs.FILMS.equals(openEntry.type) && Logs.videosOf(Logs.text(openEntry)).contains(name) ? openEntry : Logs.filmOfVideo(name);
             final Logs.Entry film = f0;
             if (film != null) VideoOffer.rerenderNext = () -> filmRerender(app, film, name);
+            // Script and Picture: the film script's text and the picture the video was made from.
+            if (film != null && !Logs.scriptOf(Logs.text(film)).isEmpty()) VideoOffer.scriptNext = () -> filmScriptShow(app, film);
+            if (film != null && Logs.pictureOf(Logs.text(film)) != null) VideoOffer.pictureNext = () -> filmPicture(app, film);
             // ◀ Prev and Next ▶: the Film scripts log's videos, one after another (its entries newest first).
             if (film != null) {
                 Runnable[] fn = filmNav(app, film, name);
@@ -2719,7 +2728,28 @@ final class LogsScreen {
         iv.setMaxHeight(app.dp(160));
         iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
         iv.setContentDescription(pic[0]);
-        iv.setOnClickListener(v -> {
+        iv.setOnClickListener(v -> filmPicture(app, e));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(app.dp(14), app.dp(8), app.dp(14), 0);
+        iv.setLayoutParams(lp);
+        return iv;
+    }
+
+    /** A film script's text in a text preview (Copy, Save as...). */
+    static void filmScriptShow(MainActivity app, Logs.Entry e) {
+        String script = Logs.scriptOf(Logs.text(e));
+        textEditor(app, "Film script: " + e.title, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + ".txt", script, null, false);
+    }
+
+    /** What the last film picture shown was (the tests). */
+    static volatile String filmPictureSaid;
+
+    /** A film script's picture full screen: found where it was kept or moved to, else its thumbnail (said so); a word when neither. */
+    static void filmPicture(final MainActivity app, final Logs.Entry e) {
+        final String[] pic = Logs.pictureOf(Logs.text(e));
+        if (pic == null) return;
+        final java.io.File f = Logs.thumbOf(e.file);
+        {
             app.setNow("Opening " + pic[0] + "\u2026");
             new Thread(() -> {
                 byte[] b = BatchZip.read(app, pic[0], pic[1]);
@@ -2738,15 +2768,17 @@ final class LogsScreen {
                 }
                 final byte[] got = b;
                 app.runOnUiThread(() -> {
-                    if (got == null) return;
+                    if (got == null) {
+                        filmPictureSaid = pic[0] + " was not found, nor its thumbnail";
+                        app.setNow(filmPictureSaid);
+                        android.widget.Toast.makeText(app, filmPictureSaid, android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    filmPictureSaid = pic[0] + (small ? " (thumbnail)" : "");
                     PictureOffer.fullScreen(app, pic[0] + (small ? " (its thumbnail: the picture was not found)" : ""), got);
                 });
             }, "pulsekit-film-picture").start();
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(app.dp(14), app.dp(8), app.dp(14), 0);
-        iv.setLayoutParams(lp);
-        return iv;
+        }
     }
 
     static void open(final MainActivity app, final Logs.Entry e, final Runnable deleted) {
