@@ -26731,10 +26731,15 @@ public class BehaviorTest {
     org.junit.Assert.assertTrue(String.valueOf(SogniWrites.blendNotesSaid()), String.valueOf(SogniWrites.blendNotesSaid()).contains("Blend: not used"));
     // No **Character** section: no character; such an answer is incomplete, no avatar made of it.
     org.junit.Assert.assertEquals("", SogniWrites.characterOf("**Appearance and Clothing:**\nShe has red hair.\n\n**Pose:**\nShe sits."));
+    SogniWrites.triesFrom("=== File 1 of 1: Sogni_Request_261229_9_1.prompt ===\nNo **Character** section in the answer: asking again (try 2 of 3)\nNo **Character** section in the answer: asking again (try 3 of 3)\n");
     java.util.List<String[]> none = SogniWrites.avatars(java.util.Arrays.asList(new JavaRun.FileOut("answer_-Sogni_Request_261229_9_1.prompt.txt",
         "**Appearance:** She has red hair and green eyes, a tall woman.\n\n**Action:** She waves.".getBytes("UTF-8"))), TextReady.setting(app.getFilesDir(), "SogniChat.java"), null);
     org.junit.Assert.assertTrue(none.isEmpty());
     org.junit.Assert.assertTrue(String.valueOf(SogniWrites.leftOutSaid(1)), String.valueOf(SogniWrites.leftOutSaid(1)).contains("no **Character** section"));
+    org.junit.Assert.assertTrue(String.valueOf(SogniWrites.leftOutSaid(1)), String.valueOf(SogniWrites.leftOutSaid(1)).contains("(after 3 tries)"));
+    SogniWrites.TRIES.clear();
+    // The blended character from Sogni's answer itself (the avatar text's headings changed by SogniChat's settings).
+    org.junit.Assert.assertEquals("A woman.", SogniWrites.characterOf("**Character:** A woman.\n\n**Action:** She waves."));
   }
 
   @Test

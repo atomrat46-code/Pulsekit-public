@@ -543,6 +543,33 @@ public final class SogniWrites {
       + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
       + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b");
 
+  /** How many times SogniChat asked each request (its folder run's "asking again (try n of m)" lines), by the request's name. */
+  public static final java.util.Map<String, Integer> TRIES = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
+
+  /** The tries read from SogniChat's run log ("=== File k of n: Sogni_Request_... ===" then its "try n of m" lines). */
+  public static void triesFrom(String log) {
+    TRIES.clear();
+    if (log == null) return;
+    String at = null;
+    java.util.regex.Pattern tryLine = java.util.regex.Pattern.compile("asking again \\(try (\\d+) of \\d+\\)");
+    for (String line : log.split("\n")) {
+      if (line.startsWith("=== File ")) {
+        java.util.regex.Matcher m = REQUEST_NAME.matcher(line);
+        at = m.find() ? m.group() : null;
+        continue;
+      }
+      java.util.regex.Matcher t = tryLine.matcher(line);
+      if (at != null && t.find()) TRIES.put(at, Integer.valueOf(t.group(1)));
+    }
+  }
+
+  /** " (after n tries)" for an answer whose request SogniChat asked more than once; "" otherwise. */
+  static String triesSaid(String answerName) {
+    java.util.regex.Matcher m = REQUEST_NAME.matcher(answerName == null ? "" : answerName);
+    Integer n = m.find() ? TRIES.get(m.group()) : null;
+    return n == null ? "" : " (after " + n + " tries)";
+  }
+
   /** Why an avatar got no blended character, one line each (Output and the Errors log): the last avatars() call's. */
   public static final List<String> BLEND_NOTES = new java.util.concurrent.CopyOnWriteArrayList<String>();
 
@@ -623,7 +650,7 @@ public final class SogniWrites {
       // Blend with other: whether Sogni used the picture (its "Blend: used" line, else no word of not seeing it); the line itself out.
       // (A clear **Character** section with something in it, or Sogni's answer is incomplete: no avatar of it.)
       if (characterOf(reply).replaceAll("[^\\p{L}]", "").length() < 3) {
-        LEFT_OUT.add(f.name + ": no **Character** section in Sogni's answer (incomplete: no avatar made of it)");
+        LEFT_OUT.add(f.name + ": no **Character** section in Sogni's answer" + triesSaid(f.name) + " (incomplete: no avatar made of it)");
         continue;
       }
       boolean blended = blendSent && blendUsed(reply);
@@ -649,9 +676,11 @@ public final class SogniWrites {
           String gs = blended ? ga[6] : withoutGroup(ga[6], BLENDED);
           if (blended && !gs.equals(withoutGroup(gs, BLENDED))) {
             BLENDED_NAMES.add(name);
-            String ch = characterOf(t);
+            // (From Sogni's own answer: SogniChat's Document ready settings may have changed the avatar text's headings.)
+            String ch = characterOf(reply);
+            if (ch.isEmpty()) ch = characterOf(t);
             if (!ch.isEmpty()) BLENDED_TEXT.put(name, ch);
-            else BLEND_NOTES.add(name + ": no character text found in it");
+            else BLEND_NOTES.add(name + ": no character text found in it" + triesSaid(f.name));
           } else if (notBlended != null && ga[6].contains(BLENDED)) BLEND_NOTES.add(name + ": not blended, " + notBlended);
           if (!gs.isEmpty()) TRAIT_GROUPS.put(name, gs);
         }

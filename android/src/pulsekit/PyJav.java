@@ -3104,6 +3104,8 @@ final class PyJav {
                     this.pkAddLogLine("Sogni writes them: " + found.size() + " answer" + (found.size() == 1 ? "" : "s") + " not in the run's own files found in their folder and used");
                 }
             }
+            // (How many times SogniChat asked each request: said with an answer left out.)
+            pulsekit.SogniWrites.triesFrom(made.log);
             java.util.List<String[]> randoms = pulsekit.SogniWrites.avatars(chatAnswers, pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
             // Answers that became no avatar: which, and why (in Output and File > Logs > Errors).
             // Blend with other: the avatars without a blended character, and why.
