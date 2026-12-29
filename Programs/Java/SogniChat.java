@@ -206,6 +206,7 @@ public final class SogniChat {
         if (id.length() > 0) rejoin = id;
       }
       else if (a.equals("--stop_at_usage") && i + 1 < args.length) i++; // (an input folder's: read in runFolder)
+      else if ((a.equals("--require_section") || a.equals("--section_retries")) && i + 1 < args.length) i++; // (an input folder's too)
       else if (a.equals("-h") || a.equals("--help")) {
         usage();
         return 0;
@@ -702,6 +703,11 @@ public final class SogniChat {
       } else if (a.equals("--stop_at_usage") && i + 1 < args.length) {
         String v = args[++i].trim();
         stopAt = v.matches("\\d+") ? Integer.parseInt(v) : 0;
+      } else if (a.equals("--require_section") && i + 1 < args.length) {
+        requireSection = args[++i].trim();
+      } else if (a.equals("--section_retries") && i + 1 < args.length) {
+        String v = args[++i].trim();
+        sectionRetries = v.matches("\\d+") ? Math.min(5, Integer.parseInt(v)) : 2;
       } else {
         rest.add(a);
         if (a.equals("--key_file") && i + 1 < args.length) keyFile = args[i + 1];
@@ -783,6 +789,17 @@ public final class SogniChat {
       int code;
       try {
         code = run(one.toArray(new String[0]));
+        // --require_section (Pulsekit's): an answer without that section (Sogni is not always consistent) asked again, the
+        // incomplete one deleted; after the last try the answer is kept as it is.
+        for (int tryNo = 2; code == 0 && requireSection != null && !requireSection.isEmpty() && tryNo <= sectionRetries + 1 && !lastMade.isEmpty()
+            && !hasSection(lastMade, requireSection); tryNo++) {
+          System.out.println("No **" + requireSection + "** section in the answer: asking again (try " + tryNo + " of " + (sectionRetries + 1) + ")");
+          for (String m : lastMade) inWork(m).delete();
+          lastMade = new ArrayList<String>();
+          code = run(one.toArray(new String[0]));
+        }
+        if (code == 0 && requireSection != null && !requireSection.isEmpty() && !lastMade.isEmpty() && !hasSection(lastMade, requireSection))
+          System.out.println("Still no **" + requireSection + "** section after " + (sectionRetries + 1) + " tries: the answer kept as it is");
       } finally {
         System.out.flush();
         System.setOut(was);
@@ -801,6 +818,27 @@ public final class SogniChat {
     }
     System.out.println("Succeeded: " + join(made));
     return 0;
+  }
+
+  /** --require_section and --section_retries (an input folder's): the section each answer needs, and how many times it is asked again. */
+  static String requireSection;
+  static int sectionRetries = 2;
+
+  /** Whether the answer written (its last reply) has a **name** section with something in it. */
+  static boolean hasSection(List<String> made, String name) {
+    for (String m : made) {
+      String t = answerText(inWork(m));
+      if (t == null) continue;
+      java.util.regex.Matcher h = java.util.regex.Pattern.compile("(?im)^[ \\t#>*-]*\\*\\*[ \\t]*" + java.util.regex.Pattern.quote(name) + "[ \\t]*:?[ \\t]*\\*\\*[ \\t]*:?(.*)$").matcher(t);
+      while (h.find()) {
+        // (Up to the next section's heading: an empty one followed by **Action:** is no section.)
+        String after = t.substring(h.end());
+        java.util.regex.Matcher next = java.util.regex.Pattern.compile("(?m)^[ \\t#>-]*\\*\\*[^*\\n]{1,40}\\*\\*").matcher(after);
+        String rest = h.group(1) + (next.find() ? after.substring(0, next.start()) : after);
+        if (rest.replaceAll("[^\\p{L}]", "").length() >= 3) return true;
+      }
+    }
+    return false;
   }
 
   static void usage() {

@@ -26672,6 +26672,9 @@ public class BehaviorTest {
     java.util.List<String> chat = SogniWrites.chatArgs(new java.util.ArrayList<String>(java.util.Arrays.asList("--model", "x")), new java.io.File("/tmp/req"), 3, b);
     org.junit.Assert.assertEquals(pic.getAbsolutePath(), chat.get(chat.indexOf("--file2") + 1));
     org.junit.Assert.assertEquals(SogniWrites.CHAT_PROMPT_BLEND, chat.get(chat.indexOf("--prompt") + 1));
+    // An answer without its **Character** section asked again (SogniChat's folder run), twice at most.
+    org.junit.Assert.assertEquals("Character", chat.get(chat.indexOf("--require_section") + 1));
+    org.junit.Assert.assertEquals("2", chat.get(chat.indexOf("--section_retries") + 1));
     org.junit.Assert.assertTrue(SogniWrites.blendSaid(ra, b).contains("sent with each request"));
     // Off, or nothing picked: none.
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));

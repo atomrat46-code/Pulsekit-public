@@ -408,6 +408,11 @@ public final class SogniWrites {
     out.add(dir.getAbsolutePath());
     out.add("--max_files");
     out.add(String.valueOf(Math.max(1, n)));
+    // An answer without its **Character** section (incomplete: no avatar) asked again, twice at most.
+    out.add("--require_section");
+    out.add("Character");
+    out.add("--section_retries");
+    out.add("2");
     return out;
   }
 
