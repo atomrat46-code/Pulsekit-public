@@ -588,8 +588,12 @@ public class BehaviorTest {
       org.junit.Assert.assertNotNull(vd.findViewWithTag("video-offer:picture"));
       vd.findViewWithTag("video-offer:script").performClick();
       idle();
-      org.junit.Assert.assertTrue(String.valueOf(org.robolectric.shadows.ShadowDialog.getLatestDialog()), org.robolectric.shadows.ShadowDialog.getLatestDialog() != VideoOffer.last.dialog);
-      org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+      org.junit.Assert.assertNotNull(LogsScreen.lastFilmScript.getButton(AlertDialog.BUTTON_POSITIVE));
+      org.junit.Assert.assertEquals("Back to video", LogsScreen.lastFilmScript.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+      LogsScreen.lastFilmScript.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+      idle();
+      org.junit.Assert.assertFalse(LogsScreen.lastFilmScript.isShowing());
+      org.junit.Assert.assertTrue(VideoOffer.last.dialog.isShowing());
       // The picture's name in a video's batch log: its film entry found by it.
       org.junit.Assert.assertNotNull(Logs.filmOfPicture(Logs.pictureOf(Logs.text(e))[0]));
       // In its long press menu too.

@@ -2736,10 +2736,25 @@ final class LogsScreen {
     }
 
     /** A film script's text in a text preview (Copy, Save as...). */
-    static void filmScriptShow(MainActivity app, Logs.Entry e) {
-        String script = Logs.scriptOf(Logs.text(e));
-        textEditor(app, "Film script: " + e.title, "Film_script_" + e.file.getName().replaceAll("\\.[^.]*$", "") + ".txt", script, null, false);
+    static void filmScriptShow(final MainActivity app, Logs.Entry e) {
+        final String script = Logs.scriptOf(Logs.text(e));
+        TextView t = app.text(script, 14, false);
+        t.setTag("film-script-text");
+        t.setTextIsSelectable(true);
+        t.setPadding(app.dp(18), app.dp(8), app.dp(18), app.dp(8));
+        ScrollView sv = new ScrollView(app);
+        sv.addView(t);
+        // Back to video: the video's preview is under it.
+        lastFilmScript = new AlertDialog.Builder(app).setTitle("Film script").setView(sv).setPositiveButton("Back to video", null)
+            .setNeutralButton("Copy", (d, w) -> {
+                android.content.ClipboardManager clips = (android.content.ClipboardManager) app.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                if (clips != null) clips.setPrimaryClip(android.content.ClipData.newPlainText("Film script", script));
+                app.setNow("Film script copied");
+            }).show();
     }
+
+    /** The film script window shown last (the tests). */
+    static AlertDialog lastFilmScript;
 
     /** What the last film picture shown was (the tests). */
     static volatile String filmPictureSaid;
@@ -2842,6 +2857,27 @@ final class LogsScreen {
                         s.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFFFFF), at + num[0], at + num[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at + num[0], at + num[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     }
+                }
+            }
+            // A video batch's pictures (each run's copy, not kept: no address in the log): their names open the film entry's picture.
+            if (batch) {
+                java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?<![\\w.-])[\\w.()-]+\\.(?:png|jpe?g|webp)(?![\\w.-])").matcher(shown);
+                while (pm.find()) {
+                    final String pn = pm.group();
+                    if (files.containsKey(pn) || kept.containsKey(pn)) continue;
+                    s.setSpan(new android.text.style.ClickableSpan() {
+                        @Override
+                        public void onClick(android.view.View v) {
+                            app.setNow("Opening " + pn + "\u2026");
+                            new Thread(() -> {
+                                final Logs.Entry fe = Logs.filmOfPicture(pn);
+                                app.runOnUiThread(() -> {
+                                    if (fe != null) filmPicture(app, fe);
+                                    else preview(app, pn, pn);
+                                });
+                            }, "pulsekit-video-picture").start();
+                        }
+                    }, pm.start(), pm.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
             }
             body.setText(s);
