@@ -543,6 +543,61 @@ public final class SogniWrites {
       + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
       + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b");
 
+  /**
+   * This run's requests whose answer is no use (no answer, no **Character** section, or nothing left once SogniChat's settings
+   * cleaned it): asked once more in a run of their own (`set`: SogniChat's Document ready settings).
+   */
+  public static List<String> unusable(List<JavaRun.FileOut> answers, String[] set, java.util.Map<String, String[]> afters) {
+    List<String> out = new ArrayList<String>();
+    if (afters == null || afters.isEmpty()) return out;
+    java.util.Set<String> good = new java.util.HashSet<String>();
+    if (answers != null) for (JavaRun.FileOut f : answers) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+      if (!m.find() || !afters.containsKey(m.group())) continue;
+      String reply = BLEND_LINE.matcher(TextReady.lastReply(TextReady.text(f.bytes))).replaceAll("");
+      if (characterOf(reply).replaceAll("[^\\p{L}]", "").length() < 3) continue;
+      if (TextReady.result(withoutFilmScript(reply), set).trim().isEmpty()) continue;
+      good.add(m.group());
+    }
+    for (String k : new java.util.TreeSet<String>(afters.keySet())) if (!good.contains(k)) out.add(k);
+    return out;
+  }
+
+  /** Those requests' files (Sogni_Request_..._n.prompt) copied from `from` into `to`; how many. */
+  public static int copyRequests(File from, File to, List<String> keys) {
+    int n = 0;
+    File[] kids = from == null ? null : from.listFiles();
+    if (kids == null) return 0;
+    to.mkdirs();
+    for (File f : kids) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.getName());
+      if (!f.isFile() || !m.find() || !keys.contains(m.group())) continue;
+      try {
+        java.nio.file.Files.copy(f.toPath(), new File(to, f.getName()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        n++;
+      } catch (Exception ignored) {
+        // not asked again
+      }
+    }
+    return n;
+  }
+
+  /** The answers whose request is not among `keys` (those kept from the first run while the others are asked again). */
+  public static List<JavaRun.FileOut> without(List<JavaRun.FileOut> answers, List<String> keys) {
+    List<JavaRun.FileOut> out = new ArrayList<JavaRun.FileOut>();
+    if (answers != null) for (JavaRun.FileOut f : answers) {
+      java.util.regex.Matcher m = REQUEST_NAME.matcher(f.name == null ? "" : f.name);
+      if (m.find() && keys.contains(m.group())) continue;
+      out.add(f);
+    }
+    return out;
+  }
+
+  /** Output's line for the requests asked again. */
+  public static String askedAgainSaid(int n) {
+    return "Sogni writes them: " + n + " answer" + (n == 1 ? "" : "s") + " of no use (no **Character** section, or empty once cleaned): asked again";
+  }
+
   /** How many times SogniChat asked each request (its folder run's "asking again (try n of m)" lines), by the request's name. */
   public static final java.util.Map<String, Integer> TRIES = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
 

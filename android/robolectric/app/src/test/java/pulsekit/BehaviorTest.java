@@ -26828,6 +26828,23 @@ public class BehaviorTest {
     }
   }
 
+  @Test
+  public void s467_answers_of_no_use_asked_again() throws Exception {
+    java.util.Map<String, String[]> afters = new java.util.HashMap<String, String[]>();
+    for (int i = 1; i <= 3; i++) afters.put("Sogni_Request_261229_7_" + i, new String[] {"", "", "", "", "", "", ""});
+    java.util.List<JavaRun.FileOut> answers = new java.util.ArrayList<JavaRun.FileOut>();
+    answers.add(new JavaRun.FileOut("answer_-Sogni_Request_261229_7_1.prompt.txt", "**Character:** A tall woman with red hair, s467.\n\n**Action:** She waves.".getBytes("UTF-8")));
+    answers.add(new JavaRun.FileOut("answer_-Sogni_Request_261229_7_2.prompt.txt", "**Appearance:** A woman.\n\n**Action:** She waves.".getBytes("UTF-8")));
+    // _3: no answer at all.
+    java.util.List<String> again = SogniWrites.unusable(answers, TextReady.setting(app.getFilesDir(), "SogniChat.java"), afters);
+    org.junit.Assert.assertEquals(java.util.Arrays.asList("Sogni_Request_261229_7_2", "Sogni_Request_261229_7_3"), again);
+    java.io.File from = java.nio.file.Files.createTempDirectory("req").toFile(), to = new java.io.File(from.getParentFile(), from.getName() + "-again");
+    for (int i = 1; i <= 3; i++) java.nio.file.Files.write(new java.io.File(from, "Sogni_Request_261229_7_" + i + ".prompt").toPath(), "x".getBytes("UTF-8"));
+    org.junit.Assert.assertEquals(2, SogniWrites.copyRequests(from, to, again));
+    org.junit.Assert.assertFalse(new java.io.File(to, "Sogni_Request_261229_7_1.prompt").exists());
+    org.junit.Assert.assertEquals(1, SogniWrites.without(answers, again).size());
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

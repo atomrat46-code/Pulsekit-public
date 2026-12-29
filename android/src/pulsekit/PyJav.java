@@ -3083,12 +3083,21 @@ final class PyJav {
         // Sogni writes them: SogniChat's answers become Avatar_Randomizer's avatars (its files, Avatar db and Auto render as its Params say).
         final Object[] sogniWrote = "SogniChat.java".equals(program) ? this.pkSogniWrites : null;
         if ("SogniChat.java".equals(program)) this.pkSogniWrites = null;
-        if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null) {
+        // (Answers of no use asked once more first: their requests in a SogniChat run of their own, the rest kept for after it.)
+        if (sogniWrote != null && sogniWrote.length > 2 && okChat && made != null && !this.pkSogniAskAgain(sogniWrote, made, program)) {
             @SuppressWarnings("unchecked")
             final java.util.List<String> raArgv = (java.util.List<String>) sogniWrote[2];
             @SuppressWarnings("unchecked")
             java.util.Map<String, String[]> afters = sogniWrote.length > 3 ? (java.util.Map<String, String[]>) sogniWrote[3] : null;
             java.util.List<pulsekit.JavaRun.FileOut> chatAnswers = pulsekit.ChatFolder.answers(made.files);
+            // (Asked again: the first run's good answers with these.)
+            if (sogniWrote.length > 5 && sogniWrote[5] instanceof java.util.List) {
+                @SuppressWarnings("unchecked")
+                java.util.List<pulsekit.JavaRun.FileOut> kept = (java.util.List<pulsekit.JavaRun.FileOut>) sogniWrote[5];
+                java.util.List<pulsekit.JavaRun.FileOut> all = new java.util.ArrayList<pulsekit.JavaRun.FileOut>(kept);
+                all.addAll(chatAnswers);
+                chatAnswers = all;
+            }
             // Requests the run's own files hold no answer to: looked for in the requests' folder and the answers' folder.
             java.util.List<String> missing = pulsekit.SogniWrites.missing(chatAnswers, afters);
             int foundOnDisk = 0;
@@ -3119,7 +3128,7 @@ final class PyJav {
                 this.pkAddLogLine(leftOut);
                 pulsekit.Logs.write(pulsekit.Logs.ERRORS, "Sogni writes them: answers left out", leftOut);
             }
-            int asked = sogniWrote[1] instanceof Integer ? ((Integer) sogniWrote[1]).intValue() : 0;
+            int asked = sogniWrote.length > 6 && sogniWrote[6] instanceof Integer ? ((Integer) sogniWrote[6]).intValue() : sogniWrote[1] instanceof Integer ? ((Integer) sogniWrote[1]).intValue() : 0;
             if (asked > chatAnswers.size() || !missing.isEmpty()) {
                 // (Which requests got no answer: written here too, the SogniChat log may be missing.)
                 String fewer = "Sogni writes them: " + chatAnswers.size() + " answers for " + asked + " requests"
@@ -4142,6 +4151,34 @@ final class PyJav {
         this.pkToast(testRenderSaid);
         this.pkAddLogLine(testRenderSaid);
         this.pkBatchNext(q);
+    }
+
+    /** What asking again said last (the tests). */
+    static volatile String askedAgainSaid;
+
+    /**
+     * Sogni writes them, its first SogniChat run back: the requests whose answer is of no use (none, no **Character** section, or
+     * empty once cleaned) asked once more in a run of their own; the good answers kept for after it. True when asked again.
+     */
+    boolean pkSogniAskAgain(Object[] wrote, pulsekit.JavaRun.Result made, String program) {
+        if (wrote.length > 4 && wrote[4] instanceof Integer && ((Integer) wrote[4]).intValue() >= 1) return false;
+        if (!(wrote[0] instanceof java.io.File)) return false;
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, String[]> afters = wrote.length > 3 ? (java.util.Map<String, String[]>) wrote[3] : null;
+        java.util.List<pulsekit.JavaRun.FileOut> answers = pulsekit.ChatFolder.answers(made.files);
+        java.util.List<String> again = pulsekit.SogniWrites.unusable(answers, pulsekit.TextReady.setting(app.getFilesDir(), program), afters);
+        if (again.isEmpty()) return false;
+        java.io.File dir2 = pulsekit.SogniWrites.folder(new java.io.File(app.getFilesDir(), "sogni"));
+        int n2 = pulsekit.SogniWrites.copyRequests((java.io.File) wrote[0], dir2, again);
+        if (n2 == 0) return false;
+        this.pkSogniWrites = new Object[] {dir2, Integer.valueOf(n2), wrote[2], afters, Integer.valueOf(1), pulsekit.SogniWrites.without(answers, again), wrote[1]};
+        askedAgainSaid = pulsekit.SogniWrites.askedAgainSaid(n2);
+        this.pkAddLogLine(askedAgainSaid);
+        app.handler.post(() -> {
+            app.programMenus.selectProgram("Java", "SogniChat.java");
+            this.pkRunPyJav();
+        });
+        return true;
     }
 
     /** Renders asked while a batch ran: {label, text, program, row, value}, started one at a time once no batch is going. */
