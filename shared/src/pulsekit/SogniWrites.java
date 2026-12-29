@@ -500,6 +500,15 @@ public final class SogniWrites {
     return out;
   }
 
+  /** A blended character's text cleaned as the avatars are (SogniChat's Auto-exclude and Skip sentences with, as `set` has them). */
+  public static String cleanCharacter(String ch, String[] set) {
+    String c = ch;
+    if (set != null && set.length > TextReady.F_AUTO && TextReady.ON.equals(set[TextReady.F_AUTO])) c = TextReady.autoExclude(c);
+    if (set != null && set.length > TextReady.F_SKIP && set[TextReady.F_SKIP] != null && !set[TextReady.F_SKIP].trim().isEmpty())
+      c = TextReady.skipSentences(c, TextReady.needles(set[TextReady.F_SKIP]));
+    return c == null ? "" : c.trim();
+  }
+
   /** A blended character's file's text: its Character section, under its heading (a prompt of its own). */
   public static String characterFile(String character) {
     return "**Character:**\n" + character.trim() + "\n";
@@ -734,6 +743,11 @@ public final class SogniWrites {
             // (From Sogni's own answer: SogniChat's Document ready settings may have changed the avatar text's headings.)
             String ch = characterOf(reply);
             if (ch.isEmpty()) ch = characterOf(t);
+            // Cleaned as the avatar text is: Auto-exclude's spoiling sentences and Skip sentences with's out.
+            if (!ch.isEmpty()) {
+              ch = cleanCharacter(ch, set);
+              if (ch.replaceAll("[^\\p{L}]", "").length() < 3) ch = "";
+            }
             if (!ch.isEmpty()) BLENDED_TEXT.put(name, ch);
             else BLEND_NOTES.add(name + ": no character text found in it" + triesSaid(f.name));
           } else if (notBlended != null && ga[6].contains(BLENDED)) BLEND_NOTES.add(name + ": not blended, " + notBlended);
