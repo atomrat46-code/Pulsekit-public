@@ -26678,11 +26678,23 @@ public class BehaviorTest {
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_other")));
     org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
     // Its avatars into the Blended group (with Into groups by trait off too).
+    SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, b);
     org.junit.Assert.assertTrue(SogniWrites.groupsWanted(java.util.Arrays.asList("--blend_other")));
     org.junit.Assert.assertFalse(SogniWrites.groupsWanted(java.util.Arrays.asList("--sogni_writes")));
     org.junit.Assert.assertTrue(SogniWrites.groupsSaid(2, java.util.Arrays.asList("--blend_other")).contains("Blended"));
     java.util.Map<String, String[]> af = SogniWrites.afters(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_261229_1_1.after", "groups\tBlended\n".getBytes("UTF-8"))));
     org.junit.Assert.assertEquals("Blended", af.get("Sogni_Request_261229_1_1")[6]);
+    // The picture not sent (not read): no Blended group.
+    SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null);
+    org.junit.Assert.assertFalse(SogniWrites.groupsWanted(java.util.Arrays.asList("--blend_other")));
+    org.junit.Assert.assertEquals("Anime", SogniWrites.withoutGroup("Anime; Blended", "Blended"));
+    // Sogni's own word whether it used the picture; without it, no word of not seeing it or of a filter.
+    org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles.\nBlend: used\n"));
+    org.junit.Assert.assertFalse(SogniWrites.blendUsed("**Character:** She smiles.\n**Blend:** not used\n"));
+    org.junit.Assert.assertFalse(SogniWrites.blendUsed("I can't see the attached image, so here is the character: She smiles."));
+    org.junit.Assert.assertFalse(SogniWrites.blendUsed("The image was filtered by the content filter."));
+    org.junit.Assert.assertTrue(SogniWrites.blendUsed("**Character:** She smiles warmly."));
+    org.junit.Assert.assertEquals("**Character:** She smiles.\n", SogniWrites.BLEND_LINE.matcher("**Character:** She smiles.\nBlend: used\n").replaceAll(""));
   }
 
   @Test

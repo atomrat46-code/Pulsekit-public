@@ -380,6 +380,7 @@ public final class SogniWrites {
 
   /** As below, with Blend with other's picture sent with each request (null: none). */
   public static List<String> chatArgs(List<String> argv, File dir, int n, File blend) {
+    blendSent = blend != null;
     List<String> out = chatArgs(argv, dir, n);
     if (blend == null) return out;
     int p = out.lastIndexOf("--prompt");
@@ -438,9 +439,38 @@ public final class SogniWrites {
     return n;
   }
 
-  /** Whether the avatars' groups from their .after are put in: Into groups by trait, or Blend with other (its Blended group). */
+  /** Blend with other's group; whether its picture went with this run's requests (chatArgs). */
+  public static final String BLENDED = "Blended";
+  public static volatile boolean blendSent;
+
+  /** The answer's "Blend: used" / "Blend: not used" line (Avatar_Randomizer's blend line asks for it). */
+  static final java.util.regex.Pattern BLEND_LINE = java.util.regex.Pattern.compile("(?im)^[ \\t*#>_-]*blend\\s*:?\\s*\\**\\s*(not\\s+used|used)\\b[^\\n]*\\n?");
+  /** Sogni saying it could not see or use the picture, or a filter's refusal. */
+  static final java.util.regex.Pattern BLEND_FAILED = java.util.regex.Pattern.compile("(?is)\\b(?:can(?:no|')t|unable\\s+to|could\\s*n[o']t|not\\s+able\\s+to|don'?t\\s+see|do\\s+not\\s+see)\\s+(?:\\w+\\s+){0,3}?(?:see|view|open|access|process|analy[sz]e|read|look\\s+at|describe)\\s+(?:\\w+\\s+){0,3}?(?:image|picture|photo|attachment)"
+      + "|\\bno\\s+(?:image|picture|photo)\\s+(?:was\\s+|is\\s+)?(?:attached|provided|included|visible|shown)|\\b(?:image|picture|photo)\\s+(?:was|is)\\s+(?:not|n't)\\s+(?:attached|provided|visible|available|shown)"
+      + "|\\b(?:content|safety)\\s+(?:filter|policy|guidelines?)\\b|\\bfiltered\\b");
+
+  /** Whether Sogni used the blend picture: its own line says so; without it, no word of not seeing it (or of a filter). */
+  public static boolean blendUsed(String reply) {
+    if (reply == null) return false;
+    java.util.regex.Matcher m = BLEND_LINE.matcher(reply);
+    if (m.find()) return !m.group(1).toLowerCase(java.util.Locale.ROOT).startsWith("not");
+    return !BLEND_FAILED.matcher(reply).find();
+  }
+
+  /** "Anime; Blended; Red hair" without `group`. */
+  static String withoutGroup(String groups, String group) {
+    StringBuilder sb = new StringBuilder();
+    for (String g : groups.split(";")) {
+      if (g.trim().isEmpty() || g.trim().equalsIgnoreCase(group)) continue;
+      sb.append(sb.length() == 0 ? "" : "; ").append(g.trim());
+    }
+    return sb.toString();
+  }
+
+  /** Whether the avatars' groups from their .after are put in: Into groups by trait, or Blend with other (its Blended group, its picture sent). */
   public static boolean groupsWanted(List<String> ra) {
-    return ra != null && (ra.contains("--trait_groups") || ra.contains("--blend_other"));
+    return ra != null && (ra.contains("--trait_groups") || ra.contains("--blend_other") && blendSent);
   }
 
   /** What putting them in said: Into groups by trait's words, or Blend with other's alone. */
@@ -477,6 +507,9 @@ public final class SogniWrites {
       }
       // (Sogni's reply only, whatever SogniChat's Document ready settings: the request before it is no avatar.)
       String reply = TextReady.lastReply(TextReady.text(f.bytes));
+      // Blend with other: whether Sogni used the picture (its "Blend: used" line, else no word of not seeing it); the line itself out.
+      boolean blended = blendSent && blendUsed(reply);
+      reply = BLEND_LINE.matcher(reply).replaceAll("");
       String t = TextReady.result(withoutFilmScript(reply), set).trim();
       if (t.isEmpty()) {
         LEFT_OUT.add(f.name + ": " + (reply.trim().isEmpty() ? "Sogni's answer is empty" : withoutFilmScript(reply).trim().isEmpty() ? "only a film script in it, no avatar"
@@ -492,7 +525,11 @@ public final class SogniWrites {
       if (afters != null) {
         java.util.regex.Matcher gn = REQUEST_NAME.matcher(f.name);
         String[] ga = gn.find() ? afters.get(gn.group()) : null;
-        if (ga != null && ga.length > 6 && !ga[6].isEmpty()) TRAIT_GROUPS.put(name, ga[6]);
+        if (ga != null && ga.length > 6 && !ga[6].isEmpty()) {
+          // (Blended only when its picture was sent with the requests: not read, the avatar is no blend.)
+          String gs = blended ? ga[6] : withoutGroup(ga[6], BLENDED);
+          if (!gs.isEmpty()) TRAIT_GROUPS.put(name, gs);
+        }
       }
       // (Its film script's log entry: the avatar's picture shown with it once rendered.)
       if (f.name != null) AVATAR_OF.put(f.name, name);

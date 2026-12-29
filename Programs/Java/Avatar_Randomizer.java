@@ -556,7 +556,8 @@ public final class Avatar_Randomizer {
     return "BLEND WITH THE ATTACHED PICTURE: a picture is attached with this request. Look at the person in it (her face, hair, body, skin, "
         + "clothing and style) and blend her with the character asked for here into one new woman: " + how + ". (If the picture shows no "
         + "person, take its style, colours and mood instead.) Write her as one person, in your sections, without mentioning the picture "
-        + "or the blending.";
+        + "or the blending. After your sections (before any Film script), write one line of its own: \"Blend: used\" when you could see the "
+        + "picture and blended her in, or \"Blend: not used\" when you could not see it or did not use it.";
   }
 
   /** Custom actions' setting "end|random|text 1|text 2" as {at, mode, text 1, text 2}; null when no text is given. */
