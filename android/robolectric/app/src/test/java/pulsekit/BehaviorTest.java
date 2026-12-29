@@ -26724,11 +26724,14 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(2, first.size());
     org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), first.get(1)[0]);
     org.junit.Assert.assertEquals("A tall woman.\n*   **Hair:** Red.", SogniWrites.characterOf("**Style:** x\n**Character:**\nA tall woman.\n*   **Hair:** Red.\n\n**Action:**\nShe waves.\n**Background:** A park."));
-    // No Character heading: all but the action, pose, framing and place sections.
-    String noHead = SogniWrites.characterOf("**Appearance and Clothing:**\nShe has red hair.\n*   **Eyes:** Green.\n\n**Pose:**\nShe sits.\n\n**Background:**\nA park.");
-    org.junit.Assert.assertTrue(noHead, noHead.contains("red hair") && noHead.contains("Green") && !noHead.contains("sits") && !noHead.contains("park"));
     // The one not blended named, with why.
     org.junit.Assert.assertTrue(String.valueOf(SogniWrites.blendNotesSaid()), String.valueOf(SogniWrites.blendNotesSaid()).contains("Blend: not used"));
+    // No **Character** section: no character; such an answer is incomplete, no avatar made of it.
+    org.junit.Assert.assertEquals("", SogniWrites.characterOf("**Appearance and Clothing:**\nShe has red hair.\n\n**Pose:**\nShe sits."));
+    java.util.List<String[]> none = SogniWrites.avatars(java.util.Arrays.asList(new JavaRun.FileOut("answer_-Sogni_Request_261229_9_1.prompt.txt",
+        "**Appearance:** She has red hair and green eyes, a tall woman.\n\n**Action:** She waves.".getBytes("UTF-8"))), TextReady.setting(app.getFilesDir(), "SogniChat.java"), null);
+    org.junit.Assert.assertTrue(none.isEmpty());
+    org.junit.Assert.assertTrue(String.valueOf(SogniWrites.leftOutSaid(1)), String.valueOf(SogniWrites.leftOutSaid(1)).contains("no **Character** section"));
   }
 
   @Test
