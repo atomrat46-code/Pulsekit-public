@@ -1389,7 +1389,8 @@ final class PyJav {
                     if (ra.contains("--film_script")) this.testNote(SogniWrites.filmSaid(SogniWrites.keepFilmScripts(ChatFolder.answers(all), this.sogniWroteAfters,
                         ChatFolder.arg(ra, "--film_config"))));
                     // Into groups by trait: each avatar into a group of each trait picked for it.
-                    if (ra.contains("--trait_groups")) this.testNote(SogniWrites.traitGroupsSaid(SogniWrites.traitGroups(wrote, ChatFolder.arg(ra, "--to_program"))));
+                    // (Blend with other: its avatars into the Blended group too.)
+                    if (SogniWrites.groupsWanted(ra)) this.testNote(SogniWrites.groupsSaid(SogniWrites.traitGroups(wrote, ChatFolder.arg(ra, "--to_program")), ra));
                     String od = ChatFolder.arg(ra, "--outdir");
                     File dir = od != null && !od.trim().isEmpty() ? ProgramFolder.outdir(od, this.programFolder()) : this.programFolder();
                     dir.mkdirs();

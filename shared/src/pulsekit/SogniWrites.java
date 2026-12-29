@@ -438,6 +438,17 @@ public final class SogniWrites {
     return n;
   }
 
+  /** Whether the avatars' groups from their .after are put in: Into groups by trait, or Blend with other (its Blended group). */
+  public static boolean groupsWanted(List<String> ra) {
+    return ra != null && (ra.contains("--trait_groups") || ra.contains("--blend_other"));
+  }
+
+  /** What putting them in said: Into groups by trait's words, or Blend with other's alone. */
+  public static String groupsSaid(int n, List<String> ra) {
+    if (ra != null && ra.contains("--trait_groups")) return traitGroupsSaid(n);
+    return "Blend with other: " + n + " avatar" + (n == 1 ? "" : "s") + " into the Blended group";
+  }
+
   public static String traitGroupsSaid(int n) {
     return "Into groups by trait: " + n + " avatar group entr" + (n == 1 ? "y" : "ies") + " (Anime, Red hair, Glasses... in Avatar_Randomizer's groups)";
   }

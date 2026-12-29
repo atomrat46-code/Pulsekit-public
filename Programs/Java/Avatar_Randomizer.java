@@ -544,6 +544,9 @@ public final class Avatar_Randomizer {
     return head.toString() + face + "\n" + action.trim() + "\n\n" + rest;
   }
 
+  /** The group blended avatars go into (besides the usual one). */
+  static final String BLENDED_GROUP = "Blended";
+
   /** Blend with other's line in the request: how much of the pictured person (light, even, strong). */
   static String blendLine(String mix) {
     String m = mix == null ? "" : mix.trim().toLowerCase(Locale.ROOT);
@@ -1703,7 +1706,11 @@ public final class Avatar_Randomizer {
       own = "";
     }
     // Blend with other: the picture Pulsekit attaches, its person mixed into this character (Sogni sees it with the request).
-    if (has(a, "--blend_other") && !arg(a, "--blend_file", "").trim().isEmpty()) sb.append("\n").append(blendLine(arg(a, "--blend_mix", "")));
+    if (has(a, "--blend_other") && !arg(a, "--blend_file", "").trim().isEmpty()) {
+      sb.append("\n").append(blendLine(arg(a, "--blend_mix", "")));
+      // Into a group of its own, Blended (Pulsekit puts it there, from the .after).
+      lastAfter += "groups\t" + BLENDED_GROUP + "\n";
+    }
     // Woman role: what it brings with it.
     if (herRole != null) sb.append("\nHer role: ").append(herRole).append(". Let her role shape her appearance, her clothing, what she holds, the things in the scene and the place.");
     // Avoid list: what to avoid, and natural people asked for.

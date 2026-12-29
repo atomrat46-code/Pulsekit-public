@@ -3134,12 +3134,13 @@ final class PyJav {
                 pkFilmThread = ft;
             }
             // Into groups by trait: each avatar into a group of each trait picked for it (off the screen's thread).
-            if (raArgv.contains("--trait_groups")) {
+            // (Blend with other: its avatars into the Blended group too.)
+            if (pulsekit.SogniWrites.groupsWanted(raArgv)) {
                 final java.util.List<String[]> grouped = new java.util.ArrayList<String[]>(randoms);
                 final String toProg = pulsekit.ChatFolder.arg(raArgv, "--to_program");
                 Thread tg = new Thread(() -> {
                     int n = pulsekit.SogniWrites.traitGroups(grouped, toProg);
-                    app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.traitGroupsSaid(n)));
+                    app.runOnUiThread(() -> this.pkAddLogLine(pulsekit.SogniWrites.groupsSaid(n, raArgv)));
                 }, "pulsekit-trait-groups");
                 tg.setDaemon(true);
                 tg.start();

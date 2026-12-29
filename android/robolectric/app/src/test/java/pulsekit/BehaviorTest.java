@@ -26677,6 +26677,12 @@ public class BehaviorTest {
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_other")));
     org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
+    // Its avatars into the Blended group (with Into groups by trait off too).
+    org.junit.Assert.assertTrue(SogniWrites.groupsWanted(java.util.Arrays.asList("--blend_other")));
+    org.junit.Assert.assertFalse(SogniWrites.groupsWanted(java.util.Arrays.asList("--sogni_writes")));
+    org.junit.Assert.assertTrue(SogniWrites.groupsSaid(2, java.util.Arrays.asList("--blend_other")).contains("Blended"));
+    java.util.Map<String, String[]> af = SogniWrites.afters(java.util.Arrays.asList(new JavaRun.FileOut("Sogni_Request_261229_1_1.after", "groups\tBlended\n".getBytes("UTF-8"))));
+    org.junit.Assert.assertEquals("Blended", af.get("Sogni_Request_261229_1_1")[6]);
   }
 
   @Test
