@@ -1019,6 +1019,10 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(tree, ArtJava.subOf(tree + "/"));
     org.junit.Assert.assertEquals(tree + "|1", ArtJava.subOf(tree + "/%n"));
     org.junit.Assert.assertEquals(tree + "|zips" + today, ArtJava.subOf(tree + "/zips%ddmmyy"));
+    // A folder picked inside the allowed one (its document address): that folder itself, not folders made of its address.
+    String inner = tree + "/document/primary%3A.bck%2Fkv%2Fai%2FRandomizer";
+    org.junit.Assert.assertEquals(inner, ArtJava.subOf(inner));
+    org.junit.Assert.assertEquals(inner + "|1", ArtJava.subOf(inner + "/%n"));
     org.junit.Assert.assertEquals("Sogni", ArtJava.subOf("Sogni"));
   }
 
@@ -26624,6 +26628,8 @@ public class BehaviorTest {
         "Its path: not there", "Download, by its place: not found (x)"));
     org.junit.Assert.assertTrue(said, said.contains("pending item") && !said.contains("Its path") && !said.contains("Download"));
     org.junit.Assert.assertEquals("(no reason given)", LogsScreen.readFailures(java.util.Arrays.asList("Its path: not there")));
+    org.junit.Assert.assertTrue(LogsScreen.stampedName("Random_Avatar_261227_202237_1.txt"));
+    org.junit.Assert.assertFalse(LogsScreen.stampedName("Random_Avatar5916.txt"));
     // A gone file's "Missing file" (in an IllegalArgumentException) is said as not found: the popup says to browse for it.
     LogsScreen.cannotOpen(app, "x.txt", "content://a", java.util.Arrays.asList("Its address: not found (Failed to determine if ... is child of ...: java.io.FileNotFoundException: Missing file for ...)"));
     idle();
@@ -26657,6 +26663,55 @@ public class BehaviorTest {
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_file", pic.getPath())));
     org.junit.Assert.assertNull(SogniWrites.blendPicture(java.util.Arrays.asList("--blend_other")));
     org.junit.Assert.assertFalse(SogniWrites.chatArgs(new java.util.ArrayList<String>(), new java.io.File("/tmp/req"), 3, null).contains("--file2"));
+  }
+
+  @Test
+  public void s462_empty_answer_reuses_cleaned_text() throws Exception {
+    String[] set = TextReady.setting(app.getFilesDir(), "SogniChat.java").clone();
+    String raw = "**Character:**\nShe is a young woman with long red hair.\n";
+    String cleaned = TextReady.result(raw, set);
+    org.junit.Assert.assertEquals(TextReady.emptyAnswer(raw, set), TextReady.emptyAnswer(raw, set, cleaned));
+  }
+
+  @Test
+  public void s463_avatar_folder_fix_button() throws Exception {
+    PyJavParams.open(app, "Avatar_Randomizer.java", "", PyJavParams.programTextOf(app, "Avatar_Randomizer.java"));
+    idle();
+    View fix = PyJavParams.shown.getWindow().getDecorView().findViewWithTag("params-avatar-folder-fix");
+    org.junit.Assert.assertNotNull(fix);
+    PyJavParams.lastFixSaid = null;
+    fix.performClick();
+    for (int k = 0; k < 50 && PyJavParams.lastFixSaid == null; k++) {
+      Thread.sleep(50);
+      idle();
+    }
+    org.junit.Assert.assertTrue(String.valueOf(PyJavParams.lastFixSaid), String.valueOf(PyJavParams.lastFixSaid).startsWith("Nothing to fix"));
+    org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+    PyJavParams.shown.dismiss();
+  }
+
+  @Test
+  public void s464_sections_let_go_when_memory_short() throws Exception {
+    if (java.security.Security.getProvider("AndroidKeyStore") == null) java.security.Security.insertProviderAt(new FakeKeyStoreProvider(), 1);
+    java.io.File home = java.nio.file.Files.createTempDirectory("vault").toFile();
+    PromptVault v = PromptVault.openAt(home);
+    TextReady.toGroup(v, "SogniPadd", "one", "A woman in a red coat, s464.", "Coats");
+    // Held by a save: kept.
+    v.holdSaves();
+    org.junit.Assert.assertFalse(v.unloadSections());
+    v.releaseSaves();
+    // Saved: let go, and read back as they were when asked.
+    org.junit.Assert.assertTrue(v.unloadSections());
+    org.junit.Assert.assertFalse(v.unloadSections());
+    boolean back = false;
+    for (PromptVault.SogniSection x : v.sogniSections("SogniPadd")) back |= SogniSections.promptOf(x.text).contains("s464");
+    org.junit.Assert.assertTrue(back);
+    // A change after: written as before (not lost by the letting go).
+    TextReady.toGroup(v, "SogniPadd", "two", "A woman in a blue hat, s464.", "Hats");
+    org.junit.Assert.assertTrue(v.unloadSections());
+    int n = 0;
+    for (PromptVault.SogniSection x : PromptVault.openAt(home).sogniSections("SogniPadd")) if (SogniSections.promptOf(x.text).contains("s464")) n++;
+    org.junit.Assert.assertEquals(2, n);
   }
 
   static String s412Why = "";

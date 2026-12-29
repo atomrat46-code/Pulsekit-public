@@ -3958,7 +3958,8 @@ final class PyJav {
         try {
         for (JavaRun.FileOut f : answers) {
             // Nothing left once processed (the cuts took it all): this file is passed by, the next one goes on.
-            if (TextReady.result(TextReady.text(f.bytes), set).trim().isEmpty() || TextReady.emptyAnswer(TextReady.text(f.bytes), set)) {
+            String cleanedNow = TextReady.result(TextReady.text(f.bytes), set);
+            if (cleanedNow.trim().isEmpty() || TextReady.emptyAnswer(TextReady.text(f.bytes), set, cleanedNow)) {
                 empty++;
                 if (app.pyLog != null) app.pyLog.append("\nSkipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
                 ChatFolder.answerEmpty(f.name);

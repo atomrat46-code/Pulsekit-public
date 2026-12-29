@@ -199,7 +199,7 @@ final class TextOffer {
             stage = "answer " + k + " of " + answers.size() + ": cleaning its text";
             String text = TextReady.result(TextReady.text(f.bytes), set);
             // Nothing left of the answer once processed (a refusal, the cuts took it all; Custom text not counted): passed by, the next one goes on.
-            if (text.trim().isEmpty() || TextReady.emptyAnswer(TextReady.text(f.bytes), set)) {
+            if (text.trim().isEmpty() || TextReady.emptyAnswer(TextReady.text(f.bytes), set, text)) {
                 empty++;
                 if (log != null) log.accept("Skipped " + f.name + ": empty once processed (a refusal, or all cut: not saved, sent or rendered)");
                 ChatFolder.answerEmpty(f.name);

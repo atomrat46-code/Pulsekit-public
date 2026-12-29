@@ -913,7 +913,7 @@ public final class ArtJava {
     try {
       Context ctx = context();
       android.net.Uri treeUri = android.net.Uri.parse(tree);
-      android.net.Uri dir = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, android.provider.DocumentsContract.getTreeDocumentId(treeUri));
+      android.net.Uri dir = tree.contains("/document/") ? treeUri : android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, android.provider.DocumentsContract.getTreeDocumentId(treeUri));
       for (String part : path.split("/")) {
         if (part.isEmpty()) continue;
         dir = childDir(ctx, treeUri, dir, part);
@@ -958,8 +958,17 @@ public final class ArtJava {
       int t = pattern.indexOf("/tree/");
       int end = t < 0 ? -1 : pattern.indexOf('/', t + "/tree/".length());
       if (end < 0) return pattern;
-      final String tree = pattern.substring(0, end);
-      String inside = pattern.substring(end + 1).replaceAll("^/+|/+$", "");
+      String treeAt = pattern.substring(0, end);
+      String rest = pattern.substring(end);
+      // A folder picked inside an allowed one ("…/tree/primary%3A.bck/document/primary%3A.bck%2Fkv%2Fai%2FRandomizer"): that folder
+      // itself, its document address ("document/…" was taken for folders to make: the texts went into .bck/document/primary%3A…).
+      if (rest.startsWith("/document/")) {
+        int e2 = rest.indexOf('/', "/document/".length());
+        treeAt = e2 < 0 ? pattern : pattern.substring(0, end + e2);
+        rest = e2 < 0 ? "" : rest.substring(e2);
+      }
+      final String tree = treeAt;
+      String inside = rest.replaceAll("^/+|/+$", "");
       if (inside.isEmpty()) return tree;
       String filled = DownloadMove.expand(inside, java.util.Calendar.getInstance(), head -> treeHas(tree, head)).replaceAll("(^|/)\\.\\.?(?=/|$)", "")
           .replaceAll("/+", "/").replaceAll("^/|/$", "");
@@ -1127,7 +1136,8 @@ public final class ArtJava {
     if (tree == null || android.os.Build.VERSION.SDK_INT < 21) return null;
     try {
       android.net.Uri treeUri = android.net.Uri.parse(tree);
-      android.net.Uri dir = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri,
+      // (A folder inside the allowed one: that folder, not the allowed one's top.)
+      android.net.Uri dir = tree.contains("/document/") ? treeUri : android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri,
           android.provider.DocumentsContract.getTreeDocumentId(treeUri));
       android.net.Uri top = dir;
       String topLabel = label;

@@ -653,7 +653,9 @@ final class LogsScreen {
                 // A text (an answer, its avatar and background) is where Output folder and Output name put it (Move does not move
                 // texts): its own address, the kept one and its path only, not looked for by its name (another batch's file).
                 boolean media = MediaDir.kind(name) == MediaDir.PICTURE || MediaDir.kind(name) == MediaDir.VIDEO || MediaDir.kind(name) == MediaDir.SOUND;
-                if (!media && k >= 4 && k < 10) continue;
+                // (A name with its date and time in it, Random_Avatar_261227_202237_1.txt, is no other batch's: found by its name in
+                // Download and its subfolders too, SogniChat's Output folder Download/Testit/Tekstit/27122026 among them.)
+                if (!media && k >= 4 && k < 10 && !(k == 8 && stampedName(name))) continue;
                 try {
                     java.io.InputStream in = open(app, name, where, k);
                     if (in == null) {
@@ -1833,6 +1835,18 @@ final class LogsScreen {
         return sb.length() == 0 ? "(no reason given)" : sb.toString();
     }
 
+    /** A file name with a date and time in it (yymmdd_hhmmss): no other run's. */
+    static boolean stampedName(String name) {
+        return name != null && name.matches(".*(?<![0-9])[0-9]{6}_[0-9]{6}(?![0-9]).*");
+    }
+
+    /** Each place tried and what it said, one line each. */
+    static String triedSaid(java.util.List<String> tried) {
+        StringBuilder sb = new StringBuilder();
+        for (String t : tried) sb.append("\n\u2022 ").append(t.length() > 200 ? t.substring(0, 200) + "\u2026" : t);
+        return sb.toString();
+    }
+
     /** A preview that could not open its file: a popup saying where it was looked for, what each place said, and what may be wrong. */
     static void cannotOpen(MainActivity app, String name, String where, java.util.List<String> tried) {
         boolean permission = false, missing = true;
@@ -1843,6 +1857,7 @@ final class LogsScreen {
         // Short: what to do, not where it was looked for.
         cannotSaid = permission ? name + " cannot be read: Pulsekit lost its permission to read its folder. Browse for the folder it is in to give it again."
             : missing ? name + " is not where the log says. Browse for the folder it is in (or one above it): it is looked for there and in its subfolders, and the log keeps where it is."
+                + "\n\nLooked for in:" + triedSaid(tried)
             : name + " is there but could not be read: " + readFailures(tried);
         // Next: the batch log's next file of the same kind (the next picture, the next text), when there is one.
         Runnable next = null;

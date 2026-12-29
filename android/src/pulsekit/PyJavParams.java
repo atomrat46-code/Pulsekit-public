@@ -122,6 +122,43 @@ public final class PyJavParams {
         box.addView(runSectionsButton(activity, runPick));
         runPlaced = true;
       }
+      // Avatar_Randomizer's Output tab, after its folders (for a while): Fix moves the avatar files written into a wrong folder.
+      if (p.token.equals("--to_program") && "Avatar_Randomizer.java".equals(name) && i > 0) {
+        android.widget.Button fix = new android.widget.Button(activity);
+        fix.setText("Fix");
+        fix.setAllCaps(false);
+        fix.setTag("params-avatar-folder-fix");
+        TextView fixAbout = new TextView(activity);
+        fixAbout.setText(AvatarFolderFix.TITLE + " (texts written into a wrong \"document\" folder inside the allowed one before 1106)");
+        fixAbout.setPadding(0, dp(activity, 8), 0, dp(activity, 2));
+        fix.setOnClickListener(v -> {
+          java.util.List<String> dirs = new java.util.ArrayList<String>();
+          for (int j = 0; j < ps.size(); j++) if (ps.get(j).token.equals("--outdir") || ps.get(j).token.equals("--image_outdir")) dirs.add(values[j]);
+          fix.setEnabled(false);
+          fix.setText("Fixing\u2026");
+          android.widget.Toast.makeText(activity, "Fix: looking for the misplaced avatar files\u2026", android.widget.Toast.LENGTH_SHORT).show();
+          new Thread(() -> {
+            String said;
+            try {
+              said = AvatarFolderFix.fix(activity, dirs.toArray(new String[0]));
+            } catch (Throwable ex) {
+              said = "Fix failed: " + ex;
+            }
+            final String shownSaid = said;
+            activity.runOnUiThread(() -> {
+              fix.setEnabled(true);
+              fix.setText("Fix");
+              lastFixSaid = shownSaid;
+              new AlertDialog.Builder(activity).setTitle("Fix").setMessage(shownSaid).setPositiveButton("OK", null).show();
+            });
+          }, "pulsekit-avatar-fix").start();
+        });
+        box.addView(fixAbout);
+        LinearLayout fixRow = new LinearLayout(activity);
+        fixRow.setOrientation(LinearLayout.HORIZONTAL);
+        fixRow.addView(fix);
+        box.addView(fixRow);
+      }
       rowStarts[i] = box.getChildCount();
       if (p.action != null && activity instanceof MainActivity) {
         // A button, not a value (SogniChat's Document ready settings).
@@ -1543,6 +1580,8 @@ public final class PyJavParams {
   /** Params' Resume bar's words. */
   public static final String RESUME = "Resume batch";
   public static final String RESUME_DISCARD = "Discard";
+  /** What Fix said last (the tests). */
+  static volatile String lastFixSaid;
   /** Discard's question, shown last (the tests). */
   static AlertDialog lastDiscardAsk;
 
