@@ -23729,6 +23729,9 @@ public class BehaviorTest {
     byte[] png = new byte[] {(byte) 0x89, 'P', 'N', 'G', 5};
     File newer = new File(dl, "newer.png"), older = new File(dl, "older.png"), clip = new File(dl, "clip.mp4"), tune = new File(dl, "tune.mp3");
     for (File f : new File[] {newer, older, clip, tune}) Files.write(f.toPath(), png);
+    // (Made in this order: moved in it.)
+    older.setLastModified(1700000000000L);
+    newer.setLastModified(1700000600000L);
     SogniDownloads.init(list);
     long rn = SogniDownloads.started("SogniPedit.java", 9000L);
     SogniDownloads.result(rn, "Succeeded: newer.png", "saved " + newer.getAbsolutePath(), new java.util.HashMap<String, String>());
