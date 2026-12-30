@@ -26714,6 +26714,13 @@ public class BehaviorTest {
     org.junit.Assert.assertFalse(made.get(0)[1].contains("Blend: used"));
     org.junit.Assert.assertEquals("Blended with p.png (Blend with other): 1 avatar: a.txt", BatchLog.blendedSaid(java.util.Arrays.asList("a.txt"), "p.png"));
     org.junit.Assert.assertEquals("She smiles, s461.", SogniWrites.BLENDED_TEXT.get(made.get(0)[0]));
+    // Cleaned as the avatars are: Auto-exclude's spoiling sentences and Skip sentences with's out.
+    String[] cs = new String[TextReady.FIELDS];
+    java.util.Arrays.fill(cs, "");
+    cs[TextReady.F_AUTO] = TextReady.ON;
+    cs[TextReady.F_SKIP] = "tattoo";
+    String cleaned = SogniWrites.cleanCharacter("She is tall. She has freckles on her nose. A small tattoo on her wrist. Her hair is red.", cs);
+    org.junit.Assert.assertTrue(cleaned, cleaned.contains("tall") && cleaned.contains("red") && !cleaned.contains("freckles") && !cleaned.contains("tattoo"));
     org.junit.Assert.assertEquals("Random_Avatar_261229_1_1_character.txt", SogniWrites.characterName("Random_Avatar_261229_1_1.txt"));
     org.junit.Assert.assertEquals("**Character:**\nShe smiles.\n", SogniWrites.characterFile("She smiles."));
     // Render blended characters: each one's own text rendered after its avatar.
@@ -26721,6 +26728,11 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(3, rr.size());
     org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), rr.get(1)[0]);
     org.junit.Assert.assertEquals(2, SogniWrites.withCharacters(made, java.util.Arrays.asList("--blend_other")).size());
+    // Auto render separate character: every avatar's own character too (the blended one's its blended character).
+    java.util.List<String[]> all = SogniWrites.withCharacters(made, java.util.Arrays.asList("--render_character"));
+    org.junit.Assert.assertEquals(4, all.size());
+    org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(1)[0]), all.get(3)[0]);
+    org.junit.Assert.assertTrue(all.get(3)[1], all.get(3)[1].contains("She waves, s461."));
     // Count: the avatars only; First n keeps their characters.
     org.junit.Assert.assertEquals(2, SogniWrites.avatarsOnly(rr));
     java.util.List<String[]> first = SogniWrites.firstAvatars(rr, 1);

@@ -2537,10 +2537,10 @@ public final class ProgramParams {
       p.ext = "any";
       p.refs = true;
       p.showWhen = "--blend_other";
-    } else if (t.equals("--render_blended")) {
+    } else if (t.equals("--render_character")) {
       p.tab = INPUT;
-      p.label = "Render blended characters: each blended character's own text (its Character alone) rendered too, with Auto render";
-      p.showWhen = "--blend_other";
+      p.label = "Auto render separate character: each avatar's character (its Character section alone; a blended avatar's blended character) rendered too, after the avatar";
+      p.showWhen = "--sogni_writes";
     } else if (t.equals("--blend_mix")) {
       p.tab = INPUT;
       p.label = "Blend: how much of the pictured person";

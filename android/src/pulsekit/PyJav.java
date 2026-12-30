@@ -3166,7 +3166,8 @@ final class PyJav {
             for (String[] r : randoms) ArtJava.publish(app, r[0], r[1].getBytes(java.nio.charset.StandardCharsets.UTF_8), outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
             // Blend with other: each blended character's own text file beside its avatar (opened and rendered from the batch log).
             for (String[] r : randoms) {
-                String ch = pulsekit.SogniWrites.BLENDED_TEXT.get(r[0]);
+                // (Auto render separate character: every avatar's character in a file of its own too.)
+                String ch = pulsekit.SogniWrites.characterFor(r[0], raArgv);
                 if (ch == null) continue;
                 String cat = ArtJava.publish(app, pulsekit.SogniWrites.characterName(r[0]), pulsekit.SogniWrites.characterFile(ch).getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     outdir == null || outdir.trim().isEmpty() ? null : ArtJava.subOf(outdir));
