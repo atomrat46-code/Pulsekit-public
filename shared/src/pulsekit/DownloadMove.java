@@ -519,6 +519,11 @@ public final class DownloadMove {
     KEPT.add(Long.valueOf(runId));
   }
 
+  /** When a run's files were made: its end, else its start. */
+  static long madeAt(SogniDownloads.Run r) {
+    return r.ended > 0 ? r.ended : r.started;
+  }
+
   public static synchronized List<Object[]> due() {
     List<Object[]> out = new ArrayList<Object[]>();
     List<SogniDownloads.Run> runs = new ArrayList<SogniDownloads.Run>(SogniDownloads.tab(SogniDownloads.FINISHED));
@@ -528,10 +533,29 @@ public final class DownloadMove {
       for (SogniDownloads.Item item : r.items) {
         String k = item.kind();
         if (item.away || !isTicked(k) || folderOf(k).length() == 0 || item.where == null || item.where.length() == 0) continue;
-        out.add(new Object[] {r, item});
+        out.add(new Object[] {r, item, Long.valueOf(createdAt(r, item))});
       }
     }
+    // In the order the files were made (each file's own time when it can be read, else its run's), the runs' order kept on a tie.
+    java.util.Collections.sort(out, (a, b) -> Long.compare((Long) a[2], (Long) b[2]));
     return out;
+  }
+
+  /** The platform's: when a file was made (its address or path; 0 when unknown). The phone reads Download's own dates. */
+  public static volatile java.util.function.Function<String, Long> fileTime;
+
+  /** When a download's file was made: its own time, else its run's end, else its start. */
+  static long createdAt(SogniDownloads.Run r, SogniDownloads.Item item) {
+    long t = 0;
+    try {
+      java.util.function.Function<String, Long> f = fileTime;
+      Long got = f == null ? null : f.apply(item.where);
+      if (got != null) t = got.longValue();
+      if (t <= 0 && item.where != null && !item.where.startsWith("content:")) t = new java.io.File(item.where).lastModified();
+    } catch (Throwable ignored) {
+      t = 0;
+    }
+    return t > 0 ? t : madeAt(r);
   }
 
   /** Whether runs that finish move their files now (the box ticked, Move automatically ticked). */

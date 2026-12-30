@@ -66,6 +66,22 @@ final class DrumMidiSettingsPage {
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo).
         FirstFrames.dir = new java.io.File(app.getCacheDir(), "first-frames");
         FirstFrames.grab = VideoFirstFrame::jpeg;
+        // Move downloads in the order they were made: a Download file's own date (its address read), else its path's.
+        DownloadMove.fileTime = where -> {
+            if (where == null || !where.startsWith("content:")) return null;
+            try (android.database.Cursor c = app.getContentResolver().query(android.net.Uri.parse(where), null, null, null, null)) {
+                if (c == null || !c.moveToFirst()) return null;
+                int i = c.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+                if (i >= 0 && !c.isNull(i)) return c.getLong(i);
+                i = c.getColumnIndex(android.provider.MediaStore.MediaColumns.DATE_ADDED);
+                if (i >= 0 && !c.isNull(i)) return c.getLong(i) * 1000L;
+                i = c.getColumnIndex(android.provider.MediaStore.MediaColumns.DATE_MODIFIED);
+                if (i >= 0 && !c.isNull(i)) return c.getLong(i) * 1000L;
+            } catch (Throwable ignored) {
+                // its run's time
+            }
+            return null;
+        };
         // Film script's Extract last frame: the video's last frame, saved where the app saves pictures (Download, or its program folder).
         Logs.lastFrameOf = path -> VideoFirstFrame.lastJpeg(new java.io.File(path));
         Logs.pictureSaver = (video, name, data) -> {
