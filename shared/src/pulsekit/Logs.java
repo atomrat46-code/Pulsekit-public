@@ -410,6 +410,8 @@ public final class Logs {
     Entry e = f.isFile() ? cachedRead(f) : null;
     if (e == null) return null;
     linkVideo(e, w[1], name, where, w.length > 2 ? w[2] : null);
+    // Extract last frame: the video's last frame saved as a picture and linked in the entry.
+    lastFrame(e, name, local);
     java.util.function.Function<String, byte[]> maker = AvatarDb.thumbMaker;
     byte[] jpg = maker == null || local == null ? null : maker.apply(local);
     if (jpg != null) try {
@@ -418,6 +420,35 @@ public final class Logs {
       // its name opens it still
     }
     return "Film scripts: " + name + " linked to its script";
+  }
+
+  /** A film entry asking for its videos' last frames (Extract last frame), and the line its picture is named on. */
+  public static final String LAST_FRAME_WANTED = "Last frame: saved when its video is made", LAST_FRAME_MARK = "Last frame:";
+  /** The platform's: a video's last frame as JPEG bytes (null: none), and where a picture is saved (its address; null: not saved). */
+  public static volatile java.util.function.Function<String, byte[]> lastFrameOf;
+  public interface PictureSaver {
+    String save(String video, String name, byte[] data);
+  }
+  public static volatile PictureSaver pictureSaver;
+  /** What the last frame's saving said last (the tests). */
+  public static volatile String lastFrameSaid;
+
+  /** The entry's video's last frame saved (the entry asks for it, the video is here) and linked in the entry; what was done, said. */
+  static synchronized String lastFrame(Entry e, String video, String local) {
+    try {
+      String text = text(e);
+      if (!text.contains(LAST_FRAME_WANTED) || local == null || lastFrameOf == null || pictureSaver == null) return null;
+      byte[] jpg = lastFrameOf.apply(local);
+      if (jpg == null || jpg.length == 0) return lastFrameSaid = "Last frame of " + video + ": could not be read";
+      String name = video.replaceAll("\\.[A-Za-z0-9]{1,5}$", "") + "_last_frame.jpg";
+      String at = pictureSaver.save(local, name, jpg);
+      if (at == null) return lastFrameSaid = "Last frame of " + video + ": could not be saved";
+      String add = (text.endsWith("\n") ? "" : "\n") + LAST_FRAME_MARK + " " + name + "\n" + BatchLog.FILE_MARK + name + "\t" + at + "\n";
+      Files.write(e.file.toPath(), (text + add).getBytes(StandardCharsets.UTF_8));
+      return lastFrameSaid = "Last frame of " + video + " saved: " + name;
+    } catch (Exception ex) {
+      return lastFrameSaid = "Last frame of " + video + ": " + ex.getMessage();
+    }
   }
 
   public static File thumbOf(File entry) {

@@ -245,7 +245,7 @@ public final class ProgramParams {
 
   /** {role, length, extra, "on" with her appearance} of a --film_config value (empty parts: random, about 10 seconds, none, off). */
   public static String[] filmParts(String value) {
-    String[] p = (value == null ? "" : value).split("\\|", 35);
+    String[] p = (value == null ? "" : value).split("\\|", 36);
     String role = p.length > 0 && java.util.Arrays.asList(FILM_ROLE_VALUES).contains(p[0].trim()) ? p[0].trim() : "random";
     String len = p.length > 1 && java.util.Arrays.asList(FILM_LENGTH_VALUES).contains(p[1].trim()) ? p[1].trim() : "10s";
     return new String[] {role, len, p.length > 2 ? p[2].trim() : "", p.length > 3 && p[3].trim().equals("on") ? "on" : "", p.length > 4 && p[4].trim().equals("on") ? "on" : "",
@@ -260,7 +260,14 @@ public final class ProgramParams {
         filmMoodValue(FILM_MOOD_VALUES, p, 26), filmMoodValue(FILM_INTENSITY_VALUES, p, 27), filmChoice(FILM_HEIGHTS2_VALUES, p, 28),
         filmChoice(CAMERA_ZOOM_VALUES, p, 29), filmChoice(FILM_ZOOMS2_VALUES, p, 30),
         p.length > 31 && p[31].trim().equals("on") ? "on" : "", p.length > 32 ? p[32].trim() : "",
-        p.length > 33 && p[33].trim().equals("on") ? "on" : "", p.length > 34 ? p[34].trim() : ""};
+        p.length > 33 && p[33].trim().equals("on") ? "on" : "", p.length > 34 ? p[34].trim() : "", p.length > 35 && p[35].trim().equals("on") ? "on" : ""};
+  }
+
+  /** Film script's Extract last frame: each video's last frame saved as a picture once the video is made. */
+  public static final String FILM_LAST_FRAME = "Extract last frame: each video's last frame saved as a picture";
+
+  public static boolean filmLastFrame(String value) {
+    return "on".equals(filmParts(value)[35]);
   }
 
   /** Film script's line of dialogue: hers, said word for word in the scene (ignored unticked). */
@@ -503,6 +510,10 @@ public final class ProgramParams {
   }
 
   public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity, int camHeight2, int zoom, int zoom2, boolean dialogOn, String dialog, boolean dialog2On, String dialog2) {
+    return filmValue(role, length, extra, look, background, frame, noZoom, nsfw, camDir, camHeight, posture, light, sameAction, shots, addOn, add, move, autoVideo, videoProgram, add1On, add1, add2On, add2, camDir2, move2, noSpeech, mood, intensity, camHeight2, zoom, zoom2, dialogOn, dialog, dialog2On, dialog2, false);
+  }
+
+  public static String filmValue(int role, int length, String extra, boolean look, boolean background, String frame, boolean noZoom, boolean nsfw, int camDir, int camHeight, String posture, int light, boolean sameAction, int shots, boolean addOn, String add, int move, boolean autoVideo, String videoProgram, boolean add1On, String add1, boolean add2On, String add2, int camDir2, int move2, boolean noSpeech, String mood, String intensity, int camHeight2, int zoom, int zoom2, boolean dialogOn, String dialog, boolean dialog2On, String dialog2, boolean lastFrame) {
     String f = frame == null || !filmFramings().contains(frame) ? "" : frame;
     String[] p = {FILM_ROLE_VALUES[Math.max(0, role)], FILM_LENGTH_VALUES[Math.max(0, length)], extra == null ? "" : extra.replace("|", "/").replace("\n", " ").trim(),
         look ? "on" : "", background ? "on" : "", f, noZoom && !f.isEmpty() ? "on" : "", nsfw ? "on" : "",
@@ -517,7 +528,7 @@ public final class ProgramParams {
         FILM_HEIGHTS2_VALUES[Math.max(0, Math.min(camHeight2, FILM_HEIGHTS2_VALUES.length - 1))],
         CAMERA_ZOOM_VALUES[Math.max(0, Math.min(zoom, CAMERA_ZOOM_VALUES.length - 1))], FILM_ZOOMS2_VALUES[Math.max(0, Math.min(zoom2, FILM_ZOOMS2_VALUES.length - 1))],
         dialogOn ? "on" : "", dialog == null ? "" : dialog.replace("|", "/").replace("\n", " ").trim(),
-        dialog2On ? "on" : "", dialog2 == null ? "" : dialog2.replace("|", "/").replace("\n", " ").trim()};
+        dialog2On ? "on" : "", dialog2 == null ? "" : dialog2.replace("|", "/").replace("\n", " ").trim(), lastFrame ? "on" : ""};
     int n = p.length;
     while (n > 3 && p[n - 1].isEmpty()) n--;
     StringBuilder sb = new StringBuilder(p[0]);
@@ -566,6 +577,7 @@ public final class ProgramParams {
     }
     if (!p[14].isEmpty() && !p[15].isEmpty()) s += ", additional text after it";
     if (!p[19].isEmpty() && !p[20].isEmpty() || !p[21].isEmpty() && !p[22].isEmpty()) s += ", additional texts with the custom actions";
+    if (!p[35].isEmpty()) s += ", last frame saved";
     if (!p[17].isEmpty()) s += ", auto render with " + SogniSections.app(p[18].isEmpty() ? FILM_VIDEO_PROGRAMS[0] : p[18]);
     return p[2].isEmpty() ? s : s + "; " + p[2];
   }
