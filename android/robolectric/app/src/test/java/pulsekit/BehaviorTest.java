@@ -26857,6 +26857,33 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(1, SogniWrites.without(answers, again).size());
   }
 
+  @Test
+  public void s468_film_last_frame() throws Exception {
+    String v = ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 0, 0, 0,
+        false, "", false, "", true);
+    org.junit.Assert.assertTrue(ProgramParams.filmLastFrame(v));
+    org.junit.Assert.assertTrue(ProgramParams.filmSummary(v), ProgramParams.filmSummary(v).contains("last frame saved"));
+    org.junit.Assert.assertFalse(ProgramParams.filmLastFrame(ProgramParams.filmValue(0, 0, "", false, false, null, false, false, 0, 0, "", 0, false, 1, false, "", 0, false, "", false, "", false, "", 0, 0, false, "", "", 0, 0, 0)));
+    // Its entry asks for it; the video made: its last frame saved and linked in the entry.
+    java.io.File entry = Logs.put(Logs.FILMS, "Role: s468", "Role: x\n" + Logs.LAST_FRAME_WANTED + "\n\n" + Logs.SCRIPT_MARK + "\nShot 1.");
+    Logs.Entry e = null;
+    for (Logs.Entry x : Logs.entries(Logs.FILMS)) if (x.file.equals(entry)) e = x;
+    java.io.File video = java.io.File.createTempFile("s468", ".mp4");
+    java.util.function.Function<String, byte[]> was = Logs.lastFrameOf;
+    Logs.PictureSaver saverWas = Logs.pictureSaver;
+    try {
+      Logs.lastFrameOf = path -> new byte[] {1, 2, 3};
+      Logs.pictureSaver = (vid, name, data) -> "Download/" + name;
+      org.junit.Assert.assertEquals("Last frame of s468_video.mp4 saved: s468_video_last_frame.jpg", Logs.lastFrame(e, "s468_video.mp4", video.getPath()));
+      String text = Logs.text(e);
+      org.junit.Assert.assertTrue(text, text.contains("Last frame: s468_video_last_frame.jpg") && BatchLog.files(text).containsKey("s468_video_last_frame.jpg"));
+    } finally {
+      Logs.lastFrameOf = was;
+      Logs.pictureSaver = saverWas;
+      Logs.delete(java.util.Collections.singletonList(e));
+    }
+  }
+
   static String s412Why = "";
 
   String s412Once() throws Exception {

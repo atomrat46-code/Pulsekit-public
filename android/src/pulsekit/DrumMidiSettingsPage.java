@@ -66,6 +66,12 @@ final class DrumMidiSettingsPage {
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo).
         FirstFrames.dir = new java.io.File(app.getCacheDir(), "first-frames");
         FirstFrames.grab = VideoFirstFrame::jpeg;
+        // Film script's Extract last frame: the video's last frame, saved where the app saves pictures (Download, or its program folder).
+        Logs.lastFrameOf = path -> VideoFirstFrame.lastJpeg(new java.io.File(path));
+        Logs.pictureSaver = (video, name, data) -> {
+            String at = ArtJava.publish(app, name, data, null);
+            return at == null ? null : ArtJava.SAVED.get(at) != null ? ArtJava.SAVED.get(at) : at;
+        };
         SogniHistory.init(new java.io.File(app.getFilesDir(), "sogni"));
         LinearLayout pane = app.col();
         pane.setVisibility(View.GONE);

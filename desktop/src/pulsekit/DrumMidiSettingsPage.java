@@ -242,6 +242,17 @@ final class DrumMidiSettingsPage {
         BatchQueue.keepDir = new File(new File(System.getProperty("user.home", "."), ".pulsekit"), "chain-pictures");
         // Input folders' videos: their first frame as a picture (SogniChat, SogniPedit, SogniVideo), read with VLC.
         FirstFrames.grab = f -> VlcPlayer.available() ? VideoFrames.frame(f.getPath(), 0, 0) : null;
+        // Film script's Extract last frame: the video's last frame (VLC, else ffmpeg), saved beside the video.
+        Logs.lastFrameOf = path -> VideoFrames.frame(path, -1, 0);
+        Logs.pictureSaver = (video, name, data) -> {
+            try {
+                File to = new File(new File(video).getParentFile(), name);
+                java.nio.file.Files.write(to.toPath(), data);
+                return to.getAbsolutePath();
+            } catch (Exception ex) {
+                return null;
+            }
+        };
         SogniHistory.init(new File(System.getProperty("user.home", "."), ".pulsekit"));
         this.loadDbSettings();
         JPanel col = new JPanel();

@@ -150,13 +150,18 @@ public final class SogniWrites {
     String video = ProgramParams.filmVideoProgram(filmConfig);
     filmVideo = video;
     filmDialog = !ProgramParams.filmNoSpeech(filmConfig);
+    filmLastFrame = ProgramParams.filmLastFrame(filmConfig);
     try {
       return keepFilmScripts(answers, afters, "on".equals(ProgramParams.filmParts(filmConfig)[3]), ProgramParams.filmAdd(filmConfig));
     } finally {
       filmVideo = "";
       filmDialog = false;
+      filmLastFrame = false;
     }
   }
+
+  /** Extract last frame: the entries written now ask for their video's last frame. */
+  static volatile boolean filmLastFrame;
 
   /** The lines said kept in the Action table's Dialog group (No speech unticked). */
   static volatile boolean filmDialog;
@@ -222,7 +227,7 @@ public final class SogniWrites {
       try {
         String avatar = AVATAR_OF.remove(f.name);
         File entry = Logs.put(Logs.FILMS, role + ": " + f.name, "Role: " + role + "\nAnswer: " + f.name + (avatar == null ? "" : "\n" + Logs.AVATAR_MARK + " " + avatar)
-            + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
+            + (filmLastFrame ? "\n" + Logs.LAST_FRAME_WANTED : "") + "\n\n" + Logs.SCRIPT_MARK + "\n" + script + (both.isEmpty() ? "" : "\n\n" + Logs.SCRIPT_LOOK_MARK + "\n" + both));
         // Its avatar's picture: noted in the entry (and its thumbnail kept) when it is rendered.
         if (entry != null && avatar != null) Logs.pictureWaits(avatar, entry, filmVideo, script);
         else if (entry == null && !filmVideo.isEmpty()) Logs.filmMissed(avatar, "its film script's log entry could not be written, so no video");
