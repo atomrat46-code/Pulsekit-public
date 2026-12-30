@@ -470,11 +470,11 @@ public final class SogniWrites {
 
   /** Render blended characters: the avatars to render with each blended character's own text after its avatar. */
   public static List<String[]> withCharacters(List<String[]> avatars, List<String> ra) {
-    if (avatars == null || ra == null || !ra.contains("--render_blended")) return avatars;
+    if (avatars == null || !renderCharacter(ra)) return avatars;
     List<String[]> out = new ArrayList<String[]>();
     for (String[] r : avatars) {
       out.add(r);
-      String ch = BLENDED_TEXT.get(r[0]);
+      String ch = characterFor(r[0], ra);
       if (ch != null) out.add(new String[] {characterName(r[0]), characterFile(ch)});
     }
     return out;
@@ -498,6 +498,22 @@ public final class SogniWrites {
       out.add(r);
     }
     return out;
+  }
+
+  /** Each avatar's character (its Character section, cleaned), by its name: Auto render separate character's. */
+  public static final java.util.Map<String, String> CHARACTER_TEXT = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+  /** Auto render separate character (Render blended characters' saved Params too). */
+  public static boolean renderCharacter(List<String> ra) {
+    return ra != null && (ra.contains("--render_character") || ra.contains("--render_blended"));
+  }
+
+  /** The character text kept for an avatar: its blended character, else (Auto render separate character) its own; null when none. */
+  public static String characterFor(String name, List<String> ra) {
+    String b = BLENDED_TEXT.get(name);
+    if (b != null) return b;
+    // (The old Render blended characters: the blended ones only.)
+    return ra != null && ra.contains("--render_character") ? CHARACTER_TEXT.get(name) : null;
   }
 
   /** A blended character's text cleaned as the avatars are (SogniChat's Auto-exclude and Skip sentences with, as `set` has them). */
@@ -698,6 +714,7 @@ public final class SogniWrites {
     List<String[]> out = new ArrayList<String[]>();
     LEFT_OUT.clear();
     BLEND_NOTES.clear();
+    CHARACTER_TEXT.clear();
     String stamp = new java.text.SimpleDateFormat("yyMMdd_HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
     for (JavaRun.FileOut f : answers) {
       // Only the answers to this run's own requests (their .after files): any other text the run's folder had (an earlier
@@ -731,6 +748,11 @@ public final class SogniWrites {
         if (rn.find()) t = withAfter(t, afters.get(rn.group())).trim();
       }
       String name = "Random_Avatar_" + stamp + "_" + (out.size() + 1) + ".txt";
+      // Its character (its Character section from Sogni's answer, cleaned): Auto render separate character renders it too.
+      String own = characterOf(reply);
+      if (own.isEmpty()) own = characterOf(t);
+      own = own.isEmpty() ? "" : cleanCharacter(own, set);
+      if (own.replaceAll("[^\\p{L}]", "").length() >= 3) CHARACTER_TEXT.put(name, own);
       // Into groups by trait: the groups its request named.
       if (afters != null) {
         java.util.regex.Matcher gn = REQUEST_NAME.matcher(f.name);

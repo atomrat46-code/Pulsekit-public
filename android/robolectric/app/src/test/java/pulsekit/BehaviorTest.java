@@ -26728,6 +26728,11 @@ public class BehaviorTest {
     org.junit.Assert.assertEquals(3, rr.size());
     org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(0)[0]), rr.get(1)[0]);
     org.junit.Assert.assertEquals(2, SogniWrites.withCharacters(made, java.util.Arrays.asList("--blend_other")).size());
+    // Auto render separate character: every avatar's own character too (the blended one's its blended character).
+    java.util.List<String[]> all = SogniWrites.withCharacters(made, java.util.Arrays.asList("--render_character"));
+    org.junit.Assert.assertEquals(4, all.size());
+    org.junit.Assert.assertEquals(SogniWrites.characterName(made.get(1)[0]), all.get(3)[0]);
+    org.junit.Assert.assertTrue(all.get(3)[1], all.get(3)[1].contains("She waves, s461."));
     // Count: the avatars only; First n keeps their characters.
     org.junit.Assert.assertEquals(2, SogniWrites.avatarsOnly(rr));
     java.util.List<String[]> first = SogniWrites.firstAvatars(rr, 1);

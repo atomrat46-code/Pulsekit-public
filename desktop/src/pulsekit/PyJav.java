@@ -1417,13 +1417,13 @@ final class PyJav {
                         }
                         files.add(new PythonRun.FileOut(r[0], b));
                         // Blend with other: the blended character's own text file beside it.
-                        String ch = SogniWrites.BLENDED_TEXT.get(r[0]);
+                        String ch = SogniWrites.characterFor(r[0], ra);
                         if (ch != null) try {
                             File cf = new File(dir, SogniWrites.characterName(r[0]));
                             java.nio.file.Files.write(cf.toPath(), SogniWrites.characterFile(ch).getBytes(StandardCharsets.UTF_8));
                             SogniWrites.BLENDED_FILE.put(r[0], cf.getAbsolutePath());
                             // Render blended characters: rendered after its avatar.
-                            if (ra.contains("--render_blended")) files.add(new PythonRun.FileOut(cf.getName(), SogniWrites.characterFile(ch).getBytes(StandardCharsets.UTF_8)));
+                            if (SogniWrites.renderCharacter(ra)) files.add(new PythonRun.FileOut(cf.getName(), SogniWrites.characterFile(ch).getBytes(StandardCharsets.UTF_8)));
                         } catch (Exception ex) {
                             this.testNote("Blend with other: " + SogniWrites.characterName(r[0]) + " not written (" + ex.getMessage() + ")");
                         }
